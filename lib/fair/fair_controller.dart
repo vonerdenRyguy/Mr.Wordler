@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../online/family_online_controller.dart';
 import '../players/players.dart';
 import 'word_bridge.dart';
 
@@ -271,8 +272,15 @@ final fairWaitingProvider = Provider<int>((ref) {
   final fair = ref.watch(fairProvider);
   final me = ref.watch(currentPlayerIdProvider);
   final phone = ref.watch(fairPhoneProvider);
+  final online = ref.watch(familyOnlineProvider);
+  final uid = online.account?.uid;
   return fair.mrW.where((b) => !b.game.done && b.game.turn == 0 && b.game.planks.isNotEmpty).length +
-      phone.where((b) => b.waitingOn(me)).length;
+      phone.where((b) => b.waitingOn(me)).length +
+      (uid == null
+          ? 0
+          : online.bridges
+              .where((b) => b.turnOf(uid) || (b.game.done && b.has(uid) && !fair.claimed.contains(b.id)))
+              .length);
 });
 
 /// The bridge rules with the whole dictionary, loaded once (off the main

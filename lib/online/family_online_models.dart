@@ -1,8 +1,10 @@
 import 'dart:math';
 
 import '../settings/word_level.dart';
+import 'bridges_online.dart';
 import 'town_square.dart';
 
+export 'bridges_online.dart';
 export 'town_square.dart';
 
 // Family online (spec-08): the shapes of the data that live on the server,
@@ -212,7 +214,10 @@ FamilyDay uncoverShare(
 }) {
   if (day.solved || day.found.containsKey(uid)) return day;
   final revealed = day.revealed;
-  final hidden = [for (final i in revealOrder) if (!revealed.contains(i)) i];
+  final hidden = [
+    for (final i in revealOrder)
+      if (!revealed.contains(i)) i
+  ];
   final everyone = {...memberUids, uid};
   final stillToPlay = everyone.where((u) => !day.found.containsKey(u)).length;
   final share = hidden.take((hidden.length / (stillToPlay < 1 ? 1 : stillToPlay)).ceil()).toList();
@@ -403,6 +408,28 @@ abstract class FamilyBackend {
   /// Applies [change] to the Town Square in one step on the server, so
   /// bricks from two phones at once both count. Returns it as saved.
   Future<TownSquare> changeSquare(String familyId, TownSquare Function(TownSquare square) change);
+
+  // ---- Word Bridge (spec-21) ----
+
+  /// The bridges this account is one of the two people on, as they change.
+  Stream<List<OnlineBridge>> watchBridges(String familyId);
+
+  /// Starts a bridge with [partner] in one step: tries the ids
+  /// `onlineBridgeId(me, partner, n)` from [from] up, and opens an
+  /// unfinished one that is already there (so two phones starting at once
+  /// land on the same bridge), else makes `make(id)` at the first free id.
+  Future<OnlineBridge> startBridge(
+    String familyId, {
+    required String partner,
+    required int from,
+    required OnlineBridge Function(String id) make,
+  });
+
+  /// Applies [change] to bridge [id] in one step. [change] returns null to
+  /// leave it as it is (someone else moved first). Returns it as saved.
+  Future<OnlineBridge?> changeBridge(String familyId, String id, OnlineBridge? Function(OnlineBridge now) change);
+
+  Future<void> deleteBridge(String familyId, String id);
 }
 
 enum NoteKind { gift, cheer }

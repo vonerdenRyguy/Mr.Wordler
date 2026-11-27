@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../daily/daily_seed.dart' show dailyDateKey;
 import '../players/family_word.dart' show familyRevealOrder, kFamilyWordCoins, kFamilyWordEarlyCoins;
 import '../players/players.dart';
+import '../fair/word_bridge.dart' show BridgeGame;
 import 'family_online_models.dart';
 import 'firebase_family_backend.dart';
 import 'helping.dart';
@@ -52,6 +53,7 @@ class FamilyOnlineState {
     this.day,
     this.notes = const [],
     this.square,
+    this.bridges = const [],
   });
 
   final OnlineStage stage;
@@ -79,6 +81,9 @@ class FamilyOnlineState {
   /// The family's Town Square (spec-13), once it has loaded.
   final TownSquare? square;
 
+  /// Word Bridges this account is on (spec-21).
+  final List<OnlineBridge> bridges;
+
   bool get isAdult => group == AgeGroup.adult;
 
   OnlineMember? get me {
@@ -99,6 +104,7 @@ class FamilyOnlineState {
     FamilyDay? day,
     List<FamilyNote>? notes,
     TownSquare? square,
+    List<OnlineBridge>? bridges,
     bool clearFamily = false,
     bool clearWaiting = false,
     bool clearAccount = false,
@@ -117,6 +123,7 @@ class FamilyOnlineState {
         day: clearFamily ? null : (day ?? this.day),
         notes: clearFamily ? const [] : (notes ?? this.notes),
         square: clearFamily ? null : (square ?? this.square),
+        bridges: clearFamily ? const [] : (bridges ?? this.bridges),
       );
 }
 
@@ -137,6 +144,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
   StreamSubscription<FamilyDay>? _daySub;
   StreamSubscription<List<FamilyNote>>? _notesSub;
   StreamSubscription<TownSquare>? _squareSub;
+  StreamSubscription<List<OnlineBridge>>? _bridgesSub;
   String? _dayKey;
 
   /// Gifts already added to this player's village rack (spec-10).
@@ -285,6 +293,8 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
   void _stopDay() {
     unawaited(_squareSub?.cancel());
     _squareSub = null;
+    unawaited(_bridgesSub?.cancel());
+    _bridgesSub = null;
     unawaited(_daySub?.cancel());
     _daySub = null;
     unawaited(_notesSub?.cancel());
@@ -301,6 +311,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     if (_dayKey == key && _daySub != null) return;
     _stopDay();
     _watchSquare(fid);
+    _watchBridges(fid);
     _dayKey = key;
     state = state.copyWith(day: const FamilyDay());
     _daySub = _backend!.watchDay(fid, key).listen((day) {
@@ -321,6 +332,76 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _squareSub = _backend!.watchSquare(familyId).listen((square) {
       if (mounted && state.familyId == familyId) state = state.copyWith(square: square);
     }, onError: (Object _) {});
+  }
+
+  // ---- Word Bridge (spec-21) ----
+
+  void _watchBridges(String familyId) {
+    unawaited(_bridgesSub?.cancel());
+    var tidied = false;
+    _bridgesSub = _backend!.watchBridges(familyId).listen((bridges) {
+      if (!mounted || state.familyId != familyId) return;
+      state = state.copyWith(bridges: bridges);
+      if (tidied) return;
+      tidied = true;
+      // Finished bridges go after a week.
+      final now = _clock().millisecondsSinceEpoch;
+      for (final b in bridges) {
+        if (b.game.done && now - b.movedAt >= kBridgeKeep.inMilliseconds) {
+          unawaited(_backend!.deleteBridge(familyId, b.id).catchError((Object _) {}));
+        }
+      }
+    }, onError: (Object _) {});
+  }
+
+  OnlineBridge? bridge(String id) => state.bridges.where((b) => b.id == id).firstOrNull;
+
+  void _putBridge(OnlineBridge b) {
+    if (!mounted) return;
+    state = state.copyWith(bridges: [...state.bridges.where((x) => x.id != b.id), b]);
+  }
+
+  /// Starts a bridge with [partnerUid] (or opens the one already going
+  /// between you). Null when offline.
+  Future<OnlineBridge?> startBridge(String partnerUid, BridgeGame game) async {
+    await _ready;
+    if (!_inFamily) return null;
+    final me = state.account!.uid;
+    final numbers = [
+      for (final b in state.bridges)
+        if (b.has(partnerUid)) onlineBridgeNumber(b.id),
+    ];
+    try {
+      final b = await _backend!.startBridge(
+        state.familyId!,
+        partner: partnerUid,
+        from: numbers.isEmpty ? 0 : numbers.reduce(max) + 1,
+        make: (id) => OnlineBridge.start(id: id, a: me, b: partnerUid, game: game),
+      );
+      _putBridge(b);
+      return b;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Saves a move on bridge [id], from [before] to [after]. Null if someone
+  /// else moved first (the bridge on the server isn't [before]) or offline.
+  Future<OnlineBridge?> moveBridge(String id, BridgeGame before, BridgeGame after) async {
+    await _ready;
+    if (!_inFamily) return null;
+    final was = jsonEncode(before.toJson());
+    try {
+      final b = await _backend!.changeBridge(
+        state.familyId!,
+        id,
+        (now) => jsonEncode(now.game.toJson()) == was ? now.withGame(after) : null,
+      );
+      if (b != null) _putBridge(b);
+      return b;
+    } catch (_) {
+      return null;
+    }
   }
 
   List<String> get _memberUids => [for (final m in state.family?.members ?? const <OnlineMember>[]) m.uid];
@@ -484,7 +565,8 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     if (gifts.isEmpty) return const [];
     final keep = {for (final n in state.notes) n.id};
     _claimedGifts = [
-      for (final id in _claimedGifts) if (keep.contains(id)) id,
+      for (final id in _claimedGifts)
+        if (keep.contains(id)) id,
       for (final g in gifts) g.id,
     ];
     await _save();
@@ -606,13 +688,15 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     final firstTime = me.newOn == null && me.buildings.isEmpty;
     final newly = firstTime
         ? const <String>[]
-        : [for (final e in buildings.entries) if (e.value > (me.buildings[e.key] ?? 0)) e.key];
+        : [
+            for (final e in buildings.entries)
+              if (e.value > (me.buildings[e.key] ?? 0)) e.key
+          ];
     final newList = {...me.newOnDay(key), ...newly}.where(buildings.containsKey).toList();
     try {
       await _backend!.updateBuildings(state.familyId!, buildings: buildings, newBuildings: newList, newOn: key);
-      final added = firstTime
-          ? 0
-          : buildings.entries.fold<int>(0, (n, e) => n + max(0, e.value - (me.buildings[e.key] ?? 0)));
+      final added =
+          firstTime ? 0 : buildings.entries.fold<int>(0, (n, e) => n + max(0, e.value - (me.buildings[e.key] ?? 0)));
       if (added > 0) unawaited(addBricks(kBricksNewBuilding * added));
     } catch (_) {
       // Offline: sent next time.
