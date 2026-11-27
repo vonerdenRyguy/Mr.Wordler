@@ -43,6 +43,7 @@ flutter:
     - lib_assests/words.txt
     - assets/words/word_of_the_day.json
     - assets/words/bridge_words.json
+    - assets/fair/
     - lib_assests/letterBackground.png
     - assets/images/village_preview.png
     - assets/globe/

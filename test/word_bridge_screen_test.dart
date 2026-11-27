@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/fair/fair_controller.dart';
+import 'package:namer_app/fair/fair_screen.dart';
 import 'package:namer_app/fair/word_bridge.dart';
 import 'package:namer_app/fair/word_bridge_screen.dart';
 import 'package:namer_app/portfolio/portfolio_controller.dart';
@@ -98,5 +99,30 @@ void main() {
     expect([for (var i = 0; i < 4; i++) await fair.claim('b$i', withMrW: false, now: day)], [10, 10, 10, 0]);
     expect(await fair.claim('b9', withMrW: true, now: day.add(const Duration(days: 1))), kBridgeCoinsMrW);
     expect(fair.state.bridgesBuilt, 4);
+  });
+
+  testWidgets('the fair starts a bridge with Mr. W, and lists it with your turn', (tester) async {
+    tester.view.physicalSize = const Size(411, 891);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.15;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    SharedPreferences.setMockInitialValues({'wordLevel': 'sprout'}); // 4 letters, as the test words
+    await tester.pumpWidget(ProviderScope(
+      overrides: [bridgeRulesProvider.overrideWith((ref) async => _rules)],
+      child: const MaterialApp(home: FairScreen()),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Letter Fair'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('fair-start-mrw')));
+    await tester.pumpAndSettle();
+    expect(find.byType(WordBridgeScreen), findsOneWidget);
+    expect(find.text('Your turn: lay 1, 2 or 3 letters.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your turn'), findsOneWidget);
+    expect(find.byKey(const ValueKey('fair-start-mrw')), findsNothing); // one bridge with Mr. W at a time
+    expect(tester.takeException(), isNull);
   });
 }

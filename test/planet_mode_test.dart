@@ -192,6 +192,14 @@ void main() {
     expect(find.byKey(const ValueKey('home-my-village')), findsOneWidget);
   });
 
+  testWidgets('the Games badge on Home opens the Letter Fair', (tester) async {
+    await start(tester);
+    expect(find.byKey(const ValueKey('home-games')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('home-games')));
+    await tester.pumpAndSettle();
+    expect(find.text('Letter Fair'), findsOneWidget);
+  });
+
   testWidgets('empty harbors are waiting shores: land, a card, Invite family; tiles still refused there',
       (tester) async {
     await start(tester);

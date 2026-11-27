@@ -153,6 +153,12 @@ final fairProvider = StateNotifierProvider<FairController, FairData>((ref) {
   return FairController();
 });
 
+/// Bridges waiting for you to play (the Games badge's red number).
+final fairWaitingProvider = Provider<int>((ref) {
+  final fair = ref.watch(fairProvider);
+  return fair.mrW.where((b) => !b.game.done && b.game.turn == 0 && b.game.planks.isNotEmpty).length;
+});
+
 /// The bridge rules with the whole dictionary, loaded once (off the main
 /// thread). Tests override it.
 final bridgeRulesProvider = FutureProvider<BridgeRules>((ref) async {
