@@ -49,7 +49,8 @@ class FairData {
   /// Footbridges on the planet (finished with a person; at most 3 shown).
   final int bridgesBuilt;
 
-  FairData copyWith({List<FairBridge>? mrW, List<String>? claimed, String? coinsDay, int? coinsCount, int? bridgesBuilt}) =>
+  FairData copyWith(
+          {List<FairBridge>? mrW, List<String>? claimed, String? coinsDay, int? coinsCount, int? bridgesBuilt}) =>
       FairData(
         mrW: mrW ?? this.mrW,
         claimed: claimed ?? this.claimed,
@@ -141,7 +142,10 @@ class FairController extends StateNotifier<FairData> {
       coinsDay: day,
       coinsCount: count + 1,
       bridgesBuilt: withMrW ? state.bridgesBuilt : state.bridgesBuilt + 1,
-      mrW: [for (final b in state.mrW) if (b.id != id) b],
+      mrW: [
+        for (final b in state.mrW)
+          if (b.id != id) b
+      ],
     );
     await _save();
     return coins;
@@ -153,10 +157,122 @@ final fairProvider = StateNotifierProvider<FairController, FairData>((ref) {
   return FairController();
 });
 
-/// Bridges waiting for you to play (the Games badge's red number).
+/// Open bridges one person may have at a time (Mr. W's and the phone's).
+const int kMaxOpenBridges = 6;
+
+/// A bridge between two players of this phone. Seat 0 started it and plays
+/// first. [paid] lists who has collected the finish; once both have, it goes.
+class PhoneBridge {
+  const PhoneBridge({required this.id, required this.seats, required this.game, this.paid = const []});
+  final String id;
+  final List<String> seats;
+  final BridgeGame game;
+  final List<String> paid;
+
+  int seatOf(String playerId) => seats.indexOf(playerId);
+  String partnerOf(String playerId) => seats[1 - seatOf(playerId)];
+
+  /// Waiting on [playerId]: their turn, or finished and not yet collected.
+  bool waitingOn(String playerId) =>
+      seats.contains(playerId) &&
+      (game.done
+          ? !paid.contains(playerId)
+          // One you started and haven't played yet isn't waiting on you.
+          : game.turn == seatOf(playerId) && (game.planks.isNotEmpty || game.triedAgain));
+
+  PhoneBridge copyWith({BridgeGame? game, List<String>? paid}) =>
+      PhoneBridge(id: id, seats: seats, game: game ?? this.game, paid: paid ?? this.paid);
+
+  Map<String, Object> toJson() => {'id': id, 'seats': seats, 'game': game.toJson(), 'paid': paid};
+  factory PhoneBridge.fromJson(Map<String, dynamic> j) => PhoneBridge(
+        id: j['id'] as String,
+        seats: [for (final s in j['seats'] as List) s as String],
+        game: BridgeGame.fromJson(j['game'] as Map<String, dynamic>),
+        paid: [for (final p in (j['paid'] as List? ?? const [])) p as String],
+      );
+}
+
+/// Bridges between players of this phone, saved once for the phone
+/// (`fairPhoneData`), so whoever holds it sees their own turns.
+class FairPhoneController extends StateNotifier<List<PhoneBridge>> {
+  FairPhoneController() : super(const []) {
+    _ready = _load();
+  }
+
+  static const prefsKey = 'fairPhoneData';
+  late final Future<void> _ready;
+  Future<void> get ready => _ready;
+
+  Future<void> _load() async {
+    final raw = (await SharedPreferences.getInstance()).getString(prefsKey);
+    if (raw == null || !mounted) return;
+    try {
+      state = [for (final b in jsonDecode(raw) as List) PhoneBridge.fromJson(b as Map<String, dynamic>)];
+    } catch (_) {
+      // Unreadable: start empty, as if new.
+    }
+  }
+
+  Future<void> _save() async {
+    await (await SharedPreferences.getInstance()).setString(prefsKey, jsonEncode([for (final b in state) b.toJson()]));
+  }
+
+  PhoneBridge? byId(String id) {
+    for (final b in state) {
+      if (b.id == id) return b;
+    }
+    return null;
+  }
+
+  /// The open bridge between [a] and [b], if any (one per pair).
+  PhoneBridge? openBetween(String a, String b) {
+    for (final x in state) {
+      if (!x.game.done && x.seats.contains(a) && x.seats.contains(b)) return x;
+    }
+    return null;
+  }
+
+  /// A new bridge started by [me] with [partner]; an open one is reused.
+  Future<PhoneBridge> start(String me, String partner, BridgeGame game, DateTime now) async {
+    await _ready;
+    final open = openBetween(me, partner);
+    if (open != null) return open;
+    final bridge = PhoneBridge(id: 'f${now.millisecondsSinceEpoch}', seats: [me, partner], game: game);
+    state = [...state, bridge];
+    await _save();
+    return bridge;
+  }
+
+  Future<void> update(String id, BridgeGame game) async {
+    state = [for (final b in state) b.id == id ? b.copyWith(game: game) : b];
+    await _save();
+  }
+
+  /// [playerId] has collected finished bridge [id]; it goes once both have.
+  Future<void> markPaid(String id, String playerId) async {
+    state = [
+      for (final b in state)
+        if (b.id != id)
+          b
+        else if (b.paid.contains(playerId))
+          b
+        else if (b.paid.length + 1 < 2)
+          b.copyWith(paid: [...b.paid, playerId]),
+    ];
+    await _save();
+  }
+}
+
+final fairPhoneProvider = StateNotifierProvider<FairPhoneController, List<PhoneBridge>>((ref) => FairPhoneController());
+
+/// Bridges waiting for you (the Games badge's red number): Mr. W has played,
+/// a player of this phone has played, or a finished one waits to be collected.
 final fairWaitingProvider = Provider<int>((ref) {
   final fair = ref.watch(fairProvider);
-  return fair.mrW.where((b) => !b.game.done && b.game.turn == 0 && b.game.planks.isNotEmpty).length;
+  final me = ref.watch(currentPlayerIdProvider);
+  final phone = ref.watch(fairPhoneProvider);
+  return fair.mrW.where((b) => !b.game.done && b.game.turn == 0 && b.game.planks.isNotEmpty).length +
+      phone.where((b) => b.waitingOn(me)).length;
 });
 
 /// The bridge rules with the whole dictionary, loaded once (off the main

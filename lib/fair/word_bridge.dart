@@ -32,7 +32,8 @@ class Plank {
   factory Plank.fromJson(Map<String, dynamic> j) => Plank(j['l'] as String, j['s'] as int, j['m'] as int);
 
   @override
-  bool operator ==(Object other) => other is Plank && other.letter == letter && other.seat == seat && other.move == move;
+  bool operator ==(Object other) =>
+      other is Plank && other.letter == letter && other.seat == seat && other.move == move;
   @override
   int get hashCode => Object.hash(letter, seat, move);
 }
@@ -207,8 +208,14 @@ class BridgeRules {
     if (g.triedAgain || g.done || g.planks.isEmpty) return null;
     final last = g.planks.last;
     if (last.seat == g.turn) return null;
-    final lifted = [for (final p in g.planks) if (p.move == last.move) p.letter];
-    final kept = [for (final p in g.planks) if (p.move != last.move) p];
+    final lifted = [
+      for (final p in g.planks)
+        if (p.move == last.move) p.letter
+    ];
+    final kept = [
+      for (final p in g.planks)
+        if (p.move != last.move) p
+    ];
     final hands = [
       for (var s = 0; s < 2; s++) [...g.hands[s], if (s == last.seat) ...lifted],
     ];
@@ -262,7 +269,10 @@ class BridgeRules {
   BridgeHint hint(BridgeGame g, int step) {
     final all = answers(g);
     final known = {for (final b in bundled) b.word: b};
-    final good = [for (final w in all) if (known.containsKey(w)) known[w]!]..sort((a, b) => a.word.compareTo(b.word));
+    final good = [
+      for (final w in all)
+        if (known.containsKey(w)) known[w]!
+    ]..sort((a, b) => a.word.compareTo(b.word));
     if (good.isNotEmpty) {
       final w = good.first;
       return step <= 1
@@ -270,7 +280,10 @@ class BridgeRules {
           : BridgeHint(meaning: w.meaning, count: all.length, letter: w.word[g.planks.length]);
     }
     // Only words whose next letter is in your hand (always at least one).
-    final mine = [for (final w in all) if (g.hands[g.turn].contains(w[g.planks.length])) w]..sort();
+    final mine = [
+      for (final w in all)
+        if (g.hands[g.turn].contains(w[g.planks.length])) w
+    ]..sort();
     return step <= 1
         ? BridgeHint(count: all.length)
         : BridgeHint(count: all.length, letter: mine.isEmpty ? null : mine.first[g.planks.length]);
@@ -280,7 +293,10 @@ class BridgeRules {
   /// letters for the two seats, hands filled to 5 with balanced letters,
   /// redrawn until at least 5 words work (best of 40 tries).
   BridgeGame deal(int length, Random random) {
-    final seeds = [for (final b in bundled) if (b.word.length == length && words.isWord(b.word)) b.word];
+    final seeds = [
+      for (final b in bundled)
+        if (b.word.length == length && words.isWord(b.word)) b.word
+    ];
     final pool = seeds.isNotEmpty ? seeds : words.ofLength(length).toList();
     BridgeGame? best;
     var bestCount = -1;
@@ -314,8 +330,28 @@ class BridgeRules {
 
   // Common letters, vowels a little more often; no letter three times.
   static const _weights = {
-    'E': 12, 'A': 9, 'I': 8, 'O': 8, 'U': 4, 'R': 6, 'T': 6, 'N': 6, 'S': 6, 'L': 5, 'D': 4,
-    'C': 3, 'M': 3, 'P': 3, 'H': 3, 'G': 3, 'B': 2, 'F': 2, 'Y': 2, 'W': 2, 'K': 1, 'V': 1,
+    'E': 12,
+    'A': 9,
+    'I': 8,
+    'O': 8,
+    'U': 4,
+    'R': 6,
+    'T': 6,
+    'N': 6,
+    'S': 6,
+    'L': 5,
+    'D': 4,
+    'C': 3,
+    'M': 3,
+    'P': 3,
+    'H': 3,
+    'G': 3,
+    'B': 2,
+    'F': 2,
+    'Y': 2,
+    'W': 2,
+    'K': 1,
+    'V': 1,
   };
 
   static String _balancedLetter(Random random, List<String> hand) {

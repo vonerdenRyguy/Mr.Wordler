@@ -5,7 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../game/letter_tile.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../players/players.dart';
+import '../screens/players_screens.dart';
+import '../settings/word_level.dart';
 import '../portfolio/portfolio_controller.dart';
 import '../settings/settings_controller.dart';
 import '../sound/sound_service.dart';
@@ -35,10 +39,32 @@ Future<void> openBridgeWithMrW(BuildContext context, WidgetRef ref) async {
   await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WordBridgeScreen(bridgeId: bridge.id)));
 }
 
+/// Starts (or reopens) a bridge with [partner], another player of this phone.
+/// Its length follows the lower word level of the two.
+Future<void> openBridgeWithPlayer(BuildContext context, WidgetRef ref, Player partner) async {
+  final rules = await ref.read(bridgeRulesProvider.future);
+  final mine = ref.read(settingsProvider).wordLevel;
+  final prefs = await SharedPreferences.getInstance();
+  final theirs =
+      wordLevelFromName(prefs.getString('${partner.prefix}${SettingsController.wordLevelKey}')) ?? WordLevel.wordsmith;
+  final bridge = await ref.read(fairPhoneProvider.notifier).start(
+        ref.read(currentPlayerIdProvider),
+        partner.id,
+        rules.deal(bridgeLengthFor(mine, theirs), Random(DateTime.now().microsecondsSinceEpoch)),
+        DateTime.now(),
+      );
+  if (!context.mounted) return;
+  await Navigator.of(context)
+      .push(MaterialPageRoute<void>(builder: (_) => WordBridgeScreen(bridgeId: bridge.id, onPhone: true)));
+}
+
 class WordBridgeScreen extends ConsumerStatefulWidget {
-  const WordBridgeScreen({super.key, required this.bridgeId});
+  const WordBridgeScreen({super.key, required this.bridgeId, this.onPhone = false});
 
   final String bridgeId;
+
+  /// A bridge with another player of this phone (else with Mr. W).
+  final bool onPhone;
 
   @override
   ConsumerState<WordBridgeScreen> createState() => _WordBridgeScreenState();
@@ -54,7 +80,15 @@ class _WordBridgeScreenState extends ConsumerState<WordBridgeScreen> {
   // The finished bridge, still shown after it has paid and left the save.
   BridgeGame? _doneGame;
 
-  BridgeGame? get _game => ref.read(fairProvider.notifier).mrWBridge(widget.bridgeId)?.game;
+  // Your seat and your partner, kept so a finished bridge that has left the
+  // save still shows.
+  int _seat = 0;
+  Player? _partner;
+
+  PhoneBridge? get _phone => widget.onPhone ? ref.read(fairPhoneProvider.notifier).byId(widget.bridgeId) : null;
+
+  BridgeGame? get _game =>
+      widget.onPhone ? _phone?.game : ref.read(fairProvider.notifier).mrWBridge(widget.bridgeId)?.game;
 
   @override
   void initState() {
@@ -63,10 +97,12 @@ class _WordBridgeScreenState extends ConsumerState<WordBridgeScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _mrWIfHisTurn());
   }
 
-  Future<void> _save(BridgeGame g) => ref.read(fairProvider.notifier).updateMrW(widget.bridgeId, g);
+  Future<void> _save(BridgeGame g) => widget.onPhone
+      ? ref.read(fairPhoneProvider.notifier).update(widget.bridgeId, g)
+      : ref.read(fairProvider.notifier).updateMrW(widget.bridgeId, g);
 
   Future<void> _lay(BridgeRules rules, BridgeGame g) async {
-    final letters = [for (final i in _set) g.hands[0][i]];
+    final letters = [for (final i in _set) g.hands[_seat][i]];
     final r = rules.lay(g, letters);
     if (r.game == null) {
       setState(() {
@@ -90,6 +126,7 @@ class _WordBridgeScreenState extends ConsumerState<WordBridgeScreen> {
   }
 
   Future<void> _mrWIfHisTurn() async {
+    if (widget.onPhone) return;
     final rules = ref.read(bridgeRulesProvider).valueOrNull;
     final g = _game;
     if (rules == null || g == null || g.done || g.turn != 1 || _mrWThinking) return;
@@ -110,7 +147,11 @@ class _WordBridgeScreenState extends ConsumerState<WordBridgeScreen> {
     _doneGame = g;
     final portfolio = ref.read(portfolioProvider.notifier);
     await portfolio.ready;
-    final coins = await ref.read(fairProvider.notifier).claim(widget.bridgeId, withMrW: true, now: DateTime.now());
+    final coins =
+        await ref.read(fairProvider.notifier).claim(widget.bridgeId, withMrW: !widget.onPhone, now: DateTime.now());
+    if (widget.onPhone) {
+      await ref.read(fairPhoneProvider.notifier).markPaid(widget.bridgeId, ref.read(currentPlayerIdProvider));
+    }
     // Paid before the moment opens, as everywhere else.
     if (coins > 0) portfolio.addCurrency(coins);
     final meaning = rules.bundled.where((b) => b.word == g.word).map((b) => b.meaning).firstOrNull;
@@ -151,26 +192,46 @@ class _WordBridgeScreenState extends ConsumerState<WordBridgeScreen> {
   @override
   Widget build(BuildContext context) {
     ref.watch(fairProvider);
+    ref.watch(fairPhoneProvider);
     final rules = ref.watch(bridgeRulesProvider).valueOrNull;
     final g = _game ?? _doneGame;
-    final me = ref.watch(playersProvider).current;
+    final players = ref.watch(playersProvider);
+    final me = players.current;
+    final phone = _phone;
+    if (phone != null) {
+      _seat = phone.seatOf(me.id);
+      _partner = players.byId(phone.partnerOf(me.id)) ?? _partner;
+    }
     return WordlerScaffold(
       title: 'Word Bridge',
-      body: rules == null || g == null
+      body: rules == null || g == null || (widget.onPhone && (_seat < 0 || _partner == null))
           ? const Center(child: CircularProgressIndicator())
           : _body(rules, g, me),
     );
   }
 
   Future<void> _again(BuildContext context) async {
+    final partner = _partner;
     Navigator.of(context).pop();
-    await openBridgeWithMrW(context, ref);
+    if (widget.onPhone && partner != null) {
+      await openBridgeWithPlayer(context, ref, partner);
+    } else {
+      await openBridgeWithMrW(context, ref);
+    }
   }
 
   Widget _body(BridgeRules rules, BridgeGame g, Player me) {
-    final myTurn = g.turn == 0 && !g.done && !_mrWThinking;
-    final hand = g.hands[0];
-    final canTry = myTurn && !g.triedAgain && g.planks.isNotEmpty && g.planks.last.seat == 1;
+    final seat = _seat;
+    final partnerName = widget.onPhone ? _partner!.name : _mrWName;
+    final wantColor = widget.onPhone ? _partner!.color : _mrWColor;
+    // Two seats never share a colour.
+    final partnerColor =
+        wantColor == me.color ? kPlayerColors.firstWhere((c) => c != me.color && c != WColors.white) : wantColor;
+    final myTurn = g.turn == seat && !g.done && !_mrWThinking;
+    final hand = g.hands[seat];
+    final theirs = g.hands[1 - seat];
+    final canTry = myTurn && !g.triedAgain && g.planks.isNotEmpty && g.planks.last.seat != seat;
+    final passNow = widget.onPhone && !g.done && !myTurn;
     return SafeArea(
       top: false,
       child: Padding(
@@ -183,7 +244,7 @@ class _WordBridgeScreenState extends ConsumerState<WordBridgeScreen> {
                   ? 'Across!'
                   : myTurn
                       ? 'Your turn: lay 1, 2 or 3 letters.'
-                      : "$_mrWName's turn now",
+                      : "$partnerName's turn now",
               textAlign: TextAlign.center,
               style: WText.heading.copyWith(fontSize: 22),
             ),
@@ -192,14 +253,15 @@ class _WordBridgeScreenState extends ConsumerState<WordBridgeScreen> {
               length: g.length,
               planks: g.planks,
               pending: [for (final i in _set) hand[i]],
-              colorOf: (seat) => seat == 0 ? me.color : _mrWColor,
+              colorOf: (s) => s == seat ? me.color : partnerColor,
+              pendingColor: me.color,
               onTapPending: (k) => setState(() => _set.removeAt(k)),
             ),
             const SizedBox(height: WSize.gap3),
             Row(children: [
-              Text('$_mrWName has', style: WText.body),
+              Text('$partnerName has', style: WText.body),
               const SizedBox(width: WSize.gap2),
-              for (var i = 0; i < g.hands[1].length; i++)
+              for (var i = 0; i < theirs.length; i++)
                 Padding(
                   padding: const EdgeInsets.only(right: 4),
                   child: Semantics(
@@ -208,7 +270,7 @@ class _WordBridgeScreenState extends ConsumerState<WordBridgeScreen> {
                       width: 22,
                       height: 22,
                       decoration: BoxDecoration(
-                        color: _mrWColor,
+                        color: partnerColor,
                         border: Border.all(color: WColors.ink, width: 1.5),
                         borderRadius: BorderRadius.circular(5),
                       ),
@@ -255,7 +317,23 @@ class _WordBridgeScreenState extends ConsumerState<WordBridgeScreen> {
             const SizedBox(height: WSize.gap3),
             if (g.done)
               _FinishedButtons(onAgain: () => _again(context))
-            else ...[
+            else if (passNow) ...[
+              ChunkyButton(
+                key: const ValueKey('bridge-pass'),
+                label: 'Pass to $partnerName',
+                expand: true,
+                onPressed: () => Navigator.of(context)
+                    .push(MaterialPageRoute<void>(builder: (_) => PassPhoneScreen(player: _partner!))),
+              ),
+              const SizedBox(height: WSize.gap2),
+              ChunkyButton(
+                key: const ValueKey('bridge-later'),
+                label: 'Later',
+                kind: ChunkyKind.secondary,
+                expand: true,
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ] else ...[
               ChunkyButton(
                 key: const ValueKey('bridge-lay'),
                 label: 'Lay planks',
@@ -310,7 +388,8 @@ class _FinishedButtons extends StatelessWidget {
         ),
         const SizedBox(width: WSize.gap2),
         Expanded(
-          child: ChunkyButton(key: const ValueKey('bridge-again'), label: 'Play again', expand: true, onPressed: onAgain),
+          child:
+              ChunkyButton(key: const ValueKey('bridge-again'), label: 'Play again', expand: true, onPressed: onAgain),
         ),
       ]);
 }
@@ -323,6 +402,7 @@ class _River extends StatelessWidget {
     required this.planks,
     required this.pending,
     required this.colorOf,
+    required this.pendingColor,
     required this.onTapPending,
   });
 
@@ -330,6 +410,7 @@ class _River extends StatelessWidget {
   final List<Plank> planks;
   final List<String> pending;
   final Color Function(int seat) colorOf;
+  final Color pendingColor;
   final ValueChanged<int> onTapPending;
 
   @override
@@ -364,7 +445,7 @@ class _River extends StatelessWidget {
                                     onTap: () => onTapPending(i - planks.length),
                                     child: Opacity(
                                       opacity: 0.75,
-                                      child: LetterTile(letter: pending[i - planks.length], faceColor: colorOf(0)),
+                                      child: LetterTile(letter: pending[i - planks.length], faceColor: pendingColor),
                                     ),
                                   )
                                 : Container(
