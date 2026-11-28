@@ -481,7 +481,7 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   `PlanetData.finds`, `GlobeView.glowCells`). Parts B-E (empty harbors, Words +
   Planet only, bigger regions, buildings by region: any word anywhere, only
   some become buildings) wait for boards. The Letter Fair (spec-21) is
-  built on its own branch (see below).
+  merged (see below).
 - **spec-22 B and C: Words to build, Planet to see it** (branch
   `spec-22bc-words-and-planet`, cut from `spec-22c-closeup-test`; **merged**
   to master 2026-11-27 on Ryan's OK after the Pixel install; Samsung and
@@ -518,7 +518,7 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   - `tool/one_planet_shots_test.dart` renders PNGs to `build/shots/op-*.png`.
 
 - **spec-21 Letter Fair and Word Bridge** (branch `spec-21-letter-fair`,
-  **not merged**; waiting on the phone check). Spec:
+  merged 2026-11-28 after Ryan's Pixel check; Samsung not checked). Spec:
   `specs\spec-21-letter-fair.md`; hand-over notes
   `specs\spec-21-build-notes.md`. The first "play together" game.
   - **Word Bridge** (`lib/fair/word_bridge.dart`): two players share a
