@@ -6,6 +6,7 @@ import '../daily/word_of_the_day.dart';
 import '../daily/word_of_the_day_controller.dart';
 import '../dictionary/definition_service.dart';
 import '../explore/explore_rules.dart';
+import '../fair/fair_controller.dart' show fairProvider;
 import '../explore/fog.dart';
 import '../explore/island_map.dart';
 import '../letterra/band_info.dart';
@@ -1436,6 +1437,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         runs: [for (final b in _structures) (word: b.def.word, cells: b.ordered)],
         fog: _fog,
         loose: _looseCells,
+        footbridges: ref.read(fairProvider).bridgesBuilt,
       ),
       others,
       thingsToFind(

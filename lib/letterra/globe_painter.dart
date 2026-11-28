@@ -8,6 +8,7 @@ import '../explore/fog.dart';
 import '../village/magic_word.dart';
 import '../ui/tokens.dart';
 import 'close_up.dart';
+import 'footbridge.dart';
 import 'globe_art.dart';
 import 'planet.dart';
 import 'port.dart';
@@ -37,10 +38,15 @@ class GlobeVillage {
     this.letters = const {},
     this.buildingRuns = const [],
     this.loose = const {},
+    this.footbridges = 0,
   });
 
   /// Letters not settled into real words yet (spec-17), drawn unsure.
   final Set<int> loose;
+
+  /// Word Bridges finished with a person (spec-21): little wooden
+  /// footbridges over the river in front of the harbor, at most 3.
+  final int footbridges;
 
   final int slot;
   final String name;
@@ -315,6 +321,11 @@ Set<int> _cellsNearLetters(List<GlobeVillage> villages) {
       for (final i in v.letters.keys)
         for (var dr = -3; dr <= 8; dr++)
           for (var dc = -5; dc <= 5; dc++) i + dr * kPlanetBoard + dc,
+    // Footbridges (spec-21): no tree on them or just in front.
+    for (final v in villages)
+      for (var b = 0; b < math.min(v.footbridges, kMaxFootbridges); b++)
+        for (var d = footbridgeSpot(v.slot, b).from - 1; d <= footbridgeSpot(v.slot, b).to + 7; d += 0.5)
+          for (var side = -4.0; side <= 4; side += 0.5) footbridgeCell(d, footbridgeSpot(v.slot, b).angle + side / d),
   };
 }
 
@@ -563,6 +574,7 @@ class GlobePainter extends CustomPainter {
     canvas.save();
     canvas.clipPath(outline);
     _paintMap(canvas, size, proj, look);
+    _paintFootbridges(canvas, proj);
     // The light on a ball; close in there is no round edge left to shade.
     final round = (1 - (zoom - 1.5) / 1.5).clamp(0.0, 1.0).toDouble();
     canvas.drawRect(
@@ -934,6 +946,56 @@ class GlobePainter extends CustomPainter {
             GlobeSprite.housePurple,
           ][word.codeUnits.fold<int>(0, (a, b) => a + b) % 5],
       };
+
+  /// Footbridges over the Ribbon River (spec-21): wooden planks with a rail
+  /// each side, drawn flat on the ground, like the river itself.
+  void _paintFootbridges(Canvas canvas, GlobeProjection proj) {
+    for (final v in villages) {
+      for (var i = 0; i < math.min(v.footbridges, kMaxFootbridges); i++) {
+        final spot = footbridgeSpot(v.slot, i);
+        ({Offset p, bool front, double depth}) at(double d, double side) {
+          // [side] in squares across the bridge, along the river.
+          final lon = spot.angle + side / d;
+          return proj.project((math.pi / 2) * (1 - d / kHarborDistance), lon);
+        }
+
+        final a = at(spot.from, 0), b = at(spot.to, 0);
+        if (!a.front || !b.front) continue;
+        final along = b.p - a.p;
+        final length = along.distance;
+        if (length < 5) continue; // too small to see from up here
+        // Its width on screen, from one square across the river.
+        final across = at((spot.from + spot.to) / 2, 0.8).p - at((spot.from + spot.to) / 2, -0.8).p;
+        final w = math.max(across.distance, length * 0.22);
+        final u = along / length;
+        final n = Offset(-u.dy, u.dx);
+        Path strip(double half) => Path()
+          ..moveTo(a.p.dx + n.dx * half, a.p.dy + n.dy * half)
+          ..lineTo(b.p.dx + n.dx * half, b.p.dy + n.dy * half)
+          ..lineTo(b.p.dx - n.dx * half, b.p.dy - n.dy * half)
+          ..lineTo(a.p.dx - n.dx * half, a.p.dy - n.dy * half)
+          ..close();
+        canvas.drawPath(strip(w / 2 + 1), Paint()..color = const Color(0x66000000));
+        canvas.drawPath(strip(w / 2), Paint()..color = const Color(0xFFC8894D));
+        final line = Paint()
+          ..color = const Color(0xFF7A4A22)
+          ..strokeWidth = math.max(1, w * 0.08);
+        // Planks across, then the rails along each side.
+        final planks = math.max(3, (length / math.max(3, w * 0.35)).round());
+        for (var k = 1; k < planks; k++) {
+          final c = a.p + along * (k / planks);
+          canvas.drawLine(c + n * (w / 2), c - n * (w / 2), line);
+        }
+        final rail = Paint()
+          ..color = const Color(0xFF5C3517)
+          ..strokeWidth = math.max(1.2, w * 0.14)
+          ..strokeCap = StrokeCap.round;
+        for (final side in [1.0, -1.0]) {
+          canvas.drawLine(a.p + n * (side * w / 2), b.p + n * (side * w / 2), rail);
+        }
+      }
+    }
+  }
 
   _Stand? _standAt(GlobeProjection proj, Size size, _V p, GlobeSprite s, double width, {int tint = 0}) {
     // Things grow in over the horizon instead of popping.

@@ -160,6 +160,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         slot: saved.planetSlot ?? 0,
         letters: letters,
         fog: saved.cleared == null ? null : FogMap.fromBase64(saved.cleared!),
+        footbridges: ref.read(fairProvider).bridgesBuilt,
       ), const [], _find);
     }
     const size = InfiniteEstateScreen.boardSize;
@@ -230,6 +231,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       letters: v.letters,
       runs: v.runs,
       fog: v.fog,
+      footbridges: ref.read(fairProvider).bridgesBuilt,
     );
     _planet.value = PlanetData.of(_mine!, _others, _find);
     if (!_othersRead) {
@@ -260,6 +262,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         letters: letters,
         runs: magicRunsOn(letters),
         fog: saved.cleared == null ? null : FogMap.fromBase64(saved.cleared!),
+        footbridges: await footbridgesOf(p),
       ));
     }
     if (found.isEmpty) return;
@@ -389,6 +392,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // A new footbridge (or the fair's save loading late) redraws the planet.
+    ref.listen(fairProvider.select((f) => f.bridgesBuilt), (_, __) {
+      if (_village != null) _showPlanet();
+    });
     final portfolio = ref.watch(portfolioProvider);
     final settings = ref.watch(settingsProvider);
     final wordLevel = settings.wordLevel;

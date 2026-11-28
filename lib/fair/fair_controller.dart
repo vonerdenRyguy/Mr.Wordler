@@ -153,6 +153,18 @@ class FairController extends StateNotifier<FairData> {
   }
 }
 
+/// Footbridges another player of this phone has built (read from their own
+/// save; for their village on the planet).
+Future<int> footbridgesOf(Player player) async {
+  final raw = (await SharedPreferences.getInstance()).getString('${player.prefix}fairData');
+  if (raw == null) return 0;
+  try {
+    return FairData.fromJson(jsonDecode(raw) as Map<String, dynamic>).bridgesBuilt;
+  } catch (_) {
+    return 0;
+  }
+}
+
 final fairProvider = StateNotifierProvider<FairController, FairData>((ref) {
   ref.watch(currentPlayerIdProvider);
   return FairController();
