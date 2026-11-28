@@ -19,6 +19,8 @@ rules_version = '2';
 //                                  Members only; nothing typed.
 //   families/{fid}/square/state    the Town Square (spec-13): what's being built, bricks,
 //                                  what's finished, this week's vote. Members only.
+//   families/{fid}/bridges/{id}    Word Bridge (spec-21): two members, their letters and the
+//                                  planks laid so far. Members only; nothing typed.
 //   families/{fid}/requests/{uid}  a child asking to join. The child and the family's grown-ups.
 //
 // Nothing about a child is readable by anyone outside the family, and a
@@ -163,6 +165,61 @@ service cloud.firestore {
           && request.resource.data.built.size() >= resource.data.built.size();
         // Only while closing the family, by its last member.
         allow delete: if isMember(fid);
+      }
+
+      // Word Bridge (spec-21): two members build one word, taking turns.
+      // Only letters are stored; names come from the member list. Both
+      // hands are here, but each phone shows only its own.
+      match /bridges/{id} {
+        function bridgeFields() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['a', 'b', 'owners', 'startA', 'startB', 'handA', 'handB', 'planks', 'by',
+                                   'moves', 'turn', 'length', 'movedAt', 'triedAgain', 'done'])
+            && d.a is string && d.b is string && d.a != d.b
+            && d.owners == [d.a, d.b]
+            && d.length is int && d.length >= 4 && d.length <= 7
+            && d.startA.matches('^[A-Z]{5}$') && d.startB.matches('^[A-Z]{5}$')
+            && d.handA.matches('^[A-Z]{0,5}$') && d.handB.matches('^[A-Z]{0,5}$')
+            && d.planks.matches('^[A-Z]{0,7}$') && d.planks.size() <= d.length
+            && d.by.matches('^[01]{0,7}$') && d.by.size() == d.planks.size()
+            && d.moves.matches('^[0-9]{0,7}$') && d.moves.size() == d.planks.size()
+            && (d.turn == 0 || d.turn == 1)
+            && d.triedAgain is bool
+            && d.done == (d.planks.size() == d.length)
+            && d.movedAt == request.time;
+        }
+        function mySeat() { return resource.data.a == me() ? 0 : 1; }
+        function partner() { return resource.data.a == me() ? resource.data.b : resource.data.a; }
+
+        allow read: if isMember(fid);
+        // You start it, with another member; nothing laid yet, you go first.
+        allow create: if isMember(fid) && bridgeFields()
+          && request.resource.data.a == me()
+          && exists(memberPath(fid, request.resource.data.b))
+          && request.resource.data.planks == ''
+          && request.resource.data.turn == 0
+          && request.resource.data.handA == request.resource.data.startA
+          && request.resource.data.handB == request.resource.data.startB
+          && request.resource.data.triedAgain == false;
+        // One of the two, on their turn; or for the other one (Mr. W helps)
+        // when they've been away 20 hours or have left the family. Who, how
+        // long and the starting letters never change; a finished bridge
+        // never changes.
+        allow update: if isMember(fid) && bridgeFields()
+          && (resource.data.a == me() || resource.data.b == me())
+          && resource.data.done == false
+          && request.resource.data.a == resource.data.a
+          && request.resource.data.b == resource.data.b
+          && request.resource.data.length == resource.data.length
+          && request.resource.data.startA == resource.data.startA
+          && request.resource.data.startB == resource.data.startB
+          && !(resource.data.triedAgain == true && request.resource.data.triedAgain == false)
+          && (resource.data.turn == mySeat()
+              || request.time > resource.data.movedAt + duration.value(20, 'h')
+              || !exists(memberPath(fid, partner())));
+        // Either of the two; or anyone while the family is being closed.
+        allow delete: if isMember(fid) && (resource.data.a == me() || resource.data.b == me()
+                                           || !existsAfter(familyPath(fid)));
       }
 
       match /requests/{uid} {

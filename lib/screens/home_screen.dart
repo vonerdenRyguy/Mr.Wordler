@@ -43,6 +43,8 @@ import '../letterra/planet_data.dart';
 import '../letterra/something_to_find.dart';
 import 'daily_challenge_screen.dart';
 import 'family_online_screens.dart';
+import '../fair/fair_controller.dart';
+import '../fair/fair_screen.dart';
 import 'family_screens.dart';
 import 'family_word_online_screens.dart';
 import 'helping_screens.dart';
@@ -158,6 +160,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         slot: saved.planetSlot ?? 0,
         letters: letters,
         fog: saved.cleared == null ? null : FogMap.fromBase64(saved.cleared!),
+        footbridges: ref.read(fairProvider).bridgesBuilt,
       ), const [], _find);
     }
     const size = InfiniteEstateScreen.boardSize;
@@ -228,6 +231,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       letters: v.letters,
       runs: v.runs,
       fog: v.fog,
+      footbridges: ref.read(fairProvider).bridgesBuilt,
     );
     _planet.value = PlanetData.of(_mine!, _others, _find);
     if (!_othersRead) {
@@ -258,6 +262,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         letters: letters,
         runs: magicRunsOn(letters),
         fog: saved.cleared == null ? null : FogMap.fromBase64(saved.cleared!),
+        footbridges: await footbridgesOf(p),
       ));
     }
     if (found.isEmpty) return;
@@ -387,6 +392,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // A new footbridge (or the fair's save loading late) redraws the planet.
+    ref.listen(fairProvider.select((f) => f.bridgesBuilt), (_, __) {
+      if (_village != null) _showPlanet();
+    });
     final portfolio = ref.watch(portfolioProvider);
     final settings = ref.watch(settingsProvider);
     final wordLevel = settings.wordLevel;
@@ -466,6 +475,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         planet: _planet,
         onPlanet: _openPlanet,
         onVisit: () => _open(InfiniteEstateScreen(planet: _planet)),
+        onGames: () => _open(const FairScreen()),
       ),
       if (!hasFamily)
         Wallpaper(
@@ -722,11 +732,15 @@ class _PlayPage extends ConsumerStatefulWidget {
     required this.planet,
     required this.onPlanet,
     required this.onVisit,
+    required this.onGames,
   });
 
   final ValueNotifier<PlanetData?> planet;
   final VoidCallback onPlanet;
   final VoidCallback onVisit;
+
+  /// The Letter Fair (spec-21).
+  final VoidCallback onGames;
 
   @override
   ConsumerState<_PlayPage> createState() => _PlayPageState();
@@ -782,6 +796,11 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: _GamesBadge(waiting: ref.watch(fairWaitingProvider), onTap: widget.onGames),
+                  ),
+                  const SizedBox(height: WSize.gap2),
                   ChunkyButton(
                     key: const ValueKey('home-my-village'),
                     label: 'My village',
@@ -798,6 +817,67 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
         ],
       );
     });
+  }
+}
+
+/// The round green Games badge (spec-21 K331): the Letter Fair, with a red
+/// number for bridges waiting for you.
+class _GamesBadge extends StatelessWidget {
+  const _GamesBadge({required this.waiting, required this.onTap});
+
+  final int waiting;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: waiting == 0 ? 'Games' : 'Games, $waiting waiting for you',
+      child: GestureDetector(
+        key: const ValueKey('home-games'),
+        onTap: () {
+          playSfx(context, Sfx.tap);
+          onTap();
+        },
+        child: ExcludeSemantics(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Stack(clipBehavior: Clip.none, children: [
+              Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  color: WColors.grass,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: WColors.ink, width: WSize.outline),
+                  boxShadow: wLip(4),
+                ),
+                child: const Icon(Icons.festival_rounded, color: WColors.white, size: 32),
+              ),
+              if (waiting > 0)
+                Positioned(
+                  right: -4,
+                  top: -4,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: WColors.brick,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: WColors.white, width: 2),
+                    ),
+                    child: Text('$waiting',
+                        textScaler: TextScaler.noScaling,
+                        style: WText.buttonSmall.copyWith(fontSize: 14, color: WColors.white)),
+                  ),
+                ),
+            ]),
+            Text('Games',
+                textScaler: TextScaler.noScaling, style: WText.buttonSmall.copyWith(fontSize: 15, color: WColors.ink)),
+          ]),
+        ),
+      ),
+    );
   }
 }
 

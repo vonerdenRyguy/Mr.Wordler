@@ -15,7 +15,11 @@ class PlanetVillage {
     this.runs = const [],
     this.fog,
     this.loose = const {},
+    this.footbridges = 0,
   });
+
+  /// Footbridges from Word Bridges (spec-21), at most 3 shown.
+  final int footbridges;
 
   /// Letters not settled into real words (known only inside the village).
   final Set<int> loose;
@@ -60,6 +64,7 @@ class PlanetData {
         color: v.player.color,
         buildings: [for (final r in v.runs.take(4)) r.word],
         reach: reach,
+        footbridges: v.footbridges,
         letters: !exact
             ? const {}
             : turns == 0

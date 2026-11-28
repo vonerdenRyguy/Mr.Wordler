@@ -298,7 +298,9 @@ class FirebaseFamilyBackend implements FamilyBackend {
         name: data['name'] as String? ?? 'Your family',
         code: data['code'] as String? ?? '',
         members: list,
-        requests: [for (final d in requests?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) _toRequest(d)],
+        requests: [
+          for (final d in requests?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) _toRequest(d)
+        ],
       ));
     }
 
@@ -355,8 +357,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
       });
 
   @override
-  Future<void> setPlayedDay(String familyId, String dayKey) =>
-      _member(familyId, _uid).update({'playedDay': dayKey});
+  Future<void> setPlayedDay(String familyId, String dayKey) => _member(familyId, _uid).update({'playedDay': dayKey});
 
   // ---- The family word and map (spec-09) ----
 
@@ -453,9 +454,69 @@ class FirebaseFamilyBackend implements FamilyBackend {
         return after;
       });
 
+  // ---- Word Bridge (spec-21) ----
+
+  CollectionReference<Map<String, dynamic>> _bridges(String fid) => _family(fid).collection('bridges');
+
+  OnlineBridge? _toBridge(DocumentSnapshot<Map<String, dynamic>> d) {
+    final data = d.data();
+    if (data == null) return null;
+    final at = data['movedAt'];
+    return OnlineBridge.fromData(d.id, data, movedAt: at is Timestamp ? at.millisecondsSinceEpoch : 0);
+  }
+
+  @override
+  Stream<List<OnlineBridge>> watchBridges(String familyId) =>
+      _bridges(familyId).where('owners', arrayContains: _uid).snapshots().map((s) => [
+            for (final d in s.docs)
+              if (_toBridge(d) case final b?) b,
+          ]);
+
+  @override
+  Future<OnlineBridge> startBridge(
+    String familyId, {
+    required String partner,
+    required int from,
+    required OnlineBridge Function(String id) make,
+  }) =>
+      _db.runTransaction((tx) async {
+        final me = _uid;
+        for (var n = from; n < from + 20; n++) {
+          final ref = _bridges(familyId).doc(onlineBridgeId(me, partner, n));
+          final snap = await tx.get(ref);
+          if (snap.exists) {
+            final there = _toBridge(snap);
+            if (there != null && !there.game.done) return there;
+            continue;
+          }
+          final made = make(ref.id);
+          tx.set(ref, {...made.toData(), 'movedAt': FieldValue.serverTimestamp()});
+          return made.withGame(made.game, movedAt: DateTime.now().millisecondsSinceEpoch);
+        }
+        throw StateError('too many bridges');
+      });
+
+  @override
+  Future<OnlineBridge?> changeBridge(String familyId, String id, OnlineBridge? Function(OnlineBridge now) change) =>
+      _db.runTransaction((tx) async {
+        final ref = _bridges(familyId).doc(id);
+        final before = _toBridge(await tx.get(ref));
+        if (before == null) return null;
+        final after = change(before);
+        if (after == null) return null;
+        tx.set(ref, {...after.toData(), 'movedAt': FieldValue.serverTimestamp()});
+        return after.withGame(after.game, movedAt: DateTime.now().millisecondsSinceEpoch);
+      });
+
+  @override
+  Future<void> deleteBridge(String familyId, String id) => _bridges(familyId).doc(id).delete();
+
   Future<List<String>> _adultNames(String familyId) async {
     final members = await _family(familyId).collection('members').get();
-    return [for (final d in members.docs) if (_toMember(d).adult) _toMember(d).name];
+    return [
+      for (final d in members.docs)
+        if (_toMember(d).adult) _toMember(d).name
+    ];
   }
 
   @override
@@ -499,7 +560,8 @@ class FirebaseFamilyBackend implements FamilyBackend {
       final days = await _family(familyId).collection('days').get();
       final notes = await _notes(familyId).get();
       final square = await _family(familyId).collection('square').get();
-      for (final d in [...square.docs, ...days.docs, ...notes.docs].take(450)) {
+      final bridges = await _bridges(familyId).get();
+      for (final d in [...square.docs, ...bridges.docs, ...days.docs, ...notes.docs].take(450)) {
         batch.delete(d.reference);
       }
       batch.delete(_family(familyId));

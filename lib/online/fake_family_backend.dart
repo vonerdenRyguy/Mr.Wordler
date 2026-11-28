@@ -19,6 +19,7 @@ class _FakeFamily {
   final Map<String, FamilyDay> days = {};
   final Map<String, FamilyNote> notes = {};
   TownSquare square = const TownSquare();
+  final Map<String, OnlineBridge> bridges = {};
 }
 
 class FakeFamilyServer {
@@ -31,6 +32,9 @@ class FakeFamilyServer {
   final Map<String, String> _uidByEmail = {}; // the same Google or email account signs back in as itself
   final _changes = StreamController<void>.broadcast();
   int _next = 1;
+
+  /// The server's clock (bridges' movedAt, Mr. W's 20 hours).
+  DateTime Function() now = DateTime.now;
 
   /// Set to make every call fail, as if the phone were offline.
   bool offline = false;
@@ -165,7 +169,10 @@ class FakeFamilyBackend implements FamilyBackend {
     return FamilyPreview(
       familyId: f.id,
       name: f.name,
-      adultNames: [for (final m in f.members.values) if (m.adult) m.name],
+      adultNames: [
+        for (final m in f.members.values)
+          if (m.adult) m.name
+      ],
     );
   }
 
@@ -322,7 +329,8 @@ class FakeFamilyBackend implements FamilyBackend {
     return after;
   }
 
-  bool _sameList(List<int>? a, List<int> b) => a != null && a.length == b.length && [for (int i = 0; i < b.length; i++) a[i] == b[i]].every((x) => x);
+  bool _sameList(List<int>? a, List<int> b) =>
+      a != null && a.length == b.length && [for (int i = 0; i < b.length; i++) a[i] == b[i]].every((x) => x);
 
   @override
   Future<void> updateBuildings(
@@ -347,7 +355,10 @@ class FakeFamilyBackend implements FamilyBackend {
     List<FamilyNote>? read() {
       final f = server._families[familyId];
       if (f == null || !f.members.containsKey(uid)) return null;
-      return [for (final n in f.notes.values) if (days.contains(n.day)) n];
+      return [
+        for (final n in f.notes.values)
+          if (days.contains(n.day)) n
+      ];
     }
 
     final first = read();
@@ -440,6 +451,108 @@ class FakeFamilyBackend implements FamilyBackend {
 
   /// The Town Square as the server has it, for tests.
   TownSquare squareOf(String familyId) => server._families[familyId]?.square ?? const TownSquare();
+
+  // ---- spec-21 ----
+
+  @override
+  Stream<List<OnlineBridge>> watchBridges(String familyId) async* {
+    final uid = _uid;
+    List<OnlineBridge>? read() {
+      final f = server._families[familyId];
+      if (f == null || !f.members.containsKey(uid)) return null;
+      return [
+        for (final b in f.bridges.values)
+          if (b.has(uid)) b
+      ];
+    }
+
+    final first = read();
+    if (first == null) return;
+    yield first;
+    await for (final _ in server._changes.stream) {
+      final s = read();
+      if (s == null) return;
+      yield s;
+    }
+  }
+
+  @override
+  Future<OnlineBridge> startBridge(
+    String familyId, {
+    required String partner,
+    required int from,
+    required OnlineBridge Function(String id) make,
+  }) async {
+    server._check();
+    final f = _family(familyId);
+    final me = _uid;
+    if (!f.members.containsKey(me) || !f.members.containsKey(partner) || partner == me) {
+      throw StateError('both must be in the family');
+    }
+    for (var n = from; n < from + 20; n++) {
+      final id = onlineBridgeId(me, partner, n);
+      final there = f.bridges[id];
+      if (there != null && !there.game.done) return there;
+      if (there != null) continue;
+      final made = make(id);
+      // As the rules: you are seat a, nothing laid yet, 5 letters each.
+      if (made.a != me || made.b != partner || made.game.planks.isNotEmpty || made.game.turn != 0) {
+        throw StateError('a new bridge starts empty, with you first');
+      }
+      if (!RegExp(r'^[A-Z]{5}$').hasMatch(made.startA) || !RegExp(r'^[A-Z]{5}$').hasMatch(made.startB)) {
+        throw StateError('5 letters each');
+      }
+      final saved = made.withGame(made.game, movedAt: server.now().millisecondsSinceEpoch);
+      f.bridges[id] = saved;
+      server._changed();
+      return saved;
+    }
+    throw StateError('too many bridges');
+  }
+
+  @override
+  Future<OnlineBridge?> changeBridge(
+      String familyId, String id, OnlineBridge? Function(OnlineBridge now) change) async {
+    server._check();
+    final f = _family(familyId);
+    final me = _uid;
+    final before = f.bridges[id];
+    if (before == null || !f.members.containsKey(me)) return null;
+    final after = change(before);
+    if (after == null) return null;
+    // As the rules.
+    if (!before.has(me)) throw StateError('only the two of you');
+    if (before.game.done) throw StateError('a finished bridge never changes');
+    if (after.a != before.a ||
+        after.b != before.b ||
+        after.game.length != before.game.length ||
+        after.startA != before.startA ||
+        after.startB != before.startB) {
+      throw StateError('who, how long and the starting letters never change');
+    }
+    final myTurn = before.game.turn == before.seatOf(me);
+    final away = server.now().millisecondsSinceEpoch - before.movedAt >= kMrWHelpsAfter.inMilliseconds;
+    final gone = !f.members.containsKey(before.partnerOf(me));
+    if (!myTurn && !away && !gone) throw StateError('not your turn');
+    final saved = after.withGame(after.game, movedAt: server.now().millisecondsSinceEpoch);
+    f.bridges[id] = saved;
+    server._changed();
+    return saved;
+  }
+
+  @override
+  Future<void> deleteBridge(String familyId, String id) async {
+    server._check();
+    final f = _family(familyId);
+    final b = f.bridges[id];
+    if (b == null) return;
+    if (!b.has(_uid)) throw StateError('only the two of you');
+    f.bridges.remove(id);
+    server._changed();
+  }
+
+  /// Every bridge on the server, for tests.
+  List<OnlineBridge> allBridges(String familyId) => [...?server._families[familyId]?.bridges.values];
 
   @override
   Future<String> newCode(String familyId) async {

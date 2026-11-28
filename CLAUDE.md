@@ -481,7 +481,7 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   `PlanetData.finds`, `GlobeView.glowCells`). Parts B-E (empty harbors, Words +
   Planet only, bigger regions, buildings by region: any word anywhere, only
   some become buildings) wait for boards. The Letter Fair (spec-21) is
-  approved, not built.
+  merged (see below).
 - **spec-22 B and C: Words to build, Planet to see it** (branch
   `spec-22bc-words-and-planet`, cut from `spec-22c-closeup-test`; **merged**
   to master 2026-11-27 on Ryan's OK after the Pixel install; Samsung and
@@ -516,6 +516,38 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     loads `buildings.json` for the tap cards' pictures; the sprites in
     `assets/village/buildings/` are no longer drawn.
   - `tool/one_planet_shots_test.dart` renders PNGs to `build/shots/op-*.png`.
+
+- **spec-21 Letter Fair and Word Bridge** (branch `spec-21-letter-fair`,
+  merged 2026-11-28 after Ryan's Pixel check; Samsung not checked). Spec:
+  `specs\spec-21-letter-fair.md`; hand-over notes
+  `specs\spec-21-build-notes.md`. The first "play together" game.
+  - **Word Bridge** (`lib/fair/word_bridge.dart`): two players share a
+    secret 4-7 letter word (length from the lower word level,
+    `bridgeLengthFor`), each with 5 hidden letters; turns lay 1-3 letters
+    as planks; no set answer, any real word that fits finishes it. Hint
+    (meaning, then a letter from your own hand), Try another way (once).
+    Mr. W plays a seat himself (`mrWMove`). Words: `words.txt` 4-7 letters
+    plus `assets/words/bridge_words.json` (meanings; still thin, about
+    100 per length is the goal).
+  - Coins 10 (5 with Mr. W) for the first 3 bridges a UTC day, never
+    twice (`FairController.claim`, key `PlayerKeys.of('fairData')`, which
+    also counts `bridgesBuilt`).
+  - **One phone:** `fairPhoneProvider` (key `fairPhoneData`, per phone),
+    "Pass to Leo" through `PassPhoneScreen`; the other collects on their
+    next fair visit.
+  - **Online:** `families/{fid}/bridges/{uidA_uidB_n}`
+    (`lib/online/bridges_online.dart`, `watchBridges` / `startBridge` /
+    `changeBridge` / `deleteBridge`). After 20 h, or if the partner left,
+    "Ask Mr. W to help" plays their turn. Done bridges are deleted after 7
+    days. Rules **published 2026-11-28**.
+  - **Fair page** (`lib/fair/fair_screen.dart`, picture
+    `assets/fair/fair.jpg`) opens from the Games badge above My village on
+    Play; its red number is `fairWaitingProvider`.
+  - **Footbridges** (`lib/letterra/footbridge.dart`): up to 3 wooden
+    footbridges over the Ribbon River in front of a harbor, one per bridge
+    built with a person. Picture only.
+  - Not done: the river picture re-render (no planks/letters), more word
+    meanings, the Rules Playground checks in the build notes.
 
 ## Product direction (set by Ryan, 2026-11-14)
 
@@ -758,7 +790,7 @@ spec-10 adds `claimedGifts` inside it), `homeIntroSeen`, `showTips`,
 
 - `flutter analyze` — clean except the pre-existing `bananagramsTiles.dart`
   filename-casing lint.
-- `flutter test` — 447 tests as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
+- `flutter test` — 474 tests as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
   `test/family_word_online_test.dart` and `test/helping_test.dart` play
   out the family word, map and helping on the fake server.
   `test/family_online_test.dart` plays out families on the fake server. `widget_test.dart` loads the

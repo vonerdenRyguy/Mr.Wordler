@@ -1,0 +1,646 @@
+[
+ {
+  "word": "ACORN",
+  "meaning": "The nut of an oak tree."
+ },
+ {
+  "word": "AMBLE",
+  "meaning": "To walk at a slow, easy pace."
+ },
+ {
+  "word": "BAKERY",
+  "meaning": "A shop where bread and cakes are made and sold."
+ },
+ {
+  "word": "BARREL",
+  "meaning": "A large, round container with curved sides."
+ },
+ {
+  "word": "BASKET",
+  "meaning": "A container woven from thin strips."
+ },
+ {
+  "word": "BEACON",
+  "meaning": "A light or fire that guides or warns people."
+ },
+ {
+  "word": "BELL",
+  "meaning": "It rings when you shake it."
+ },
+ {
+  "word": "BELT",
+  "meaning": "It goes around your waist to hold up pants."
+ },
+ {
+  "word": "BLANKET",
+  "meaning": "A large, warm cover for a bed."
+ },
+ {
+  "word": "BLOSSOM",
+  "meaning": "A flower on a tree, or to open up and grow."
+ },
+ {
+  "word": "BOAT",
+  "meaning": "It floats and carries people over water."
+ },
+ {
+  "word": "BROOK",
+  "meaning": "A small stream."
+ },
+ {
+  "word": "BUNDLE",
+  "meaning": "A group of things tied or wrapped together."
+ },
+ {
+  "word": "BUTTON",
+  "meaning": "A small disc that fastens clothes."
+ },
+ {
+  "word": "CANDLE",
+  "meaning": "A stick of wax with a string that burns to give light."
+ },
+ {
+  "word": "CANOE",
+  "meaning": "A light, narrow boat moved with a paddle."
+ },
+ {
+  "word": "CHERRY",
+  "meaning": "A small, round, red fruit with a stone inside."
+ },
+ {
+  "word": "CHIMNEY",
+  "meaning": "A pipe that carries smoke up and out of a building."
+ },
+ {
+  "word": "CIDER",
+  "meaning": "A drink made from pressed apples."
+ },
+ {
+  "word": "COAT",
+  "meaning": "You wear it over your clothes to stay warm."
+ },
+ {
+  "word": "CORN",
+  "meaning": "Yellow kernels that grow on a cob."
+ },
+ {
+  "word": "COTTAGE",
+  "meaning": "A small, simple home, often in the country."
+ },
+ {
+  "word": "COZY",
+  "meaning": "Warm, snug and comfortable."
+ },
+ {
+  "word": "CRAB",
+  "meaning": "A sea animal with a shell and two claws."
+ },
+ {
+  "word": "CRADLE",
+  "meaning": "A small bed for a baby that rocks from side to side."
+ },
+ {
+  "word": "CRAYON",
+  "meaning": "A stick of colored wax for drawing."
+ },
+ {
+  "word": "DAWN",
+  "meaning": "The first light of the day."
+ },
+ {
+  "word": "DOOR",
+  "meaning": "You open it to go in or out."
+ },
+ {
+  "word": "DOZE",
+  "meaning": "To sleep lightly for a short time."
+ },
+ {
+  "word": "DRUM",
+  "meaning": "You hit it with sticks to make a beat."
+ },
+ {
+  "word": "DUCK",
+  "meaning": "A bird that swims and says quack."
+ },
+ {
+  "word": "DUSK",
+  "meaning": "The time just before night, when the light fades."
+ },
+ {
+  "word": "ECHO",
+  "meaning": "A sound that bounces back to you."
+ },
+ {
+  "word": "FABLE",
+  "meaning": "A short story that teaches a lesson."
+ },
+ {
+  "word": "FEATHER",
+  "meaning": "One of the soft, light things that cover a bird."
+ },
+ {
+  "word": "FERN",
+  "meaning": "A green plant with feathery leaves and no flowers."
+ },
+ {
+  "word": "FIDDLE",
+  "meaning": "A violin, often used for folk music."
+ },
+ {
+  "word": "FISH",
+  "meaning": "An animal that swims and has fins."
+ },
+ {
+  "word": "FLICKER",
+  "meaning": "To shine with a light that keeps changing."
+ },
+ {
+  "word": "FROLIC",
+  "meaning": "To play and move about happily."
+ },
+ {
+  "word": "GALLOP",
+  "meaning": "The fastest way a horse runs."
+ },
+ {
+  "word": "GATHER",
+  "meaning": "To bring things or people together."
+ },
+ {
+  "word": "GENTLE",
+  "meaning": "Soft and kind; not rough."
+ },
+ {
+  "word": "GIGGLE",
+  "meaning": "A light, silly laugh."
+ },
+ {
+  "word": "GLIMMER",
+  "meaning": "A faint, gentle light."
+ },
+ {
+  "word": "GLOW",
+  "meaning": "To give off a steady, soft light."
+ },
+ {
+  "word": "GRAVEL",
+  "meaning": "Small stones used on paths and roads."
+ },
+ {
+  "word": "HAIL",
+  "meaning": "Small balls of ice that fall from the sky."
+ },
+ {
+  "word": "HAMMOCK",
+  "meaning": "A hanging bed of cloth or net, tied at both ends."
+ },
+ {
+  "word": "HARVEST",
+  "meaning": "Gathering crops when they are ready."
+ },
+ {
+  "word": "HAVEN",
+  "meaning": "A safe, peaceful place."
+ },
+ {
+  "word": "HEARTH",
+  "meaning": "The floor of a fireplace."
+ },
+ {
+  "word": "HOLLOW",
+  "meaning": "Empty on the inside."
+ },
+ {
+  "word": "HORN",
+  "meaning": "You blow into it to make a loud sound."
+ },
+ {
+  "word": "HUMBLE",
+  "meaning": "Not proud; not thinking you are better than others."
+ },
+ {
+  "word": "ISLAND",
+  "meaning": "Land with water all around it."
+ },
+ {
+  "word": "JIGSAW",
+  "meaning": "A picture cut into pieces that you fit back together."
+ },
+ {
+  "word": "JOLLY",
+  "meaning": "Happy and cheerful."
+ },
+ {
+  "word": "JOURNEY",
+  "meaning": "A trip from one place to another."
+ },
+ {
+  "word": "KETTLE",
+  "meaning": "A pot with a spout for boiling water."
+ },
+ {
+  "word": "KITTEN",
+  "meaning": "A baby cat."
+ },
+ {
+  "word": "KNIT",
+  "meaning": "To make clothes from yarn using two long needles."
+ },
+ {
+  "word": "LADDER",
+  "meaning": "Steps you can carry, for climbing up and down."
+ },
+ {
+  "word": "LAMP",
+  "meaning": "It gives light in a room."
+ },
+ {
+  "word": "LANTERN",
+  "meaning": "A light you can carry, with a cover that keeps the flame safe."
+ },
+ {
+  "word": "LEAF",
+  "meaning": "A flat green part of a plant."
+ },
+ {
+  "word": "LINEN",
+  "meaning": "Strong cloth made from the flax plant."
+ },
+ {
+  "word": "LOCKET",
+  "meaning": "A tiny case worn on a chain, often holding a photo."
+ },
+ {
+  "word": "LULLABY",
+  "meaning": "A soft song to help a child fall asleep."
+ },
+ {
+  "word": "MAPLE",
+  "meaning": "A tree with pointed leaves and sweet sap."
+ },
+ {
+  "word": "MARBLE",
+  "meaning": "A hard, smooth stone, or a small glass ball for games."
+ },
+ {
+  "word": "MEADOW",
+  "meaning": "A field of grass and wild flowers."
+ },
+ {
+  "word": "MILK",
+  "meaning": "A white drink that comes from cows."
+ },
+ {
+  "word": "MUFFIN",
+  "meaning": "A small, soft cake you can hold in one hand."
+ },
+ {
+  "word": "NEST",
+  "meaning": "A home a bird builds for its eggs."
+ },
+ {
+  "word": "NIBBLE",
+  "meaning": "To eat with small, quick bites."
+ },
+ {
+  "word": "NOODLE",
+  "meaning": "A long, thin strip of pasta."
+ },
+ {
+  "word": "NOTE",
+  "meaning": "One single sound in music."
+ },
+ {
+  "word": "OATMEAL",
+  "meaning": "A warm breakfast made from oats."
+ },
+ {
+  "word": "ORCHARD",
+  "meaning": "A piece of land where fruit trees grow."
+ },
+ {
+  "word": "PADDLE",
+  "meaning": "A short oar for moving a small boat."
+ },
+ {
+  "word": "PARCEL",
+  "meaning": "Something wrapped up to be sent or carried."
+ },
+ {
+  "word": "PASTURE",
+  "meaning": "Grassy land where animals feed."
+ },
+ {
+  "word": "PATCH",
+  "meaning": "A small piece of cloth sewn over a hole."
+ },
+ {
+  "word": "PEBBLE",
+  "meaning": "A small, smooth stone."
+ },
+ {
+  "word": "PICNIC",
+  "meaning": "A meal eaten outdoors."
+ },
+ {
+  "word": "PLENTY",
+  "meaning": "More than enough."
+ },
+ {
+  "word": "POCKET",
+  "meaning": "A small pouch sewn into clothes for holding things."
+ },
+ {
+  "word": "POND",
+  "meaning": "A small, still body of water."
+ },
+ {
+  "word": "PRETZEL",
+  "meaning": "A baked snack twisted into a knot."
+ },
+ {
+  "word": "PUDDLE",
+  "meaning": "A small pool of rainwater on the ground."
+ },
+ {
+  "word": "PUPPY",
+  "meaning": "A baby dog."
+ },
+ {
+  "word": "QUIET",
+  "meaning": "With little or no noise."
+ },
+ {
+  "word": "RAIN",
+  "meaning": "Water that falls from the clouds in drops."
+ },
+ {
+  "word": "RAINBOW",
+  "meaning": "An arch of colors in the sky after a shower."
+ },
+ {
+  "word": "RAMBLE",
+  "meaning": "A long, easy walk in the country."
+ },
+ {
+  "word": "RECIPE",
+  "meaning": "Steps that tell you how to cook something."
+ },
+ {
+  "word": "RIBBON",
+  "meaning": "A long, thin strip of cloth for tying or decorating."
+ },
+ {
+  "word": "RICE",
+  "meaning": "Small white grains you cook in water."
+ },
+ {
+  "word": "RIVER",
+  "meaning": "A large stream of water that flows across the land."
+ },
+ {
+  "word": "ROOF",
+  "meaning": "The top of a building. It keeps the rain out."
+ },
+ {
+  "word": "ROSE",
+  "meaning": "A flower with a sweet smell and thorns."
+ },
+ {
+  "word": "SADDLE",
+  "meaning": "A seat for the rider of a horse."
+ },
+ {
+  "word": "SAND",
+  "meaning": "Tiny grains that cover a beach."
+ },
+ {
+  "word": "SATCHEL",
+  "meaning": "A bag with a long strap, worn over the shoulder."
+ },
+ {
+  "word": "SEAL",
+  "meaning": "A sea animal with flippers that barks."
+ },
+ {
+  "word": "SEED",
+  "meaning": "A plant grows from this tiny thing."
+ },
+ {
+  "word": "SHADOW",
+  "meaning": "A dark shape made when something blocks the light."
+ },
+ {
+  "word": "SHIP",
+  "meaning": "A very big boat."
+ },
+ {
+  "word": "SHOE",
+  "meaning": "You wear it on your foot to walk outside."
+ },
+ {
+  "word": "SIMMER",
+  "meaning": "To cook gently, just below boiling."
+ },
+ {
+  "word": "SING",
+  "meaning": "To make music with your voice."
+ },
+ {
+  "word": "SINK",
+  "meaning": "A bowl with taps for washing."
+ },
+ {
+  "word": "SNOW",
+  "meaning": "Soft white flakes that fall when it is cold."
+ },
+ {
+  "word": "SNUGGLE",
+  "meaning": "To settle in close and warm."
+ },
+ {
+  "word": "SOCK",
+  "meaning": "It keeps one foot warm inside a shoe."
+ },
+ {
+  "word": "SOFA",
+  "meaning": "A long soft seat for a few people."
+ },
+ {
+  "word": "SOIL",
+  "meaning": "The dirt that plants grow in."
+ },
+ {
+  "word": "SONG",
+  "meaning": "Words and music that you can sing."
+ },
+ {
+  "word": "SOUP",
+  "meaning": "A warm meal you eat with a spoon."
+ },
+ {
+  "word": "SPARKLE",
+  "meaning": "To shine with tiny flashes of light."
+ },
+ {
+  "word": "SPROUT",
+  "meaning": "A new shoot growing from a seed."
+ },
+ {
+  "word": "STABLE",
+  "meaning": "A building where horses are kept."
+ },
+ {
+  "word": "STITCH",
+  "meaning": "One loop of thread made by a needle."
+ },
+ {
+  "word": "STREAM",
+  "meaning": "A small, narrow river."
+ },
+ {
+  "word": "STROLL",
+  "meaning": "A slow, relaxed walk."
+ },
+ {
+  "word": "SUNRISE",
+  "meaning": "The moment the sun comes up in the morning."
+ },
+ {
+  "word": "SUNSET",
+  "meaning": "The moment the sun goes down in the evening."
+ },
+ {
+  "word": "TEAPOT",
+  "meaning": "A pot with a spout and handle for making tea."
+ },
+ {
+  "word": "THATCH",
+  "meaning": "Straw or reeds used to make a roof."
+ },
+ {
+  "word": "THICKET",
+  "meaning": "A group of bushes growing close together."
+ },
+ {
+  "word": "THIMBLE",
+  "meaning": "A small cap that protects your finger when sewing."
+ },
+ {
+  "word": "TIDE",
+  "meaning": "The sea rising and falling each day."
+ },
+ {
+  "word": "TIMBER",
+  "meaning": "Wood that is used for building."
+ },
+ {
+  "word": "TREE",
+  "meaning": "A tall plant with a trunk and branches."
+ },
+ {
+  "word": "TRELLIS",
+  "meaning": "A frame of crossed strips that climbing plants grow up."
+ },
+ {
+  "word": "TROWEL",
+  "meaning": "A small hand tool for digging in soil."
+ },
+ {
+  "word": "TUMBLE",
+  "meaning": "To fall, rolling over and over."
+ },
+ {
+  "word": "TUNE",
+  "meaning": "A string of notes that sounds nice."
+ },
+ {
+  "word": "TUNNEL",
+  "meaning": "A long passage under the ground or through a hill."
+ },
+ {
+  "word": "TURNIP",
+  "meaning": "A round root vegetable, white and purple."
+ },
+ {
+  "word": "TWINKLE",
+  "meaning": "To shine with a light that flickers, like a star."
+ },
+ {
+  "word": "VALLEY",
+  "meaning": "Low land between hills or mountains."
+ },
+ {
+  "word": "VELVET",
+  "meaning": "A cloth with a soft, thick surface."
+ },
+ {
+  "word": "VEST",
+  "meaning": "A top with no sleeves."
+ },
+ {
+  "word": "VILLAGE",
+  "meaning": "A small group of homes in the country."
+ },
+ {
+  "word": "WAGON",
+  "meaning": "A cart with four wheels for carrying loads."
+ },
+ {
+  "word": "WALL",
+  "meaning": "A side of a room. Pictures hang on it."
+ },
+ {
+  "word": "WALNUT",
+  "meaning": "A nut with a hard, wrinkled shell."
+ },
+ {
+  "word": "WANDER",
+  "meaning": "To walk around with no hurry and no plan."
+ },
+ {
+  "word": "WAVE",
+  "meaning": "Water that rolls onto the shore."
+ },
+ {
+  "word": "WEAVE",
+  "meaning": "To make cloth by crossing threads over and under."
+ },
+ {
+  "word": "WEED",
+  "meaning": "A wild plant growing where you do not want it."
+ },
+ {
+  "word": "WHEAT",
+  "meaning": "A grain used to make flour and bread."
+ },
+ {
+  "word": "WHISPER",
+  "meaning": "To speak very softly."
+ },
+ {
+  "word": "WHISTLE",
+  "meaning": "To make a high sound by blowing air through your lips."
+ },
+ {
+  "word": "WICKER",
+  "meaning": "Thin, bendy twigs woven to make baskets and chairs."
+ },
+ {
+  "word": "WILLOW",
+  "meaning": "A tree with long, thin branches that hang down."
+ },
+ {
+  "word": "WIND",
+  "meaning": "Moving air you can feel but not see."
+ },
+ {
+  "word": "WOBBLE",
+  "meaning": "To move unsteadily from side to side."
+ },
+ {
+  "word": "YARN",
+  "meaning": "Thick thread used for knitting."
+ }
+]
