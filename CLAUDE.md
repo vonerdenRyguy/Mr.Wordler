@@ -586,7 +586,8 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     (`GlobePainter.liftingMist`), at once with Reduce motion.
 
 - **spec-22 E buildings by region** (branch `spec-22e-buildings-by-region`;
-  waiting for Ryan's phone check). Spec: `specs\spec-22e-buildings-by-region.md`.
+  merged 2026-11-29 after Ryan's Pixel check; Samsung and Paul's profile not
+  checked). Spec: `specs\spec-22e-buildings-by-region.md`.
   - **Rule:** any real word counts anywhere, but a building word builds only
     in its own region: the band most of its letters stand on (tie: the one
     nearer the shore, never the Deep). `regionOfRun` / `buildingAt` in
