@@ -28,7 +28,7 @@ void _across(List<String?> board, int cell, String word, {int before = 1}) {
   word.split('').asMap().forEach((i, l) => board[start + i] = l);
 }
 
-Map<String, dynamic> _save(List<String?> board, {int version = 6, List<dynamic>? villagers}) => {
+Map<String, dynamic> _save(List<String?> board, {int version = 7, List<dynamic>? villagers}) => {
       'boardCells': board,
       'rackCells': List<String>.filled(10, 'E'),
       'pool': List<String>.filled(50, 'E'),
@@ -89,7 +89,7 @@ void main() {
     expect(find.text('1/12'), findsOneWidget);
     final prefs = await SharedPreferences.getInstance();
     final saved = jsonDecode(prefs.getString('infiniteEstateVillageSave')!) as Map<String, dynamic>;
-    expect(saved['saveVersion'], 6);
+    expect(saved['saveVersion'], 7);
     final v = (saved['villagers'] as List).single as Map<String, dynamic>;
     expect(v['id'], tile.id);
     expect(v['name'], 'Captain Zed');

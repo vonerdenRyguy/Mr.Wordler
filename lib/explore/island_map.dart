@@ -223,7 +223,7 @@ class IslandMap {
 
   Map<Ring, List<int>> _scanLetterra() {
     final out = {for (final r in Ring.values) r: <int>[]};
-    const lo = kLanternRow - 124, hi = kLanternRow + 124;
+    const lo = kLanternRow - kShoreEdge, hi = kLanternRow + kShoreEdge;
     for (var r = lo; r <= hi; r++) {
       for (var c = lo; c <= hi; c++) {
         final ring = ringForBand(bandAt(r, c));
@@ -238,7 +238,7 @@ class IslandMap {
   int _countReachable() {
     if (isLetterra) {
       var count = 0;
-      const lo = kLanternRow - 124, hi = kLanternRow + 124;
+      const lo = kLanternRow - kShoreEdge, hi = kLanternRow + kShoreEdge;
       for (var r = lo; r <= hi; r++) {
         for (var c = lo; c <= hi; c++) {
           if (ringForBand(bandAt(r, c)) == Ring.coast) continue;

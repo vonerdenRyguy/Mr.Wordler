@@ -15,7 +15,7 @@ VillageSaveData _v5() {
   for (var i = 0; i < 4; i++) {
     board[_c(250, 250 + i)] = 'WELL'[i];
   }
-  board[_c(260, 250)] = 'Q'; // 260+120 = 380: 130 from the Lantern, the Deep
+  board[_c(260, 250)] = 'Q'; // 260+213 = 473: 223 from the Lantern, the Deep
   final fog = FogMap.empty().clearAround([_c(250, 250), _c(260, 250)], radius: 3);
   return VillageSaveData(
     boardCells: board,
@@ -37,13 +37,14 @@ VillageSaveData _v5() {
 void main() {
   test('every tile lands at its old cell plus the offset', () {
     final m = migrateVillageSave(_v5(), rackSize: 10, planetSlot: 0);
-    expect(m.saveVersion, 6);
+    expect(m.saveVersion, 7);
     expect(m.planetSlot, 0);
     expect(m.migratedFrom, 5);
-    // (+120, 0) to the harbor, then 6 rows inland: the Q would have landed in
-    // the Deep, so the whole village slides north until nothing is on water.
-    final off = harborCell(0) - _oldHome - 6 * _bw;
-    expect(off, 114 * _bw);
+    // (+213, 0) to the harbor (spec-22 D's bigger planet, straight away), then
+    // 3 rows inland: the Q would have landed in the Deep, so the whole village
+    // slides north until nothing is on water.
+    final off = harborCell(0) - _oldHome - 3 * _bw;
+    expect(off, 210 * _bw);
     for (var i = 0; i < 4; i++) {
       expect(m.boardCells[_c(250, 250 + i) + off], 'WELL'[i]);
       expect(m.boardCells[_c(250, 250 + i)], isNull);
@@ -54,9 +55,9 @@ void main() {
   test('fog and used squares shift with the board', () {
     final m = migrateVillageSave(_v5(), rackSize: 10, planetSlot: 0);
     final fog = FogMap.fromBase64(m.cleared!);
-    expect(fog.isCleared(_c(364, 250)), isTrue);
+    expect(fog.isCleared(_c(460, 250)), isTrue);
     expect(fog.isCleared(_c(250, 250)), isFalse);
-    expect(m.everUsed, {_c(364, 250), _c(374, 250)});
+    expect(m.everUsed, {_c(460, 250), _c(470, 250)});
   });
 
   test('a found chest stays found and a villager keeps home, name, hearts', () {
@@ -65,22 +66,22 @@ void main() {
     final v = m.villagers.villagers.single;
     expect(v.name, 'Pip');
     expect(v.hearts, 3);
-    expect(v.cell, _c(366, 252));
+    expect(v.cell, _c(462, 252));
   });
 
   test('nothing rests on the water: the village slides inland until every letter is on land', () {
     final m = migrateVillageSave(_v5(), rackSize: 10, planetSlot: 0);
-    expect(m.boardCells[_c(374, 250)], 'Q');
-    expect(bandAt(374, 250), Band.sunnyShore);
+    expect(m.boardCells[_c(470, 250)], 'Q');
+    expect(bandAt(470, 250), Band.sunnyShore);
     expect(hasLettersInSea(m, slot: 0), isFalse);
     expect(m.dealtLetters, contains('Q'));
   });
 
   test('a village an earlier build left on the water is moved onto land on load', () {
-    // Already v6, with a pier over the Deep.
+    // Already on the bigger planet (v7), with a pier over the Deep.
     final board = List<String?>.filled(_bw * _bw, null);
     for (var i = 0; i < 4; i++) {
-      board[_c(380, 250 + i)] = 'IODI'[i];
+      board[_c(474, 250 + i)] = 'IODI'[i];
     }
     final data = VillageSaveData(
       boardCells: board,
@@ -88,7 +89,7 @@ void main() {
       pool: const [],
       dealtLetters: const ['I', 'O', 'D', 'I'],
       lastCashedOutScore: 0,
-      saveVersion: 6,
+      saveVersion: 7,
       planetSlot: 0,
       tidiedLoose: true,
     );
@@ -106,23 +107,23 @@ void main() {
     expect(twice.toJson().toString(), once.toJson().toString());
   });
 
-  test('save v6 round-trips the planet block', () {
+  test('save v7 round-trips the planet block', () {
     final m = migrateVillageSave(_v5(), rackSize: 10, planetSlot: 0);
     final back = VillageSaveData.fromJson(m.toJson());
     expect(back.planetSlot, 0);
     expect(back.migratedFrom, 5);
-    expect(back.saveVersion, 6);
+    expect(back.saveVersion, 7);
   });
 
   test('other slots shift to their own harbor', () {
     final m = migrateVillageSave(_v5(), rackSize: 10, planetSlot: 4);
     expect(m.planetSlot, 4);
-    expect(m.boardCells[_c(250, 250) - 120 * _bw], 'W');
+    expect(m.boardCells[_c(250, 250) - kHarborDistance * _bw], 'W');
   });
 
   test('a letter that would fall off the board goes back to the pool', () {
     final board = List<String?>.filled(_bw * _bw, null);
-    board[_c(450, 250)] = 'Z'; // 450 + 120 > 499
+    board[_c(450, 250)] = 'Z'; // 450 + 213 > 499
     final data = VillageSaveData(
       boardCells: board,
       rackCells: List<String?>.filled(10, null),

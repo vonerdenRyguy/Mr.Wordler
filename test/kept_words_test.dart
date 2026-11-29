@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide ChangeNotifierProvider;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:namer_app/letterra/planet.dart' show kHarborDistance;
 import 'package:namer_app/game/grid_providers.dart';
 import 'package:namer_app/game/word_landing.dart';
 import 'package:namer_app/main.dart';
@@ -22,8 +23,9 @@ const _key = 'infiniteEstateVillageSave';
 // WELL across from (mid, mid-3); a Q under the E ("EQ" is no word).
 const _eCell = _mid * _size + _mid - 2;
 const _qUnderE = (_mid + 1) * _size + _mid - 2;
-// spec-18: an old village moves onto Letterra's harbor, 120 rows down.
-const _moved = 120 * _size;
+// spec-18: an old village moves onto Letterra's harbor (spec-22 D: 213 rows
+// down, straight onto the bigger planet's harbor).
+const _moved = kHarborDistance * _size;
 
 Map<String, dynamic> _save({required int version, bool tidied = false, List<String>? rack, List<String>? bag}) {
   final board = List<String?>.filled(_size * _size, null);
@@ -73,7 +75,7 @@ void main() {
     await openVillage(tester);
 
     final json = await savedJson();
-    expect(json['saveVersion'], 6);
+    expect(json['saveVersion'], 7);
     final board = json['boardCells'] as List;
     expect(board[_qUnderE + _moved], isNull);
     expect(board[_eCell + _moved], 'E');

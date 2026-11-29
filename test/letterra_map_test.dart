@@ -21,15 +21,15 @@ void main() {
 
   test('rings follow the bands', () {
     Ring at(int dRow, int dCol) => a.ringAt(250 + dRow, 250 + dCol);
-    expect(at(120, 0), Ring.meadow); // shore
-    expect(at(100, 0), Ring.meadow);
-    expect(at(80, 0), Ring.forest);
-    expect(at(66, 0), Ring.river);
-    expect(at(50, 0), Ring.hills);
-    expect(at(30, 0), Ring.mountains);
-    expect(at(10, 0), Ring.coast); // Cloud Cap: no fog clearing yet
-    expect(at(130, 0), Ring.coast); // the Deep
-    expect(a.isWater(250 + 66, 250), isTrue);
+    expect(at(213, 0), Ring.meadow); // shore
+    expect(at(190, 0), Ring.meadow);
+    expect(at(150, 0), Ring.forest);
+    expect(at(117, 0), Ring.river);
+    expect(at(100, 0), Ring.hills);
+    expect(at(60, 0), Ring.mountains);
+    expect(at(20, 0), Ring.coast); // Cloud Cap: no fog clearing yet
+    expect(at(230, 0), Ring.coast); // the Deep
+    expect(a.isWater(250 + 117, 250), isTrue);
   });
 
   test('same seed and slots give the same specials', () {

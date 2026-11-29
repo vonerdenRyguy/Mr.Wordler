@@ -91,7 +91,7 @@ void main() {
     expect(sawNote, isTrue);
     expect(container.read(portfolioProvider).currency, 0); // nothing earned or lost
     var json = await savedJson();
-    expect(json['saveVersion'], 6);
+    expect(json['saveVersion'], 7);
     expect(json['tidiedLoose'], true);
     expect(json['looseNote'], 0); // told
     expect((json['boardCells'] as List)[_qCell], isNull);
@@ -112,7 +112,7 @@ void main() {
   });
 
   testWidgets('leaving puts loose letters back in the rack; the next visit says so once', (tester) async {
-    SharedPreferences.setMockInitialValues({_key: jsonEncode(_save(version: 6, tidied: true))});
+    SharedPreferences.setMockInitialValues({_key: jsonEncode(_save(version: 7, tidied: true))});
     await openVillage(tester);
     // Already tidied, so the stray Q is still on the board and no note shows.
     expect(sawNote, isFalse);

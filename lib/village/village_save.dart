@@ -49,7 +49,8 @@ class VillageSaveData {
   final Set<String> discoveredWords;
   // Format version. 1 = original 21-letter rack; 2 = 10-letter rack;
   // 3 = explore (fog + island map + XP tracking); 4 = villagers;
-  // 5 = real words only (tidiedLoose, looseNote); 6 = Letterra (planet).
+  // 5 = real words only (tidiedLoose, looseNote); 6 = Letterra (planet);
+  // 7 = the bigger planet (spec-22 D: villages slid out with their harbor).
   // See village_save_migration.dart.
   final int saveVersion;
 
@@ -119,7 +120,7 @@ class VillageSaveData {
   /// spec-18b: regions already celebrated; null = fill quietly from the fog.
   final Set<int>? bandsReached;
 
-  static const int currentVersion = 6;
+  static const int currentVersion = 7;
 
   /// The fixed seed for the spec-15 island map.
   static const int kDefaultMapSeed = 15001;

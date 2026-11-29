@@ -11,8 +11,8 @@ import 'planet.dart';
 // tool/globe_art/ (make_map.py and sprites.html).
 
 /// The map pictures cover these board rows/columns (the rest is plain sea).
-const double kMapFrom = 100;
-const double kMapSpan = 300;
+const double kMapFrom = 5;
+const double kMapSpan = 490;
 
 /// The pictures on assets/globe/sprites.png, left to right, top to bottom.
 enum GlobeSprite {
@@ -155,13 +155,15 @@ List<GlobeDecor> globeDecorFor(Set<int> taken) {
       final dr = row - kLanternRow, dc = col - kLanternCol;
       final d = math.sqrt(dr * dr + dc * dc);
       final lat = math.pi / 2 * (1 - d / kHarborDistance), lon = math.atan2(dc, dr);
-      out.add(GlobeDecor(r, c, math.cos(lat) * math.sin(lon), math.sin(lat), math.cos(lat) * math.cos(lon), sprite, cells,
+      out.add(GlobeDecor(
+          r, c, math.cos(lat) * math.sin(lon), math.sin(lat), math.cos(lat) * math.cos(lon), sprite, cells * kPlanetGrow,
           hush: hush));
     }
 
     // Rings round the Lantern, so things are as far apart on the globe as on
     // the ground (the board's disc is squeezed towards the shore).
     void rings(double from, double to, double gap, void Function(double r, double c, double u) place) {
+      gap *= kPlanetGrow;
       for (var d = from; d < to; d += gap) {
         final lat = math.pi / 2 * (1 - d / kHarborDistance);
         final around = 4 * kHarborDistance * math.cos(lat).abs();
@@ -174,20 +176,23 @@ List<GlobeDecor> globeDecorFor(Set<int> taken) {
       }
     }
 
-    rings(96, 115, 7, (r, c, u) {
+    // Ranges follow the bands; gaps and sizes grow with the planet, so it
+    // looks the same from afar (spec-22 D).
+    int e(Band b) => b.outerEdge;
+    rings(e(Band.whisperWoods) + 2.0, e(Band.meadow) - 1.0, 7, (r, c, u) {
       if (u < 0.55) put(r, c, u < 0.3 ? GlobeSprite.oak : GlobeSprite.oakSmall, 13);
     });
-    rings(70, 95, 3.6, (r, c, u) {
+    rings(e(Band.ribbonRiver) + 2.0, e(Band.whisperWoods) + 1.0, 3.6, (r, c, u) {
       put(r, c, GlobeSprite.values[u < 0.4 ? 2 : (u < 0.7 ? 3 : (u < 0.85 ? 0 : 1))], 13 + u * 3);
     });
-    rings(47, 63, 8, (r, c, u) {
+    rings(e(Band.echoMountains) + 3.0, e(Band.ruinHills) - 1.0, 8, (r, c, u) {
       if (u < 0.2) put(r, c, GlobeSprite.ruin, 13);
       if (u > 0.5) put(r, c, u > 0.75 ? GlobeSprite.boulder : GlobeSprite.oakSmall, 12);
     });
-    rings(22, 44, 7, (r, c, u) {
+    rings(e(Band.cloudCap) + 2.0, e(Band.echoMountains).toDouble(), 7, (r, c, u) {
       put(r, c, u < 0.4 ? GlobeSprite.peakA : (u < 0.75 ? GlobeSprite.peakB : GlobeSprite.peakC), 14 + u * 7);
     });
-    rings(8, 124, 5, (r, c, u) {
+    rings(e(Band.northPeak) + 2.0, kShoreEdge.toDouble(), 5, (r, c, u) {
       // The Hush thins towards the shore, so the planet always shows where you
       // could go next instead of a blank white ball.
       if (rnd.nextDouble() > hushThickness(bandAt(r.round(), c.round()))) return;

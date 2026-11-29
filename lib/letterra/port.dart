@@ -40,9 +40,9 @@ Port portFor(int slot, Iterable<int> letters) {
       (kLanternRow + d * math.cos(a) - side * math.sin(a)).round() * kPlanetBoard +
       (kLanternCol + d * math.sin(a) + side * math.cos(a)).round();
   final pier = <int>[];
-  for (var d = 124.0; pier.length < 5; d += 0.5) {
+  for (var d = kShoreEdge.toDouble(); pier.length < 5; d += 0.5) {
     final i = at(d, 0);
     if (!pier.contains(i) && bandAt(i ~/ kPlanetBoard, i % kPlanetBoard) == Band.deep) pier.add(i);
   }
-  return Port(a, pier, at(129, 2.2));
+  return Port(a, pier, at(kShoreEdge + 5.0, 2.2));
 }

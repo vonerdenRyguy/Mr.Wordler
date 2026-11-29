@@ -45,7 +45,7 @@ Map<String, dynamic> _save(Map<int, String> letters) {
     'lastCashedOutScore': 0,
     'discoveredWords': <String>[],
     'everUsed': letters.keys.toList(),
-    'saveVersion': 6,
+    'saveVersion': 7,
     'planet': {'slot': 0},
     'tidiedLoose': true,
   };
@@ -80,7 +80,7 @@ void main() {
 
     test('it faces the letters, inside its own wedge', () {
       expect(portAngle(0, []), 0);
-      expect(portAngle(0, [_c(366, 260)]), greaterThan(0));
+      expect(portAngle(0, [_c(459, 260)]), greaterThan(0));
       expect(portAngle(0, [_c(250, 400)]).abs(), lessThan(slotAngle(1) / 2));
     });
   });
@@ -123,16 +123,16 @@ void main() {
   group('something to find', () {
     final map = IslandMap.letterra(seed: _seed, slot: 0);
     test('the nearest one, its distance and its word length', () {
-      final near = _c(366, 250), far = _c(340, 250);
+      final near = _c(455, 250), far = _c(433, 250);
       final f = thingsToFind(
-          map: map, unfound: [far, near], letters: [_c(366, 245)], level: WordLevel.wordsmith).first;
+          map: map, unfound: [far, near], letters: [_c(455, 245)], level: WordLevel.wordsmith).first;
       expect(f.cell, near);
       expect(f.squares, 5);
       expect(f.region, 'the Meadow');
       expect(f.minLength, 3);
     });
     test('words for the Woods follow the word level', () {
-      final woods = _c(330, 250);
+      final woods = _c(400, 250);
       SomethingToFind at(WordLevel l) => thingsToFind(map: map, unfound: [woods], letters: [], level: l).single;
       expect(at(WordLevel.wordsmith).region, 'the Woods');
       expect(at(WordLevel.wordsmith).minLength, 4);
@@ -151,7 +151,7 @@ void main() {
 
   test('regionsCleared names only land with cleared fog', () {
     expect(regionsCleared(FogMap.empty()), isEmpty);
-    expect(regionsCleared(FogMap.empty().clearAround([_c(360, 250)], radius: 1)), {1});
+    expect(regionsCleared(FogMap.empty().clearAround([_c(453, 250)], radius: 1)), {1});
     expect(regionsCleared(FogMap.empty().clearAround([_c(490, 250)], radius: 1)), isEmpty);
   });
 
@@ -248,7 +248,7 @@ void main() {
   });
 
   testWidgets('an old village has no star and gets no pile of celebrations', (tester) async {
-    await start(tester, save: _save(_word('WELL', _c(366, 248))));
+    await start(tester, save: _save(_word('WELL', _c(459, 248))));
     await enter(tester);
     await closeMoments(tester);
     expect(find.byType(GoldStarMark), findsNothing);
@@ -257,31 +257,31 @@ void main() {
     expect(s.containsKey('starStart'), isFalse);
     expect(s['bandsReached'], isNotEmpty);
     for (var i = 0; i < 4; i++) {
-      expect((s['boardCells'] as List)[_c(366, 248 + i)], 'WELL'[i]);
+      expect((s['boardCells'] as List)[_c(459, 248 + i)], 'WELL'[i]);
     }
   });
 
   testWidgets('reaching the Woods is celebrated once, with coins', (tester) async {
-    final save = _save(_word('WELL', _c(345, 248)))..['bandsReached'] = [0, 1];
+    final save = _save(_word('WELL', _c(417, 248)))..['bandsReached'] = [0, 1];
     await start(tester, save: save);
     await enter(tester);
     await closeMoments(tester);
     // A four-letter word up in the Woods.
     for (var i = 0; i < 4; i++) {
-      await put(tester, i, _c(338, 248 + i));
+      await put(tester, i, _c(410, 248 + i));
       if (i < 3) await closeMoments(tester);
     }
     expect(find.text('You reached the Woods!'), findsOneWidget);
     await closeMoments(tester);
     expect((await saved())['bandsReached'], contains(2));
     for (var i = 0; i < 4; i++) {
-      await put(tester, 5 + i, _c(338, 254 + i));
+      await put(tester, 5 + i, _c(410, 254 + i));
     }
     expect(find.text('You reached the Woods!'), findsNothing);
   });
 
   testWidgets('planet mode says what glows, and Show me opens the village there', (tester) async {
-    await start(tester, save: _save(_word('WELL', _c(366, 248))));
+    await start(tester, save: _save(_word('WELL', _c(459, 248))));
     await tester.tap(find.byType(GlobeView));
     await tester.pumpAndSettle();
     await closeMoments(tester);
@@ -304,7 +304,7 @@ void main() {
   });
 
   testWidgets('with the Shrine of Sight three things glow', (tester) async {
-    final save = _save(_word('WELL', _c(366, 248)))..['shrines'] = ['sight'];
+    final save = _save(_word('WELL', _c(459, 248)))..['shrines'] = ['sight'];
     await start(tester, save: save);
     await tester.tap(find.byType(GlobeView));
     await tester.pumpAndSettle();
@@ -316,7 +316,7 @@ void main() {
 
   testWidgets('nothing left to find: no glow, just Find my village', (tester) async {
     final map = IslandMap.letterra(seed: _seed, slot: 0);
-    final save = _save(_word('WELL', _c(366, 248)))
+    final save = _save(_word('WELL', _c(459, 248)))
       ..['foundSpecials'] = [for (final s in map.specials) s.id]
       ..['villagers'] = [
         for (final s in map.specials)

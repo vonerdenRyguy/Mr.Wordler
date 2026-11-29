@@ -8,8 +8,8 @@ const kRegionCoins = 15;
 /// Every region (as a reach number, see `reachName`) with cleared land.
 Set<int> regionsCleared(FogMap fog) {
   final out = <int>{};
-  for (var r = kLanternRow - 124; r <= kLanternRow + 124; r++) {
-    for (var c = kLanternCol - 124; c <= kLanternCol + 124; c++) {
+  for (var r = kLanternRow - kShoreEdge; r <= kLanternRow + kShoreEdge; r++) {
+    for (var c = kLanternCol - kShoreEdge; c <= kLanternCol + kShoreEdge; c++) {
       if (!fog.isCleared(r * kPlanetBoard + c)) continue;
       final band = bandAt(r, c);
       if (band != Band.deep) out.add(reachOfBand(band));

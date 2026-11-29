@@ -14,7 +14,7 @@ import 'package:namer_app/letterra/planet.dart';
 void main() {
   int c(int r, int col) => r * kPlanetBoard + col;
   final letters = <int, String>{
-    for (var i = 0; i < 4; i++) c(364, 248 + i): 'WELL'[i],
+    for (var i = 0; i < 4; i++) c(kLanternRow + kHarborDistance - 6, 248 + i): 'WELL'[i],
   };
   final spot = footbridgeSpot(0, 0);
   final river = footbridgeCell((spot.from + spot.to) / 2, spot.angle);

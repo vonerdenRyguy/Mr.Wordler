@@ -22,7 +22,7 @@ import 'port_view.dart' show paintGoldStar;
 // The board's top-down disc IS the planet: the Lantern is the North Pole, the
 // Sunny Shore (the harbors) the equator, and harbor slot s sits at longitude
 // s * 45 degrees. A board cell at distance d from the Lantern in direction
-// lon sits at latitude 90 * (1 - d / 120). So fog, bands, bays and each
+// lon sits at latitude 90 * (1 - d / kHarborDistance). So fog, bands, bays and each
 // village's letters all come from the same board.
 //
 // Art is placeholder, drawn in code.
@@ -69,7 +69,7 @@ class GlobeVillage {
 const _deg = math.pi / 180;
 
 /// Highest zoom (1 = the whole planet fits the box).
-const double kGlobeMaxZoom = 7.0;
+const double kGlobeMaxZoom = 7.0 * kPlanetGrow;
 const double kGlobeMinZoom = 1.0;
 
 /// Latitude / longitude (radians) of a board position (fractional allowed).
