@@ -58,7 +58,9 @@ class VillageSaveData {
   // 3 = explore (fog + island map + XP tracking); 4 = villagers;
   // 5 = real words only (tidiedLoose, looseNote); 6 = Letterra (planet);
   // 7 = the bigger planet (spec-22 D: villages slid out with their harbor);
-  // 8 = buildings by region (spec-22 E: keptBuildings).
+  // 8 = buildings by region (spec-22 E: keptBuildings);
+  // 9 = smaller word list (spec-23: standing words this village spelled
+  //     before are added to keptRuns).
   // See village_save_migration.dart.
   final int saveVersion;
 
@@ -135,7 +137,7 @@ class VillageSaveData {
   /// spec-22 E: regions (Band index) whose every building has been built.
   final Set<int> regionsDone;
 
-  static const int currentVersion = 8;
+  static const int currentVersion = 9;
 
   /// The fixed seed for the spec-15 island map.
   static const int kDefaultMapSeed = 15001;

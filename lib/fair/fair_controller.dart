@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../dictionary/word_list.dart' show kWordListAsset;
 import '../online/family_online_controller.dart';
 import '../players/players.dart';
 import 'word_bridge.dart';
@@ -298,7 +299,7 @@ final fairWaitingProvider = Provider<int>((ref) {
 /// The bridge rules with the whole dictionary, loaded once (off the main
 /// thread). Tests override it.
 final bridgeRulesProvider = FutureProvider<BridgeRules>((ref) async {
-  final text = await rootBundle.loadString('lib_assests/words.txt');
+  final text = await rootBundle.loadString(kWordListAsset);
   final words = await compute(_lengthWords, text);
   final bundled = [
     for (final e in jsonDecode(await rootBundle.loadString('assets/words/bridge_words.json')) as List)

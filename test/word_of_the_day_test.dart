@@ -16,7 +16,7 @@ void main() {
     expect(list.length, 120);
     expect(list.map((w) => w.word).toSet().length, 120);
 
-    final dictionary = File('lib_assests/words.txt').readAsLinesSync().map((l) => l.trim().toUpperCase()).toSet();
+    final dictionary = File('assets/words/words.txt').readAsLinesSync().map((l) => l.trim().toUpperCase()).toSet();
     final themeWords = {for (final t in kDailyThemes) ...t.words};
     for (final entry in list) {
       final word = entry.word;

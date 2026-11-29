@@ -104,7 +104,7 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   test('every theme has 8 Sprout words that follow the list rules', () {
-    final dictionary = File('lib_assests/words.txt').readAsLinesSync().map((l) => l.trim().toUpperCase()).toSet();
+    final dictionary = File('assets/words/words.txt').readAsLinesSync().map((l) => l.trim().toUpperCase()).toSet();
     expect(kEasyWords.keys.toSet(), {for (final t in kDailyThemes) t.id});
     final all = <String>{};
     for (final entry in kEasyWords.entries) {

@@ -170,7 +170,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // Nothing counts until the first word covers the gold star.
     final runs = saved.starActive
         ? const <WordRun>[]
-        : (await settle(saved.boardCells, size, size, ref.read(wordCheckProvider))).settledRuns;
+        : (await settle(saved.boardCells, size, size, ref.read(wordCheckProvider), kept: saved.keptRuns)).settledRuns;
     if (!mounted || generation != _loadGeneration) return;
     final structures = computeStructures(runs, kept: saved.keptBuildings);
     // An online family sees which buildings you have (spec-09).

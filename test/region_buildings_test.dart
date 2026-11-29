@@ -129,7 +129,7 @@ void main() {
     final mill = across('MILL', rowIn(Band.meadow));
     final save = v7({for (var i = 0; i < 4; i++) mill.positions[i]: 'MILL'[i]});
     final m = migrateVillageSave(save, rackSize: 10, planetSlot: 0);
-    expect(m.saveVersion, 8);
+    expect(m.saveVersion, VillageSaveData.currentVersion);
     expect(m.keptBuildings, [mill]);
     expect(computeStructures([mill], kept: m.keptBuildings).single.def.word, 'MILL');
     final again = VillageSaveData.fromJson(jsonDecode(jsonEncode(m.toJson())) as Map<String, dynamic>);

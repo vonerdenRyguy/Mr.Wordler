@@ -111,13 +111,16 @@ Future<BoardWords> settle(
   assert(cells.length == w * h);
   final valid = <WordRun>[];
   final bad = <WordRun>[];
+  final keptSet = kept.toSet();
 
   Future<void> scanLine(int count, int Function(int i) indexAt, bool across) async {
     var positions = <int>[];
     Future<void> flush() async {
       if (positions.length > 1) {
         final word = positions.map((i) => cells[i]!).join();
-        (await isValid(word) ? valid : bad).add(WordRun(word, positions, across));
+        final run = WordRun(word, positions, across);
+        // A kept word counts even if the word list no longer has it (spec-23).
+        (keptSet.contains(run) || await isValid(word) ? valid : bad).add(run);
       }
       positions = <int>[];
     }

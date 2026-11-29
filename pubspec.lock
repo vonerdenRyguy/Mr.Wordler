@@ -605,14 +605,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.10.0"
-  spell_check_on_client:
-    dependency: "direct main"
-    description:
-      name: spell_check_on_client
-      sha256: "13c08730413ca94f80b0b33f920b83fef92b7f57c2151a4faa9295483dc7cd2d"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.0.8"
   stack_trace:
     dependency: transitive
     description:

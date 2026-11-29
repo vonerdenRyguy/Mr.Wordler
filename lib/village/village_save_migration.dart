@@ -9,7 +9,12 @@ import 'village_save.dart';
 
 /// Every whole across or down run on [cells] that spells a building word,
 /// wherever it stands (spec-22 E's kept buildings).
-List<WordRun> buildingWordRuns(List<String?> cells, int width, int height) {
+List<WordRun> buildingWordRuns(List<String?> cells, int width, int height) =>
+    wholeRuns(cells, width, height, (w) => magicWordFor(w) != null);
+
+/// Every whole across or down run of 2+ letters on [cells] whose word passes
+/// [keep] (no dictionary needed).
+List<WordRun> wholeRuns(List<String?> cells, int width, int height, bool Function(String word) keep) {
   final out = <WordRun>[];
   if (cells.length != width * height) return out;
   void line(int count, int Function(int i) at, bool across) {
@@ -17,7 +22,7 @@ List<WordRun> buildingWordRuns(List<String?> cells, int width, int height) {
     void flush() {
       if (run.length > 1) {
         final word = run.map((i) => cells[i]!).join();
-        if (magicWordFor(word) != null) out.add(WordRun(word, run, across));
+        if (keep(word)) out.add(WordRun(word, run, across));
       }
       run = <int>[];
     }
@@ -66,6 +71,10 @@ List<WordRun> buildingWordRuns(List<String?> cells, int width, int height) {
 /// Version 4 → 5 (spec-17): only the version changes here. The village
 /// screen does the one-time tidy of loose letters (it has the dictionary)
 /// and records it as `tidiedLoose`.
+///
+/// Version 8 → 9 (spec-23): words standing on the board that the village
+/// has spelled before become kept words, so a smaller word list never takes
+/// one away.
 ///
 /// Version 6 → 7 (spec-22 D): the planet grew, so a village that was already
 /// on Letterra slides straight out with its harbor ([moveOutward]). A village
@@ -180,6 +189,23 @@ VillageSaveData migrateVillageSave(
     );
   }
 
+  // ── v8 → v9 (spec-23) ─────────────────────────────────────────────────
+  // The word list got smaller, so every word standing now that this village
+  // has spelled before (its word history, its Journal, its kept words) is
+  // kept: it keeps counting until a letter of it moves. Nothing moves.
+  if (data.saveVersion < 9) {
+    final known = {...data.everWords, ...data.discoveredWords, for (final r in data.keptRuns) r.word};
+    final had = data.keptRuns.toSet();
+    data = data.copyWith(
+      saveVersion: 9,
+      keptRuns: [
+        ...data.keptRuns,
+        for (final r in wholeRuns(data.boardCells, boardWidth, boardHeight, known.contains))
+          if (!had.contains(r)) r,
+      ],
+    );
+  }
+
   // On Letterra: if any letter stands in the sea (an earlier build let old
   // words rest there), the village slides onto land.
   if (planetSlot != null && cameIn >= 6) {
@@ -226,6 +252,10 @@ int oldHarborCell(int slot) {
 /// spec-18's harbor distance.
 const int kOldHarborDistance = 120;
 
+/// Version 8 → 9 (spec-23): words standing on the board that the village
+/// has spelled before become kept words, so a smaller word list never takes
+/// one away.
+///
 /// Version 6 → 7 (spec-22 D): the whole village (board, fog, squares ever
 /// used, villager homes, kept words) moves by exactly as much as its harbor
 /// did, so every letter keeps its distance from the shore and its place next
