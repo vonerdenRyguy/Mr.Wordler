@@ -147,5 +147,27 @@ MagicWordDef? buildingAt(String word, List<int> positions, {int width = kPlanetB
   return regionOfRun(positions, width: width) == def.band ? def : null;
 }
 
+/// "by the River", "in the Woods": where a region's buildings go.
+String whereToBuild(Band band) => switch (band) {
+      Band.sunnyShore => 'on the Shore',
+      Band.meadow => 'in the Meadow',
+      Band.whisperWoods => 'in the Woods',
+      Band.ribbonRiver => 'by the River',
+      Band.ruinHills => 'in the Hills',
+      Band.echoMountains => 'in the Mountains',
+      _ => 'on the ${band.displayName}',
+    };
+
+/// "a River building", "a Woods building".
+String regionBuildingName(Band band) => switch (band) {
+      Band.sunnyShore => 'a Shore building',
+      Band.meadow => 'a Meadow building',
+      Band.whisperWoods => 'a Woods building',
+      Band.ribbonRiver => 'a River building',
+      Band.ruinHills => 'a Hills building',
+      Band.echoMountains => 'a Mountains building',
+      _ => 'a ${band.displayName} building',
+    };
+
 /// The building words of [band], short one first.
 List<MagicWordDef> buildingsOf(Band band) => [for (final m in kMagicWords) if (m.band == band) m];

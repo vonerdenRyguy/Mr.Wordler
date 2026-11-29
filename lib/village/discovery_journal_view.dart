@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../explore/island_map.dart' show LandmarkKind;
+import '../letterra/planet.dart' show Band;
 import '../ui/chunky_card.dart';
 import '../ui/tokens.dart';
 import 'magic_word.dart';
@@ -44,7 +45,16 @@ class DiscoveryJournalView extends StatelessWidget {
     this.villagersMet = 0,
     this.villagersTotal = 0,
     this.onVillagers,
+    this.regionsReached = const {0, 1},
+    this.regionsDone = const {},
   });
+
+  /// spec-22 E: regions (reach numbers: 0 Shore, 1 Meadow, 2 Woods...) your
+  /// cleared land has reached. Only their clues show.
+  final Set<int> regionsReached;
+
+  /// Regions whose every building has been built.
+  final Set<int> regionsDone;
 
   final List<String?> rackCells;
   final Set<String> discoveredWords;
@@ -77,7 +87,7 @@ class DiscoveryJournalView extends StatelessWidget {
             children: [
               Semantics(header: true, child: const Text('Discovery Journal', style: WText.heading)),
               const SizedBox(height: 4),
-              const Text('Magic words and island discoveries.', style: WText.label),
+              const Text('Buildings by region, and island discoveries.', style: WText.label),
               if (onVillagers != null) ...[
                 const SizedBox(height: 12),
                 ChunkyCard(
@@ -103,18 +113,31 @@ class DiscoveryJournalView extends StatelessWidget {
                     _LandmarkEntry(kind: lk),
                 const SizedBox(height: 8),
               ],
-              const SizedBox(height: 8),
-              const Text('Buildings', style: WText.bodyBold),
-              const SizedBox(height: 8),
-              for (final def in kMagicWords)
-                _JournalEntry(
-                  def: def,
-                  isDiscovered: discoveredWords.contains(def.word),
-                  lettersHave: lettersTowardWord(def.word, rackCells),
-                  onWhatItMeans: loadDefinition == null
-                      ? null
-                      : () => showVillageSheet<void>(context, MeaningCard(word: def.word, loadDefinition: loadDefinition!)),
+              // spec-22 E: one section per region, from the Shore upward.
+              for (var reach = 0; reach < kBuildingBands.length; reach++) ...[
+                const SizedBox(height: 8),
+                _RegionHeader(
+                  band: kBuildingBands[reach],
+                  built: buildingsOf(kBuildingBands[reach]).where((d) => discoveredWords.contains(d.word)).length,
+                  done: regionsDone.contains(reach),
                 ),
+                const SizedBox(height: 8),
+                if (regionsReached.contains(reach) || reach <= 1)
+                  for (final def in buildingsOf(kBuildingBands[reach]))
+                    discoveredWords.contains(def.word)
+                        ? _JournalEntry(
+                            def: def,
+                            isDiscovered: true,
+                            lettersHave: lettersTowardWord(def.word, rackCells),
+                            onWhatItMeans: loadDefinition == null
+                                ? null
+                                : () => showVillageSheet<void>(
+                                    context, MeaningCard(word: def.word, loadDefinition: loadDefinition!)),
+                          )
+                        : _ClueEntry(def: def)
+                else
+                  _NotReachedEntry(band: kBuildingBands[reach]),
+              ],
             ],
           ),
         );
@@ -239,3 +262,123 @@ class _JournalEntry extends StatelessWidget {
     );
   }
 }
+
+/// A region's title in the Journal: "Whisper Woods 1/4", a tick when done.
+class _RegionHeader extends StatelessWidget {
+  const _RegionHeader({required this.band, required this.built, required this.done});
+
+  final Band band;
+  final int built;
+  final bool done;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = buildingsOf(band).length;
+    return Semantics(
+      header: true,
+      child: Row(
+        children: [
+          Expanded(child: Text(band.displayName, style: WText.bodyBold)),
+          if (done) const Padding(padding: EdgeInsets.only(right: 6), child: Icon(Icons.check_circle, color: WColors.grass)),
+          Text('$built/$total', style: WText.button),
+        ],
+      ),
+    );
+  }
+}
+
+/// spec-22 E: a building not made yet, as a riddle: a grey shape, one box
+/// per letter, and its clue.
+class _ClueEntry extends StatelessWidget {
+  const _ClueEntry({required this.def});
+
+  final MagicWordDef def;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: WSize.gap2),
+      child: ChunkyCard(
+        key: ValueKey('clue-${def.word}'),
+        color: WColors.paper,
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: WColors.boardCell,
+                border: Border.all(color: WColors.muted, width: WSize.outlineSmall),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(def.icon, color: WColors.muted, size: 24),
+            ),
+            const SizedBox(width: WSize.gap3),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(
+                    label: '${def.word.length} letters',
+                    child: ExcludeSemantics(
+                      child: Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: [
+                          for (var i = 0; i < def.word.length; i++)
+                            Container(
+                              width: 22,
+                              height: 22,
+                              decoration: BoxDecoration(
+                                color: WColors.white,
+                                border: Border.all(color: WColors.muted, width: 1.5),
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text('"${def.clue}"', style: WText.body.copyWith(fontSize: 15)),
+                  Text('Spell it ${whereToBuild(def.band)}', style: WText.label),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A region the village hasn't reached yet: only how many buildings wait.
+class _NotReachedEntry extends StatelessWidget {
+  const _NotReachedEntry({required this.band});
+
+  final Band band;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = buildingsOf(band).length;
+    final where = whereToBuild(band).replaceFirst(RegExp(r'^(on|in|by) '), '');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: WSize.gap2),
+      child: ChunkyCard(
+        key: ValueKey('not-reached-${band.name}'),
+        color: WColors.paper,
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            const Icon(Icons.lock_outline, color: WColors.muted),
+            const SizedBox(width: WSize.gap3),
+            Expanded(child: Text('Reach $where to see $n new buildings', style: WText.body)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+

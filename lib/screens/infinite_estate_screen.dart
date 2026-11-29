@@ -512,6 +512,30 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     }
   }
 
+  // spec-22 E: +50 coins, once, for every building of a region. Already paid
+  // before the moment opens; one moment at a time.
+  Future<void> _checkRegionsDone() async {
+    final done = newlyDoneRegions(_discoveredWords, _regionsDone);
+    if (done.isEmpty || !mounted) return;
+    _regionsDone = {..._regionsDone, ...done};
+    ref.read(portfolioProvider.notifier).addCurrency(regionDoneCoins * done.length);
+    await _saveVillage();
+    for (final reach in done.toList()..sort()) {
+      await _rewardsShowing;
+      if (!mounted) return;
+      final band = kBuildingBands[reach];
+      _rewardsShowing = showRewardMoment(
+        context,
+        ribbon: 'Region complete!',
+        title: 'Every ${band.displayName} building!',
+        message: 'You built all ${buildingsOf(band).length} of them.',
+        coins: regionDoneCoins,
+        buttonLabel: 'Hooray!',
+      );
+    }
+    await _rewardsShowing;
+  }
+
   // The first time cleared land reaches a region (spec-18b); already paid.
   Future<void> _celebrateRegion(Set<int> reached) async {
     await _rewardsShowing;
@@ -521,7 +545,10 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       context,
       ribbon: 'New region!',
       title: 'You reached ${reachName(furthest)}!',
-      message: 'New land, and new things to find.',
+      message: furthest < kBuildingBands.length
+          ? 'New land, and ${buildingsOf(kBuildingBands[furthest]).length} new buildings to find here. '
+              'Their clues are in your Journal.'
+          : 'New land, and new things to find.',
       coins: kRegionCoins * reached.length,
     );
     await _rewardsShowing;
@@ -1033,6 +1060,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         rackCells: rackCells,
         discoveredWords: _discoveredWords,
         foundLandmarks: foundLandmarks,
+        regionsReached: _bandsReached ?? const {0, 1},
+        regionsDone: _regionsDone,
         villagersMet: _book.count,
         villagersTotal: _islandMap.villagers.length,
         onVillagers: () {
@@ -1102,6 +1131,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         await _saveVillage();
         _celebrateNewBuildings(newlyDiscovered);
       }
+      await _checkRegionsDone();
       _syncWalkers();
       await _processExploreRewards(runs);
       await _processVillagers(runs);

@@ -72,6 +72,8 @@ typedef _Village = ({
   // spec-18: the letters and building runs, for the tiles on the zoomed globe.
   Map<int, String> letters,
   List<({String word, List<int> cells})> runs,
+  // spec-22 E: regions whose every building has been built.
+  Set<int> regionsDone,
 });
 
 // The app's one entry screen (spec-11): three pages you swipe between,
@@ -145,6 +147,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             reach: 0,
             letters: const {},
             runs: const [],
+            regionsDone: saved?.regionsDone ?? const {},
           ));
       _showPlanet();
       return;
@@ -192,6 +195,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           reach: fog == null ? 1 : reachFromFog(fog, migrated.planetSlot ?? 0),
           letters: letters,
           runs: [for (final st in structures) (word: st.def.word, cells: st.ordered)],
+          regionsDone: saved.regionsDone,
         ));
     _showPlanet();
   }
@@ -329,6 +333,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         rackCells: village?.rack ?? const [],
         discoveredWords: village?.discovered ?? const {},
         loadDefinition: ref.read(definitionServiceProvider).getDefinition,
+        regionsReached: {for (var r = 0; r <= (village?.reach ?? 1); r++) r},
+        regionsDone: village?.regionsDone ?? const {},
       ),
     );
   }

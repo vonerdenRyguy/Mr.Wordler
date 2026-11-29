@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/explore/fog.dart';
 import 'package:namer_app/game/word_runs.dart';
@@ -8,6 +9,9 @@ import 'package:namer_app/letterra/globe_painter.dart' show magicRunsOn;
 import 'package:namer_app/letterra/planet.dart';
 import 'package:namer_app/village/magic_word.dart';
 import 'package:namer_app/village/structures.dart';
+import 'package:namer_app/village/discovery_journal_view.dart';
+import 'package:namer_app/village/village_cards.dart';
+import 'package:namer_app/village/village_rewards.dart';
 import 'package:namer_app/village/village_save.dart';
 import 'package:namer_app/village/village_save_migration.dart';
 
@@ -152,4 +156,78 @@ void main() {
       if (who == 'ryan') expect(before, contains('BARN'));
     }
   });
+
+  Future<String?> noMeaning(String _) async => null;
+
+  testWidgets('a building word in the wrong place says where it builds', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: WordCard(runs: [across('MILL', rowIn(Band.meadow))], loadDefinition: noMeaning)),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('MILL is a River building. Spell it by the River to build it.'), findsOneWidget);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: WordCard(runs: [across('CAT', rowIn(Band.meadow))], loadDefinition: noMeaning)),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('wrong-region')), findsNothing);
+  });
+
+  testWidgets('a building card says where it builds', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: BuildingCard(def: magicWordFor('CABIN')!, cardImagePath: null, loadDefinition: noMeaning),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Builds in the Woods'), findsOneWidget);
+  });
+
+  test('"Build your first building" picks from the Shore and the Meadow', () {
+    final pick = closestBuilding(const ['C', 'A', 'B', 'I', 'N', 'X', 'X', 'X', 'X', 'X'], const []);
+    expect({Band.sunnyShore, Band.meadow}, contains(pick.def.band));
+  });
+
+  test('a region is done once every one of its buildings has been built, and pays once', () {
+    final meadow = {for (final d in buildingsOf(Band.meadow)) d.word};
+    expect(newlyDoneRegions({...meadow}..remove('BARN'), const {}), isEmpty);
+    expect(newlyDoneRegions(meadow, const {}), {1});
+    expect(newlyDoneRegions(meadow, const {1}), isEmpty);
+    expect(regionDoneCoins, 50);
+  });
+
+  testWidgets('the Journal: built ones by name, clues where you have been, a lock further up', (tester) async {
+    tester.view.physicalSize = const Size(411, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.15;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: DiscoveryJournalView(
+          rackCells: const [],
+          discoveredWords: const {'WELL', 'MILL', 'DEN'},
+          regionsReached: const {0, 1, 2},
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    // Built: its name. Not built: its clue and letter boxes, never its name.
+    expect(find.text('Well'), findsOneWidget);
+    expect(find.text('Den'), findsOneWidget);
+    expect(find.byKey(const ValueKey('clue-FARM')), findsOneWidget);
+    expect(find.text('Farm'), findsNothing);
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('clue-CABIN')), 300);
+    expect(find.text('"A little wooden house among the trees"'), findsOneWidget);
+    expect(find.text('Whisper Woods'), findsOneWidget);
+    expect(find.text('1/4'), findsOneWidget); // the Woods: DEN
+    // Not reached: the River and above only say how many are waiting.
+    final river = find.byKey(const ValueKey('not-reached-ribbonRiver'));
+    await tester.scrollUntilVisible(river, 300);
+    expect(find.text('Reach the River to see 4 new buildings'), findsOneWidget);
+    expect(find.byKey(const ValueKey('clue-CANOE')), findsNothing);
+  });
 }
+
