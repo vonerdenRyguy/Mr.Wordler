@@ -378,12 +378,13 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   Color? _fogOverlay(int index) {
     final port = _portNow();
     if (index == port.boat || port.pier.contains(index)) return const Color(0x99286FA8);
-    // The sea refuses tiles, so it is greyed out whether or not it's seen
-    // (a letter already standing in it is a pier: wood).
+    // The sea is always blue, fog or not: it is the sea friends' home, never
+    // greyed out (it still refuses tiles). A letter already standing in it
+    // is a pier: wood.
     if (_islandMap.isSeaIndex(index)) {
       return ref.read(gridGameControllerProvider).boardCells[index] != null
           ? const Color(0x88805A2A)
-          : const Color(0xD9767C84);
+          : const Color(0xB32E86C8);
     }
     if (!_fog.isCleared(index)) {
       if (_fog.canSee(index)) return const Color(0x55888888); // edge haze

@@ -694,6 +694,9 @@ spec: `specs\spec-18-letterra-planet.md`. "Letterra" is a working name.
 - Parts: spec-18 planet layout + globe Home; spec-19 shared fog, roads
   joining villages, the Cloud Cap wall, the Lantern (replaces Town Square
   bricks; the vote stays); spec-20 sea friends.
+- **Sea friends' jobs (Ryan, 2026-11-28):** the sea stays pretty and blue
+  everywhere, in Words too (never greyed out). Later, sea animals bring you
+  the letters your family gives you, and bring the Wordler challenge game.
 - Home decisions T201-T206: Time Attack is removed (stats stay in storage),
   gifts show only in the village, Journal / Villagers / XP live on Me.
 - Spec-17's rule holds everywhere: any word shown or required must be real
