@@ -11,12 +11,26 @@ import 'tokens.dart';
 /// letter you use brings the next one out. Tap it to see them all and swap
 /// any of them into the rack. Shows nothing while the bag is empty.
 class LetterBagChip extends ConsumerWidget {
-  const LetterBagChip({super.key});
+  const LetterBagChip({super.key, this.compact = false});
+
+  /// In the village's chip row beside the level: just the bag and "+8", so
+  /// the rack and Swap never move when the bag fills or empties.
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final count = ref.watch(gridGameControllerProvider.select((s) => s.bag.length));
     if (count == 0) return const SizedBox.shrink();
+    if (compact) {
+      return PillChip(
+        key: const ValueKey('letter-bag-chip'),
+        icon: Icons.shopping_bag,
+        value: '+$count',
+        label: 'in bag',
+        onTap: () => showLetterBag(context),
+        tooltip: count == 1 ? '1 letter in your bag' : '$count letters in your bag',
+      );
+    }
     return Padding(
       padding: const EdgeInsets.only(top: 2),
       child: Align(

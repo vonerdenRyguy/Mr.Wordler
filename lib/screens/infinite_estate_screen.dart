@@ -378,15 +378,16 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   Color? _fogOverlay(int index) {
     final port = _portNow();
     if (index == port.boat || port.pier.contains(index)) return const Color(0x99286FA8);
-    if (!_fog.isCleared(index)) {
-      if (_fog.canSee(index)) return const Color(0x55888888); // edge haze
-      return const Color(0xCC555555); // solid fog
-    }
-    // spec-18: open sea is blue; a letter standing in it is a pier (wood).
+    // The sea refuses tiles, so it is greyed out whether or not it's seen
+    // (a letter already standing in it is a pier: wood).
     if (_islandMap.isSeaIndex(index)) {
       return ref.read(gridGameControllerProvider).boardCells[index] != null
           ? const Color(0x88805A2A)
-          : const Color(0x99286FA8);
+          : const Color(0xD9767C84);
+    }
+    if (!_fog.isCleared(index)) {
+      if (_fog.canSee(index)) return const Color(0x55888888); // edge haze
+      return const Color(0xCC555555); // solid fog
     }
     // Subtle ring tint for cleared cells (water = blue; others uncolored).
     if (_islandMap.isWaterIndex(index)) return const Color(0x44448BCA);
@@ -1934,6 +1935,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                               // from ever feeling like hitting a wall.
                               minScale: 0.2,
                               maxScale: 2.5,
+                              // Tiles under ~20 px: painted in one go.
+                              farScale: 0.45,
                               boundaryMargin: const EdgeInsets.all(400),
                               transformController: _transformController,
                               cellSize: InfiniteEstateScreen.cellSize,
@@ -2005,7 +2008,6 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                                           onTogglePin: _togglePin,
                                           stripes: {for (final i in _giftRackIndices) i: WColors.sun},
                                         ),
-                                        const LetterBagChip(),
                                       ],
                                     ),
                                   ),
@@ -2119,6 +2121,9 @@ class _VillageActionBar extends StatelessWidget {
           badgeColor: WColors.sun,
           tooltip: 'Level ${lvInfo.level}: ${lvInfo.xpIntoLevel} of ${lvInfo.xpForNextLevel} XP',
         ),
+        // The letter bag lives up here (not under the rack), so the rack and
+        // Swap stay put however full the bag is.
+        const LetterBagChip(compact: true),
         // The Well's and Bridge's own chips take its room (two rows at most).
         if (buildingCount != null && !(showWell && showBridge))
           PillChip(
