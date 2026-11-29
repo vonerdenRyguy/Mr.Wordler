@@ -585,6 +585,41 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     the planet turns; they lift once (1.4 s) when someone joins
     (`GlobePainter.liftingMist`), at once with Reduce motion.
 
+- **spec-22 E buildings by region** (branch `spec-22e-buildings-by-region`;
+  waiting for Ryan's phone check). Spec: `specs\spec-22e-buildings-by-region.md`.
+  - **Rule:** any real word counts anywhere, but a building word builds only
+    in its own region: the band most of its letters stand on (tie: the one
+    nearer the shore, never the Deep). `regionOfRun` / `buildingAt` in
+    `lib/village/magic_word.dart`.
+  - **25 building words** (`kMagicWords`, each with `band` and a Journal
+    `clue`): Shore HUT DOCK BOAT SHELL; Meadow WELL FARM BARN HOUSE GARDEN;
+    Woods DEN CABIN SWING LODGE; River DAM MILL CANOE BRIDGE; Hills FORT TOWER
+    CASTLE STATUE; Mountains CAVE MINE IGLOO TUNNEL. Cloud Cap gets its own
+    with spec-19. The Daily and word-of-the-day lists still contain some of
+    the new words; their tests now only keep out the original 8
+    (`kOriginalBuildings`).
+  - **Save v8:** `keptBuildings` (every building standing at the migration,
+    found by `buildingWordRuns` without the dictionary) stays a building
+    wherever it is until a letter of it moves (`pruneKept`, shifted by
+    `shiftVillage`); `regionsDone`. `computeStructures(runs, kept:)` and
+    `magicRunsOn(letters, kept:)` take the kept list.
+  - Cards say where a building builds ("Builds by the River"); a building
+    word in the wrong region says "MILL is a River building. Spell it by
+    the River to build it." The Journal lists buildings by region with a
+    clue and empty boxes for each unbuilt one, "Reach the River to see 4
+    new buildings" for regions not reached yet. Every building of a region:
+    +50 coins and "Region complete!" (`regionDoneCoins`). The Well chip
+    reads Free / Used.
+  - 17 new sprites (cells 37-53 of `assets/globe/sprites.png`, now
+    3072x2688; `GlobeSprite.hut`..`tunnel`), drawn by
+    `tool/globe_art/sprites.html` (`bash tool/globe_art/render.sh`). Building
+    cards without a card picture show the sprite, and Journal clues show it
+    as a grey shape (`lib/letterra/sprite_picture.dart`; the icon until the
+    art is loaded). `tool/region_buildings_shots_test.dart` renders
+    `build/shots/e-*.png`.
+  - Not done from the spec: the new-region moment shows a line of text, not
+    grey shapes and a tap through to the Journal.
+
 ## Product direction (set by Ryan, 2026-11-14)
 
 Mr. Wordler is becoming a **cooperative word game for families**, aimed
@@ -829,7 +864,7 @@ spec-10 adds `claimedGifts` inside it), `homeIntroSeen`, `showTips`,
 
 - `flutter analyze` — clean except the pre-existing `bananagramsTiles.dart`
   filename-casing lint.
-- `flutter test` — 486 tests as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
+- `flutter test` — 500 tests as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
   `test/family_word_online_test.dart` and `test/helping_test.dart` play
   out the family word, map and helping on the fake server.
   `test/family_online_test.dart` plays out families on the fake server. `widget_test.dart` loads the

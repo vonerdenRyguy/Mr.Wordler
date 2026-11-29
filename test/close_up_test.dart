@@ -58,7 +58,7 @@ void main() {
     final pictures = {for (final m in kMagicWords) GlobePainter.spriteForWord(m.word)};
     expect(pictures, hasLength(kMagicWords.length));
     expect(pictures, contains(GlobeSprite.farm));
-  }, skip: 'spec-22 E: the 17 new pictures come in commit 5');
+  });
 
   test('a house never stands on a letter or on another house', () {
     for (final v in _villages()) {

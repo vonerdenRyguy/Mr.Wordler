@@ -52,7 +52,25 @@ enum GlobeSprite {
   tower,
   bridge,
   garden,
-  flagBlank;
+  flagBlank,
+  // spec-22 E: the new region buildings (cells 37-53).
+  hut,
+  dock,
+  boat,
+  shell,
+  den,
+  cabin,
+  swing,
+  lodge,
+  dam,
+  canoe,
+  fort,
+  castle,
+  statue,
+  cave,
+  mine,
+  igloo,
+  tunnel;
 
   static const double cell = 384;
 

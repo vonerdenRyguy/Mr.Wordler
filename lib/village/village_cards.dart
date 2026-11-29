@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../game/letter_tile.dart';
 import '../game/word_runs.dart';
+import '../letterra/globe_painter.dart' show GlobePainter;
 import '../letterra/planet.dart' show Band;
+import '../letterra/sprite_picture.dart';
 import '../ui/chunky_button.dart';
 import '../ui/tokens.dart';
 import 'discovery_journal_view.dart' show lettersTowardWord;
@@ -151,7 +153,13 @@ class BuildingCard extends StatelessWidget {
               ),
               clipBehavior: Clip.antiAlias,
               child: cardImagePath == null
-                  ? Icon(def.icon, size: 48, color: WColors.ink)
+                  ? Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: SpritePicture(
+                        GlobePainter.spriteForWord(def.word),
+                        fallback: Icon(def.icon, size: 48, color: WColors.ink),
+                      ),
+                    )
                   : Image.asset(cardImagePath!, fit: BoxFit.contain, excludeFromSemantics: true),
             ),
             const SizedBox(width: WSize.gap3),

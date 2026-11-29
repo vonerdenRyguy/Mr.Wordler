@@ -3,7 +3,9 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../explore/island_map.dart' show LandmarkKind;
+import '../letterra/globe_painter.dart' show GlobePainter;
 import '../letterra/planet.dart' show Band;
+import '../letterra/sprite_picture.dart';
 import '../ui/chunky_card.dart';
 import '../ui/tokens.dart';
 import 'magic_word.dart';
@@ -313,7 +315,11 @@ class _ClueEntry extends StatelessWidget {
                 border: Border.all(color: WColors.muted, width: WSize.outlineSmall),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(def.icon, color: WColors.muted, size: 24),
+              child: SpritePicture(
+                GlobePainter.spriteForWord(def.word),
+                silhouette: WColors.muted,
+                fallback: Icon(def.icon, color: WColors.muted, size: 24),
+              ),
             ),
             const SizedBox(width: WSize.gap3),
             Expanded(
