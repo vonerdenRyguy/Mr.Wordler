@@ -550,8 +550,13 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   - Not done: the river picture re-render (no planks/letters), more word
     meanings, the Rules Playground checks in the build notes.
 
-- **spec-22 D a bigger planet** (branch `spec-22d-bigger-planet`, **not
-  merged**; waiting on the phone check). Spec:
+- **spec-22 D a bigger planet** (branch `spec-22d-bigger-planet`, merged
+  2026-11-28 after Ryan's Pixel check; Samsung and Paul's profile not
+  checked). After the check, in Words: the bag chip sits beside the level
+  (`LetterBagChip(compact: true)`), the sea is always blue, and below
+  `farScale` 0.45 `GridBoardView` paints the board in one go (`_FarBoard`,
+  one drop target; board letters can't be dragged or tapped out there).
+  Spec:
   `specs\spec-22d-bigger-planet.md` (drafted by Claude Code from spec-22's
   outline; Ryan approved its 10 guessed decisions as written).
   - **Bands** (`planet.dart`): North Peak 0-11, Cloud Cap 12-36, Echo
