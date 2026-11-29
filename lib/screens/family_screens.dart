@@ -508,7 +508,7 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
       final board = saved.starActive
           ? null
           : await settle(saved.boardCells, size, size, ref.read(wordCheckProvider), kept: saved.keptRuns);
-      _structures = computeStructures(board?.settledRuns ?? const []);
+      _structures = computeStructures(board?.settledRuns ?? const [], kept: saved.keptBuildings);
       _words = board?.settledRuns ?? const [];
       final letters = {
         for (var i = 0; i < saved.boardCells.length; i++)

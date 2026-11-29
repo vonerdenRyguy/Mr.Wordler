@@ -169,7 +169,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ? const <WordRun>[]
         : (await settle(saved.boardCells, size, size, ref.read(wordCheckProvider))).settledRuns;
     if (!mounted || generation != _loadGeneration) return;
-    final structures = computeStructures(runs);
+    final structures = computeStructures(runs, kept: saved.keptBuildings);
     // An online family sees which buildings you have (spec-09).
     final counts = <String, int>{};
     for (final s in structures) {
@@ -260,7 +260,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         player: p,
         slot: saved.planetSlot ?? 0,
         letters: letters,
-        runs: magicRunsOn(letters),
+        runs: magicRunsOn(letters, kept: saved.keptBuildings),
         fog: saved.cleared == null ? null : FogMap.fromBase64(saved.cleared!),
         footbridges: await footbridgesOf(p),
       ));

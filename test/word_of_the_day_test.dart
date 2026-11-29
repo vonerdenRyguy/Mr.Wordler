@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/daily/daily_themes.dart';
 import 'package:namer_app/daily/word_of_the_day.dart';
 import 'package:namer_app/daily/word_of_the_day_controller.dart';
-import 'package:namer_app/village/magic_word.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -23,7 +22,9 @@ void main() {
       final word = entry.word;
       expect(RegExp(r'^[A-Z]{4,7}$').hasMatch(word), isTrue, reason: word);
       expect(dictionary.contains(word), isTrue, reason: '$word is not in words.txt');
-      expect(magicWordFor(word), isNull, reason: '$word is a magic word');
+      // spec-05's rule: never one of the original eight building words (spec-22 E's
+      // region buildings may share a word with these lists).
+      expect(kOriginalBuildings.contains(word), isFalse, reason: '$word is a building word');
       expect(themeWords.contains(word), isFalse, reason: '$word is a Daily theme word');
       expect(entry.meaning.length, lessThanOrEqualTo(80), reason: word);
       expect(entry.meaning.trim(), isNotEmpty, reason: word);
@@ -65,3 +66,5 @@ void main() {
     expect(reopened.claim(tomorrow), isTrue);
   });
 }
+
+const kOriginalBuildings = {'WELL', 'FARM', 'BRIDGE', 'TOWER', 'BARN', 'MILL', 'HOUSE', 'GARDEN'};

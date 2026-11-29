@@ -37,7 +37,7 @@ VillageSaveData _v5() {
 void main() {
   test('every tile lands at its old cell plus the offset', () {
     final m = migrateVillageSave(_v5(), rackSize: 10, planetSlot: 0);
-    expect(m.saveVersion, 7);
+    expect(m.saveVersion, VillageSaveData.currentVersion);
     expect(m.planetSlot, 0);
     expect(m.migratedFrom, 5);
     // (+213, 0) to the harbor (spec-22 D's bigger planet, straight away), then
@@ -107,12 +107,12 @@ void main() {
     expect(twice.toJson().toString(), once.toJson().toString());
   });
 
-  test('save v7 round-trips the planet block', () {
+  test('the current save round-trips the planet block', () {
     final m = migrateVillageSave(_v5(), rackSize: 10, planetSlot: 0);
     final back = VillageSaveData.fromJson(m.toJson());
     expect(back.planetSlot, 0);
     expect(back.migratedFrom, 5);
-    expect(back.saveVersion, 7);
+    expect(back.saveVersion, VillageSaveData.currentVersion);
   });
 
   test('other slots shift to their own harbor', () {

@@ -51,10 +51,9 @@ void main() {
 
   testWidgets('tiles of a built magic word get its stripe, others do not', (tester) async {
     final well = kMagicWords.firstWhere((d) => d.word == 'WELL');
-    final stripes = buildingStripes(computeStructures(const [
-      WordRun('WELL', [0, 1, 2, 3], true),
-      WordRun('AX', [4, 5], true),
-    ]));
+    // A 6-square board has no regions: the WELL counts as kept.
+    const runs = [WordRun('WELL', [0, 1, 2, 3], true), WordRun('AX', [4, 5], true)];
+    final stripes = buildingStripes(computeStructures(runs, kept: runs));
     await tester.pumpWidget(ProviderScope(
       overrides: [
         gridConfigProvider.overrideWithValue(const GridConfig(boardWidth: 6, boardHeight: 1, rackSize: 1)),

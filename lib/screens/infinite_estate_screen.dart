@@ -316,6 +316,10 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   Set<int> _strayCells = const {};
   // Words standing when the real-words rule arrived (see settle's `kept`).
   List<WordRun> _keptRuns = const [];
+  // spec-22 E: buildings standing before the region rule, and regions whose
+  // every building has been built.
+  List<WordRun> _keptBuildings = const [];
+  Set<int> _regionsDone = const {};
   // spec-17: an old village is tidied once; the note about letters Mr. W put
   // back waits here (and in the save) until the player has seen it.
   bool _tidiedLoose = true;
@@ -781,6 +785,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       _tidiedLoose = migrated.tidiedLoose;
       _looseNote = migrated.looseNote;
       _keptRuns = migrated.keptRuns;
+      _keptBuildings = migrated.keptBuildings;
+      _regionsDone = migrated.regionsDone;
       // Build the island map for the restored seed.
       _slot = migrated.planetSlot ?? 0;
       _migratedFrom = migrated.migratedFrom;
@@ -913,6 +919,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       looseNote: note ?? _looseNote,
       bag: bag ?? gridState.bag,
       keptRuns: _keptRuns,
+      keptBuildings: _keptBuildings,
+      regionsDone: _regionsDone,
       planetSlot: _slot,
       migratedFrom: _migratedFrom,
       starStart: _starStart,
@@ -1051,9 +1059,14 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     try {
       final controller = ref.read(gridGameControllerProvider.notifier);
       // A kept word stops being kept as soon as a letter of it moves.
-      final stillKept = pruneKept(_keptRuns, ref.read(gridGameControllerProvider).boardCells);
-      final keptChanged = stillKept.length != _keptRuns.length;
-      if (keptChanged) _keptRuns = stillKept;
+      final cellsNow = ref.read(gridGameControllerProvider).boardCells;
+      final stillKept = pruneKept(_keptRuns, cellsNow);
+      final stillBuildings = pruneKept(_keptBuildings, cellsNow);
+      final keptChanged = stillKept.length != _keptRuns.length || stillBuildings.length != _keptBuildings.length;
+      if (keptChanged) {
+        _keptRuns = stillKept;
+        _keptBuildings = stillBuildings;
+      }
       final board = await controller.settledBoard(isValid: ref.read(wordCheckProvider), kept: _keptRuns);
       var runs = board.settledRuns;
       if (!mounted) return;
@@ -1071,7 +1084,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         }
       }
       if (keptChanged) await _saveVillage();
-      final structures = computeStructures(runs);
+      final structures = computeStructures(runs, kept: _keptBuildings);
       final newlyDiscovered = newDiscoveries(structures, _discoveredWords);
       setState(() {
         _structures = structures;
@@ -2154,7 +2167,9 @@ class _VillageActionBar extends StatelessWidget {
         if (showWell)
           PillChip(
             icon: Icons.water_drop,
-            value: wellUsed ? 'Well used' : 'Free letter',
+            // Short, so the chips stay on two rows with "3/25" (spec-22 E).
+            value: wellUsed ? 'Used' : 'Free',
+            tooltip: wellUsed ? 'Well used' : 'Well: draw a free letter',
             badgeColor: WColors.sky,
             color: WColors.skyTint,
             enabled: !wellUsed,

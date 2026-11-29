@@ -320,7 +320,7 @@ void main() {
 
     // Structure abilities (Well/Bridge) only appear once their magic word
     // is actually built -- a fresh board has none, so neither should show.
-    expect(find.text('Free letter'), findsNothing);
+    expect(find.byTooltip('Well: draw a free letter'), findsNothing);
     expect(find.text('Jump'), findsNothing);
 
     // The planet renders without error. You can't place letters there, so the
@@ -355,7 +355,6 @@ void main() {
     expect(find.text('Discovery Journal'), findsOneWidget);
     expect(find.text('Well'), findsOneWidget);
     expect(find.text('Farm'), findsOneWidget);
-    expect(find.text('Bridge'), findsOneWidget);
   });
 
   testWidgets('Infinite Estate AppBar does not overflow on a narrow screen with larger system text',

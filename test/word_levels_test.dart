@@ -31,7 +31,6 @@ import 'package:namer_app/screens/word_level_screen.dart';
 import 'package:namer_app/settings/settings_controller.dart';
 import 'package:namer_app/settings/word_level.dart';
 import 'package:namer_app/ui/game_layout.dart';
-import 'package:namer_app/village/magic_word.dart';
 
 class _NoDefinitions extends DefinitionService {
   @override
@@ -114,7 +113,9 @@ void main() {
         final word = easy.word;
         expect(RegExp(r'^[A-Z]{3,4}$').hasMatch(word), isTrue, reason: word);
         expect(dictionary.contains(word), isTrue, reason: '$word is not in words.txt');
-        expect(magicWordFor(word), isNull, reason: '$word is a magic word');
+        // spec-05's rule: never one of the original eight building words (spec-22 E's
+        // region buildings may share a word with these lists).
+        expect(kOriginalBuildings.contains(word), isFalse, reason: '$word is a building word');
         expect(all.add(word), isTrue, reason: '$word is listed twice');
         expect(easy.meaning.length, lessThanOrEqualTo(60), reason: word);
         expect(RegExp('\\b$word\\b', caseSensitive: false).hasMatch(easy.meaning), isFalse,
@@ -331,3 +332,5 @@ void main() {
     expect(check(true, 1, 0), DailyCheck.notYet);
   });
 }
+
+const kOriginalBuildings = {'WELL', 'FARM', 'BRIDGE', 'TOWER', 'BARN', 'MILL', 'HOUSE', 'GARDEN'};

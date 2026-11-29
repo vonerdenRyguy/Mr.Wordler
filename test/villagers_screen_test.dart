@@ -89,7 +89,7 @@ void main() {
     expect(find.text('1/20'), findsOneWidget);
     final prefs = await SharedPreferences.getInstance();
     final saved = jsonDecode(prefs.getString('infiniteEstateVillageSave')!) as Map<String, dynamic>;
-    expect(saved['saveVersion'], 7);
+    expect(saved['saveVersion'], VillageSaveData.currentVersion);
     final v = (saved['villagers'] as List).single as Map<String, dynamic>;
     expect(v['id'], tile.id);
     expect(v['name'], 'Captain Zed');

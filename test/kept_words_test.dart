@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide ChangeNotifierProvider;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:namer_app/village/village_save.dart' show VillageSaveData;
 import 'package:namer_app/letterra/planet.dart' show kHarborDistance;
 import 'package:namer_app/game/grid_providers.dart';
 import 'package:namer_app/game/word_landing.dart';
@@ -75,7 +76,7 @@ void main() {
     await openVillage(tester);
 
     final json = await savedJson();
-    expect(json['saveVersion'], 7);
+    expect(json['saveVersion'], VillageSaveData.currentVersion);
     final board = json['boardCells'] as List;
     expect(board[_qUnderE + _moved], isNull);
     expect(board[_eCell + _moved], 'E');

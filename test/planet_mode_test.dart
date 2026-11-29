@@ -7,6 +7,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide ChangeNotifierProvider;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:namer_app/game/word_runs.dart' show WordRun;
 import 'package:namer_app/explore/fog.dart';
 import 'package:namer_app/explore/island_map.dart';
 import 'package:namer_app/game/grid_board_widget.dart';
@@ -63,7 +64,15 @@ void main() {
       final fog = FogMap.empty().clearAround([_c(366, 250)]);
       final d = PlanetData.of(
         PlanetVillage(player: _me, slot: 0, letters: letters, fog: FogMap.empty()),
-        [PlanetVillage(player: _sam, slot: 0, letters: letters, runs: magicRunsOn(letters), fog: fog)],
+        // Row 366 is past the Meadow: the WELL stands as a kept building (spec-22 E).
+        [
+          PlanetVillage(
+              player: _sam,
+              slot: 0,
+              letters: letters,
+              runs: magicRunsOn(letters, kept: [WordRun('WELL', letters.keys.toList()..sort(), true)]),
+              fog: fog)
+        ],
       );
       expect(d.players[0], _me);
       expect(d.players[4], _sam);

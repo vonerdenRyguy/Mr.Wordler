@@ -30,11 +30,12 @@ Map<int, Color> buildingStripes(List<BoardStructure> structures) => {
     };
 
 /// One structure per magic-word run. Every copy of a word is its own run,
-/// so two WELLs are two buildings.
-List<BoardStructure> computeStructures(List<WordRun> runs) {
+/// so two WELLs are two buildings. spec-22 E: a word builds only in its own
+/// region, unless it is one of the [kept] buildings that stood before.
+List<BoardStructure> computeStructures(List<WordRun> runs, {List<WordRun> kept = const []}) {
   final structures = <BoardStructure>[];
   for (final run in runs) {
-    final def = magicWordFor(run.word);
+    final def = kept.contains(run) ? magicWordFor(run.word) : buildingAt(run.word, run.positions);
     if (def != null) {
       structures.add(BoardStructure(
         def: def,
