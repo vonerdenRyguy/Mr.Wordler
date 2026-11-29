@@ -420,9 +420,10 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   the online slots + `reach` sync + rules). Spec:
   `Desktop\MrWordlerScreenshots\specs\spec-18-letterra-planet.md`.
   - `lib/letterra/planet.dart`: bands by round distance from the Lantern
-    (250,250): North Peak 0-6, Cloud Cap 7-20, Echo Mountains 21-44, Ruin
-    Hills 45-64, Ribbon River 65-68, Whisper Woods 69-94, Meadow 95-116,
-    Sunny Shore 117-124, the Deep 125+. 8 harbor slots at distance 120,
+    (250,250) (**spec-22 D made these bigger; see there**): North Peak 0-6,
+    Cloud Cap 7-20, Echo Mountains 21-44, Ruin Hills 45-64, Ribbon River
+    65-68, Whisper Woods 69-94, Meadow 95-116, Sunny Shore 117-124, the Deep
+    125+. 8 harbor slots at distance 120,
     `slotAngle(s)=s*pi/4`, join order `kSlotOrder=[0,4,2,6,1,5,3,7]`; open
     bays around empty slots are sea (`isBay`). `IslandMap.letterra(...)`.
   - **Save v6**: `planetSlot`, `migratedFrom`. `moveToLetterra` shifts an old
@@ -548,6 +549,36 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     built with a person. Picture only.
   - Not done: the river picture re-render (no planks/letters), more word
     meanings, the Rules Playground checks in the build notes.
+
+- **spec-22 D a bigger planet** (branch `spec-22d-bigger-planet`, **not
+  merged**; waiting on the phone check). Spec:
+  `specs\spec-22d-bigger-planet.md` (drafted by Claude Code from spec-22's
+  outline; Ryan approved its 10 guessed decisions as written).
+  - **Bands** (`planet.dart`): North Peak 0-11, Cloud Cap 12-36, Echo
+    Mountains 37-79, Ruin Hills 80-115, Ribbon River 116-119 (still 4 deep),
+    Whisper Woods 120-166, Meadow 167-206, Sunny Shore 207-220
+    (`kShoreEdge`), the Deep 221+. Harbors at `kHarborDistance` 213.
+    `kPlanetGrow` (213/120) multiplies `kBuildZoom`, `kStreetZoom`,
+    `kCloseUpMaxZoom` and `kGlobeMaxZoom`, so letters up close are as big as
+    before; trees and hills on the globe grow with it too.
+  - **Save v7** (`moveOutward` in `village_save_migration.dart`): a v6
+    village slides straight out by as much as its harbor moved (93 squares
+    for harbor 0), as one piece, then `landOnShore`. v5 saves go straight to
+    the new harbor. Every screen migrates saves as it reads them, so other
+    players' villages in the picture move too. `test/bigger_planet_test.dart`
+    checks Ryan's and Paul's real Pixel villages
+    (`test/fixtures/pixel_villages_2026_11_28.json`, letters only).
+  - **More to find:** about 3x chests and golden squares, 20 villagers
+    (`v12`..`v19` in the Hills and Mountains), and four of your own along the
+    Meadow in front of your harbor (`m0`..`m3`, chest/golden). Old ids keep
+    their kinds. About 12 squares to the nearest find on average up each
+    climb (gaps up to ~31).
+  - **Painted map** re-rendered by `tool/globe_art/make_map.py` (3072 px,
+    covers board 5-495 = `kMapFrom`/`kMapSpan`), which squeezes each new
+    band back onto its old one so the painting matches.
+  - **Misty empty harbors:** soft puffs round the dock and flag, drifting as
+    the planet turns; they lift once (1.4 s) when someone joins
+    (`GlobePainter.liftingMist`), at once with Reduce motion.
 
 ## Product direction (set by Ryan, 2026-11-14)
 
@@ -790,7 +821,7 @@ spec-10 adds `claimedGifts` inside it), `homeIntroSeen`, `showTips`,
 
 - `flutter analyze` — clean except the pre-existing `bananagramsTiles.dart`
   filename-casing lint.
-- `flutter test` — 474 tests as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
+- `flutter test` — 486 tests as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
   `test/family_word_online_test.dart` and `test/helping_test.dart` play
   out the family word, map and helping on the fake server.
   `test/family_online_test.dart` plays out families on the fake server. `widget_test.dart` loads the
