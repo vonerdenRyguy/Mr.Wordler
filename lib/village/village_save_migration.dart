@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../explore/fog.dart';
 import '../game/word_runs.dart' show WordRun;
 import '../letterra/planet.dart';
@@ -28,6 +30,10 @@ import 'village_save.dart';
 /// Version 4 → 5 (spec-17): only the version changes here. The village
 /// screen does the one-time tidy of loose letters (it has the dictionary)
 /// and records it as `tidiedLoose`.
+///
+/// Version 6 → 7 (spec-22 D): the planet grew, so a village that was already
+/// on Letterra slides straight out with its harbor ([moveOutward]). A village
+/// moved onto Letterra by this same call lands on the new harbor already.
 VillageSaveData migrateVillageSave(
   VillageSaveData data, {
   required int rackSize,
@@ -36,6 +42,8 @@ VillageSaveData migrateVillageSave(
   int? homeIndex,
   int? planetSlot,
 }) {
+  final cameIn = data.saveVersion;
+
   // ── v1 → v2 ─────────────────────────────────────────────────────────────
   if (data.saveVersion < 2) {
     final letters = data.rackCells.whereType<String>().toList();
@@ -118,9 +126,18 @@ VillageSaveData migrateVillageSave(
       boardWidth: boardWidth,
       boardHeight: boardHeight,
     );
-  } else if (planetSlot != null) {
-    // Already on Letterra: if any letter stands in the sea (an earlier build
-    // let old words rest there), the village slides onto land.
+  }
+
+  // ── v6 → v7 (spec-22 D) ─────────────────────────────────────────────────
+  if (data.saveVersion < 7) {
+    data = cameIn == 6 && data.planetSlot != null
+        ? moveOutward(data, slot: data.planetSlot!, boardWidth: boardWidth, boardHeight: boardHeight)
+        : data.copyWith(saveVersion: 7);
+  }
+
+  // On Letterra: if any letter stands in the sea (an earlier build let old
+  // words rest there), the village slides onto land.
+  if (planetSlot != null && cameIn >= 6) {
     data = landOnShore(data, slot: data.planetSlot ?? planetSlot, boardWidth: boardWidth, boardHeight: boardHeight);
   }
 
@@ -151,6 +168,41 @@ VillageSaveData moveToLetterra(
     boardWidth: boardWidth,
     boardHeight: boardHeight,
   );
+}
+
+/// Where harbor [slot] was before spec-22 D made the planet bigger.
+int oldHarborCell(int slot) {
+  final a = slotAngle(slot);
+  final r = (kLanternRow + kOldHarborDistance * math.cos(a)).round();
+  final c = (kLanternCol + kOldHarborDistance * math.sin(a)).round();
+  return r * kPlanetBoard + c;
+}
+
+/// spec-18's harbor distance.
+const int kOldHarborDistance = 120;
+
+/// Version 6 → 7 (spec-22 D): the whole village (board, fog, squares ever
+/// used, villager homes, kept words) moves by exactly as much as its harbor
+/// did, so every letter keeps its distance from the shore and its place next
+/// to the port. Found things, regions reached, coins and XP are kept by name,
+/// not by square, so nothing else changes. Running it on a v7 save changes
+/// nothing.
+VillageSaveData moveOutward(
+  VillageSaveData data, {
+  required int slot,
+  int boardWidth = 500,
+  int boardHeight = 500,
+}) {
+  if (data.saveVersion >= 7) return data;
+  final from = oldHarborCell(slot), to = harborCell(slot);
+  final moved = shiftVillage(
+    data,
+    to ~/ boardWidth - from ~/ boardWidth,
+    to % boardWidth - from % boardWidth,
+    boardWidth: boardWidth,
+    boardHeight: boardHeight,
+  );
+  return landOnShore(moved.copyWith(saveVersion: 7), slot: slot, boardWidth: boardWidth, boardHeight: boardHeight);
 }
 
 bool _isSea(int row, int col, int slot) => bandAt(row, col) == Band.deep || isBay(row, col, {slot});

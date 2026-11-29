@@ -28,7 +28,7 @@ void _across(List<String?> board, int cell, String word, {int before = 1}) {
   word.split('').asMap().forEach((i, l) => board[start + i] = l);
 }
 
-Map<String, dynamic> _save(List<String?> board, {int version = 6, List<dynamic>? villagers}) => {
+Map<String, dynamic> _save(List<String?> board, {int version = 7, List<dynamic>? villagers}) => {
       'boardCells': board,
       'rackCells': List<String>.filled(10, 'E'),
       'pool': List<String>.filled(50, 'E'),
@@ -86,10 +86,10 @@ void main() {
 
     expect(find.text('What\'s their name?'), findsNothing);
     // The chip appears, and the save holds the villager with a first wish.
-    expect(find.text('1/12'), findsOneWidget);
+    expect(find.text('1/20'), findsOneWidget);
     final prefs = await SharedPreferences.getInstance();
     final saved = jsonDecode(prefs.getString('infiniteEstateVillageSave')!) as Map<String, dynamic>;
-    expect(saved['saveVersion'], 6);
+    expect(saved['saveVersion'], 7);
     final v = (saved['villagers'] as List).single as Map<String, dynamic>;
     expect(v['id'], tile.id);
     expect(v['name'], 'Captain Zed');
@@ -116,12 +116,12 @@ void main() {
     await tester.pumpAndSettle();
 
     // The Your villagers page lists them, with the fog count for the rest.
-    await tester.tap(find.text('1/12'));
+    await tester.tap(find.text('1/20'));
     await tester.pumpAndSettle();
     expect(find.text('Your villagers'), findsOneWidget);
     expect(find.text('Captain Zed'), findsOneWidget);
-    expect(find.text('1 of 12'), findsOneWidget);
-    expect(find.text('4 in the Forest, 4 in the Hills, 3 in the Mountains'), findsOneWidget);
+    expect(find.text('1 of 20'), findsOneWidget);
+    expect(find.text('4 in the Forest, 8 in the Hills, 7 in the Mountains'), findsOneWidget);
   });
 
   testWidgets('a 2-letter word on their square does not bring them home yet', (tester) async {
@@ -130,7 +130,7 @@ void main() {
     _across(board, tile.cell, 'SI');
     await openVillage(tester, _save(board), {'SI'});
     expect(find.text('Someone moved in!'), findsNothing);
-    expect(find.text('1/12'), findsNothing);
+    expect(find.text('1/20'), findsNothing);
   });
 
   testWidgets('a wish already answered by a word on the board comes true once: heart, coins, XP', (tester) async {
@@ -169,7 +169,7 @@ void main() {
     expect(v['nextWishOn'], isNotNull);
 
     // The card says a new wish comes tomorrow, and Different wish is off.
-    await tester.tap(find.text('1/12'));
+    await tester.tap(find.text('1/20'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pip'));
     await tester.pumpAndSettle();

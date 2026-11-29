@@ -77,7 +77,7 @@ void main() {
     final chips = find.byType(PillChip);
     final tops = {for (final e in chips.evaluate()) tester.getTopLeft(find.byWidget(e.widget)).dy.round()};
     expect(tops.length, lessThanOrEqualTo(2), reason: 'chip rows at $tops');
-    expect(find.text('1/12'), findsOneWidget);
+    expect(find.text('1/20'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     // Bridge chip -> found places.

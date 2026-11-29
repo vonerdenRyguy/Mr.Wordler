@@ -6,9 +6,11 @@ import 'package:namer_app/letterra/planet.dart';
 
 const _centre = 250 * 500 + 250;
 
-Map<String, int> _counts(IslandMap m) {
+Map<String, int> _counts(IslandMap m) => _countsOf(m, m.specials);
+
+Map<String, int> _countsOf(IslandMap m, Iterable<SpecialTile> specials) {
   final out = <String, int>{};
-  for (final s in m.specials) {
+  for (final s in specials) {
     final k = '${m.ringAtIndex(s.cell).name}/${s.kind.name}';
     out[k] = (out[k] ?? 0) + 1;
   }
@@ -21,15 +23,15 @@ void main() {
 
   test('rings follow the bands', () {
     Ring at(int dRow, int dCol) => a.ringAt(250 + dRow, 250 + dCol);
-    expect(at(120, 0), Ring.meadow); // shore
-    expect(at(100, 0), Ring.meadow);
-    expect(at(80, 0), Ring.forest);
-    expect(at(66, 0), Ring.river);
-    expect(at(50, 0), Ring.hills);
-    expect(at(30, 0), Ring.mountains);
-    expect(at(10, 0), Ring.coast); // Cloud Cap: no fog clearing yet
-    expect(at(130, 0), Ring.coast); // the Deep
-    expect(a.isWater(250 + 66, 250), isTrue);
+    expect(at(213, 0), Ring.meadow); // shore
+    expect(at(190, 0), Ring.meadow);
+    expect(at(150, 0), Ring.forest);
+    expect(at(117, 0), Ring.river);
+    expect(at(100, 0), Ring.hills);
+    expect(at(60, 0), Ring.mountains);
+    expect(at(20, 0), Ring.coast); // Cloud Cap: no fog clearing yet
+    expect(at(230, 0), Ring.coast); // the Deep
+    expect(a.isWater(250 + 117, 250), isTrue);
   });
 
   test('same seed and slots give the same specials', () {
@@ -39,20 +41,24 @@ void main() {
   });
 
   test('ids and kinds match the old island, in the same order', () {
-    expect(a.specials.length, legacy.specials.length);
-    for (var i = 0; i < a.specials.length; i++) {
+    // spec-22 D adds more after these; the old ones keep id and kind.
+    expect(a.specials.length, greaterThan(legacy.specials.length));
+    for (var i = 0; i < legacy.specials.length; i++) {
       expect(a.specials[i].id, legacy.specials[i].id);
       expect(a.specials[i].kind, legacy.specials[i].kind);
     }
   });
 
   test('band counts match spec-15 per ring', () {
-    expect(_counts(a), _counts(legacy));
+    final old = IslandMap.letterra(seed: 7);
+    final firstOnes = old.specials.take(legacy.specials.length);
+    expect(_countsOf(old, firstOnes), _counts(legacy));
   });
 
   test('no special inside any wedge (the near villager aside)', () {
     for (final s in a.specials) {
-      if (s.id == 'v0') continue;
+      // The near villager and your own Meadow path (spec-22 D) are yours.
+      if (s.id == 'v0' || s.id.startsWith('m')) continue;
       expect(inAnyWedge(s.cell ~/ 500, s.cell % 500), isFalse, reason: s.id);
     }
   });
@@ -60,7 +66,7 @@ void main() {
   test('only the first villager depends on the slot', () {
     final b = IslandMap.letterra(seed: 7, slot: 4, takenSlots: {0, 4});
     for (var i = 0; i < a.specials.length; i++) {
-      if (a.specials[i].id == 'v0') {
+      if (a.specials[i].id == 'v0' || a.specials[i].id.startsWith('m')) {
         expect(b.specials[i].cell, isNot(a.specials[i].cell));
       } else {
         expect(b.specials[i].cell, a.specials[i].cell);

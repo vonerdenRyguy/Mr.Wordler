@@ -91,11 +91,11 @@ void main() {
   group('the Hush by reach', () {
     test('land above your reach is hushed, below it is clear, sea never', () {
       // Whisper Woods cell straight above slot 0's harbor.
-      const woods = kLanternRow + 80;
+      const woods = kLanternRow + 150;
       expect(bandAt(woods, kLanternCol), Band.whisperWoods);
       expect(hushedByReach(woods, kLanternCol, 1), isTrue); // reached the Meadow
       expect(hushedByReach(woods, kLanternCol, 2), isFalse); // reached the Woods
-      expect(hushedByReach(kLanternRow + 130, kLanternCol, 0), isFalse); // the Deep
+      expect(hushedByReach(kLanternRow + 230, kLanternCol, 0), isFalse); // the Deep
       expect(reachName(2), 'the Woods');
       expect(reachOfBand(Band.whisperWoods), 2);
     });

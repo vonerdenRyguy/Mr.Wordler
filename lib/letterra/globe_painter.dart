@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 
 import '../explore/fog.dart';
@@ -22,7 +23,7 @@ import 'port_view.dart' show paintGoldStar;
 // The board's top-down disc IS the planet: the Lantern is the North Pole, the
 // Sunny Shore (the harbors) the equator, and harbor slot s sits at longitude
 // s * 45 degrees. A board cell at distance d from the Lantern in direction
-// lon sits at latitude 90 * (1 - d / 120). So fog, bands, bays and each
+// lon sits at latitude 90 * (1 - d / kHarborDistance). So fog, bands, bays and each
 // village's letters all come from the same board.
 //
 // Art is placeholder, drawn in code.
@@ -69,7 +70,7 @@ class GlobeVillage {
 const _deg = math.pi / 180;
 
 /// Highest zoom (1 = the whole planet fits the box).
-const double kGlobeMaxZoom = 7.0;
+const double kGlobeMaxZoom = 7.0 * kPlanetGrow;
 const double kGlobeMinZoom = 1.0;
 
 /// Latitude / longitude (radians) of a board position (fractional allowed).
@@ -307,6 +308,19 @@ int _hushOver(int base) {
   return (0xFF << 24) | (mix(16, 0x6F) << 16) | (mix(8, 0x73) << 8) | mix(0, 0x78);
 }
 
+/// The mist over an empty harbor: (latitude, longitude from the harbor, both
+/// in degrees; width as a share of the harbor's picture size). Low and wide,
+/// round the dock and over the shore, thinning inland.
+const _mistPuffs = [
+  (-2.0, -7.0, 0.95),
+  (-1.0, 0.5, 0.8),
+  (-2.5, 7.0, 0.9),
+  (1.2, -3.5, 0.75),
+  (1.5, 4.0, 0.7),
+  (3.6, -0.5, 0.6),
+  (4.0, 8.0, 0.5),
+];
+
 const _puffTints = [Color(0xFFFFFFFF), Color(0xFFEFF1FF), Color(0xFFF7F4FF), Color(0xFFE3E9FB)];
 
 // Worked out again only when the villages change, not every frame.
@@ -350,7 +364,10 @@ class GroundMark {
 
 /// A picture standing on the planet, ready to draw.
 class _Stand {
-  const _Stand(this.z, this.sprite, this.at, this.width, this.lean, [this.tint = 0]);
+  const _Stand(this.z, this.sprite, this.at, this.width, this.lean, [this.tint = 0, this.fade = 1]);
+
+  /// How solid it is (mist lifting from a harbor fades out).
+  final double fade;
 
   /// Which puff shade; fixed per puff, so it never flickers while moving.
   final int tint;
@@ -380,7 +397,12 @@ class GlobePainter extends CustomPainter {
     this.starQuiet = false,
     this.drop,
     this.emptyHarbors = const {},
+    this.liftingMist = const {},
   });
+
+  /// spec-22 D: the mist over a harbor someone just joined, fading away
+  /// (slot -> how much is left, 1 to 0).
+  final Map<int, double> liftingMist;
 
   /// Harbors nobody lives at yet: drawn as waiting shores (land, a dock and a
   /// blank flag). Only the picture: [isBay] still refuses tiles there.
@@ -594,10 +616,10 @@ class GlobePainter extends CustomPainter {
     canvas.restore();
 
     final stands = <_Stand>[];
-    void stand(double lat, double lon, GlobeSprite s, double widthPx, {double rise = 0}) {
+    void stand(double lat, double lon, GlobeSprite s, double widthPx, {double rise = 0, int tint = 0, double fade = 1}) {
       final cl = math.cos(lat);
       final p = _V(cl * math.sin(lon), math.sin(lat), cl * math.cos(lon));
-      final st = _standAt(proj, size, p, s, widthPx);
+      final st = _standAt(proj, size, p, s, widthPx, tint: tint, fade: fade);
       if (st != null) stands.add(st);
     }
 
@@ -663,8 +685,22 @@ class GlobePainter extends CustomPainter {
       }
     }
     // Waiting shores (spec-22 C): a small dock and a blank flag on each harbor
-    // nobody lives at yet.
+    // nobody lives at yet, under a soft mist (spec-22 D) that drifts a little
+    // as the planet turns and lifts when someone moves in.
+    void mist(int slot, double fade) {
+      final lon = slotAngle(slot);
+      final unit = zoomedIn ? proj.cellPixels * 5.2 : proj.radius * 0.30;
+      for (var i = 0; i < _mistPuffs.length; i++) {
+        final (lat, dLon, w) = _mistPuffs[i];
+        final drift = 1.4 * math.sin(centerLon * 3 + i * 1.7 + slot);
+        stand(lat * _deg, lon + (dLon + drift) * _deg, i.isEven ? GlobeSprite.puffWide : GlobeSprite.puff, unit * w,
+            tint: slot + i, fade: fade * 0.8);
+      }
+    }
+
+    liftingMist.forEach(mist);
     for (final slot in emptyHarbors) {
+      mist(slot, 1);
       final lon = slotAngle(slot);
       final unit = zoomedIn ? proj.cellPixels * 5.2 : proj.radius * 0.30;
       stand((zoomedIn ? -3.4 : -3.0) * _deg, lon, GlobeSprite.port, unit * 0.7);
@@ -997,7 +1033,7 @@ class GlobePainter extends CustomPainter {
     }
   }
 
-  _Stand? _standAt(GlobeProjection proj, Size size, _V p, GlobeSprite s, double width, {int tint = 0}) {
+  _Stand? _standAt(GlobeProjection proj, Size size, _V p, GlobeSprite s, double width, {int tint = 0, double fade = 1}) {
     // Things grow in over the horizon instead of popping.
     final over = ((p.dot(proj._eye) - 0.97) / 0.08).clamp(0.0, 1.0).toDouble();
     if (over <= 0.05) return null;
@@ -1009,7 +1045,7 @@ class GlobePainter extends CustomPainter {
     if (at.dx < -width || at.dy < -width || at.dx > size.width + width || at.dy > size.height + width) return null;
     // Pictures lean outward with the ground, but mostly stay upright.
     final lean = math.atan2(p.dot(proj._r), p.dot(proj._u) + 1.1);
-    return _Stand(z, s, at, width, lean, tint);
+    return _Stand(z, s, at, width, lean, tint, fade);
   }
 
   void _drawStands(Canvas canvas, GlobeArt look, List<_Stand> stands) {
@@ -1032,9 +1068,10 @@ class GlobePainter extends CustomPainter {
       [
         // Puffs get a touch of lilac and blue so a bank of Hush has depth.
         for (final s in stands)
-          s.sprite == GlobeSprite.puff || s.sprite == GlobeSprite.puffWide
-              ? _puffTints[s.tint % _puffTints.length]
-              : const Color(0xFFFFFFFF),
+          (s.sprite == GlobeSprite.puff || s.sprite == GlobeSprite.puffWide
+                  ? _puffTints[s.tint % _puffTints.length]
+                  : const Color(0xFFFFFFFF))
+              .withOpacity(s.fade),
       ],
       BlendMode.modulate,
       null,
@@ -1410,6 +1447,7 @@ class GlobePainter extends CustomPainter {
       oldDelegate.villages != villages ||
       oldDelegate.takenSlots != takenSlots ||
       oldDelegate.emptyHarbors.length != emptyHarbors.length ||
+      !mapEquals(oldDelegate.liftingMist, liftingMist) ||
       !oldDelegate.emptyHarbors.containsAll(emptyHarbors) ||
       oldDelegate.showTags != showTags ||
       oldDelegate.art != art ||

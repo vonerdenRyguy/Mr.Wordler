@@ -14,12 +14,12 @@ import 'package:namer_app/letterra/planet.dart';
 void main() {
   int c(int r, int col) => r * kPlanetBoard + col;
   final letters = <int, String>{
-    for (var i = 0; i < 4; i++) c(364, 248 + i): 'WELL'[i],
+    for (var i = 0; i < 4; i++) c(kLanternRow + kHarborDistance - 6, 248 + i): 'WELL'[i],
   };
   final spot = footbridgeSpot(0, 0);
   final river = footbridgeCell((spot.from + spot.to) / 2, spot.angle);
 
-  Future<void> shot(WidgetTester tester, String name, double zoom, {int? cell}) async {
+  Future<void> shot(WidgetTester tester, String name, double zoom, {int? cell, int focus = 0}) async {
     final key = GlobalKey();
     tester.view.physicalSize = const Size(411, 760);
     tester.view.devicePixelRatio = 1.0;
@@ -36,7 +36,7 @@ void main() {
               const GlobeVillage(slot: 4, name: 'Nana', footbridges: 1),
             ],
             takenSlots: const {0, 4},
-            focusSlot: 0,
+            focusSlot: focus,
             initialZoom: zoom,
             initialCell: cell,
             isHushed: (r, col, lon) => false,
@@ -60,5 +60,7 @@ void main() {
     await shot(tester, 'fb-1-planet', 1);
     await shot(tester, 'fb-2-river', 2.5, cell: river);
     await shot(tester, 'fb-3-close', 4.5, cell: river);
+    // spec-22 D: an empty harbor under its mist.
+    await shot(tester, 'fb-4-empty-harbor', 2.2, focus: 2);
   });
 }

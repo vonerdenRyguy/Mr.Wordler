@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vector_math/vector_math_64.dart' show Quad, Vector3;
 
 import '../dictionary/definition_service.dart';
+import 'grid_config.dart';
 import 'grid_providers.dart';
 import 'letter_tile.dart';
 import 'tile_location.dart';
@@ -246,9 +247,14 @@ class GridBoardView extends ConsumerWidget {
     this.cellMarker,
     this.looseCells = const {},
     this.onLooseTap,
+    this.farScale,
   });
 
   final GridTheme theme;
+  // Lazy path only: zoomed out below this, the visible squares are painted
+  // in one go instead of built as a widget each (thousands of them), and a
+  // single drop target takes rack letters. Null = always widgets.
+  final double? farScale;
   final double minScale;
   final double maxScale;
   final EdgeInsets boundaryMargin;
@@ -340,7 +346,7 @@ class GridBoardView extends ConsumerWidget {
       ));
     }
 
-    return withBanner(InteractiveViewer.builder(
+    return withBanner(LayoutBuilder(builder: (context, outer) => InteractiveViewer.builder(
       transformationController: transformController,
       boundaryMargin: boundaryMargin,
       minScale: minScale,
@@ -351,6 +357,24 @@ class GridBoardView extends ConsumerWidget {
         final lastCol = (visible.right / size).ceil().clamp(0, config.boardWidth);
         final firstRow = (visible.top / size).floor().clamp(0, config.boardHeight - 1);
         final lastRow = (visible.bottom / size).ceil().clamp(0, config.boardHeight);
+
+        final scale = visible.width > 0 ? outer.maxWidth / visible.width : 1.0;
+        if (farScale != null && scale < farScale!) {
+          return _FarBoard(
+            config: config,
+            size: size,
+            theme: theme,
+            firstRow: firstRow,
+            lastRow: lastRow,
+            firstCol: firstCol,
+            lastCol: lastCol,
+            stripes: stripes,
+            cellOverlay: cellOverlay,
+            canDropAt: canDropAt,
+            cellMarker: cellMarker,
+            looseCells: looseCells,
+          );
+        }
 
         return SizedBox(
           width: config.boardWidth * size,
@@ -381,8 +405,191 @@ class GridBoardView extends ConsumerWidget {
           ),
         );
       },
-    ));
+    )));
   }
+}
+
+/// The board zoomed far out: the visible squares painted in one go (ground,
+/// fog and sea tints, letters, building stripes, loose edges), the special
+/// outlines still as widgets, and one drop target for the whole board.
+class _FarBoard extends ConsumerWidget {
+  const _FarBoard({
+    required this.config,
+    required this.size,
+    required this.theme,
+    required this.firstRow,
+    required this.lastRow,
+    required this.firstCol,
+    required this.lastCol,
+    required this.stripes,
+    required this.cellOverlay,
+    required this.canDropAt,
+    required this.cellMarker,
+    required this.looseCells,
+  });
+
+  final GridConfig config;
+  final double size;
+  final GridTheme theme;
+  final int firstRow, lastRow, firstCol, lastCol;
+  final Map<int, Color> stripes;
+  final Color? Function(int)? cellOverlay;
+  final bool Function(int)? canDropAt;
+  final Widget? Function(int)? cellMarker;
+  final Set<int> looseCells;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cells = ref.watch(gridGameControllerProvider.select((s) => s.boardCells));
+    final w = config.boardWidth;
+    final overlays = <int, Color>{};
+    final markers = <Widget>[];
+    for (int row = firstRow; row < lastRow; row++) {
+      for (int col = firstCol; col < lastCol; col++) {
+        final i = row * w + col;
+        final o = cellOverlay?.call(i);
+        if (o != null) overlays[i] = o;
+        if (cells[i] == null) {
+          final m = cellMarker?.call(i);
+          if (m != null) {
+            // Look only out here, so a drop on a special's square still lands.
+            markers.add(Positioned(
+                left: col * size, top: row * size, width: size, height: size, child: IgnorePointer(child: m)));
+          }
+        }
+      }
+    }
+    return SizedBox(
+      width: w * size,
+      height: config.boardHeight * size,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: Builder(
+              builder: (boardContext) => DragTarget<TileLocation>(
+                onWillAcceptWithDetails: (_) => true,
+                onAcceptWithDetails: (details) {
+                  final box = boardContext.findRenderObject() as RenderBox?;
+                  if (box == null) return;
+                  // The dragged tile hangs 28 px up-left of the finger.
+                  final local = box.globalToLocal(details.offset + const Offset(28, 28));
+                  final col = (local.dx / size).floor();
+                  final row = (local.dy / size).floor();
+                  if (col < 0 || row < 0 || col >= w || row >= config.boardHeight) return;
+                  final index = row * w + col;
+                  final state = ref.read(gridGameControllerProvider);
+                  if (state.boardCells[index] != null) return;
+                  if (canDropAt != null && !canDropAt!(index)) return;
+                  ref
+                      .read(gridGameControllerProvider.notifier)
+                      .moveTile(details.data, TileLocation(TileZone.board, index));
+                },
+                builder: (context, _, __) => CustomPaint(
+                  painter: _FarBoardPainter(
+                    cells: cells,
+                    width: w,
+                    size: size,
+                    ground: theme.boardColor,
+                    firstRow: firstRow,
+                    lastRow: lastRow,
+                    firstCol: firstCol,
+                    lastCol: lastCol,
+                    overlays: overlays,
+                    stripes: stripes,
+                    looseCells: looseCells,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          ...markers,
+        ],
+      ),
+    );
+  }
+}
+
+class _FarBoardPainter extends CustomPainter {
+  _FarBoardPainter({
+    required this.cells,
+    required this.width,
+    required this.size,
+    required this.ground,
+    required this.firstRow,
+    required this.lastRow,
+    required this.firstCol,
+    required this.lastCol,
+    required this.overlays,
+    required this.stripes,
+    required this.looseCells,
+  });
+
+  final List<String?> cells;
+  final int width;
+  final double size;
+  final Color ground;
+  final int firstRow, lastRow, firstCol, lastCol;
+  final Map<int, Color> overlays;
+  final Map<int, Color> stripes;
+  final Set<int> looseCells;
+
+  static const _face = Color(0xFFF3E3C3);
+  static const _ink = Color(0xFF3B2A1E);
+  static final Map<String, TextPainter> _letters = {};
+
+  TextPainter _letter(String l) => _letters.putIfAbsent(l, () {
+        return TextPainter(
+          text: TextSpan(
+            text: l,
+            style: const TextStyle(fontFamily: 'LilitaOne', fontSize: 26, color: _ink, height: 1.0),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+      });
+
+  @override
+  void paint(Canvas canvas, Size _) {
+    canvas.drawRect(
+      Rect.fromLTRB(firstCol * size, firstRow * size, lastCol * size, lastRow * size),
+      Paint()..color = ground,
+    );
+    final paint = Paint();
+    overlays.forEach((i, color) {
+      final r = i ~/ width, c = i % width;
+      canvas.drawRect(Rect.fromLTWH(c * size, r * size, size, size), paint..color = color);
+    });
+    final face = Paint()..color = _face;
+    final edge = Paint()
+      ..color = _ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3;
+    final looseEdge = Paint()
+      ..color = WColors.coral
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5;
+    for (int row = firstRow; row < lastRow; row++) {
+      for (int col = firstCol; col < lastCol; col++) {
+        final i = row * width + col;
+        final l = cells[i];
+        if (l == null) continue;
+        final rect = Rect.fromLTWH(col * size + 2, row * size + 2, size - 4, size - 4);
+        final rr = RRect.fromRectAndRadius(rect, const Radius.circular(7));
+        canvas.drawRRect(rr, face);
+        canvas.drawRRect(rr, looseCells.contains(i) ? looseEdge : edge);
+        final stripe = stripes[i];
+        if (stripe != null) {
+          canvas.drawRect(
+              Rect.fromLTWH(rect.left + 4, rect.bottom - 8, rect.width - 8, 5), paint..color = stripe);
+        }
+        final tp = _letter(l);
+        tp.paint(canvas, rect.center - Offset(tp.width / 2, tp.height / 2 + 1));
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_FarBoardPainter old) => true;
 }
 
 // Renders the player's rack.

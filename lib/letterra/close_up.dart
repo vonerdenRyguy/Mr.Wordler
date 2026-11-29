@@ -16,7 +16,7 @@ const double kHouseCells = 2.7;
 const int kLooseRow = 6;
 
 /// How close the close-up goes (about 40 pixels a square on a phone).
-const double kCloseUpMaxZoom = 12;
+const double kCloseUpMaxZoom = 12 * kPlanetGrow;
 
 const double kBlockCell = 96;
 

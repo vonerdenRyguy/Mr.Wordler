@@ -6,26 +6,26 @@ Band _at(int dRow, int dCol) => bandAt(kLanternRow + dRow, kLanternCol + dCol);
 void main() {
   test('band boundaries along an axis', () {
     final edges = {
-      Band.northPeak: [0, 6],
-      Band.cloudCap: [7, 20],
-      Band.echoMountains: [21, 44],
-      Band.ruinHills: [45, 64],
-      Band.ribbonRiver: [65, 68],
-      Band.whisperWoods: [69, 94],
-      Band.meadow: [95, 116],
-      Band.sunnyShore: [117, 124],
+      Band.northPeak: [0, 11],
+      Band.cloudCap: [12, 36],
+      Band.echoMountains: [37, 79],
+      Band.ruinHills: [80, 115],
+      Band.ribbonRiver: [116, 119],
+      Band.whisperWoods: [120, 166],
+      Band.meadow: [167, 206],
+      Band.sunnyShore: [207, 220],
     };
     edges.forEach((band, range) {
       expect(_at(range[0], 0), band, reason: '${band.name} inner edge');
       expect(_at(0, range[1]), band, reason: '${band.name} outer edge');
     });
-    expect(_at(125, 0), Band.deep);
+    expect(_at(221, 0), Band.deep);
   });
 
   test('bands are round, not square', () {
-    expect(_at(90, 90), Band.deep); // Chebyshev 90, Euclidean ~127
-    expect(_at(60, 60), Band.whisperWoods); // ~85 away
-    expect(_at(75, 75), Band.meadow); // ~106 away
+    expect(_at(160, 160), Band.deep); // Chebyshev 160, Euclidean ~226
+    expect(_at(110, 110), Band.whisperWoods); // ~156 away
+    expect(_at(135, 135), Band.meadow); // ~191 away
   });
 
   test('off the board is the Deep', () {
@@ -76,10 +76,10 @@ void main() {
     expect(isBay(other ~/ kPlanetBoard, other % kPlanetBoard, takenSlotsFor(2)),
         isFalse);
     // Not in the Woods, even straight above a bay.
-    expect(isBay(kLanternRow - 80, kLanternCol, alone), isFalse);
+    expect(isBay(kLanternRow - 150, kLanternCol, alone), isFalse);
     // Meadow in a bay's wedge is sea.
-    expect(isBay(kLanternRow - 100, kLanternCol, alone), isTrue);
+    expect(isBay(kLanternRow - 190, kLanternCol, alone), isTrue);
     // ~22 degrees off slot 0 is between wedges (16 degrees).
-    expect(inAnyWedge(kLanternRow + 109, kLanternCol + 45), isFalse);
+    expect(inAnyWedge(kLanternRow + 194, kLanternCol + 80), isFalse);
   });
 }

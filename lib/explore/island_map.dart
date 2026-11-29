@@ -32,7 +32,7 @@ enum SpecialKind {
   shrine,
   landmark,
 
-  /// A villager waiting to be brought home (spec-16). Their id is `v0`..`v11`.
+  /// A villager waiting to be brought home (spec-16). Their id is `v0`..`v11` (`v19` on Letterra).
   villager,
 }
 
@@ -223,7 +223,7 @@ class IslandMap {
 
   Map<Ring, List<int>> _scanLetterra() {
     final out = {for (final r in Ring.values) r: <int>[]};
-    const lo = kLanternRow - 124, hi = kLanternRow + 124;
+    const lo = kLanternRow - kShoreEdge, hi = kLanternRow + kShoreEdge;
     for (var r = lo; r <= hi; r++) {
       for (var c = lo; c <= hi; c++) {
         final ring = ringForBand(bandAt(r, c));
@@ -238,7 +238,7 @@ class IslandMap {
   int _countReachable() {
     if (isLetterra) {
       var count = 0;
-      const lo = kLanternRow - 124, hi = kLanternRow + 124;
+      const lo = kLanternRow - kShoreEdge, hi = kLanternRow + kShoreEdge;
       for (var r = lo; r <= hi; r++) {
         for (var c = lo; c <= hi; c++) {
           if (ringForBand(bandAt(r, c)) == Ring.coast) continue;
@@ -420,11 +420,72 @@ class IslandMap {
 
     _placeVillagers(result, used);
 
+    // spec-22 D: Letterra grew about 3 times in squares, so about 3 times the
+    // chests and golden squares. Added after everything older, so each old id
+    // keeps its kind (found ones stay found).
+    if (isLetterra) {
+      placeChests(Ring.meadow, 2);
+      placeGolden(Ring.meadow, 3);
+      placeChests(Ring.forest, 8);
+      placeGolden(Ring.forest, 12);
+      placeChests(Ring.hills, 12);
+      placeGolden(Ring.hills, 12);
+      placeChests(Ring.mountains, 8);
+      placeGolden(Ring.mountains, 12);
+      _placeMoreVillagers(result, used);
+      _placeMeadowPath(result, used);
+    }
+
     return result;
   }
 
-  /// How many villagers wait on the island (spec-16).
+  /// How many villagers wait on the island (spec-16); Letterra has
+  /// [letterraVillagerCount] since spec-22 D.
   static const villagerCount = 12;
+  static const letterraVillagerCount = 20;
+
+  /// spec-22 D: the Meadow in front of your own harbor is 40 squares deep
+  /// now, and no shared special may stand in a harbor's wedge (it could be an
+  /// open bay for someone else). So your own map adds four of its own there,
+  /// one every 8-9 squares on the way to the Woods: chest, golden square,
+  /// chest, golden square (ids `m0`..`m3`, the same on every harbor).
+  void _placeMeadowPath(List<SpecialTile> result, Set<int> used) {
+    final rng = math.Random(seed ^ 0x22E ^ slot);
+    final a = slotAngle(slot);
+    final home = homes.first;
+    const at = [197.0, 189.0, 180.0, 171.0];
+    for (var k = 0; k < at.length; k++) {
+      final options = <int>[];
+      for (var along = at[k] - 2; along <= at[k] + 2; along++) {
+        for (var side = -10.0; side <= 10; side++) {
+          final r = (kLanternRow + along * math.cos(a) - side * math.sin(a)).round();
+          final c = (kLanternCol + along * math.sin(a) + side * math.cos(a)).round();
+          final cell = r * boardWidth + c;
+          if (used.contains(cell) || options.contains(cell)) continue;
+          if (ringAt(r, c) != Ring.meadow || isBay(r, c, takenSlots)) continue;
+          if (math.max((r - home ~/ boardWidth).abs(), (c - home % boardWidth).abs()) < 5) continue;
+          options.add(cell);
+        }
+      }
+      if (options.isEmpty) continue;
+      final cell = options[rng.nextInt(options.length)];
+      used.add(cell);
+      result.add(SpecialTile(id: 'm$k', kind: k.isEven ? SpecialKind.chest : SpecialKind.goldenSquare, cell: cell));
+    }
+  }
+
+  /// spec-22 D: 8 more villagers (`v12`..`v19`) higher up, where the climb is
+  /// long, from their own random stream so the first 12 never move.
+  void _placeMoreVillagers(List<SpecialTile> result, Set<int> used) {
+    final rng = math.Random(seed ^ 0x22D);
+    var n = villagerCount;
+    for (final (ring, count) in const [(Ring.hills, 4), (Ring.mountains, 4)]) {
+      for (final cell in _pickCells(rng, ring, count, used, waterOk: false)) {
+        result.add(SpecialTile(id: 'v${n++}', kind: SpecialKind.villager, cell: cell));
+        used.add(cell);
+      }
+    }
+  }
 
   /// Villagers per ring: the first stands a few squares from home.
   static const _villagersPerRing = {

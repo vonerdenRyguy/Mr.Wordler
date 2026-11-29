@@ -8,8 +8,16 @@ const int kPlanetBoard = 500;
 const int kLanternRow = 250;
 const int kLanternCol = 250;
 
-/// Distance from the Lantern to every harbor.
-const int kHarborDistance = 120;
+/// Distance from the Lantern to every harbor (spec-22 D: 120 before).
+const int kHarborDistance = 213;
+
+/// The Sunny Shore's outer edge: the last land before the Deep.
+const int kShoreEdge = 220;
+
+/// How much bigger the planet is than spec-18's (shore 124, harbors 120).
+/// Zooms that show single squares are multiplied by it, so a letter up close
+/// is as big on screen as before.
+const double kPlanetGrow = kHarborDistance / 120;
 
 /// How many harbor spots sit around the Sunny Shore.
 const int kHarborSlots = 8;
@@ -49,14 +57,14 @@ enum Band {
 
   /// Outer edge of the band, as a distance from the Lantern (inclusive).
   int get outerEdge => switch (this) {
-        Band.northPeak => 6,
-        Band.cloudCap => 20,
-        Band.echoMountains => 44,
-        Band.ruinHills => 64,
-        Band.ribbonRiver => 68,
-        Band.whisperWoods => 94,
-        Band.meadow => 116,
-        Band.sunnyShore => 124,
+        Band.northPeak => 11,
+        Band.cloudCap => 36,
+        Band.echoMountains => 79,
+        Band.ruinHills => 115,
+        Band.ribbonRiver => 119,
+        Band.whisperWoods => 166,
+        Band.meadow => 206,
+        Band.sunnyShore => kShoreEdge,
         Band.deep => 1 << 20,
       };
 }
@@ -81,7 +89,7 @@ Band bandAt(int row, int col) {
 /// top-down view: its direction is (row +cos, col +sin).
 double slotAngle(int slot) => (slot % kHarborSlots) * math.pi / 4;
 
-/// The board cell index of harbor [slot]: the Lantern plus 120 cells toward
+/// The board cell index of harbor [slot]: the Lantern plus [kHarborDistance] cells toward
 /// the slot's angle.
 int harborCell(int slot) {
   final a = slotAngle(slot);

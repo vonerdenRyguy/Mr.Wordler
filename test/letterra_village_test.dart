@@ -30,18 +30,18 @@ void main() {
 
   group('drops', () {
     test('the Deep and open bays are sea; your harbor and the shore are not', () {
-      expect(map.isSeaIndex(_c(_mid + 130, _mid)), isTrue); // the Deep
+      expect(map.isSeaIndex(_c(_mid + 230, _mid)), isTrue); // the Deep
       expect(map.isSeaIndex(_c(-1, 5)), isTrue);
       final own = harborCell(0);
       expect(map.isSeaIndex(own), isFalse);
       expect(map.isSeaIndex(harborCell(4)), isTrue); // an open bay
-      expect(map.isSeaIndex(_c(_mid + 100, _mid + 41)), isFalse); // meadow between
+      expect(map.isSeaIndex(_c(_mid + 180, _mid + 74)), isFalse); // meadow between
     });
 
     test('with every spot taken there are no bays, only the Deep', () {
       final full = IslandMap.letterra(seed: 15001, takenSlots: takenSlotsFor(8));
       expect(full.isSeaIndex(harborCell(4)), isFalse);
-      expect(full.isSeaIndex(_c(_mid + 130, _mid)), isTrue);
+      expect(full.isSeaIndex(_c(_mid + 230, _mid)), isTrue);
     });
   });
 
@@ -102,11 +102,11 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     await prefs.reload();
     final json = jsonDecode(prefs.getString(_key)!) as Map<String, dynamic>;
-    expect(json['saveVersion'], 6);
+    expect(json['saveVersion'], 7);
     expect(json['planet'], {'slot': 0, 'migratedFrom': 5});
     final cells = json['boardCells'] as List;
     for (var i = 0; i < 4; i++) {
-      expect(cells[_c(_mid + 120, _mid - 2 + i)], 'WELL'[i]);
+      expect(cells[_c(_mid + kHarborDistance, _mid - 2 + i)], 'WELL'[i]);
       expect(cells[_c(_mid, _mid - 2 + i)], isNull);
     }
   });

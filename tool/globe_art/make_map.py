@@ -6,7 +6,7 @@ import os
 import numpy as np
 from PIL import Image
 
-N = 2048
+N = 3072
 rng = np.random.default_rng(7)
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'globe')
 os.makedirs(out, exist_ok=True)
@@ -44,10 +44,19 @@ def mix(a, b, t):
     return a + (b - a) * t[..., None]
 
 
-ax = 100 + (np.arange(N) + .5) / N * 300 - .5
+FROM, SPAN = 5, 490  # kMapFrom / kMapSpan in lib/letterra/globe_art.dart
+ax = FROM + (np.arange(N) + .5) / N * SPAN - .5
 col, row = np.meshgrid(ax, ax)
 dc, dr = col - 250, row - 250
 d = np.hypot(dc, dr)
+# spec-22 D made the planet bigger. The painting below was tuned for the old
+# band edges, so it reads the distance "as it was": each new band is squeezed
+# back onto its old one (Band.outerEdge in lib/letterra/planet.dart), and past
+# the shore the sea keeps its old widths.
+NEW = [0, 11, 36, 79, 115, 119, 166, 206, 220]
+OLD = [0, 6, 20, 44, 64, 68, 94, 116, 124]
+d_real = d
+d = np.where(d <= NEW[-1], np.interp(d, NEW, OLD), OLD[-1] + (d - NEW[-1]))
 lon = np.arctan2(dc, dr)
 n1, n2, n3 = fbm(col / 22, row / 22), fbm(col / 7 + 50, row / 7), fbm(col / 2.2, row / 2.2 + 90, 3)
 
@@ -56,7 +65,7 @@ def paint(bays):
     edge = 124.4 - d  # cells inland from the sea
     if bays:
         a = np.abs((lon + np.pi / 8) % (np.pi / 4) - np.pi / 8)
-        bay = np.maximum((a - np.radians(16)) * np.maximum(d, 60), 94.4 - d)
+        bay = np.maximum((a - np.radians(16)) * np.maximum(d_real, 107), 94.4 - d)
         edge = np.minimum(edge, bay)
     e = edge + (n2 - .5) * 2.2
     woods = ss(96, 93, d + (n2 - .5) * 3)
@@ -90,8 +99,8 @@ def paint(bays):
     land = mix(land, C('#4db9ee'), river * ss(0, 2, e))
     land = mix(land, C('#f0dca0'), bank * .8 * ss(0, 2, e))
     # Light from the screen's upper left: locally that is west and north.
-    gy, gx = np.gradient(h, 300 / N)
-    nr, nc = -dr / np.maximum(d, 1), -dc / np.maximum(d, 1)
+    gy, gx = np.gradient(h, SPAN / N)
+    nr, nc = -dr / np.maximum(d_real, 1), -dc / np.maximum(d_real, 1)
     up = gy * nr + gx * nc
     east = gy * -np.sin(lon) + gx * np.cos(lon)
     sh = np.clip(1 + (.16 * east - .13 * up), .55, 1.35)
