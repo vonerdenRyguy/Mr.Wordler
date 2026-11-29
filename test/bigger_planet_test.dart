@@ -7,6 +7,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/explore/fog.dart';
+import 'package:namer_app/explore/island_map.dart';
 import 'package:namer_app/game/word_runs.dart' show WordRun;
 import 'package:namer_app/letterra/planet.dart';
 import 'package:namer_app/village/village_save.dart';
@@ -139,5 +140,75 @@ void main() {
     expect(kPlanetGrow, closeTo(213 / 120, 1e-9));
     expect(Band.ribbonRiver.outerEdge - Band.ruinHills.outerEdge, 4, reason: 'one word still crosses the river');
     expect(Band.sunnyShore.outerEdge, kShoreEdge);
+  });
+
+  group('more to find (commit 3)', () {
+    test('20 villagers: the first 12 as before, 8 more in the Hills and Mountains', () {
+      final map = IslandMap.letterra(seed: VillageSaveData.kDefaultMapSeed);
+      final v = map.villagers;
+      expect([for (final s in v) s.id], [for (var i = 0; i < 20; i++) 'v$i']);
+      Map<Ring, int> rings(Iterable<SpecialTile> list) {
+        final out = <Ring, int>{};
+        for (final s in list) {
+          out[map.ringAtIndex(s.cell)] = (out[map.ringAtIndex(s.cell)] ?? 0) + 1;
+        }
+        return out;
+      }
+
+      expect(rings(v.take(12)), {Ring.meadow: 1, Ring.forest: 4, Ring.hills: 4, Ring.mountains: 3});
+      expect(rings(v.skip(12)), {Ring.hills: 4, Ring.mountains: 4});
+    });
+
+    test('old ids keep their kinds, so whatever was found stays found as the same thing', () {
+      final map = IslandMap.letterra(seed: VillageSaveData.kDefaultMapSeed);
+      const c = SpecialKind.chest, g = SpecialKind.goldenSquare, b = SpecialKind.boulder;
+      const sh = SpecialKind.shrine, l = SpecialKind.landmark;
+      final old = [
+        c, // meadow
+        sh, l, c, c, c, c, g, g, g, g, g, g, b, b, b, // forest
+        l, // river
+        sh, sh, l, c, c, c, c, c, c, g, g, g, g, g, g, b, b, b, // hills
+        sh, l, c, c, c, c, g, g, g, g, g, g, b, b, b, // mountains
+      ];
+      final byId = {for (final s in map.specials) s.id: s.kind};
+      for (var i = 0; i < old.length; i++) {
+        expect(byId['s$i'], old[i], reason: 's$i');
+      }
+      final chests = map.specials.where((s) => s.kind == c).length;
+      final golden = map.specials.where((s) => s.kind == g).length;
+      expect(chests, greaterThanOrEqualTo(3 * 15));
+      expect(golden, greaterThanOrEqualTo(3 * 18));
+    });
+
+    test(
+        'on every harbor, something to find all the way up: something about every 12 squares on average (no gap over 32)',
+        () {
+      for (var slot = 0; slot < kHarborSlots; slot++) {
+        final map = IslandMap.letterra(seed: VillageSaveData.kDefaultMapSeed, slot: slot);
+        final cells = [
+          for (final s in map.specials)
+            if (!map.isSeaIndex(s.cell)) s.cell
+        ];
+        final a = slotAngle(slot);
+        var worst = 0.0, sum = 0.0, n = 0;
+        for (var d = Band.cloudCap.outerEdge + 1.0; d <= Band.meadow.outerEdge; d++) {
+          final r = kLanternRow + d * math.cos(a), col = kLanternCol + d * math.sin(a);
+          var best = double.infinity;
+          for (final i in cells) {
+            best = math.min(best, math.sqrt(math.pow(i ~/ _bw - r, 2) + math.pow(i % _bw - col, 2)));
+          }
+          worst = math.max(worst, best);
+          sum += best;
+          n++;
+        }
+        expect(worst, lessThanOrEqualTo(32), reason: 'slot $slot');
+        expect(sum / n, lessThanOrEqualTo(13), reason: 'slot $slot');
+        final path = map.specials.where((s) => s.id.startsWith('m')).toList();
+        expect(path, hasLength(4), reason: 'slot $slot');
+        for (final s in path) {
+          expect(map.ringAtIndex(s.cell), Ring.meadow, reason: 'slot $slot ${s.id}');
+        }
+      }
+    });
   });
 }

@@ -25,7 +25,7 @@ class Villager {
     this.presentClaimed = false,
   });
 
-  /// The island map's special tile id (`v0`..`v11`).
+  /// The island map's special tile id (`v0`..`v19`).
   final String id;
   final String name;
 
