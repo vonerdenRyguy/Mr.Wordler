@@ -79,9 +79,10 @@ void main() {
     test('magic words are found as exact runs', () {
       int c(int r, int col) => r * kPlanetBoard + col;
       final letters = {
-        for (var i = 0; i < 4; i++) c(300, 200 + i): 'WELL'[i],
-        for (var i = 0; i < 4; i++) c(301 + i, 205): 'BARN'[i],
-        c(310, 210): 'Q',
+        // In the Meadow, where WELL and BARN build (spec-22 E).
+        for (var i = 0; i < 4; i++) c(kLanternRow + 185, 250 + i): 'WELL'[i],
+        for (var i = 0; i < 4; i++) c(kLanternRow + 186 + i, 255): 'BARN'[i],
+        c(kLanternRow + 195, 260): 'Q',
       };
       final runs = magicRunsOn(letters);
       expect(runs.map((r) => r.word).toSet(), {'WELL', 'BARN'});

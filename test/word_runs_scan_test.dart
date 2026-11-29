@@ -21,7 +21,8 @@ void main() {
     ]);
     final runs = await WordValidator().findValidRuns(b, 10, 3, isValid: fakeCheck);
     expect(runs.where((r) => r.word == 'WELL').length, 2);
-    final structures = computeStructures(runs);
+    // A small test board has no regions: the words count as kept.
+    final structures = computeStructures(runs, kept: runs);
     expect(structures.length, 2);
     expect(structures[0].positions, {0, 1, 2, 3});
     expect(structures[1].positions, {26, 27, 28, 29});
@@ -49,7 +50,7 @@ void main() {
   test('a down structure keeps its direction and middle cell', () async {
     final b = board(['W.', 'E.', 'L.', 'L.']);
     final runs = await WordValidator().findValidRuns(b, 2, 4, isValid: fakeCheck);
-    final s = computeStructures(runs).single;
+    final s = computeStructures(runs, kept: runs).single;
     expect(s.across, isFalse);
     expect(s.ordered, [0, 2, 4, 6]);
     expect(s.middle, 2);

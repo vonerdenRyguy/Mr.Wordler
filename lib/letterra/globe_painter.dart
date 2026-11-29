@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 
 import '../explore/fog.dart';
+import '../game/word_runs.dart' show WordRun;
 import '../village/magic_word.dart';
 import '../ui/tokens.dart';
 import 'close_up.dart';
@@ -974,6 +975,23 @@ class GlobePainter extends CustomPainter {
         'HOUSE' => GlobeSprite.houseRed,
         'MILL' => GlobeSprite.mill,
         'WELL' => GlobeSprite.well,
+        'HUT' => GlobeSprite.hut,
+        'DOCK' => GlobeSprite.dock,
+        'BOAT' => GlobeSprite.boat,
+        'SHELL' => GlobeSprite.shell,
+        'DEN' => GlobeSprite.den,
+        'CABIN' => GlobeSprite.cabin,
+        'SWING' => GlobeSprite.swing,
+        'LODGE' => GlobeSprite.lodge,
+        'DAM' => GlobeSprite.dam,
+        'CANOE' => GlobeSprite.canoe,
+        'FORT' => GlobeSprite.fort,
+        'CASTLE' => GlobeSprite.castle,
+        'STATUE' => GlobeSprite.statue,
+        'CAVE' => GlobeSprite.cave,
+        'MINE' => GlobeSprite.mine,
+        'IGLOO' => GlobeSprite.igloo,
+        'TUNNEL' => GlobeSprite.tunnel,
         _ => const [
             GlobeSprite.houseRed,
             GlobeSprite.houseBlue,
@@ -1557,10 +1575,12 @@ List<Offset>? blockTop(GlobeProjection proj, int cell) {
 }
 
 /// The magic-word runs on a board, for colouring a village's building tiles
-/// on the globe. Only exact runs (a whole across or down line) count.
-List<({String word, List<int> cells})> magicRunsOn(Map<int, String> letters) {
+/// on the globe. Only exact runs (a whole across or down line) count, and
+/// only in their own region (spec-22 E) unless [kept] from before.
+List<({String word, List<int> cells})> magicRunsOn(Map<int, String> letters, {List<WordRun> kept = const []}) {
   final out = <({String word, List<int> cells})>[];
-  final words = [for (final m in kMagicWords) m.word];
+  bool builds(String word, List<int> cells, bool across) =>
+      kept.contains(WordRun(word, cells, across)) || buildingAt(word, cells) != null;
   void scan(bool across) {
     final keys = letters.keys.toList()..sort();
     final seen = <int>{};
@@ -1581,7 +1601,7 @@ List<({String word, List<int> cells})> magicRunsOn(Map<int, String> letters) {
         i += step;
       }
       final word = cells.map((c) => letters[c]!).join();
-      if (cells.length > 1 && words.contains(word)) out.add((word: word, cells: cells));
+      if (cells.length > 1 && builds(word, cells, across)) out.add((word: word, cells: cells));
     }
   }
 

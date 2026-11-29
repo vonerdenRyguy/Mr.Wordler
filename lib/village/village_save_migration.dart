@@ -4,7 +4,43 @@ import '../explore/fog.dart';
 import '../game/word_runs.dart' show WordRun;
 import '../letterra/planet.dart';
 import '../villagers/village_book.dart';
+import 'magic_word.dart' show magicWordFor;
 import 'village_save.dart';
+
+/// Every whole across or down run on [cells] that spells a building word,
+/// wherever it stands (spec-22 E's kept buildings).
+List<WordRun> buildingWordRuns(List<String?> cells, int width, int height) {
+  final out = <WordRun>[];
+  if (cells.length != width * height) return out;
+  void line(int count, int Function(int i) at, bool across) {
+    var run = <int>[];
+    void flush() {
+      if (run.length > 1) {
+        final word = run.map((i) => cells[i]!).join();
+        if (magicWordFor(word) != null) out.add(WordRun(word, run, across));
+      }
+      run = <int>[];
+    }
+
+    for (var i = 0; i < count; i++) {
+      final idx = at(i);
+      if (cells[idx] != null) {
+        run.add(idx);
+      } else {
+        flush();
+      }
+    }
+    flush();
+  }
+
+  for (var r = 0; r < height; r++) {
+    line(width, (c) => r * width + c, true);
+  }
+  for (var c = 0; c < width; c++) {
+    line(height, (r) => r * width + c, false);
+  }
+  return out;
+}
 
 /// Brings an older save up to the current format.
 ///
@@ -133,6 +169,15 @@ VillageSaveData migrateVillageSave(
     data = cameIn == 6 && data.planetSlot != null
         ? moveOutward(data, slot: data.planetSlot!, boardWidth: boardWidth, boardHeight: boardHeight)
         : data.copyWith(saveVersion: 7);
+  }
+
+  // ── v7 → v8 (spec-22 E) ─────────────────────────────────────────────────
+  // Every building word standing now stays a building wherever it is.
+  if (data.saveVersion < 8) {
+    data = data.copyWith(
+      saveVersion: 8,
+      keptBuildings: [...data.keptBuildings, ...buildingWordRuns(data.boardCells, boardWidth, boardHeight)],
+    );
   }
 
   // On Letterra: if any letter stands in the sea (an earlier build let old
@@ -299,8 +344,15 @@ VillageSaveData shiftVillage(
     kept.add(WordRun(r.word, moved.cast<int>(), r.across));
   }
 
+  List<WordRun> moveRuns(List<WordRun> runs) => [
+        for (final r in runs)
+          if (![for (final i in r.positions) shift(i)].contains(null))
+            WordRun(r.word, [for (final i in r.positions) shift(i)!], r.across),
+      ];
+
   return data.copyWith(
     keptRuns: kept,
+    keptBuildings: moveRuns(data.keptBuildings),
     boardCells: board,
     pool: pool,
     dealtLetters: dealt,

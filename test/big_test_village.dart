@@ -2,7 +2,8 @@
 import 'package:namer_app/letterra/globe_painter.dart';
 import 'package:namer_app/letterra/planet.dart';
 
-const _row = 334, _col = 224;
+// In the Meadow, where most of its building words build (spec-22 E).
+const _row = 420, _col = 224;
 const _rows = [
   '................................T......',
   '................................I......',

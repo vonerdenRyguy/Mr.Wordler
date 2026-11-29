@@ -57,7 +57,7 @@ void main() {
     final m = migrateVillageSave(old, rackSize: 10, planetSlot: 0);
     const off = 93 * _bw;
     expect(harborCell(0) - oldHarborCell(0), off);
-    expect(m.saveVersion, 7);
+    expect(m.saveVersion, VillageSaveData.currentVersion);
     for (var i = 0; i < 4; i++) {
       expect(m.boardCells[_c(kLanternRow + 110, 248 + i) + off], 'WELL'[i]);
     }
@@ -127,7 +127,7 @@ void main() {
     final once = migrateVillageSave(_v6(_wordAt(kLanternRow + 110, 248, 'WELL')), rackSize: 10, planetSlot: 0);
     final twice = migrateVillageSave(once, rackSize: 10, planetSlot: 0);
     expect(twice.toJson().toString(), once.toJson().toString());
-    expect(VillageSaveData.fromJson(once.toJson()).saveVersion, 7);
+    expect(VillageSaveData.fromJson(once.toJson()).saveVersion, VillageSaveData.currentVersion);
   });
 
   test('a v6 save without a harbor only changes its version', () {
@@ -135,7 +135,7 @@ void main() {
     final noSlot = VillageSaveData.fromJson({...data.toJson()}..remove('planet'));
     expect(noSlot.planetSlot, isNull);
     final m = migrateVillageSave(noSlot, rackSize: 10);
-    expect(m.saveVersion, 7);
+    expect(m.saveVersion, VillageSaveData.currentVersion);
     expect(m.boardCells[_c(250, 248)], 'W');
   });
 

@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../game/letter_tile.dart';
 import '../game/word_runs.dart';
+import '../letterra/globe_painter.dart' show GlobePainter;
+import '../letterra/planet.dart' show Band;
+import '../letterra/sprite_picture.dart';
 import '../ui/chunky_button.dart';
 import '../ui/tokens.dart';
 import 'discovery_journal_view.dart' show lettersTowardWord;
@@ -150,7 +153,13 @@ class BuildingCard extends StatelessWidget {
               ),
               clipBehavior: Clip.antiAlias,
               child: cardImagePath == null
-                  ? Icon(def.icon, size: 48, color: WColors.ink)
+                  ? Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: SpritePicture(
+                        GlobePainter.spriteForWord(def.word),
+                        fallback: Icon(def.icon, size: 48, color: WColors.ink),
+                      ),
+                    )
                   : Image.asset(cardImagePath!, fit: BoxFit.contain, excludeFromSemantics: true),
             ),
             const SizedBox(width: WSize.gap3),
@@ -171,6 +180,8 @@ class BuildingCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(def.description, style: WText.body),
+                  const SizedBox(height: 4),
+                  Text('Builds ${whereToBuild(def.band)}', style: WText.label),
                 ],
               ),
             ),
@@ -342,11 +353,19 @@ class _WordCardState extends State<WordCard> {
         const SizedBox(height: WSize.gap3),
         _MeaningBox(word: run.word, loadDefinition: widget.loadDefinition),
         const SizedBox(height: WSize.gap2),
-        Text(
-            widget.onShowInWords == null
-                ? 'A path. Only magic words become buildings.'
-                : 'A path in your village. Only magic words become buildings.',
-            style: WText.body.copyWith(color: WColors.muted)),
+        if (magicWordFor(run.word) case final def?)
+          // spec-22 E: a building word in the wrong region.
+          Text(
+            '${run.word} is ${regionBuildingName(def.band)}. Spell it ${whereToBuild(def.band)} to build it.',
+            key: const ValueKey('wrong-region'),
+            style: WText.bodyBold,
+          )
+        else
+          Text(
+              widget.onShowInWords == null
+                  ? 'A path. Only building words become buildings.'
+                  : 'A path in your village. Only building words become buildings.',
+              style: WText.body.copyWith(color: WColors.muted)),
         if (widget.onShowInWords case final show?) ...[
           const SizedBox(height: WSize.gap3),
           ChunkyButton(
@@ -516,11 +535,14 @@ class NotAWordCard extends StatelessWidget {
 /// The magic word closest to being built from the letters you have (rack
 /// plus board), ties broken by catalog order, and which of its letters you
 /// have.
+///
+/// spec-22 E: only the Shore's and Meadow's, where every village starts.
 ({MagicWordDef def, int have, List<bool> haveEach}) closestBuilding(List<String?> rack, List<String?> board) {
   final letters = [...rack, ...board];
-  MagicWordDef best = kMagicWords.first;
+  final near = [...buildingsOf(Band.sunnyShore), ...buildingsOf(Band.meadow)];
+  MagicWordDef best = near.first;
   var bestHave = -1;
-  for (final def in kMagicWords) {
+  for (final def in near) {
     final have = lettersTowardWord(def.word, letters);
     if (have > bestHave) {
       best = def;

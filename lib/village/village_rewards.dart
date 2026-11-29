@@ -1,3 +1,4 @@
+import 'magic_word.dart';
 import 'structures.dart';
 
 // Infinite Estate's small rewards, as pure rules so they're easy to test.
@@ -23,3 +24,15 @@ int freeSwapsLeft({required int used, required bool hasFarm}) =>
 /// What the next Swap costs: free ones are used before coins.
 int nextSwapCost({required int used, required bool hasFarm}) =>
     freeSwapsLeft(used: used, hasFarm: hasFarm) > 0 ? 0 : swapCoinCost;
+
+/// spec-22 E: coins once for building every building of a region.
+const int regionDoneCoins = 50;
+
+/// Regions (reach numbers, the order of [kBuildingBands]) whose every
+/// building is in [discovered] and that haven't been paid yet.
+Set<int> newlyDoneRegions(Set<String> discovered, Set<int> done) => {
+      for (var reach = 0; reach < kBuildingBands.length; reach++)
+        if (!done.contains(reach) && buildingsOf(kBuildingBands[reach]).every((d) => discovered.contains(d.word)))
+          reach,
+    };
+

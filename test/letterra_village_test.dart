@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide ChangeNotifierProvider;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:namer_app/village/village_save.dart' show VillageSaveData;
 import 'package:namer_app/explore/island_map.dart';
 import 'package:namer_app/game/word_landing.dart';
 import 'package:namer_app/letterra/band_info.dart';
@@ -102,7 +103,7 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     await prefs.reload();
     final json = jsonDecode(prefs.getString(_key)!) as Map<String, dynamic>;
-    expect(json['saveVersion'], 7);
+    expect(json['saveVersion'], VillageSaveData.currentVersion);
     expect(json['planet'], {'slot': 0, 'migratedFrom': 5});
     final cells = json['boardCells'] as List;
     for (var i = 0; i < 4; i++) {

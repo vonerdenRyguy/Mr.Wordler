@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide ChangeNotifierProvider;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:namer_app/village/village_save.dart' show VillageSaveData;
 import 'package:namer_app/game/word_landing.dart';
 import 'package:namer_app/main.dart';
 import 'package:namer_app/portfolio/portfolio_controller.dart';
@@ -91,7 +92,7 @@ void main() {
     expect(sawNote, isTrue);
     expect(container.read(portfolioProvider).currency, 0); // nothing earned or lost
     var json = await savedJson();
-    expect(json['saveVersion'], 7);
+    expect(json['saveVersion'], VillageSaveData.currentVersion);
     expect(json['tidiedLoose'], true);
     expect(json['looseNote'], 0); // told
     expect((json['boardCells'] as List)[_qCell], isNull);

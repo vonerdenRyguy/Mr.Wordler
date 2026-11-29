@@ -39,6 +39,13 @@ import '../villagers/village_book.dart';
 // spec-18 (saveVersion 6) Letterra:
 //   planet              — {slot, migratedFrom}: the harbor spot this village
 //                         sits on and, for a moved village, the old version.
+//
+// spec-22 E (saveVersion 8) buildings by region:
+//   keptBuildings       — building words standing when the region rule
+//                         arrived; they stay buildings wherever they are until
+//                         a letter moves (optional; absent = none).
+//   regionsDone         — regions whose every building has been built (the
+//                         +50 coins were paid; optional).
 class VillageSaveData {
   final List<String?> boardCells;
   final List<String?> rackCells;
@@ -50,7 +57,8 @@ class VillageSaveData {
   // Format version. 1 = original 21-letter rack; 2 = 10-letter rack;
   // 3 = explore (fog + island map + XP tracking); 4 = villagers;
   // 5 = real words only (tidiedLoose, looseNote); 6 = Letterra (planet);
-  // 7 = the bigger planet (spec-22 D: villages slid out with their harbor).
+  // 7 = the bigger planet (spec-22 D: villages slid out with their harbor);
+  // 8 = buildings by region (spec-22 E: keptBuildings).
   // See village_save_migration.dart.
   final int saveVersion;
 
@@ -120,7 +128,14 @@ class VillageSaveData {
   /// spec-18b: regions already celebrated; null = fill quietly from the fog.
   final Set<int>? bandsReached;
 
-  static const int currentVersion = 7;
+  /// spec-22 E: buildings that stood before the region rule (see
+  /// `computeStructures`' `kept`).
+  final List<WordRun> keptBuildings;
+
+  /// spec-22 E: regions (Band index) whose every building has been built.
+  final Set<int> regionsDone;
+
+  static const int currentVersion = 8;
 
   /// The fixed seed for the spec-15 island map.
   static const int kDefaultMapSeed = 15001;
@@ -153,6 +168,8 @@ class VillageSaveData {
     this.starStart = false,
     this.starDone = false,
     this.bandsReached,
+    this.keptBuildings = const [],
+    this.regionsDone = const {},
   });
 
   VillageSaveData copyWith({
@@ -166,6 +183,7 @@ class VillageSaveData {
     int? planetSlot,
     int? migratedFrom,
     List<WordRun>? keptRuns,
+    List<WordRun>? keptBuildings,
   }) =>
       VillageSaveData(
         boardCells: boardCells ?? this.boardCells,
@@ -194,6 +212,8 @@ class VillageSaveData {
         starStart: starStart,
         starDone: starDone,
         bandsReached: bandsReached,
+        keptBuildings: keptBuildings ?? this.keptBuildings,
+        regionsDone: regionsDone,
       );
 
   Map<String, dynamic> toJson() => {
@@ -234,6 +254,12 @@ class VillageSaveData {
         if (starStart) 'starStart': true,
         if (starDone) 'starDone': true,
         if (bandsReached != null) 'bandsReached': bandsReached!.toList(),
+        // spec-22 E
+        if (keptBuildings.isNotEmpty)
+          'keptBuildings': [
+            for (final r in keptBuildings) {'w': r.word, 'p': r.positions, 'a': r.across},
+          ],
+        if (regionsDone.isNotEmpty) 'regionsDone': regionsDone.toList(),
       };
 
   factory VillageSaveData.fromJson(Map<String, dynamic> json) => VillageSaveData(
@@ -277,7 +303,18 @@ class VillageSaveData {
         starStart: json['starStart'] as bool? ?? false,
         starDone: json['starDone'] as bool? ?? false,
         bandsReached: (json['bandsReached'] as List?)?.map((e) => e as int).toSet(),
+        keptBuildings: _runs(json['keptBuildings']),
+        regionsDone: (json['regionsDone'] as List?)?.map((e) => e as int).toSet() ?? const {},
       );
+
+  static List<WordRun> _runs(Object? raw) => [
+        for (final r in (raw as List?) ?? const [])
+          WordRun(
+            (r as Map)['w'] as String,
+            (r['p'] as List).cast<int>(),
+            r['a'] as bool? ?? true,
+          ),
+      ];
 }
 
 // Persists the Infinite Estate village as a single JSON blob via

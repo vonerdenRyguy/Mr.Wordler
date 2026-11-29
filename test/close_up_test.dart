@@ -35,7 +35,8 @@ GlobeVillage _randomVillage(int seed) {
   for (var n = 0; n < 40; n++) {
     final word = words[random.nextInt(words.length)];
     final step = random.nextBool() ? 1 : kPlanetBoard;
-    final start = (325 + random.nextInt(34)) * kPlanetBoard + 230 + random.nextInt(34);
+    // In the Meadow (spec-22 E).
+    final start = (420 + random.nextInt(30)) * kPlanetBoard + 230 + random.nextInt(34);
     final cells = [for (var i = 0; i < word.length; i++) start + i * step];
     var ok = !letters.containsKey(start - step) && !letters.containsKey(cells.last + step);
     for (var i = 0; i < cells.length; i++) {

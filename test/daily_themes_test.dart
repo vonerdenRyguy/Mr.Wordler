@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/daily/daily_themes.dart';
-import 'package:namer_app/village/magic_word.dart';
 
 void main() {
   test('8 themes of 16 words, each 4-6 uppercase letters', () {
@@ -19,7 +18,9 @@ void main() {
     final all = [for (final t in kDailyThemes) ...t.words];
     expect(all.toSet().length, all.length);
     for (final word in all) {
-      expect(magicWordFor(word), isNull, reason: word);
+      // spec-05's rule: never one of the original eight building words (spec-22 E's
+      // region buildings may share a word with these lists).
+      expect(kOriginalBuildings.contains(word), isFalse, reason: '$word is a building word');
     }
   });
 
@@ -33,3 +34,5 @@ void main() {
     }
   });
 }
+
+const kOriginalBuildings = {'WELL', 'FARM', 'BRIDGE', 'TOWER', 'BARN', 'MILL', 'HOUSE', 'GARDEN'};

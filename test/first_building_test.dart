@@ -1,13 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/game/word_runs.dart';
+import 'package:namer_app/letterra/planet.dart';
 import 'package:namer_app/village/structures.dart';
 import 'package:namer_app/village/village_rewards.dart';
 
 void main() {
-  final well = computeStructures(const [WordRun('WELL', [0, 1, 2, 3], true)]);
+  // Both in the Meadow (spec-22 E: WELL and FARM build there).
+  const m = (kLanternRow + 185) * kPlanetBoard + kLanternCol;
+  final well = computeStructures(const [WordRun('WELL', [m, m + 1, m + 2, m + 3], true)]);
   final wellAndFarm = computeStructures(const [
-    WordRun('WELL', [0, 1, 2, 3], true),
-    WordRun('FARM', [10, 11, 12, 13], true),
+    WordRun('WELL', [m, m + 1, m + 2, m + 3], true),
+    WordRun('FARM', [m + 10, m + 11, m + 12, m + 13], true),
   ]);
 
   test('discovering WELL pays 10 coins once', () {
