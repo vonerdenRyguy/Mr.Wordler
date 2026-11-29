@@ -5,10 +5,13 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/explore/fog.dart';
 import 'package:namer_app/explore/island_map.dart';
 import 'package:namer_app/game/word_runs.dart' show WordRun;
+import 'package:namer_app/letterra/globe_painter.dart';
+import 'package:namer_app/letterra/globe_view.dart';
 import 'package:namer_app/letterra/planet.dart';
 import 'package:namer_app/village/village_save.dart';
 import 'package:namer_app/village/village_save_migration.dart';
@@ -209,6 +212,44 @@ void main() {
           expect(map.ringAtIndex(s.cell), Ring.meadow, reason: 'slot $slot ${s.id}');
         }
       }
+    });
+  });
+
+  group('mist on empty harbors (commit 4)', () {
+    Widget globe(Set<int> taken, {bool reduce = false}) => MaterialApp(
+          home: SizedBox(
+            width: 400,
+            height: 700,
+            child: GlobeView(
+              villages: [for (final s in taken) GlobeVillage(slot: s, name: 'P$s')],
+              takenSlots: taken,
+              focusSlot: 0,
+              isHushed: (r, c, lon) => false,
+              reduceMotion: reduce,
+            ),
+          ),
+        );
+    GlobePainter painter(WidgetTester tester) =>
+        tester.widgetList<CustomPaint>(find.byType(CustomPaint)).map((c) => c.painter).whereType<GlobePainter>().first;
+
+    testWidgets('empty harbors wait under mist; when someone joins, theirs lifts once', (tester) async {
+      await tester.pumpWidget(globe({0}));
+      expect(painter(tester).emptyHarbors, kAllHarbors.difference({0}));
+      expect(painter(tester).liftingMist, isEmpty);
+      await tester.pumpWidget(globe({0, 4}));
+      await tester.pump(const Duration(milliseconds: 500));
+      final left = painter(tester).liftingMist[4]!;
+      expect(left, inExclusiveRange(0, 1));
+      expect(painter(tester).emptyHarbors.contains(4), isFalse);
+      await tester.pump(const Duration(seconds: 2));
+      expect(painter(tester).liftingMist, isEmpty);
+    });
+
+    testWidgets('with Reduce motion the mist just goes', (tester) async {
+      await tester.pumpWidget(globe({0}, reduce: true));
+      await tester.pumpWidget(globe({0, 4}, reduce: true));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(painter(tester).liftingMist, isEmpty);
     });
   });
 }

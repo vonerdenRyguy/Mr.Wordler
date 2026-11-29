@@ -128,6 +128,21 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
   Curve _curve = Curves.easeOutCubic;
 
   late final AnimationController _anim = AnimationController(vsync: this, duration: const Duration(milliseconds: 450));
+
+  /// spec-22 D: the mist lifting from a harbor someone just moved into.
+  final _lifts = <int, AnimationController>{};
+
+  void _liftMist(int slot) {
+    final c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
+    _lifts[slot]?.dispose();
+    _lifts[slot] = c;
+    c.addListener(() => setState(() {}));
+    c.forward().whenComplete(() {
+      if (!mounted || _lifts[slot] != c) return;
+      setState(() => _lifts.remove(slot));
+      c.dispose();
+    });
+  }
   late double _lon = _startAt?.lon ?? slotAngle(widget.focusSlot);
   late double _zoom = widget.initialZoom;
   late double _lat = _startAt?.lat ?? _latForZoom(widget.initialZoom);
@@ -294,6 +309,9 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
       _planTurn();
       if (widget.turning && widget.reduceMotion) _lon = slotAngle(widget.focusSlot);
     }
+    if (!widget.reduceMotion) {
+      widget.takenSlots.difference(oldWidget.takenSlots).forEach(_liftMist);
+    }
     if (oldWidget.focusSlot != widget.focusSlot && widget.focusSlot != _reported) {
       _flyTo(lon: slotAngle(widget.focusSlot), zoom: _zoom, lat: _latForZoom(_zoom));
     }
@@ -339,6 +357,9 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    for (final c in _lifts.values) {
+      c.dispose();
+    }
     _turn?.dispose();
     _anim.dispose();
     super.dispose();
@@ -484,6 +505,9 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
                       // Land all the way round; empty harbors wait for family.
                       takenSlots: kAllHarbors,
                       emptyHarbors: kAllHarbors.difference(widget.takenSlots),
+                      liftingMist: {
+                        for (final e in _lifts.entries) e.key: 1 - Curves.easeOut.transform(e.value.value),
+                      },
                       isHushed: widget.isHushed,
                       showTags: widget.showTags,
                       art: GlobeArt.loaded,
