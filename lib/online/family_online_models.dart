@@ -2,10 +2,12 @@ import 'dart:math';
 
 import '../settings/word_level.dart';
 import 'bridges_online.dart';
+import 'land_sync.dart';
 import 'planet_slots.dart';
 import 'town_square.dart';
 
 export 'bridges_online.dart';
+export 'land_sync.dart';
 export 'planet_slots.dart';
 export 'town_square.dart';
 
@@ -422,6 +424,15 @@ abstract class FamilyBackend {
 
   /// Everyone's harbor (uid -> slot), as it changes.
   Stream<Map<String, int>> watchSlots(String familyId);
+
+  Future<Map<String, int>> getSlots(String familyId);
+
+  /// Everyone's village on the planet (uid -> land), as it changes.
+  Stream<Map<String, FamilyLand>> watchLands(String familyId);
+  Future<Map<String, FamilyLand>> getLands(String familyId);
+
+  /// Saves this account's own land.
+  Future<void> putLand(String familyId, FamilyLand land);
 
   /// Takes a harbor for this account in one step on the server (see
   /// [slotToClaim]), or returns the one it already holds. Null when the

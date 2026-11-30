@@ -55,6 +55,7 @@ class FamilyOnlineState {
     this.square,
     this.bridges = const [],
     this.slots,
+    this.lands = const {},
   });
 
   final OnlineStage stage;
@@ -91,6 +92,19 @@ class FamilyOnlineState {
   /// This player's harbor, or null until they have one.
   int? get mySlot => slots?[account?.uid];
 
+  /// Everyone's village on the family planet (uid -> land).
+  final Map<String, FamilyLand> lands;
+
+  /// The others' villages: current members only.
+  List<FamilyLand> get familyLands {
+    final me = account?.uid;
+    final f = family;
+    return [
+      for (final land in lands.values)
+        if (land.uid != me && (f == null || f.member(land.uid) != null)) land,
+    ];
+  }
+
   bool get isAdult => group == AgeGroup.adult;
 
   OnlineMember? get me {
@@ -113,6 +127,7 @@ class FamilyOnlineState {
     TownSquare? square,
     List<OnlineBridge>? bridges,
     Map<String, int>? slots,
+    Map<String, FamilyLand>? lands,
     bool clearFamily = false,
     bool clearWaiting = false,
     bool clearAccount = false,
@@ -133,6 +148,7 @@ class FamilyOnlineState {
         square: clearFamily ? null : (square ?? this.square),
         bridges: clearFamily ? const [] : (bridges ?? this.bridges),
         slots: clearFamily ? null : (slots ?? this.slots),
+        lands: clearFamily ? const {} : (lands ?? this.lands),
       );
 }
 
@@ -155,7 +171,20 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
   StreamSubscription<TownSquare>? _squareSub;
   StreamSubscription<List<OnlineBridge>>? _bridgesSub;
   StreamSubscription<Map<String, int>>? _slotsSub;
+  StreamSubscription<Map<String, FamilyLand>>? _landsSub;
   String? _dayKey;
+
+  /// Sends this player's land, at most once a minute (spec-19).
+  late final LandUploader _uploader = LandUploader((land) async {
+    final fid = state.familyId;
+    if (!mounted || !_inFamily || fid == null) throw StateError('not in a family');
+    await _backend!.putLand(fid, land);
+  }, clock: _clock);
+
+  /// The family this player has seen the "Neighbours now!" card for, and
+  /// whether their village slid to get there.
+  String? _neighboursSeen;
+  bool _villageSlid = false;
 
   /// Gifts already added to this player's village rack (spec-10).
   List<String> _claimedGifts = const [];
@@ -199,6 +228,8 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _pendingEmail = saved['pendingEmail'] as String?;
     _paidDays = [for (final d in (saved['paidWordDays'] as List? ?? const [])) d as String];
     _claimedGifts = [for (final d in (saved['claimedGifts'] as List? ?? const [])) d as String];
+    _neighboursSeen = saved['neighboursSeen'] as String?;
+    _villageSlid = saved['villageSlid'] as bool? ?? false;
     final seen = saved['squareSeen'];
     if (seen is Map && seen['familyId'] is String && seen['count'] is int) {
       _squareSeen = (familyId: seen['familyId'] as String, count: seen['count'] as int);
@@ -247,6 +278,8 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
         if (_paidDays.isNotEmpty) 'paidWordDays': _paidDays,
         if (_claimedGifts.isNotEmpty) 'claimedGifts': _claimedGifts,
         if (_squareSeen != null) 'squareSeen': {'familyId': _squareSeen!.familyId, 'count': _squareSeen!.count},
+        if (_neighboursSeen != null) 'neighboursSeen': _neighboursSeen,
+        if (_villageSlid) 'villageSlid': true,
       }),
     );
   }
@@ -278,6 +311,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
         _familySub?.cancel();
         _familySub = null;
         _stopDay();
+        _uploader.reset();
         state = state.copyWith(stage: OnlineStage.noFamily, clearFamily: true);
         _save();
         _backend?.saveProfile(clearFamily: true).catchError((Object _) {});
@@ -311,6 +345,8 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _notesSub = null;
     unawaited(_slotsSub?.cancel());
     _slotsSub = null;
+    unawaited(_landsSub?.cancel());
+    _landsSub = null;
     _dayKey = null;
   }
 
@@ -344,6 +380,69 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _slotsSub = _backend!.watchSlots(familyId).listen((slots) {
       if (mounted && state.familyId == familyId) state = state.copyWith(slots: slots);
     }, onError: (Object _) {});
+    _landsSub = _backend!.watchLands(familyId).listen((lands) {
+      if (mounted && state.familyId == familyId) state = state.copyWith(lands: lands);
+    }, onError: (Object _) {});
+  }
+
+  /// The family's harbors and villages as the server has them now. Null
+  /// outside a family or when it can't be reached.
+  Future<({String me, Map<String, int> slots, Map<String, FamilyLand> lands})?> fetchPlanet() async {
+    await _ready;
+    if (!_inFamily) return null;
+    final fid = state.familyId!;
+    try {
+      final slots = await _backend!.getSlots(fid);
+      final lands = await _backend!.getLands(fid);
+      if (!mounted || state.familyId != fid) return null;
+      return (me: state.account!.uid, slots: slots, lands: lands);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Sends this player's village to the family planet. Only once it stands on
+  /// their own harbor.
+  Future<void> shareLand(FamilyLand Function(String uid) land) async {
+    await _ready;
+    if (!mounted || !_inFamily) return;
+    final mine = land(state.account!.uid);
+    if (mine.slot != state.mySlot) return;
+    await _uploader.share(mine);
+  }
+
+  /// This player's village slid to a new harbor.
+  Future<void> noteVillageMoved() async {
+    _villageSlid = true;
+    await _save();
+  }
+
+  /// The "Neighbours now!" card, once for each family, as soon as there is
+  /// someone to be neighbours with. Null when it isn't due.
+  Future<({String? neighbour, bool moved})?> takeNeighbours() async {
+    await _ready;
+    final family = state.family;
+    final me = state.account?.uid;
+    final slot = state.mySlot;
+    if (!_inFamily || family == null || me == null || slot == null) return null;
+    if (family.members.length < 2 || _neighboursSeen == family.id) return null;
+    _neighboursSeen = family.id;
+    final moved = _villageSlid;
+    _villageSlid = false;
+    await _save();
+    // Whoever lives next door, else the first other person in the family.
+    String? name;
+    for (final m in family.members) {
+      if (m.uid == me) continue;
+      name ??= m.name;
+      final theirs = state.slots?[m.uid];
+      final gap = theirs == null ? null : (theirs - slot) % kFamilySize;
+      if (gap == 1 || gap == kFamilySize - 1) {
+        name = m.name;
+        break;
+      }
+    }
+    return (neighbour: name, moved: moved);
   }
 
   /// This player's harbor, taking one if they have none yet. Null outside a
@@ -919,6 +1018,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     unawaited(_familySub?.cancel());
     _familySub = null;
     _stopDay();
+    _uploader.reset();
     await _backend!.leave(fid);
     state = state.copyWith(stage: OnlineStage.noFamily, clearFamily: true);
     await _save();
@@ -930,6 +1030,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _familySub = null;
     _requestSub = null;
     _stopDay();
+    _uploader.reset();
     await _backend!.signOut();
     _pendingEmail = null;
     state = const FamilyOnlineState(stage: OnlineStage.signedOut);
@@ -961,6 +1062,8 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _squareSub?.cancel();
     _bridgesSub?.cancel();
     _slotsSub?.cancel();
+    _landsSub?.cancel();
+    _uploader.reset();
     super.dispose();
   }
 }

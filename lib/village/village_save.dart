@@ -361,6 +361,9 @@ class VillageSaveData {
       ];
 }
 
+/// The village's rack holds this many letters.
+const int kVillageRackSize = 10;
+
 // Persists the Infinite Estate village as a single JSON blob via
 // shared_preferences, matching the app's existing local-storage pattern.
 class VillageSaveController {
@@ -385,5 +388,12 @@ class VillageSaveController {
   Future<void> save(VillageSaveData data) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_key, jsonEncode(data.toJson()));
+  }
+
+  /// Keeps a copy of [data] aside, before the village moves house (spec-19).
+  /// Nothing in the app reads it back.
+  Future<void> backUp(VillageSaveData data) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('${_key}_beforeSlide', jsonEncode(data.toJson()));
   }
 }

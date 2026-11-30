@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 
@@ -13,6 +14,7 @@ import '../daily/word_of_the_day_controller.dart';
 import '../dictionary/definition_service.dart';
 import '../game/word_landing.dart' show wordCheckProvider;
 import '../online/family_online_controller.dart';
+import '../online/family_planet.dart';
 import '../online/family_online_models.dart';
 import '../online/helping.dart' show HelpItem;
 import '../portfolio/level_info.dart';
@@ -30,6 +32,7 @@ import '../ui/home_nav.dart';
 import '../ui/min_height_box.dart';
 import '../ui/tokens.dart';
 import '../ui/wallpaper.dart';
+import '../ui/wordler_dialog.dart';
 import '../explore/fog.dart';
 import '../explore/island_map.dart';
 import '../village/discovery_journal_view.dart';
@@ -117,6 +120,61 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     });
   }
 
+  bool get _onTop => ModalRoute.of(context)?.isCurrent ?? true;
+
+  // spec-19: the village slides to its family harbor if it isn't there, and a
+  // card says "Neighbours now!" once.
+  Future<void> _joinFamilyPlanet() async {
+    final moved = await ref.read(familyPlanetProvider).moveIn();
+    if (!mounted) return;
+    if (moved) {
+      await _loadVillage();
+      if (!mounted) return;
+    }
+    if (!_onTop) return;
+    final news = await ref.read(familyOnlineProvider.notifier).takeNeighbours();
+    if (news == null || !mounted) return;
+    final next = news.neighbour;
+    final where = next == null ? 'in your family' : 'next to $next';
+    var build = false;
+    await showWordlerDialog<void>(
+      context,
+      title: 'Neighbours now!',
+      bodyText: [
+        news.moved
+            ? 'Your family shares one planet. Your village sailed to the harbor $where. '
+                'Every letter, building and villager came with it.'
+            : 'Your family shares one planet. Your village is on the harbor $where.',
+        'Fog anyone clears is cleared for everyone.',
+      ].join('\n\n'),
+      actions: [
+        WordlerDialogAction('Later', () {}, kind: ChunkyKind.secondary),
+        WordlerDialogAction("Let's build", () => build = true),
+      ],
+    );
+    if (build && mounted) await _open(InfiniteEstateScreen(planet: _planet));
+  }
+
+  // The family sees your village as it is on your harbor now (spec-19).
+  void _shareLand(VillageSaveData saved, List<WordRun> runs, List<BoardStructure> structures) {
+    final slot = saved.planetSlot;
+    if (slot == null) return;
+    ref.read(familyOnlineProvider.notifier).shareLand((uid) => FamilyLand(
+          uid: uid,
+          slot: slot,
+          letters: {
+            for (final run in runs)
+              for (var i = 0; i < run.positions.length; i++)
+                if (saved.boardCells[run.positions[i]] case final letter?) run.positions[i]: letter,
+          },
+          fog: saved.cleared,
+          buildings: [for (final s in structures) (word: s.def.word, cells: s.ordered)],
+          villagers: [for (final v in saved.villagers.villagers) (id: v.id, name: v.name)],
+          farm: structures.any((s) => s.def.word == 'FARM'),
+          well: structures.any((s) => s.def.word == 'WELL'),
+        ));
+  }
+
   @override
   void dispose() {
     _pages.dispose();
@@ -150,6 +208,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             regionsDone: saved?.regionsDone ?? const {},
           ));
       _showPlanet();
+      if (saved != null) _shareLand(saved, const [], const []);
+      unawaited(_joinFamilyPlanet());
       return;
     }
     // The planet straight away; its buildings follow once the words are checked.
@@ -198,6 +258,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           regionsDone: saved.regionsDone,
         ));
     _showPlanet();
+    _shareLand(saved, runs, structures);
+    unawaited(_joinFamilyPlanet());
   }
 
   // What glows in planet mode: the nearest special not found yet (three with
@@ -398,6 +460,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // The family loading, or someone new on the planet (spec-19).
+    ref.listen(
+        familyOnlineProvider.select((s) => '${s.stage.name} ${s.family?.members.length} ${s.slots?.length}'),
+        (_, __) => _loadVillage());
     // A new footbridge (or the fair's save loading late) redraws the planet.
     ref.listen(fairProvider.select((f) => f.bridgesBuilt), (_, __) {
       if (_village != null) _showPlanet();

@@ -75,6 +75,7 @@ void main() {
         'uid': nana.account!.uid,
         'group': 'adult',
         'birthYear': 1958,
+        'neighboursSeen': fid,
       }),
     });
   }

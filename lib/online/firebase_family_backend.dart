@@ -487,6 +487,25 @@ class FirebaseFamilyBackend implements FamilyBackend {
   @override
   Future<void> setSeen(String familyId, String dayKey) => _member(familyId, _uid).update({'seenOn': dayKey});
 
+  @override
+  Future<Map<String, int>> getSlots(String familyId) async => slotsFromData((await _slots(familyId).get()).data());
+
+  CollectionReference<Map<String, dynamic>> _lands(String fid) => _family(fid).collection('land');
+
+  Map<String, FamilyLand> _toLands(QuerySnapshot<Map<String, dynamic>> s) => {
+        for (final d in s.docs)
+          if (FamilyLand.fromData(d.id, d.data()) case final land?) d.id: land,
+      };
+
+  @override
+  Stream<Map<String, FamilyLand>> watchLands(String familyId) => _lands(familyId).snapshots().map(_toLands);
+
+  @override
+  Future<Map<String, FamilyLand>> getLands(String familyId) async => _toLands(await _lands(familyId).get());
+
+  @override
+  Future<void> putLand(String familyId, FamilyLand land) => _lands(familyId).doc(_uid).set(land.toData());
+
   // ---- Word Bridge (spec-21) ----
 
   CollectionReference<Map<String, dynamic>> _bridges(String fid) => _family(fid).collection('bridges');
@@ -592,6 +611,9 @@ class FirebaseFamilyBackend implements FamilyBackend {
     if (members.docs.length > 1 && (slots.data()?.containsKey(uid) ?? false)) {
       batch.update(_slots(familyId), {uid: FieldValue.delete()});
     }
+    // And their village leaves the family's planet.
+    final land = await _lands(familyId).doc(uid).get();
+    if (land.exists) batch.delete(land.reference);
     if (members.docs.length == 1) {
       if (slots.exists) batch.delete(_slots(familyId));
       // The last one out closes the family, and its family-word days and

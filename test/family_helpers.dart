@@ -67,12 +67,14 @@ Future<FakeFamily> fakeFamily(int size) async {
 }
 
 /// The saved preferences of a phone whose first player is [me] in [f].
-Map<String, Object> savedMember(FakeFamily f, FakeFamilyBackend me) => {
+Map<String, Object> savedMember(FakeFamily f, FakeFamilyBackend me, {bool neighboursSeen = false}) => {
       FamilyOnlineController.prefsKey: jsonEncode({
         'familyId': f.id,
         'uid': me.account!.uid,
         'group': 'adult',
         'birthYear': 1990,
+        // With [neighboursSeen] the "Neighbours now!" card won't show.
+        if (neighboursSeen) 'neighboursSeen': f.id,
       }),
     };
 

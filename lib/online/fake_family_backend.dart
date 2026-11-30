@@ -21,6 +21,7 @@ class _FakeFamily {
   TownSquare square = const TownSquare();
   final Map<String, OnlineBridge> bridges = {};
   final Map<String, int> slots = {};
+  final Map<String, FamilyLand> lands = {};
 }
 
 class FakeFamilyServer {
@@ -33,6 +34,9 @@ class FakeFamilyServer {
   final Map<String, String> _uidByEmail = {}; // the same Google or email account signs back in as itself
   final _changes = StreamController<void>.broadcast();
   int _next = 1;
+
+  /// How many times a land has been written, for tests.
+  int landWrites = 0;
 
   /// The server's clock (bridges' movedAt, Mr. W's 20 hours).
   DateTime Function() now = DateTime.now;
@@ -476,6 +480,41 @@ class FakeFamilyBackend implements FamilyBackend {
     return slot;
   }
 
+  @override
+  Future<Map<String, int>> getSlots(String familyId) async {
+    server._check();
+    return Map<String, int>.of(_family(familyId).slots);
+  }
+
+  @override
+  Stream<Map<String, FamilyLand>> watchLands(String familyId) =>
+      _watch(familyId, (f) => Map<String, FamilyLand>.of(f.lands));
+
+  @override
+  Future<Map<String, FamilyLand>> getLands(String familyId) async {
+    server._check();
+    final f = _family(familyId);
+    if (!f.members.containsKey(_uid)) throw StateError('members only');
+    return Map<String, FamilyLand>.of(f.lands);
+  }
+
+  @override
+  Future<void> putLand(String familyId, FamilyLand land) async {
+    server._check();
+    final f = _family(familyId);
+    // As the rules: your own land only, and a sensible size.
+    if (!f.members.containsKey(_uid)) throw StateError('members only');
+    if (land.uid != _uid) throw StateError('only your own land');
+    final data = land.toData();
+    if ((data['letters'] as String).length > 40000 || (data['fog'] as String).length > 50000) {
+      throw StateError('too big');
+    }
+    // Stored the way it travels.
+    f.lands[_uid] = FamilyLand.fromData(_uid, data)!;
+    server.landWrites++;
+    server._changed();
+  }
+
   /// Everyone's harbor as the server has it, for tests.
   Map<String, int> slotsOf(String familyId) => {...?server._families[familyId]?.slots};
 
@@ -634,6 +673,7 @@ class FakeFamilyBackend implements FamilyBackend {
     f.members.remove(uid);
     // Their harbor is free again.
     f.slots.remove(uid);
+    f.lands.remove(uid);
     if (f.members.isEmpty) {
       server._families.remove(f.id);
       server._codes.remove(f.code);

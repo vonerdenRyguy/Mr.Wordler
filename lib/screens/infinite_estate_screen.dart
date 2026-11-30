@@ -33,6 +33,7 @@ import '../game/grid_providers.dart';
 import '../game/word_landing.dart' show startCellProvider, wordCheckProvider;
 import '../game/word_runs.dart';
 import '../online/family_online_controller.dart';
+import '../online/family_planet.dart';
 import 'family_online_screens.dart' show FamilyOnlineScreen;
 import 'family_screens.dart' show FamilyScreen, VisitVillageScreen;
 import 'helping_screens.dart' show showGiftsArrived;
@@ -120,7 +121,7 @@ class InfiniteEstateScreen extends StatelessWidget {
   static const int boardSize = 500;
   // 10 big tiles in 2 rows of 5 (was 21). Saves from the 21-tile days are
   // migrated on load -- see village_save_migration.dart.
-  static const int rackSize = 10;
+  static const int rackSize = kVillageRackSize;
   static const int swapCost = 5;
   // Fixed on-screen size (at zoom scale 1.0) of one board cell, in logical
   // pixels -- see GridBoardView.cellSize. Chosen to be comfortably
@@ -210,6 +211,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 
   final _saveController = VillageSaveController();
   bool _restoring = true;
+  // spec-19: only one thing writes the village at a time (see FamilyPlanet).
+  late final FamilyPlanet _familyPlanet = ref.read(familyPlanetProvider);
 
   // ── spec-15 explore state ────────────────────────────────────────────────
   late IslandMap _islandMap;
@@ -352,6 +355,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     _dropAnim = AnimationController(vsync: this, duration: const Duration(milliseconds: 650));
     initSpellCheck();
     WidgetsBinding.instance.addObserver(this);
+    _familyPlanet.villageOpened();
     _islandMap = IslandMap.letterra(seed: _mapSeed, slot: _slot);
     _loadSavedVillage();
     VillageArt.loadMeta().then((meta) {
@@ -373,6 +377,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _saveTidiedForLeaving();
+    _familyPlanet.villageClosed();
     _transformController.dispose();
     _dropAnim.dispose();
     _bookNotifier.dispose();
@@ -786,6 +791,11 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   }
 
   Future<void> _loadSavedVillage() async {
+    // In an online family the village may need to slide to its harbor first
+    // (spec-19). Offline, it opens where it is.
+    await _familyPlanet.moveIn(fromVillage: true).timeout(const Duration(seconds: 4), onTimeout: () => false);
+    if (!mounted) return;
+    _familyPlanet.holdSave();
     final saved = await _saveController.load();
     if (!mounted) return;
     var needsSave = false;
@@ -859,6 +869,13 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       needsSave = true;
     }
     if (saved == null) {
+      // A brand-new village in a family starts on the family's harbor.
+      final online = ref.read(familyOnlineProvider);
+      if (online.mySlot case final slot?) {
+        _slot = slot;
+        _landSlots = {...?online.slots?.values};
+        _islandMap = IslandMap.letterra(seed: _mapSeed, slot: _slot, familySlots: _landSlots);
+      }
       // A brand-new village starts on the shore with a clear patch round it.
       _fog = FogMap.empty().clearAround([_harborIndex], radius: 6);
       _starStart = true;
