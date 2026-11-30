@@ -48,7 +48,7 @@ design, architecture, tricky bugs) or Sonnet (building from a spec, tests,
 installs, small fixes). If I'm on the wrong one, tell me to switch with
 `/model`.
 
-## Current state (as of 2026-11-27)
+## Current state (as of 2026-11-30)
 
 Built from specs 01-15, **all merged to master**. Specs 04 and 05 were
 merged together on 2026-11-14 after Ryan checked them on the phone
@@ -621,8 +621,8 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   - Not done from the spec: the new-region moment shows a line of text, not
     grey shapes and a tap through to the Journal.
 
-- **spec-23 a better dictionary** (branch `spec-23-better-dictionary`; not
-  merged yet). Spec: `specs\spec-23-better-dictionary.md` (Ryan approved
+- **spec-23 a better dictionary** (branch `spec-23-better-dictionary`; merged
+  2026-11-30 after Ryan's Pixel check; Samsung and Paul's profile not checked). Spec: `specs\spec-23-better-dictionary.md` (Ryan approved
   its 10 guessed decisions as written).
   - **Word list** `assets/words/words.txt` (57,343 words; the old
     `lib_assests/words.txt` and the `spell_check_on_client` package are
