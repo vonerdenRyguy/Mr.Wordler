@@ -42,6 +42,16 @@ plenty for a family game.
 
 Then tell Claude Code it's done.
 
+## When the rules change
+
+Publish them before installing the app version that needs them: Firestore >
+Rules, replace everything with `firebase/firestore.rules`, Publish.
+
+- **spec-19 (one planet for the family):** adds harbors, each member's village
+  on the planet, roads, the clouds and the Lantern, the weekly goal, `seenOn`
+  on members, and stops changes to the old Town Square. The updated app can't
+  share anything until these are published.
+
 ## Before the app is public (not needed for testing in our family)
 
 - A privacy policy page, linked from the app and the store listing.

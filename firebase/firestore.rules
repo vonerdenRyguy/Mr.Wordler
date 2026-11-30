@@ -9,16 +9,25 @@ rules_version = '2';
 //                                  (looked up one at a time; it can't be listed).
 //   families/{fid}                 the family's name and code. Members only.
 //   families/{fid}/members/{uid}   first name, color, word level, adult or not, the day they
-//                                  last played. Members only.
+//                                  last played (and, since spec-19, last opened the village).
+//                                  Members only.
 //                                  Since spec-09 also their buildings (word -> count) and which
-//                                  are new today; never the village's words or letters.
+//                                  are new today.
 //                                  Since spec-10 also a letter they asked the family for today.
 //   families/{fid}/days/{day}      the family word that day: who uncovered which letter
 //                                  positions, and whether it was found. Members only.
 //   families/{fid}/notes/{id}      gifts (one letter) and cheers (a sticker) between members.
 //                                  Members only; nothing typed.
-//   families/{fid}/square/state    the Town Square (spec-13): what's being built, bricks,
-//                                  what's finished, this week's vote. Members only.
+//   families/{fid}/square/state    the old Town Square (spec-13): what's finished. Retired by
+//                                  spec-19, after which it never changes. Members only.
+//   families/{fid}/planet/slots    spec-19: each member's harbor (uid -> 0..7).
+//   families/{fid}/land/{uid}      spec-19: one member's village on the family planet: its
+//                                  settled letters, cleared fog, buildings and villager names.
+//                                  Members read it; only its owner writes it.
+//   families/{fid}/roads/{a_b}     spec-19: two members whose villages are joined. Made once.
+//   families/{fid}/planet/state    spec-19: whether the clouds are open and which panes of
+//                                  the Great Lantern are lit. Nothing in it goes back.
+//   families/{fid}/week/{monday}   spec-19: the week's goal: votes and each member's progress.
 //   families/{fid}/bridges/{id}    Word Bridge (spec-21): two members, their letters and the
 //                                  planks laid so far. Members only; nothing typed.
 //   families/{fid}/requests/{uid}  a child asking to join. The child and the family's grown-ups.
@@ -43,8 +52,10 @@ service cloud.firestore {
     function familyAfter(fid) { return getAfter(familyPath(fid)).data; }
     function memberFields() {
       return request.resource.data.keys().hasOnly(['name', 'colorIndex', 'level', 'adult', 'playedDay', 'joinCode', 'joinedAt',
-                                                   'buildings', 'newBuildings', 'newOn', 'wants', 'wantsOn'])
+                                                   'buildings', 'newBuildings', 'newOn', 'wants', 'wantsOn', 'seenOn'])
         && (!('wants' in request.resource.data) || request.resource.data.wants.matches('^[A-Z]$'))
+        && (!('seenOn' in request.resource.data) || (request.resource.data.seenOn is string
+                                                     && request.resource.data.seenOn.size() <= 10))
         && request.resource.data.name is string && request.resource.data.name.size() <= 12
         && request.resource.data.colorIndex is int
         && request.resource.data.level is string
@@ -61,7 +72,8 @@ service cloud.firestore {
     }
 
     function squareFields() {
-      return request.resource.data.keys().hasOnly(['building', 'bricks', 'spent', 'goal', 'built', 'vote', 'finishedOn'])
+      return request.resource.data.keys().hasOnly(['building', 'bricks', 'spent', 'goal', 'built', 'vote', 'finishedOn',
+                                                   'retired'])
         && request.resource.data.bricks is int
         && request.resource.data.spent is int
         && request.resource.data.goal is int
@@ -152,13 +164,15 @@ service cloud.firestore {
       }
 
       // The Town Square (spec-13): one document, changed in a transaction.
-      // Bricks only go up, at most 5 at a time; finished buildings stay.
+      // Bricks only go up, at most 5 at a time; finished buildings stay. Once
+      // retired (spec-19) it is left alone.
       match /square/{doc} {
         allow read: if isMember(fid);
         allow create: if isMember(fid) && doc == 'state' && squareFields()
           && request.resource.data.bricks <= 5
           && request.resource.data.spent == 0;
         allow update: if isMember(fid) && squareFields()
+          && resource.data.get('retired', false) != true
           && request.resource.data.bricks >= resource.data.bricks
           && request.resource.data.bricks <= resource.data.bricks + 5
           && request.resource.data.spent >= resource.data.spent
@@ -220,6 +234,133 @@ service cloud.firestore {
         // Either of the two; or anyone while the family is being closed.
         allow delete: if isMember(fid) && (resource.data.a == me() || resource.data.b == me()
                                            || !existsAfter(familyPath(fid)));
+      }
+
+      // ---- One planet (spec-19) ----
+
+      // Everyone's harbor: one document, changed in a transaction. You write
+      // only your own entry, and never a harbor someone else holds; a grown-up
+      // removing a member may only take entries away.
+      match /planet/slots {
+        function harbors() { return request.resource.data; }
+        function oneEach() {
+          return harbors().size() <= 8 && harbors().values().toSet().size() == harbors().size();
+        }
+        function mineIsAHarbor() {
+          return !(me() in harbors()) || (harbors()[me()] is int && harbors()[me()] >= 0 && harbors()[me()] <= 7);
+        }
+        allow read: if isMember(fid);
+        allow create: if isMember(fid) && harbors().keys().hasOnly([me()]) && mineIsAHarbor();
+        allow update: if isMember(fid) && (
+          (harbors().diff(resource.data).affectedKeys().hasOnly([me()]) && mineIsAHarbor() && oneEach())
+          || (isAdult(fid)
+              && harbors().diff(resource.data).addedKeys().size() == 0
+              && harbors().diff(resource.data).changedKeys().size() == 0));
+        // Only while closing the family, by its last member.
+        allow delete: if isMember(fid) && !existsAfter(familyPath(fid));
+      }
+
+      // The clouds and the Great Lantern: one document, changed in a
+      // transaction. Open stays open, lit stays lit, and a change lights at
+      // most one pane, as yourself (naming it in lastPane).
+      match /planet/state {
+        function planetFields() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['wallOpen', 'openedAt', 'openedBy', 'openedWord', 'panes', 'lanternLit', 'lastPane'])
+            && d.wallOpen is bool && d.lanternLit is bool
+            && d.panes is map && d.panes.size() <= 8;
+        }
+        function litByMe(pane) {
+          return request.resource.data.panes[pane].by == me()
+            && request.resource.data.panes[pane].word is string
+            && request.resource.data.panes[pane].word.matches('^[A-Z]{2,15}$');
+        }
+        allow read: if isMember(fid);
+        allow create: if isMember(fid) && planetFields()
+          && (request.resource.data.panes.size() == 0
+              || (request.resource.data.panes.keys().hasOnly([request.resource.data.lastPane])
+                  && litByMe(request.resource.data.lastPane)));
+        allow update: if isMember(fid) && planetFields()
+          && !(resource.data.wallOpen == true && request.resource.data.wallOpen == false)
+          && !(resource.data.lanternLit == true && request.resource.data.lanternLit == false)
+          && request.resource.data.panes.diff(resource.data.panes).changedKeys().size() == 0
+          && request.resource.data.panes.diff(resource.data.panes).removedKeys().size() == 0
+          && (request.resource.data.panes.diff(resource.data.panes).addedKeys().size() == 0
+              || (request.resource.data.panes.diff(resource.data.panes).addedKeys().size() == 1
+                  && request.resource.data.panes.diff(resource.data.panes).addedKeys()
+                       .hasOnly([request.resource.data.lastPane])
+                  && litByMe(request.resource.data.lastPane)));
+        allow delete: if isMember(fid) && !existsAfter(familyPath(fid));
+      }
+
+      // One member's village on the planet. Only its owner writes it.
+      match /land/{uid} {
+        function landFields() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['slot', 'letters', 'fog', 'buildings', 'villagers', 'bonuses', 'updated'])
+            && d.slot is int && d.slot >= 0 && d.slot <= 7
+            && d.letters is string && d.letters.size() <= 40000
+            && d.fog is string && d.fog.size() <= 50000
+            && d.buildings is string && d.buildings.size() <= 10000
+            && d.villagers is list && d.villagers.size() <= 40
+            && d.bonuses is list && d.bonuses.size() <= 2
+            && d.updated is int;
+        }
+        allow read: if isMember(fid);
+        allow create, update: if isMember(fid) && me() == uid && landFields();
+        // Leaving, or a grown-up removing someone (their village goes too).
+        allow delete: if isMember(fid) && (me() == uid || isAdult(fid));
+      }
+
+      // Roads: made once by one of its two ends, never changed.
+      match /roads/{id} {
+        allow read: if isMember(fid);
+        allow create: if isMember(fid)
+          && request.resource.data.keys().hasOnly(['a', 'b', 'by', 'word', 'at'])
+          && request.resource.data.by == me()
+          && (request.resource.data.a == me() || request.resource.data.b == me())
+          && request.resource.data.a < request.resource.data.b
+          && id == request.resource.data.a + '_' + request.resource.data.b
+          && exists(memberPath(fid, request.resource.data.a))
+          && exists(memberPath(fid, request.resource.data.b))
+          && request.resource.data.word is string
+          && request.resource.data.word.matches('^[A-Z]{2,30}$')
+          && request.resource.data.at is int;
+        allow update: if false;
+        // Only while closing the family, by its last member.
+        allow delete: if isMember(fid) && !existsAfter(familyPath(fid));
+      }
+
+      // The week's goal, changed in a transaction. You write only your own
+      // vote and your own progress, which only goes up; a chosen goal stays
+      // chosen and a done one stays done.
+      match /week/{week} {
+        function weekFields() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['choices', 'picks', 'firstPick', 'goal', 'target', 'progress', 'done'])
+            && d.picks is map && d.firstPick is map && d.progress is map
+            && d.target is int && d.done is bool
+            && (!('goal' in d) || d.goal in ['fog', 'buildings', 'words']);
+        }
+        function myOwnOnly(field) {
+          return request.resource.data[field].diff(resource.data[field]).affectedKeys().hasOnly([me()]);
+        }
+        function notLess(kind) {
+          return request.resource.data.progress.get(me(), {}).get(kind, 0)
+            >= resource.data.progress.get(me(), {}).get(kind, 0);
+        }
+        allow read: if isMember(fid);
+        allow create: if isMember(fid) && weekFields()
+          && request.resource.data.picks.keys().hasOnly([me()])
+          && request.resource.data.progress.keys().hasOnly([me()]);
+        allow update: if isMember(fid) && weekFields()
+          && myOwnOnly('picks') && myOwnOnly('progress')
+          && notLess('fog') && notLess('buildings') && notLess('words')
+          && (!('goal' in resource.data)
+              || (request.resource.data.goal == resource.data.goal
+                  && request.resource.data.target == resource.data.target))
+          && !(resource.data.done == true && request.resource.data.done == false);
+        allow delete: if isMember(fid) && !existsAfter(familyPath(fid));
       }
 
       match /requests/{uid} {
