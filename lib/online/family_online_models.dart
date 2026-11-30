@@ -2,9 +2,11 @@ import 'dart:math';
 
 import '../settings/word_level.dart';
 import 'bridges_online.dart';
+import 'planet_slots.dart';
 import 'town_square.dart';
 
 export 'bridges_online.dart';
+export 'planet_slots.dart';
 export 'town_square.dart';
 
 // Family online (spec-08): the shapes of the data that live on the server,
@@ -83,6 +85,7 @@ class OnlineMember {
     this.newOn,
     this.wants,
     this.wantsOn,
+    this.seenOn,
   });
 
   final String uid;
@@ -108,6 +111,10 @@ class OnlineMember {
   final String? wants;
   final String? wantsOn;
 
+  /// The UTC day this member last opened the village or played the Daily
+  /// (spec-19): it says who counts as active.
+  final String? seenOn;
+
   bool playedOn(String dayKey) => playedDay == dayKey;
 
   /// Their request, if it's from [dayKey] (requests last one day).
@@ -123,6 +130,7 @@ class OnlineMember {
     String? newOn,
     String? wants,
     String? wantsOn,
+    String? seenOn,
     bool clearWants = false,
   }) =>
       OnlineMember(
@@ -137,6 +145,7 @@ class OnlineMember {
         newOn: newOn ?? this.newOn,
         wants: clearWants ? null : (wants ?? this.wants),
         wantsOn: clearWants ? null : (wantsOn ?? this.wantsOn),
+        seenOn: seenOn ?? this.seenOn,
       );
 
   int get buildingCount => buildings.values.fold(0, (a, b) => a + b);
@@ -408,6 +417,19 @@ abstract class FamilyBackend {
   /// Applies [change] to the Town Square in one step on the server, so
   /// bricks from two phones at once both count. Returns it as saved.
   Future<TownSquare> changeSquare(String familyId, TownSquare Function(TownSquare square) change);
+
+  // ---- One planet (spec-19) ----
+
+  /// Everyone's harbor (uid -> slot), as it changes.
+  Stream<Map<String, int>> watchSlots(String familyId);
+
+  /// Takes a harbor for this account in one step on the server (see
+  /// [slotToClaim]), or returns the one it already holds. Null when the
+  /// family is full.
+  Future<int?> claimSlot(String familyId);
+
+  /// This account opened the village or played today.
+  Future<void> setSeen(String familyId, String dayKey);
 
   // ---- Word Bridge (spec-21) ----
 

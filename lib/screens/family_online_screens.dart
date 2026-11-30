@@ -39,6 +39,13 @@ Future<bool> _tryOnline(BuildContext context, Future<void> Function() action) as
   try {
     await action();
     return true;
+  } on FamilyFull {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This family is full: 8 people, one for each harbor.')),
+      );
+    }
+    return false;
   } catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(

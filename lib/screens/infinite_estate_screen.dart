@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
 import '../components/bananagramsTiles.dart';
@@ -868,6 +869,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       await _saveVillage();
     }
     await _refreshScore();
+    // The family sees this player is playing (spec-19).
+    if (mounted) unawaited(ref.read(familyOnlineProvider.notifier).markSeen());
     await _takeGifts();
     if (widget.openVillagers && mounted) _openVillagersPage();
   }

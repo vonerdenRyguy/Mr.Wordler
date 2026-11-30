@@ -20,6 +20,7 @@ class _FakeFamily {
   final Map<String, FamilyNote> notes = {};
   TownSquare square = const TownSquare();
   final Map<String, OnlineBridge> bridges = {};
+  final Map<String, int> slots = {};
 }
 
 class FakeFamilyServer {
@@ -238,7 +239,10 @@ class FakeFamilyBackend implements FamilyBackend {
     server._check();
     final f = _family(familyId);
     if (!_isAdult(f)) throw StateError('only grown-ups can say yes');
-    if (f.requests.remove(request.uid) == null) return;
+    if (!f.requests.containsKey(request.uid)) return;
+    // One person per harbor (spec-19).
+    if (f.members.length >= kFamilySize) throw const FamilyFull();
+    f.requests.remove(request.uid);
     f.members[request.uid] = OnlineMember(
       uid: request.uid,
       name: request.name,
@@ -452,6 +456,53 @@ class FakeFamilyBackend implements FamilyBackend {
   /// The Town Square as the server has it, for tests.
   TownSquare squareOf(String familyId) => server._families[familyId]?.square ?? const TownSquare();
 
+  // ---- spec-19 ----
+
+  @override
+  Stream<Map<String, int>> watchSlots(String familyId) => _watch(familyId, (f) => Map<String, int>.of(f.slots));
+
+  @override
+  Future<int?> claimSlot(String familyId) async {
+    server._check();
+    final f = _family(familyId);
+    final me = _uid;
+    if (!f.members.containsKey(me)) throw StateError('members only');
+    // Members are kept in the order they joined.
+    final slot = slotToClaim(f.slots, uid: me, joinOrder: f.members.keys.toList());
+    if (slot != null && f.slots[me] != slot) {
+      f.slots[me] = slot;
+      server._changed();
+    }
+    return slot;
+  }
+
+  /// Everyone's harbor as the server has it, for tests.
+  Map<String, int> slotsOf(String familyId) => {...?server._families[familyId]?.slots};
+
+  @override
+  Future<void> setSeen(String familyId, String dayKey) async {
+    server._check();
+    final f = _family(familyId);
+    final m = f.members[_uid];
+    if (m == null) return;
+    f.members[_uid] = m.copyWith(seenOn: dayKey);
+    server._changed();
+  }
+
+  /// Something in the family as it changes; ends if this account is out. Like
+  /// Firestore's listeners it keeps the account it started with.
+  Stream<T> _watch<T>(String familyId, T Function(_FakeFamily f) read) async* {
+    final uid = _uid;
+    var f = server._families[familyId];
+    if (f == null || !f.members.containsKey(uid)) return;
+    yield read(f);
+    await for (final _ in server._changes.stream) {
+      f = server._families[familyId];
+      if (f == null || !f.members.containsKey(uid)) return;
+      yield read(f);
+    }
+  }
+
   // ---- spec-21 ----
 
   @override
@@ -581,6 +632,8 @@ class FakeFamilyBackend implements FamilyBackend {
     final f = _family(familyId);
     if (uid != _uid && !_isAdult(f)) throw StateError('only grown-ups can remove someone');
     f.members.remove(uid);
+    // Their harbor is free again.
+    f.slots.remove(uid);
     if (f.members.isEmpty) {
       server._families.remove(f.id);
       server._codes.remove(f.code);

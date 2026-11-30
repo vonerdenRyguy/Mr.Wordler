@@ -4,6 +4,7 @@ import '../explore/fog.dart';
 import '../players/players.dart';
 import 'globe_painter.dart';
 import 'planet.dart';
+import 'slide.dart';
 import 'something_to_find.dart';
 
 /// One village to show on the planet, as its own save has it.
@@ -34,9 +35,9 @@ class PlanetVillage {
 }
 
 /// Everything the turning Home planet and planet mode draw (spec-18b): your
-/// village and those of the other players on this phone. Every player on one
-/// phone has harbor 0 in their own save, so the others are shown at the next
-/// free harbors, turned about the Lantern. Only the picture is turned; no save
+/// village and those of the others. On one phone every player has harbor 0 in
+/// their own save, so the others are shown slid to the next free harbors
+/// (spec-19: a village slides, it never turns). Only the picture moves; no save
 /// changes.
 class PlanetData {
   PlanetData._(this.villages, this.players, this.mySlot, this._slices, this.finds, this.others);
@@ -45,19 +46,25 @@ class PlanetData {
     final villages = <GlobeVillage>[];
     final players = <int, Player>{};
     final slices = <int, _Slice>{};
+    // Which harbor each village is shown at.
+    final shown = <(PlanetVillage, int)>[];
     for (final v in [mine, ...others]) {
-      final slot = players.containsKey(v.slot)
-          ? kSlotOrder.firstWhere((s) => !players.containsKey(s), orElse: () => -1)
+      final taken = {for (final (_, s) in shown) s};
+      final slot = taken.contains(v.slot)
+          ? kSlotOrder.firstWhere((s) => !taken.contains(s), orElse: () => -1)
           : v.slot;
       if (slot < 0) break;
-      final turns = (slot - v.slot) % kHarborSlots;
-      // A quarter turn (two harbors) keeps letters on whole squares; an odd
-      // harbor shows the houses without the letters.
-      final exact = turns.isEven;
+      shown.add((v, slot));
+    }
+    final land = {for (final (_, s) in shown) s};
+    final standing = <int>{};
+    for (var (v, slot) in shown) {
+      if (slot != v.slot) v = _slid(v, slot, land: land, avoid: standing);
+      standing.addAll(v.letters.keys);
       final fog = v.fog;
-      final reach = fog == null ? 1 : reachFromFog(fog, v.slot);
+      final reach = fog == null ? 1 : reachFromFog(fog, slot);
       players[slot] = v.player;
-      slices[slot] = _Slice(exact ? fog : null, turns ~/ 2, reach);
+      slices[slot] = _Slice(fog, reach);
       villages.add(GlobeVillage(
         slot: slot,
         name: v.player.name,
@@ -65,31 +72,52 @@ class PlanetData {
         buildings: [for (final r in v.runs.take(4)) r.word],
         reach: reach,
         footbridges: v.footbridges,
-        letters: !exact
-            ? const {}
-            : turns == 0
-                ? v.letters
-                : {
-                    for (final e in v.letters.entries)
-                      if (turnedCell(e.key, turns ~/ 2) case final i?) i: e.value,
-                  },
-        loose: !exact
-            ? const {}
-            : {for (final c in v.loose) if (turnedCell(c, turns ~/ 2) case final i?) i},
-        buildingRuns: !exact
-            ? const []
-            : [
-                for (final r in v.runs)
-                  (word: r.word, cells: [for (final c in r.cells) if (turnedCell(c, turns ~/ 2) case final i?) i]),
-              ],
+        letters: v.letters,
+        loose: v.loose,
+        buildingRuns: v.runs,
       ));
     }
     return PlanetData._(villages, players, mine.slot, slices, finds, others);
   }
 
+  /// [v] slid to harbor [to] for the picture. Worked out once for each.
+  static PlanetVillage _slid(PlanetVillage v, int to, {required Set<int> land, required Set<int> avoid}) {
+    final made = _slides[v] ??= {};
+    return made[to] ??= () {
+      final by = slideOffset(letters: v.letters.keys, from: v.slot, to: to, landSlots: land, avoid: avoid);
+      int? move(int cell) => shiftedCell(cell, by.dRow, by.dCol);
+      return PlanetVillage(
+        player: v.player,
+        slot: to,
+        letters: {
+          for (final e in v.letters.entries)
+            if (move(e.key) case final i?) i: e.value,
+        },
+        loose: {
+          for (final c in v.loose)
+            if (move(c) case final i?) i,
+        },
+        runs: [
+          for (final r in v.runs)
+            (
+              word: r.word,
+              cells: [
+                for (final c in r.cells)
+                  if (move(c) case final i?) i,
+              ],
+            ),
+        ],
+        fog: v.fog?.shifted(by.dRow, by.dCol),
+        footbridges: v.footbridges,
+      );
+    }();
+  }
+
+  static final _slides = Expando<Map<int, PlanetVillage>>();
+
   final List<GlobeVillage> villages;
 
-  /// The other players on this phone, as their own saves have them.
+  /// The others, as their own saves have them.
   final List<PlanetVillage> others;
 
   /// Whose village each shown harbor is.
@@ -103,9 +131,14 @@ class PlanetData {
 
   late final Set<int> takenSlots = players.keys.toSet();
 
-  /// Whether the Hush covers a square: each slice of the planet follows the
-  /// nearest village's fog.
+  /// Whether the Hush covers a square: never where anyone has cleared it. A
+  /// part of the planet whose nearest village has no fog to go by follows how
+  /// far that village has climbed.
   bool isHushed(int row, int col, double _) {
+    final i = row * kPlanetBoard + col;
+    for (final s in _slices.values) {
+      if (s.fog?.isCleared(i) ?? false) return false;
+    }
     var slot = mySlot;
     if (_slices.length > 1) {
       final lon = math.atan2((col - kLanternCol).toDouble(), (row - kLanternRow).toDouble());
@@ -119,30 +152,14 @@ class PlanetData {
       }
     }
     final slice = _slices[slot]!;
-    final fog = slice.fog;
-    if (fog == null) return hushedByReach(row, col, slice.reach);
-    final i = turnedCell(row * kPlanetBoard + col, (4 - slice.quarters) % 4);
-    return i == null || !fog.isCleared(i);
+    return slice.fog != null || hushedByReach(row, col, slice.reach);
   }
 }
 
 class _Slice {
-  const _Slice(this.fog, this.quarters, this.reach);
+  const _Slice(this.fog, this.reach);
   final FogMap? fog;
-  final int quarters;
   final int reach;
-}
-
-/// The board cell [cell] turned [quarters] quarter turns about the Lantern
-/// (towards higher harbor numbers); null when that is off the board.
-int? turnedCell(int cell, int quarters) {
-  var dr = cell ~/ kPlanetBoard - kLanternRow, dc = cell % kPlanetBoard - kLanternCol;
-  for (var i = 0; i < quarters; i++) {
-    (dr, dc) = (-dc, dr);
-  }
-  final r = dr + kLanternRow, c = dc + kLanternCol;
-  if (r < 0 || c < 0 || r >= kPlanetBoard || c >= kPlanetBoard) return null;
-  return r * kPlanetBoard + c;
 }
 
 /// How Home's planet turns by itself: it rests on each village in turn (yours

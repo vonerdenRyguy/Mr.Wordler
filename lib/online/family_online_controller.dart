@@ -54,6 +54,7 @@ class FamilyOnlineState {
     this.notes = const [],
     this.square,
     this.bridges = const [],
+    this.slots,
   });
 
   final OnlineStage stage;
@@ -84,6 +85,12 @@ class FamilyOnlineState {
   /// Word Bridges this account is on (spec-21).
   final List<OnlineBridge> bridges;
 
+  /// Everyone's harbor (spec-19), once it has loaded.
+  final Map<String, int>? slots;
+
+  /// This player's harbor, or null until they have one.
+  int? get mySlot => slots?[account?.uid];
+
   bool get isAdult => group == AgeGroup.adult;
 
   OnlineMember? get me {
@@ -105,6 +112,7 @@ class FamilyOnlineState {
     List<FamilyNote>? notes,
     TownSquare? square,
     List<OnlineBridge>? bridges,
+    Map<String, int>? slots,
     bool clearFamily = false,
     bool clearWaiting = false,
     bool clearAccount = false,
@@ -124,6 +132,7 @@ class FamilyOnlineState {
         notes: clearFamily ? const [] : (notes ?? this.notes),
         square: clearFamily ? null : (square ?? this.square),
         bridges: clearFamily ? const [] : (bridges ?? this.bridges),
+        slots: clearFamily ? null : (slots ?? this.slots),
       );
 }
 
@@ -145,6 +154,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
   StreamSubscription<List<FamilyNote>>? _notesSub;
   StreamSubscription<TownSquare>? _squareSub;
   StreamSubscription<List<OnlineBridge>>? _bridgesSub;
+  StreamSubscription<Map<String, int>>? _slotsSub;
   String? _dayKey;
 
   /// Gifts already added to this player's village rack (spec-10).
@@ -299,6 +309,8 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _daySub = null;
     unawaited(_notesSub?.cancel());
     _notesSub = null;
+    unawaited(_slotsSub?.cancel());
+    _slotsSub = null;
     _dayKey = null;
   }
 
@@ -312,6 +324,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _stopDay();
     _watchSquare(fid);
     _watchBridges(fid);
+    _watchPlanet(fid);
     _dayKey = key;
     state = state.copyWith(day: const FamilyDay());
     _daySub = _backend!.watchDay(fid, key).listen((day) {
@@ -323,6 +336,47 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
       if (mounted && _dayKey == key) state = state.copyWith(notes: notes);
     }, onError: (Object _) {});
     unawaited(_backend!.cleanUpNotes(fid, days).catchError((Object _) {}));
+  }
+
+  // ---- One planet (spec-19) ----
+
+  void _watchPlanet(String familyId) {
+    _slotsSub = _backend!.watchSlots(familyId).listen((slots) {
+      if (mounted && state.familyId == familyId) state = state.copyWith(slots: slots);
+    }, onError: (Object _) {});
+  }
+
+  /// This player's harbor, taking one if they have none yet. Null outside a
+  /// family, when it is full, or when the server can't be reached.
+  Future<int?> ensureSlot() async {
+    await _ready;
+    if (!_inFamily) return null;
+    final mine = state.mySlot;
+    if (mine != null) return mine;
+    final fid = state.familyId!;
+    try {
+      final slot = await _backend!.claimSlot(fid);
+      if (slot != null && mounted && state.familyId == fid) {
+        state = state.copyWith(slots: {...?state.slots, state.account!.uid: slot});
+      }
+      return slot;
+    } catch (_) {
+      return null; // Offline: next time.
+    }
+  }
+
+  /// This player opened the village or played today (spec-19): they count as
+  /// active, and the family waits for their road.
+  Future<void> markSeen([DateTime? now]) async {
+    await _ready;
+    if (!_inFamily) return;
+    final day = dailyDateKey(now ?? _clock());
+    if (state.me?.seenOn == day) return;
+    try {
+      await _backend!.setSeen(state.familyId!, day);
+    } catch (_) {
+      // Offline: next time.
+    }
   }
 
   // ---- The Town Square (spec-13) ----
@@ -849,6 +903,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     await _ready;
     final fid = state.familyId;
     if (state.stage != OnlineStage.member || fid == null) return;
+    unawaited(markSeen(now));
     final firstToday = state.me?.playedDay != dailyDateKey(now);
     try {
       await _backend!.setPlayedDay(fid, dailyDateKey(now));
@@ -904,6 +959,8 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _daySub?.cancel();
     _notesSub?.cancel();
     _squareSub?.cancel();
+    _bridgesSub?.cancel();
+    _slotsSub?.cancel();
     super.dispose();
   }
 }

@@ -249,6 +249,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
       newOn: data['newOn'] as String?,
       wants: data['wants'] as String?,
       wantsOn: data['wantsOn'] as String?,
+      seenOn: data['seenOn'] as String?,
     );
   }
 
@@ -335,6 +336,9 @@ class FirebaseFamilyBackend implements FamilyBackend {
     final me = MemberInfo(name: request.name, colorIndex: request.colorIndex, level: request.level);
     final family = await _family(familyId).get();
     final code = family.data()?['code'] as String?;
+    // One person per harbor (spec-19).
+    final members = await _family(familyId).collection('members').get();
+    if (members.docs.length >= kFamilySize) throw const FamilyFull();
     final batch = _db.batch()
       ..set(_member(familyId, request.uid), _memberData(me, adult: adult))
       ..delete(_request(familyId, request.uid));
@@ -454,6 +458,35 @@ class FirebaseFamilyBackend implements FamilyBackend {
         return after;
       });
 
+  // ---- One planet (spec-19) ----
+
+  DocumentReference<Map<String, dynamic>> _slots(String fid) => _family(fid).collection('planet').doc('slots');
+
+  @override
+  Stream<Map<String, int>> watchSlots(String familyId) =>
+      _slots(familyId).snapshots().map((s) => slotsFromData(s.data()));
+
+  @override
+  Future<int?> claimSlot(String familyId) async {
+    final uid = _uid;
+    final members = await _family(familyId).collection('members').get();
+    int joined(DocumentSnapshot<Map<String, dynamic>> d) {
+      final at = d.data()?['joinedAt'];
+      return at is Timestamp ? at.millisecondsSinceEpoch : 1 << 52;
+    }
+
+    final order = [...members.docs]..sort((a, b) => joined(a).compareTo(joined(b)));
+    return _db.runTransaction((tx) async {
+      final slots = slotsFromData((await tx.get(_slots(familyId))).data());
+      final slot = slotToClaim(slots, uid: uid, joinOrder: [for (final d in order) d.id]);
+      if (slot != null && slots[uid] != slot) tx.set(_slots(familyId), {...slots, uid: slot});
+      return slot;
+    });
+  }
+
+  @override
+  Future<void> setSeen(String familyId, String dayKey) => _member(familyId, _uid).update({'seenOn': dayKey});
+
   // ---- Word Bridge (spec-21) ----
 
   CollectionReference<Map<String, dynamic>> _bridges(String fid) => _family(fid).collection('bridges');
@@ -554,7 +587,13 @@ class FirebaseFamilyBackend implements FamilyBackend {
     final leaving = members.docs.where((d) => d.id == uid).map(_toMember).firstOrNull;
     if (leaving == null) return;
     final batch = _db.batch()..delete(_member(familyId, uid));
+    // Their harbor is free again (spec-19).
+    final slots = await _slots(familyId).get();
+    if (members.docs.length > 1 && (slots.data()?.containsKey(uid) ?? false)) {
+      batch.update(_slots(familyId), {uid: FieldValue.delete()});
+    }
     if (members.docs.length == 1) {
+      if (slots.exists) batch.delete(_slots(familyId));
       // The last one out closes the family, and its family-word days and
       // gifts and cheers go too.
       final days = await _family(familyId).collection('days').get();

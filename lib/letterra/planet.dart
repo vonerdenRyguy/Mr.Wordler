@@ -25,8 +25,9 @@ const int kHarborSlots = 8;
 /// Every harbor: the planet draws them all as land (spec-22 C waiting shores).
 const Set<int> kAllHarbors = {0, 1, 2, 3, 4, 5, 6, 7};
 
-/// Order family members take harbor spots: every other one first.
-const List<int> kSlotOrder = [0, 4, 2, 6, 1, 5, 3, 7];
+/// Order family members take harbor spots: neighbours first (spec-19), so they
+/// meet sooner.
+const List<int> kSlotOrder = [0, 1, 7, 2, 6, 3, 5, 4];
 
 /// Half-width of an open bay, in degrees either side of its spot.
 const double kBayHalfAngleDegrees = 16;
