@@ -1,8 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
-import 'package:spell_check_on_client/spell_check_on_client.dart';
-
+import '../dictionary/word_list.dart';
 import '../game/word_runs.dart';
 
 /*
@@ -16,23 +14,13 @@ If there is a one letter word it wont go through the checker but will skip it an
 Then it repeats it for the rows
  */
 
-// The dictionary is identical for every game in progress, so it's loaded
-// once and shared; everything else here is per-WordValidator-instance so
-// multiple simultaneous grids (e.g. across game modes) don't leak state
-// into each other.
-Future<SpellCheck>? _spellCheckFuture;
+// The dictionary (spec-23's word list) is identical for every game in
+// progress, so it's loaded once and shared; everything else here is
+// per-WordValidator-instance so multiple simultaneous grids (e.g. across
+// game modes) don't leak state into each other.
 
-Future<SpellCheck> _loadSpellCheck() {
-  return _spellCheckFuture ??= () async {
-    String content = await rootBundle.loadString('lib_assests/words.txt');
-    return SpellCheck.fromWordsContent(content,
-        letters: LanguageLetters.getLanguageForLanguage('en'));
-  }();
-}
-
-// Kept for backwards compatibility with any call site that just wants the
-// dictionary warmed up ahead of time.
-Future<void> initSpellCheck() => _loadSpellCheck();
+/// Warms the word list up ahead of time.
+Future<void> initSpellCheck() => loadWordList();
 
 class WordCheckResult {
   final List<String> words;
@@ -54,11 +42,7 @@ class WordCheckResult {
 class WordValidator {
   final Map<String, Set<int>> _wordPositionsMap = {};
 
-  Future<bool> isValidWord(String word) async {
-    final spellCheck = await _loadSpellCheck();
-    final suggestions = spellCheck.didYouMean(word.toLowerCase());
-    return suggestions.isEmpty;
-  }
+  Future<bool> isValidWord(String word) => isWord(word);
 
   Future<({Iterable<Set<int>> positions, List<String> words})>
   _checkColumn(List<String?> board, int boardWidth, int boardHeight, int columnIndex) async {

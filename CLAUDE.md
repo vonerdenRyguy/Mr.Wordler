@@ -48,7 +48,7 @@ design, architecture, tricky bugs) or Sonnet (building from a spec, tests,
 installs, small fixes). If I'm on the wrong one, tell me to switch with
 `/model`.
 
-## Current state (as of 2026-11-27)
+## Current state (as of 2026-11-30)
 
 Built from specs 01-15, **all merged to master**. Specs 04 and 05 were
 merged together on 2026-11-14 after Ryan checked them on the phone
@@ -367,7 +367,7 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   - `lib/villagers/`: `Villager`/`VillagerBook` (`village_book.dart`, saved in
     the village save, **saveVersion 4**), `Wish` kinds topic/length/letter/
     place by word level (`wish.dart`), 8 bundled topic lists
-    (`topic_words.dart`, checked against `lib_assests/words.txt` in a test),
+    (`topic_words.dart`, checked against the word list in a test),
     names, `VillagerWalkers` (slab-only strolling; ticker runs only when
     villagers exist and Reduce motion is off).
   - A wish met = +1 heart, +5 coins, +10 XP; next wish the next Daily day;
@@ -621,6 +621,31 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   - Not done from the spec: the new-region moment shows a line of text, not
     grey shapes and a tap through to the Journal.
 
+- **spec-23 a better dictionary** (branch `spec-23-better-dictionary`; merged
+  2026-11-30 after Ryan's Pixel check; Samsung and Paul's profile not checked). Spec: `specs\spec-23-better-dictionary.md` (Ryan approved
+  its 10 guessed decisions as written).
+  - **Word list** `assets/words/words.txt` (57,343 words; the old
+    `lib_assests/words.txt` and the `spell_check_on_client` package are
+    gone), made by `tool/dictionary/make_words.py` from SCOWL size 50
+    (american + british + english, a-z only; sources in
+    `tool/dictionary/sources/`): drops words wordfreq never sees (Zipf < 1),
+    two-letter words not in an everyday list, and rude words (LDNOOBW +
+    `hand_bad_words.txt`, minus `not_bad_words.txt`, plus their -s/-ed/-ing...
+    forms, `is_rude`). Every word the game names is always kept. One plain
+    lookup: `lib/dictionary/word_list.dart` (`loadWordList`, `isWord`).
+  - **Save v9:** words already standing are kept (`keptRuns`) when the
+    save's own history (`everWords`, `discoveredWords`, kept words) knew
+    them, so nothing on a board goes loose; `settle()` counts a kept run as
+    real even if the new list lacks it (Paul's MAIS and SLEE).
+  - **Meanings** `assets/words/meanings.json`: one kid-safe sentence per
+    word, written by Claude Haiku 5.5 through
+    `tool/dictionary/make_meanings.py` (`sample` / `submit` / `collect`,
+    Message Batches, run by Ryan with his own key on 2026-11-30; 14 written
+    by hand). `DefinitionService` looks up hand-written meanings (word of the
+    day, Word Bridge, Sprout words), then meanings.json
+    (`lib/dictionary/local_meanings.dart`), then the cached website, then
+    dictionaryapi.dev.
+
 ## Product direction (set by Ryan, 2026-11-14)
 
 Mr. Wordler is becoming a **cooperative word game for families**, aimed
@@ -770,7 +795,7 @@ concept, each spec's proposal, and dated real-phone screenshots.
   (`village_save.dart`).
 - **Word checks are injectable:** `wordCheckProvider` (defaults to the
   dictionary) is used by word-landing feedback and the village word scan,
-  so tests can fake it (the real 1.5MB dictionary can't load in tests).
+  so tests can fake it (tests don't load the real word list through the app).
 - **Accessibility-first for Village Builder** (explicit user directive):
   no timers, no punishing fail states, gentle positive feedback only.
   Tile letters never grow with text size (`TextScaler.noScaling`); the
@@ -859,13 +884,14 @@ spec-04, kept), `isDarkMode`, `textSizeStep`, `reduceMotion`, `wordOfDayData` (s
 `familyWordData` (spec-07), `familyOnlineData` (spec-08, per player;
 spec-10 adds `claimedGifts` inside it), `homeIntroSeen`, `showTips`,
 `hiddenTips` (spec-11, per phone), `musicOn`, `musicVolume`, `soundsOn`, `soundsVolume` (spec-12, per phone),
-`definitionCache_*`.
+`definitionCache_*` (website meanings; since spec-23 only used for a word
+with no meaning shipped in the app).
 
 ## Testing
 
 - `flutter analyze` — clean except the pre-existing `bananagramsTiles.dart`
   filename-casing lint.
-- `flutter test` — 500 tests as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
+- `flutter test` — 514 tests as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
   `test/family_word_online_test.dart` and `test/helping_test.dart` play
   out the family word, map and helping on the fake server.
   `test/family_online_test.dart` plays out families on the fake server. `widget_test.dart` loads the

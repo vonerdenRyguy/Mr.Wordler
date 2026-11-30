@@ -9,7 +9,7 @@ import 'package:namer_app/fair/word_bridge.dart';
 import 'package:namer_app/settings/word_level.dart';
 
 void main() {
-  final dictionary = File('lib_assests/words.txt').readAsLinesSync();
+  final dictionary = File('assets/words/words.txt').readAsLinesSync();
   final bundled = [
     for (final e in jsonDecode(File('assets/words/bridge_words.json').readAsStringSync()) as List)
       BridgeWord(e['word'] as String, e['meaning'] as String),

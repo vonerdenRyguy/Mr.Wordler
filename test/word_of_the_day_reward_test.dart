@@ -12,6 +12,7 @@ import 'package:namer_app/game/word_landing.dart';
 import 'package:namer_app/main.dart';
 import 'package:namer_app/portfolio/portfolio_controller.dart';
 import 'package:namer_app/util/theme_notifier.dart';
+import 'package:namer_app/village/magic_word.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -21,7 +22,12 @@ const _size = 500;
 const _mid = _size ~/ 2;
 
 void main() {
-  final words = parseWordsOfTheDay(File('assets/words/word_of_the_day.json').readAsStringSync());
+  // Building words are left out: a building's own first-time coins would
+  // add to the word of the day's (TUNNEL on 2026-11-30).
+  final buildings = {for (final m in kMagicWords) m.word};
+  final words = parseWordsOfTheDay(File('assets/words/word_of_the_day.json').readAsStringSync())
+      .where((w) => !buildings.contains(w.word))
+      .toList();
 
   Future<ProviderContainer> openVillageWith(WidgetTester tester, String wordOnBoard,
       {Map<int, String> extra = const {}, int version = 2}) async {

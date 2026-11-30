@@ -31,7 +31,7 @@ void main() {
     });
 
     test('every topic word is in the real dictionary', () {
-      final dictionary = File('lib_assests/words.txt')
+      final dictionary = File('assets/words/words.txt')
           .readAsLinesSync()
           .map((l) => l.trim().toLowerCase())
           .toSet();

@@ -50,3 +50,7 @@ firebase/.firebase/
 
 # Preview images from SQUARE_PREVIEW=1 test runs
 test/preview/
+
+# spec-23 meanings script working files
+tool/dictionary/meanings_state.json
+tool/dictionary/meanings_rejected.txt

@@ -26,7 +26,7 @@ void main() {
 
   test('every theme word is in the game dictionary', () {
     // Read from disk: the asset bundle can't serve the 1.5MB list in tests.
-    final dictionary = File('lib_assests/words.txt').readAsLinesSync().map((l) => l.trim().toUpperCase()).toSet();
+    final dictionary = File('assets/words/words.txt').readAsLinesSync().map((l) => l.trim().toUpperCase()).toSet();
     for (final theme in kDailyThemes) {
       for (final word in theme.words) {
         expect(dictionary.contains(word), isTrue, reason: '$word (${theme.id}) is not in words.txt');
