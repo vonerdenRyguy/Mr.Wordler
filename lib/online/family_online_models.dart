@@ -7,6 +7,7 @@ import 'planet_slots.dart';
 import 'planet_state.dart';
 import 'roads.dart';
 import 'town_square.dart';
+import 'week_goal.dart';
 
 export 'bridges_online.dart';
 export 'land_sync.dart';
@@ -15,6 +16,7 @@ export 'planet_slots.dart';
 export 'planet_state.dart';
 export 'roads.dart';
 export 'town_square.dart';
+export 'week_goal.dart';
 
 // Family online (spec-08): the shapes of the data that live on the server,
 // and the one interface the app talks to. FirebaseFamilyBackend is the real
@@ -421,9 +423,19 @@ abstract class FamilyBackend {
   /// The family's Town Square as it changes (empty until someone adds to it).
   Stream<TownSquare> watchSquare(String familyId);
 
-  /// Applies [change] to the Town Square in one step on the server, so
-  /// bricks from two phones at once both count. Returns it as saved.
+  /// Applies [change] to the Town Square in one step on the server (since
+  /// spec-19, only to retire it). Returns it as saved.
   Future<TownSquare> changeSquare(String familyId, TownSquare Function(TownSquare square) change);
+
+  // ---- This week's goal (spec-19) ----
+
+  /// The week [weekKey] as it changes (empty until someone plays or votes).
+  Stream<FamilyWeek> watchWeek(String familyId, String weekKey);
+  Future<FamilyWeek> getWeek(String familyId, String weekKey);
+
+  /// Applies [change] to the week in one step on the server, so progress from
+  /// two phones at once both counts. Returns it as saved.
+  Future<FamilyWeek> changeWeek(String familyId, String weekKey, FamilyWeek Function(FamilyWeek now) change);
 
   // ---- One planet (spec-19) ----
 

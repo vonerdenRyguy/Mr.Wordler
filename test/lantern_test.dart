@@ -19,7 +19,7 @@ import 'package:namer_app/online/family_online_controller.dart';
 import 'package:namer_app/online/family_online_models.dart';
 import 'package:namer_app/online/family_planet.dart';
 import 'package:namer_app/portfolio/portfolio_controller.dart';
-import 'package:namer_app/screens/lantern_screen.dart';
+import 'package:namer_app/screens/lantern_screens.dart';
 import 'package:namer_app/settings/word_level.dart';
 import 'package:namer_app/util/theme_notifier.dart';
 import 'package:namer_app/village/village_save.dart';

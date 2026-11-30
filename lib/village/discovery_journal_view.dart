@@ -6,6 +6,8 @@ import '../explore/island_map.dart' show LandmarkKind;
 import '../letterra/globe_painter.dart' show GlobePainter;
 import '../letterra/planet.dart' show Band;
 import '../letterra/sprite_picture.dart';
+import '../online/town_square.dart' show squareBuilding;
+import '../screens/square_art.dart' show SquareBuildingArt;
 import '../ui/chunky_card.dart';
 import '../ui/tokens.dart';
 import 'magic_word.dart';
@@ -50,7 +52,12 @@ class DiscoveryJournalView extends StatelessWidget {
     this.regionsReached = const {0, 1},
     this.regionsDone = const {},
     this.cloudsOpen = false,
+    this.squareBuildings = const [],
   });
+
+  /// spec-19: what the family built in the old Town Square (building ids),
+  /// listed under the Cloud Cap.
+  final List<String> squareBuildings;
 
   /// spec-19: the clouds are open, so the Cloud Cap's clues show.
   final bool cloudsOpen;
@@ -150,11 +157,49 @@ class DiscoveryJournalView extends StatelessWidget {
                         : _ClueEntry(def: def)
                 else
                   _NotReachedEntry(band: kBuildingBands[reach]),
+                if (kBuildingBands[reach] == Band.cloudCap && squareBuildings.isNotEmpty)
+                  _OldSquare(ids: squareBuildings),
               ],
             ],
           ),
         );
       },
+    );
+  }
+}
+
+/// spec-19: the old Town Square's buildings, which stand round the Lantern.
+class _OldSquare extends StatelessWidget {
+  const _OldSquare({required this.ids});
+
+  final List<String> ids;
+
+  @override
+  Widget build(BuildContext context) {
+    final counts = <String, int>{};
+    for (final id in ids) {
+      final name = squareBuilding(id)?.name ?? id;
+      counts[name] = (counts[name] ?? 0) + 1;
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: WSize.gap2),
+      child: ChunkyCard(
+        key: const ValueKey('old-town-square'),
+        color: WColors.sunTint,
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('From the old Town Square', style: WText.bodyBold),
+          const SizedBox(height: 4),
+          Wrap(spacing: WSize.gap2, runSpacing: WSize.gap2, children: [
+            for (final id in ids.toSet()) SquareBuildingArt(id: id, size: 56),
+          ]),
+          Text(
+            '${[for (final e in counts.entries) e.value > 1 ? '${e.key} x${e.value}' : e.key].join(', ')}: '
+            'your family built these. They stand around the Lantern.',
+            style: WText.body.copyWith(fontSize: 15),
+          ),
+        ]),
+      ),
     );
   }
 }

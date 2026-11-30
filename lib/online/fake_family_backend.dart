@@ -24,6 +24,7 @@ class _FakeFamily {
   final Map<String, FamilyLand> lands = {};
   final Map<String, Road> roads = {};
   PlanetState planet = const PlanetState();
+  final Map<String, FamilyWeek> weeks = {};
 }
 
 class FakeFamilyServer {
@@ -446,10 +447,10 @@ class FakeFamilyBackend implements FamilyBackend {
     if (!f.members.containsKey(_uid)) throw StateError('members only');
     final before = f.square;
     final after = change(before);
-    // As the rules: bricks only go up, by at most 5; spent bricks and
-    // finished buildings never go away.
-    if (after.bricks < before.bricks || after.bricks > before.bricks + kMaxBricksAtOnce) {
-      throw StateError('bricks go up by at most $kMaxBricksAtOnce');
+    // As the rules: nothing is taken away, and a retired square is left alone.
+    if (before.retired) throw StateError('the Town Square is retired');
+    if (after.bricks < before.bricks || after.bricks > before.bricks + 5) {
+      throw StateError('bricks go up by at most 5');
     }
     if (after.spent < before.spent || after.built.length < before.built.length) {
       throw StateError('finished buildings stay finished');
@@ -458,6 +459,58 @@ class FakeFamilyBackend implements FamilyBackend {
     server._changed();
     return after;
   }
+
+  /// Puts the Town Square as an older version left it, for tests.
+  void setSquare(String familyId, TownSquare square) {
+    server._families[familyId]!.square = square;
+    server._changed();
+  }
+
+  // ---- spec-19: this week's goal ----
+
+  @override
+  Stream<FamilyWeek> watchWeek(String familyId, String weekKey) =>
+      _watch(familyId, (f) => f.weeks[weekKey] ?? FamilyWeek(week: weekKey));
+
+  @override
+  Future<FamilyWeek> getWeek(String familyId, String weekKey) async {
+    server._check();
+    return _family(familyId).weeks[weekKey] ?? FamilyWeek(week: weekKey);
+  }
+
+  @override
+  Future<FamilyWeek> changeWeek(String familyId, String weekKey, FamilyWeek Function(FamilyWeek now) change) async {
+    server._check();
+    final f = _family(familyId);
+    final me = _uid;
+    if (!f.members.containsKey(me)) throw StateError('members only');
+    final before = f.weeks[weekKey] ?? FamilyWeek(week: weekKey);
+    final after = change(before);
+    if (identical(after, before)) return before;
+    // As the rules: your own vote and your own progress, which only goes up; a
+    // chosen goal stays chosen and a done one stays done.
+    for (final uid in {...before.picks.keys, ...after.picks.keys}) {
+      if (uid != me && before.picks[uid] != after.picks[uid]) throw StateError('only your own vote');
+    }
+    for (final uid in {...before.progress.keys, ...after.progress.keys}) {
+      for (final kind in GoalKind.values) {
+        final was = before.progress[uid]?[kind] ?? 0, now = after.progress[uid]?[kind] ?? 0;
+        if (uid != me && was != now) throw StateError('only your own progress');
+        if (now < was) throw StateError('progress only goes up');
+      }
+    }
+    if (before.goal != null && (after.goal != before.goal || after.target != before.target)) {
+      throw StateError('a chosen goal stays');
+    }
+    if (before.done && !after.done) throw StateError('done stays done');
+    f.weeks[weekKey] = after;
+    server._changed();
+    return after;
+  }
+
+  /// A week as the server has it, for tests.
+  FamilyWeek weekOf(String familyId, String weekKey) =>
+      server._families[familyId]?.weeks[weekKey] ?? FamilyWeek(week: weekKey);
 
   /// The Town Square as the server has it, for tests.
   TownSquare squareOf(String familyId) => server._families[familyId]?.square ?? const TownSquare();

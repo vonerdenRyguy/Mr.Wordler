@@ -54,7 +54,7 @@ import '../fair/fair_screen.dart';
 import 'family_screens.dart';
 import 'family_word_online_screens.dart';
 import 'helping_screens.dart';
-import 'town_square_screens.dart';
+import 'lantern_screens.dart';
 import 'home_tips.dart';
 import 'infinite_estate_screen.dart';
 import 'planet_moments.dart';
@@ -139,20 +139,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       await _loadVillage();
       if (!mounted) return;
     }
-    if (!_onTop || _telling) return;
+    if (_telling) {
+      _tellAgain = true;
+      return;
+    }
     _telling = true;
     try {
-      await _tellNeighbours();
-      await _tellRoads();
-      await _tellClouds();
-      await _tellLantern();
+      do {
+        _tellAgain = false;
+        await _tellNeighbours();
+        await _tellRoads();
+        await _tellClouds();
+        await _tellLantern();
+        await _tellGoal();
+        // A Town Square building finished (spec-13): We built it! and coins.
+        if (mounted && _onTop) await celebrateSquare(ref, context);
+      } while (_tellAgain && mounted && _onTop);
     } finally {
       _telling = false;
     }
   }
 
-  // One family card at a time.
+  // The family's cards play one at a time; news that arrives meanwhile is told
+  // after.
   bool _telling = false;
+  bool _tellAgain = false;
 
   // spec-19: roads made since you last played: paid, then the moment.
   Future<void> _tellRoads() async {
@@ -169,6 +180,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       await showRoadMoment(context, ref.read(familyOnlineProvider), road, onSee: () => see = true);
     }
     if (see && mounted) await _openPlanet();
+  }
+
+  // This week's goal (or last week's) was done.
+  Future<void> _tellGoal() async {
+    if (!mounted || !_onTop) return;
+    final portfolio = ref.read(portfolioProvider.notifier);
+    await portfolio.ready;
+    if (!mounted || !_onTop) return;
+    final coins = await ref.read(familyOnlineProvider.notifier).claimGoalCoins();
+    if (coins == 0) return;
+    portfolio.addCurrency(coins);
+    if (mounted) await showGoalMoment(context, coins);
   }
 
   // The Lantern started to shine while you were away.
@@ -434,7 +457,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // The village (buildings, Journal) may have changed.
     _loadVillage();
     await claimFamilyCoins(ref, context);
-    if (mounted) celebrateSquare(ref, context);
   }
 
   // A brand-new player picks a word level before their first Daily.
@@ -486,6 +508,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         loadDefinition: ref.read(definitionServiceProvider).getDefinition,
         regionsReached: {for (var r = 0; r <= (village?.reach ?? 1); r++) r},
         regionsDone: village?.regionsDone ?? const {},
+        squareBuildings: [for (final b in ref.read(familyOnlineProvider).square?.built ?? const []) b.id],
         cloudsOpen: (village?.wallSeen ?? false) ||
             kCloudsTestOpen ||
             (ref.read(familyOnlineProvider).planet?.wallOpen ?? false),
@@ -583,10 +606,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.watch(familyWordProvider);
     final familyData = ref.read(familyWordProvider.notifier).today(now);
     // In an online family, the family word is the online family's (spec-09).
-    // A Town Square building finished (spec-13): We built it! and coins.
+    // This week's goal done (spec-19): coins and a card.
+    ref.listen(familyOnlineProvider.select((s) => s.week?.done), (_, done) {
+      if (done == true) _joinFamilyPlanet();
+    });
+    // A Town Square building finished: it waits until Home is back on top.
     ref.listen(familyOnlineProvider.select((s) => s.square?.built.length), (_, n) {
-      // Not in the middle of a game: it waits until Home is back on top.
-      if (n != null && (ModalRoute.of(context)?.isCurrent ?? true)) celebrateSquare(ref, context);
+      if (n != null) _joinFamilyPlanet();
     });
     final online = ref.watch(familyOnlineProvider);
     final onlineFamily = online.stage == OnlineStage.member ? online.family : null;
@@ -659,12 +685,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
         )
       else if (onlineFamily != null)
-        TownSquarePage(
+        FamilyPlanetPage(
           streak: familyWordData.solved ? familyWordData.streak : 0,
           familyWordAlert: !playedToday && !familyWordData.solved,
           helpCount: helpItems.length,
           onFamilyWord: () => _open(const FamilyWordScreen()),
           onFromFamily: () => _open(const FromFamilyScreen()),
+          onGoToPane: (cell) => _open(InfiniteEstateScreen(focusCell: cell, planet: _planet)),
         )
       else
         Wallpaper(

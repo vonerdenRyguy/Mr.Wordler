@@ -78,6 +78,16 @@ Future<void> showLanternMoment(BuildContext context, {String? word}) => showRewa
       sound: Sfx.building,
     );
 
+/// The family finished a week's goal.
+Future<void> showGoalMoment(BuildContext context, int coins) => showRewardMoment(
+      context,
+      ribbon: "This week's goal",
+      title: 'The family did it!',
+      message: 'Everyone played their part. +$kGoalCoins coins each.',
+      coins: coins,
+      sound: Sfx.building,
+    );
+
 /// "Your roads meet!" for [road], as [state]'s player sees it. [onSee] runs
 /// after the card closes with "See the road".
 Future<void> showRoadMoment(

@@ -38,7 +38,7 @@ import '../online/family_online_models.dart';
 import '../online/family_villages.dart';
 import 'planet_moments.dart';
 import '../letterra/light_words.dart';
-import 'lantern_screen.dart';
+import 'lantern_screens.dart';
 import '../village/village_words.dart';
 import 'family_online_screens.dart' show FamilyOnlineScreen;
 import 'family_screens.dart' show FamilyScreen, VisitVillageScreen;
@@ -699,6 +699,11 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     var newXp = 0;
     var newCoins = 0;
     final newlyActivated = <String>[];
+    // spec-19: towards the family's week: squares nobody had cleared, and
+    // words of 4 or more letters.
+    final family = _inOnlineFamily;
+    final seenBefore = family ? _seenFog.clearedCount : 0;
+    var longWords = 0;
 
     for (final run in runs) {
       // spec-19: a family member's letter in your word earns you nothing, but
@@ -755,9 +760,18 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         }
       }
 
+      if (run.word.length >= 4) longWords++;
+
       // ── Track usage ─────────────────────────────────────────────────────
       _everUsed = {..._everUsed, ...run.positions.where((p) => !theirs.contains(p))};
       _everWords = {..._everWords, run.word};
+    }
+
+    if (family && (longWords > 0 || fogChanged)) {
+      unawaited(ref.read(familyOnlineProvider.notifier).addGoalProgress(
+            fog: fogChanged ? _seenFog.clearedCount - seenBefore : 0,
+            words: longWords,
+          ));
     }
 
     if (newXp <= 0 && newCoins <= 0 && !fogChanged && newlyActivated.isEmpty) return;
@@ -1490,6 +1504,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         regionsReached: _bandsReached ?? const {0, 1},
         regionsDone: _regionsDone,
         cloudsOpen: _wallSeen || !_cloudsClosed && ref.read(familyOnlineProvider).sharesPlanet || kCloudsTestOpen,
+        squareBuildings: [for (final b in ref.read(familyOnlineProvider).square?.built ?? const []) b.id],
         villagersMet: _book.count,
         villagersTotal: _islandMap.villagers.length,
         onVillagers: () {

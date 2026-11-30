@@ -536,6 +536,28 @@ class FirebaseFamilyBackend implements FamilyBackend {
         tx.set(ref, road.toData());
       });
 
+  // ---- This week's goal (spec-19) ----
+
+  DocumentReference<Map<String, dynamic>> _week(String fid, String weekKey) =>
+      _family(fid).collection('week').doc(weekKey);
+
+  @override
+  Stream<FamilyWeek> watchWeek(String familyId, String weekKey) =>
+      _week(familyId, weekKey).snapshots().map((s) => FamilyWeek.fromData(weekKey, s.data()));
+
+  @override
+  Future<FamilyWeek> getWeek(String familyId, String weekKey) async =>
+      FamilyWeek.fromData(weekKey, (await _week(familyId, weekKey).get()).data());
+
+  @override
+  Future<FamilyWeek> changeWeek(String familyId, String weekKey, FamilyWeek Function(FamilyWeek now) change) =>
+      _db.runTransaction((tx) async {
+        final before = FamilyWeek.fromData(weekKey, (await tx.get(_week(familyId, weekKey))).data());
+        final after = change(before);
+        if (!identical(after, before)) tx.set(_week(familyId, weekKey), after.toData());
+        return after;
+      });
+
   // ---- Word Bridge (spec-21) ----
 
   CollectionReference<Map<String, dynamic>> _bridges(String fid) => _family(fid).collection('bridges');
@@ -654,7 +676,9 @@ class FirebaseFamilyBackend implements FamilyBackend {
       final square = await _family(familyId).collection('square').get();
       final bridges = await _bridges(familyId).get();
       final roads = await _roads(familyId).get();
-      for (final d in [...square.docs, ...bridges.docs, ...roads.docs, ...days.docs, ...notes.docs].take(450)) {
+      final weeks = await _family(familyId).collection('week').get();
+      for (final d in [...square.docs, ...bridges.docs, ...roads.docs, ...weeks.docs, ...days.docs, ...notes.docs]
+          .take(450)) {
         batch.delete(d.reference);
       }
       batch.delete(_family(familyId));
