@@ -87,9 +87,23 @@ def game_words():
     return words
 
 
+# Endings that turn a rude word into another rude word (FAGS, WHORES, SEXIER).
+RUDE_ENDINGS = ['s', 'es', 'ed', 'd', 'ing', 'er', 'ers', 'y', 'gy', 'ged', 'ging', 'gers', 'ger',
+                'ier', 'iest', 'ies', 'ty', 'ting', 'ted', 'ter', 'ters']
+
+
+def is_rude(w, bad, not_bad):
+    if w in bad:
+        return True
+    if w in not_bad:
+        return False
+    return any(w.endswith(e) and w[:-len(e)] in bad for e in RUDE_ENDINGS)
+
+
 def main():
     scowl = scowl_words()
     bad = bad_words()
+    not_bad = set((SRC / 'not_bad_words.txt').read_text(encoding='utf-8').split())
     must = game_words()
     old_path = ROOT / 'lib_assests' / 'words.txt'
     old = set(old_path.read_text(encoding='utf-8').split()) if old_path.exists() else set()
@@ -97,7 +111,7 @@ def main():
     keep = set()
     rare, rude, two = [], [], []
     for w in scowl:
-        if w in bad:
+        if is_rude(w, bad, not_bad):
             rude.append(w)
         elif len(w) == 1:
             continue
@@ -107,7 +121,7 @@ def main():
             rare.append(w)
         else:
             keep.add(w)
-    rude_must = sorted(must & bad)
+    rude_must = sorted(w for w in must if is_rude(w, bad, not_bad))
     if rude_must:
         print('Game words on the bad list (kept, check them):', rude_must)
     added = sorted(must - keep)

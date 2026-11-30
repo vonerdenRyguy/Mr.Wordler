@@ -2031,7 +2031,6 @@ antlers
 antonym
 antonyms
 ants
-anuses
 anvil
 anvils
 anxieties
@@ -2553,7 +2552,6 @@ arrows
 arroyo
 arroyos
 arse
-arseholes
 arsenal
 arsenals
 arsenic
@@ -2757,7 +2755,6 @@ assertive
 assertively
 assertiveness
 asserts
-asses
 assess
 assessed
 assesses
@@ -2768,7 +2765,6 @@ assessor
 assessors
 asset
 assets
-assholes
 assiduous
 assiduously
 assign
@@ -3871,11 +3867,6 @@ bassoon
 bassoonist
 bassoons
 bast
-bastardised
-bastardize
-bastardized
-bastardizing
-bastards
 baste
 basted
 basting
@@ -4752,11 +4743,6 @@ bisque
 bistro
 bistros
 bit
-bitched
-bitchier
-bitchiest
-bitching
-bitchy
 bitcoin
 bitcoins
 bite
@@ -5346,7 +5332,6 @@ boned
 bonehead
 boneheads
 boneless
-boners
 bones
 bonfire
 bonfires
@@ -5369,9 +5354,6 @@ bonus
 bonuses
 bony
 boo
-boobed
-boobies
-booby
 boodle
 boodles
 booed
@@ -6256,9 +6238,6 @@ bullpen
 bullpens
 bullring
 bulls
-bullshits
-bullshitted
-bullshitting
 bully
 bullying
 bulrush
@@ -6527,7 +6506,6 @@ buttress
 buttressed
 buttresses
 buttressing
-butts
 buxom
 buy
 buyer
@@ -8809,8 +8787,6 @@ clique
 cliques
 cliquish
 clitoral
-clitorises
-clits
 cloak
 cloaked
 cloaking
@@ -9038,11 +9014,8 @@ cockerels
 cockeyed
 cockfight
 cockfights
-cockier
-cockiest
 cockily
 cockiness
-cocking
 cockle
 cockles
 cockleshell
@@ -9053,12 +9026,9 @@ cockpits
 cockroach
 cockroaches
 cockscomb
-cocksucker
-cocksuckers
 cocksure
 cocktail
 cocktails
-cocky
 cocoa
 cocoas
 coconut
@@ -11403,14 +11373,7 @@ crankshafts
 cranky
 crannies
 cranny
-crap
 crape
-crapped
-crappier
-crappiest
-crapping
-crappy
-craps
 crash
 crashed
 crashes
@@ -11958,14 +11921,12 @@ cumbersome
 cumin
 cummerbund
 cummerbunds
-cums
 cumulative
 cumulatively
 cumulus
 cuneiform
 cunning
 cunningly
-cunts
 cup
 cupboard
 cupboards
@@ -13897,12 +13858,9 @@ dichotomies
 dichotomy
 dicier
 dicing
-dicker
 dickering
-dickers
 dickey
 dickeys
-dicks
 dicta
 dictate
 dictated
@@ -16184,7 +16142,6 @@ ejaculate
 ejaculated
 ejaculates
 ejaculating
-ejaculations
 eject
 ejected
 ejecting
@@ -17494,7 +17451,6 @@ eulogized
 eulogizes
 eulogizing
 eulogy
-eunuchs
 euphemism
 euphemisms
 euphemistic
@@ -18356,12 +18312,8 @@ fading
 fads
 faecal
 faeces
-fagged
-fagging
-faggots
 fagot
 fagots
-fags
 fail
 failed
 failing
@@ -20622,10 +20574,6 @@ fryers
 frying
 fuchsia
 fuchsias
-fucked
-fucker
-fuckers
-fucks
 fuddle
 fuddled
 fudge
@@ -22290,8 +22238,6 @@ groovier
 grooviest
 grooving
 groovy
-groped
-gropes
 groping
 grosbeak
 grosbeaks
@@ -24108,7 +24054,6 @@ hook
 hookah
 hookahs
 hooked
-hookers
 hooking
 hooks
 hookup
@@ -24821,7 +24766,6 @@ idiosyncrasy
 idiosyncratic
 idiotic
 idiotically
-idiots
 idle
 idled
 idleness
@@ -30569,8 +30513,6 @@ mastodon
 mastodons
 mastoid
 masts
-masturbated
-masturbates
 mat
 matador
 matadors
@@ -31349,7 +31291,6 @@ milers
 miles
 milestone
 milestones
-milfs
 milieu
 milieus
 militancy
@@ -32304,7 +32245,6 @@ mornings
 morns
 morocco
 moronic
-morons
 morose
 morosely
 morpheme
@@ -32373,7 +32313,6 @@ mother
 motherboard
 motherboards
 mothered
-motherfuckers
 motherfucking
 motherhood
 mothering
@@ -33359,11 +33298,6 @@ nicotine
 niece
 nieces
 nifty
-niggard
-niggardly
-niggas
-niggaz
-niggers
 niggle
 niggled
 niggles
@@ -33782,7 +33716,6 @@ nuclear
 nuclei
 nucleic
 nucleus
-nudes
 nudge
 nudged
 nudges
@@ -34583,7 +34516,6 @@ organizes
 organizing
 organs
 orgasmic
-orgasms
 orgiastic
 orgies
 orient
@@ -36361,7 +36293,6 @@ penile
 peninsula
 peninsular
 peninsulas
-penises
 penitence
 penitent
 penitential
@@ -37276,9 +37207,6 @@ pirouettes
 pirouetting
 pis
 piscatorial
-piss
-pissed
-pisses
 pistachio
 pistachios
 pistil
@@ -37490,7 +37418,6 @@ playback
 playbacks
 playbill
 playbills
-playboys
 played
 player
 players
@@ -40487,8 +40414,6 @@ rap
 rapacious
 rapaciousness
 rapacity
-raped
-rapes
 rapid
 rapidity
 rapidly
@@ -40496,7 +40421,6 @@ rapids
 rapier
 rapiers
 rapine
-rapists
 rapped
 rapper
 rappers
@@ -41153,7 +41077,6 @@ rector
 rectories
 rectors
 rectory
-rectums
 recumbent
 recuperate
 recuperated
@@ -45268,22 +45191,13 @@ sewing
 sewn
 sews
 sexagenarian
-sexed
-sexes
-sexier
-sexiest
-sexily
-sexiness
-sexing
 sexism
 sexist
 sexists
 sexless
-sexpot
 sextant
 sextants
 sextet
-sexting
 sexton
 sextons
 shabbier
@@ -45615,10 +45529,6 @@ shirtsleeves
 shirttail
 shirttails
 shirtwaist
-shits
-shittier
-shittiest
-shitting
 shiver
 shivered
 shivering
@@ -46760,8 +46670,6 @@ slurring
 slurs
 slush
 slushy
-sluts
-sluttish
 sly
 slyly
 slyness
@@ -46899,8 +46807,6 @@ smuggles
 smuggling
 smugly
 smugness
-smuts
-smutty
 snack
 snacked
 snacking
@@ -47603,7 +47509,6 @@ spasm
 spasmodic
 spasmodically
 spasms
-spastics
 spat
 spate
 spates
@@ -49270,12 +49175,10 @@ stupefy
 stupefying
 stupendous
 stupendously
-stupider
 stupidest
 stupidities
 stupidity
 stupidly
-stupids
 stupor
 stupors
 sturdier
@@ -50156,7 +50059,6 @@ swash
 swashbuckler
 swashbucklers
 swashbuckling
-swastikas
 swat
 swatch
 swatches
@@ -51551,7 +51453,6 @@ three
 threefold
 threes
 threescore
-threesomes
 threnody
 thresh
 threshed
@@ -55246,7 +55147,6 @@ vibrating
 vibration
 vibrations
 vibrato
-vibrators
 viburnum
 vicar
 vicarage
@@ -55634,7 +55534,6 @@ voyages
 voyaging
 voyeurism
 voyeuristic
-voyeurs
 vulcanised
 vulcanization
 vulcanize
@@ -56272,7 +56171,6 @@ westerns
 westward
 westwards
 wet
-wetbacks
 wetland
 wetlands
 wetly
@@ -56517,9 +56415,6 @@ whooshing
 whopper
 whoppers
 whopping
-whorehouse
-whorehouses
-whores
 whorl
 whorled
 whorls

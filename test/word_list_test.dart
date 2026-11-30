@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/daily/daily_easy_words.dart';
+import 'package:namer_app/dictionary/local_meanings.dart';
 import 'package:namer_app/dictionary/word_list.dart';
 import 'package:namer_app/village/magic_word.dart';
 import 'package:namer_app/villagers/topic_words.dart';
@@ -53,5 +54,32 @@ void main() {
       ..addAll(File('tool/dictionary/sources/hand_bad_words.txt').readAsLinesSync())
       ..removeAll(File('tool/dictionary/sources/not_bad_words.txt').readAsLinesSync());
     expect(words.intersection(bad), isEmpty);
+    // Other forms of rude words are out too, but not words that only look
+    // like them.
+    for (final w in ['fags', 'whores', 'fucked', 'sexier', 'crappy', 'piss', 'idiots']) {
+      expect(words, isNot(contains(w)), reason: w);
+    }
+    for (final w in ['butter', 'spicy', 'titter', 'cocktail', 'assess', 'sextet', 'class']) {
+      expect(words, contains(w), reason: w);
+    }
+  });
+
+  // spec-23: every word has a plain meaning in the app, so a tap always
+  // shows one, even offline.
+  test('every word has a shipped meaning, short and in one line', () {
+    final meanings = parseMeaningsJson(File('assets/words/meanings.json').readAsStringSync());
+    final hand = <String>{
+      for (final list in kEasyWords.values)
+        for (final e in list) e.word.toLowerCase(),
+      for (final name in ['bridge_words.json', 'word_of_the_day.json'])
+        ...parseHandMeanings(File('assets/words/$name').readAsStringSync()).keys,
+    };
+    final missing = [for (final w in words) if (!meanings.containsKey(w) && !hand.contains(w)) w];
+    expect(missing, isEmpty);
+    for (final e in meanings.entries) {
+      expect(words, contains(e.key));
+      expect(e.value.length, lessThanOrEqualTo(110), reason: e.key);
+      expect(e.value, isNot(contains('\n')), reason: e.key);
+    }
   });
 }
