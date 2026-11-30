@@ -4,6 +4,7 @@ import '../players/players.dart';
 import '../village/village_save.dart';
 import '../village/village_save_migration.dart';
 import 'family_online_controller.dart';
+import 'planet_state.dart';
 import 'roads.dart';
 
 // spec-19: one planet for the family. A member's village slides to their own
@@ -55,6 +56,19 @@ class FamilyPlanet {
     final saved = await saves.load();
     if (saved == null || saved.wallSeen || epoch != _epoch || _villagesOpen > 0) return false;
     await saves.save(saved.copyWith(wallSeen: true));
+    return true;
+  }
+
+  /// The same for the Great Lantern: true once, when it shines and this
+  /// player's pane glows but they haven't had the moment.
+  Future<bool> claimLantern() async {
+    final online = _ref.read(familyOnlineProvider);
+    if (_villagesOpen > 0 || !online.lanternShinesForMe || kCloudsTestOpen) return false;
+    final epoch = _epoch;
+    final saves = VillageSaveController();
+    final saved = await saves.load();
+    if (saved == null || saved.lanternSeen || epoch != _epoch || _villagesOpen > 0) return false;
+    await saves.save(saved.copyWith(lanternSeen: true));
     return true;
   }
 
@@ -110,10 +124,6 @@ class FamilyPlanet {
 
 final familyPlanetProvider = Provider<FamilyPlanet>((ref) => FamilyPlanet(ref));
 
-/// For a phone check of the Cloud Cap and the Lantern:
-/// `flutter build apk --debug --dart-define=CLOUDS_TEST=open`. The clouds are
-/// open on this phone only; the family on the server is left as it is.
-const bool kCloudsTestOpen = String.fromEnvironment('CLOUDS_TEST') == 'open';
 
 /// Whether the Cloud Cap still refuses tiles to this player: only in a shared
 /// family, until its clouds open. [wallSeen] stands in until that has loaded.

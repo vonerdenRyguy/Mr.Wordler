@@ -45,6 +45,39 @@ Future<void> showCloudsMoment(
   );
 }
 
+/// A pane has just been lit by your word: yours, or someone's for them.
+Future<void> showPaneMoment(
+  BuildContext context,
+  FamilyOnlineState state, {
+  required String owner,
+  required String word,
+}) {
+  final mine = owner == state.account?.uid;
+  final name = state.family?.member(owner)?.name ?? 'their';
+  final members = state.family?.members ?? const [];
+  final lit = members.where((m) => state.planet?.panes.containsKey(m.uid) ?? false).length;
+  return showRewardMoment(
+    context,
+    title: mine ? '$word lit your pane!' : "$word lit $name's pane!",
+    message: 'Panes lit: $lit of ${members.length}',
+    buttonLabel: 'Hooray!',
+    sound: Sfx.building,
+  );
+}
+
+/// "The Lantern shines!". On your own, [word] is what lit your one pane.
+Future<void> showLanternMoment(BuildContext context, {String? word}) => showRewardMoment(
+      context,
+      ribbon: 'Lantern lighter',
+      title: 'The Lantern shines!',
+      message: [
+        if (word != null) '$word lit your pane.' else 'Every pane glows.',
+        'You wear the Lantern lighter badge now. More of Letterra is coming.',
+      ].join(' '),
+      coins: kLanternCoins,
+      sound: Sfx.building,
+    );
+
 /// "Your roads meet!" for [road], as [state]'s player sees it. [onSee] runs
 /// after the card closes with "See the road".
 Future<void> showRoadMoment(

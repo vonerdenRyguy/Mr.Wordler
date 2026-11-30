@@ -10,6 +10,7 @@ import 'town_square.dart';
 
 export 'bridges_online.dart';
 export 'land_sync.dart';
+export 'lantern.dart';
 export 'planet_slots.dart';
 export 'planet_state.dart';
 export 'roads.dart';

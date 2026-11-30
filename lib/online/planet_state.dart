@@ -3,9 +3,18 @@
 // whether it shines. Saved on the server as families/{fid}/planet/state and
 // changed only in transactions; nothing in it ever goes back.
 
+/// For a phone check of the Cloud Cap and the Lantern:
+/// `flutter build apk --debug --dart-define=CLOUDS_TEST=open`. The clouds are
+/// open and panes light on this phone only; the family on the server, and its
+/// coins, are left as they are.
+const bool kCloudsTestOpen = String.fromEnvironment('CLOUDS_TEST') == 'open';
+
 /// A lit pane: the light word, who laid it, and when.
 class LitPane {
-  const LitPane({required this.word, required this.by, this.at = 0});
+  const LitPane({required this.word, required this.by, this.run = -1, this.at = 0});
+
+  /// Which word on the board it was, so it never lights a second pane.
+  final int run;
 
   final String word;
 
@@ -13,7 +22,7 @@ class LitPane {
   final String by;
   final int at;
 
-  Map<String, Object?> toData() => {'word': word, 'by': by, 'at': at};
+  Map<String, Object?> toData() => {'word': word, 'by': by, 'run': run, 'at': at};
 }
 
 class PlanetState {
@@ -88,7 +97,10 @@ class PlanetState {
         for (final e in (d['panes'] as Map? ?? const {}).entries)
           if (e.value case final Map pane when pane['word'] is String && pane['by'] is String)
             e.key as String: LitPane(
-                word: pane['word'] as String, by: pane['by'] as String, at: (pane['at'] as num?)?.toInt() ?? 0),
+                word: pane['word'] as String,
+                by: pane['by'] as String,
+                run: (pane['run'] as num?)?.toInt() ?? -1,
+                at: (pane['at'] as num?)?.toInt() ?? 0),
       },
       lanternLit: d['lanternLit'] == true,
       lastPane: d['lastPane'] as String?,

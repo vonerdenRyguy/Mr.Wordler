@@ -37,6 +37,8 @@ import '../online/family_planet.dart';
 import '../online/family_online_models.dart';
 import '../online/family_villages.dart';
 import 'planet_moments.dart';
+import '../letterra/light_words.dart';
+import 'lantern_screen.dart';
 import '../village/village_words.dart';
 import 'family_online_screens.dart' show FamilyOnlineScreen;
 import 'family_screens.dart' show FamilyScreen, VisitVillageScreen;
@@ -307,6 +309,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   PlanetData? _planetData;
   List<Object?> _planetKey = const [];
   List<GroundMark> _planetMarks = const [];
+  // The same with the Lantern's panes (spec-19), as the planet draws them.
+  List<GroundMark> _shownMarks = const [];
   // A new building dropping into place.
   ({List<int> cells, double t})? _drop;
   late final AnimationController _dropAnim;
@@ -375,6 +379,67 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       isUnderClouds(index ~/ InfiniteEstateScreen.boardSize, index % InfiniteEstateScreen.boardSize);
 
   bool _clouding = false;
+
+  // ── spec-19: the Great Lantern ──────────────────────────────────────────
+
+  // The pane squares: one for each person on the planet, with their name and
+  // whether it glows. On your own, just yours.
+  Map<int, ({String name, bool lit, Color color})> _panes() {
+    final online = ref.read(familyOnlineProvider);
+    if (!online.sharesPlanet) {
+      return {paneCell(_slot): (name: 'Your', lit: _lanternSeen, color: WColors.sun)};
+    }
+    return {
+      for (final m in online.family?.members ?? const <OnlineMember>[])
+        if (online.slots?[m.uid] case final slot?)
+          paneCell(slot): (
+            name: m.uid == online.account?.uid ? 'Your' : "${m.name}'s",
+            lit: online.planet?.panes.containsKey(m.uid) ?? false,
+            color: familyPlayer(online, m.uid).color,
+          ),
+    };
+  }
+
+  Future<void> _openLantern() async {
+    final cell = await Navigator.of(context).push<int>(MaterialPageRoute<int>(
+        builder: (_) => LanternScreen(mySlot: _slot, soloShone: _lanternSeen)));
+    if (cell != null && mounted) _openWordsAt(cell);
+  }
+
+  bool _lighting = false;
+
+  // Your light words light panes; when the Lantern shines, coins first, then
+  // the moment.
+  Future<void> _lightLantern() async {
+    if (_restoring || _lighting) return;
+    _lighting = true;
+    try {
+      final online = ref.read(familyOnlineProvider);
+      String? word;
+      if (online.sharesPlanet) {
+        final lit = await ref.read(familyOnlineProvider.notifier).lightPanes(_myRuns);
+        for (final pane in lit) {
+          if (!mounted) return;
+          final now = ref.read(familyOnlineProvider);
+          await _inTurn(() => showPaneMoment(context, now, owner: pane.owner, word: pane.word));
+        }
+        if (!mounted) return;
+        if (kCloudsTestOpen || !ref.read(familyOnlineProvider).lanternShinesForMe) return;
+      } else {
+        word = _myRuns.where((r) => isLightWord(r.word) && touchesPane(r, _slot)).firstOrNull?.word;
+        if (word == null) return;
+      }
+      if (_lanternSeen || !mounted) return;
+      _lanternSeen = true;
+      ref.read(portfolioProvider.notifier).addCurrency(kLanternCoins);
+      await _saveVillage();
+      if (!mounted) return;
+      setState(() {});
+      await _inTurn(() => showLanternMoment(context, word: word));
+    } finally {
+      _lighting = false;
+    }
+  }
 
   // The clouds opening, once: when the family's open, or (on your own) when a
   // word of yours reaches them. Coins first, then the moment.
@@ -1024,6 +1089,38 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 
   Widget? _wordsMarker(int index, Map<int, String> standing) {
     if (portTile(_portNow(), index) case final tile?) return tile;
+    // An empty Lantern pane: tap it for the Lantern. The picture takes no
+    // touches, so a letter can still be dropped there.
+    if (_panes()[index] case final pane? when ref.read(gridGameControllerProvider).boardCells[index] == null) {
+      if (_family.containsKey(index) || (_underClouds(index) && _cloudsClosed)) return null;
+      return GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: _openLantern,
+        child: Semantics(
+          button: true,
+          label: '${pane.name} Lantern pane, ${pane.lit ? 'lit' : 'dark'}',
+          child: IgnorePointer(
+            child: Padding(
+              padding: const EdgeInsets.all(3),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: pane.lit ? pane.color : const Color(0xCC4A5568),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: WColors.sun, width: 3),
+                ),
+                child: FittedBox(
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(pane.lit ? Icons.wb_sunny : Icons.wb_incandescent_outlined,
+                        color: pane.lit ? WColors.ink : WColors.sun, size: 24),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     if (_starStart && index == _starCell && ref.read(gridGameControllerProvider).boardCells[index] == null) {
       return GoldStarMark(quiet: _starDone);
     }
@@ -1177,7 +1274,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     setState(() => _restoring = false);
     // The family as it stands now (changes arrive through build's listener).
     if (_inOnlineFamily) _applyFamily(read: false);
-    unawaited(_claimRoads().then((_) => _claimClouds()));
+    unawaited(_claimRoads().then((_) => _claimClouds()).then((_) => _lightLantern()));
     // Write the migrated save straight away so migration only ever runs
     // once.
     if (needsSave) await _saveVillage();
@@ -1514,6 +1611,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       await _processVillagers(mine);
       await _claimWordOfDay(mine);
       await _claimClouds();
+      await _lightLantern();
   }
 
   static bool _sameHeld(List<HeldRun> a, List<HeldRun> b) {
@@ -1864,7 +1962,10 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     final family = online.stage == OnlineStage.member;
     final Object others =
         family ? online.lands : widget.planet?.value?.others ?? const <PlanetVillage>[];
-    final key = [board, _structures, _looseCells, _seenFog, _foundSpecials, _book, others, online.family, online.roads];
+    final key = [
+      board, _structures, _looseCells, _seenFog, _foundSpecials, _book, others, online.family, online.roads, //
+      online.planet, _lanternSeen,
+    ];
     var same = _planetData != null && key.length == _planetKey.length;
     for (var i = 0; same && i < key.length; i++) {
       same = identical(key[i], _planetKey[i]);
@@ -1872,6 +1973,11 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     if (same) return _planetData!;
     _planetKey = key;
     _planetMarks = _markers();
+    _shownMarks = [
+      ..._planetMarks,
+      for (final e in _panes().entries)
+        GroundMark(e.key, e.value.lit ? WColors.sun : const Color(0xFF4A5568), seen: true),
+    ];
     final letters = {
       for (var i = 0; i < board.length; i++)
         if (board[i] != null) i: board[i]!,
@@ -1994,7 +2100,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                 initialCell: _planetCell,
                 initialZoom: _planetZoom,
                 showTags: !_planetBusy || _drop == null,
-                marks: _restoring ? const [] : _planetMarks,
+                marks: _restoring ? const [] : _shownMarks,
                 highlight: _highlight,
                 starCell: _starStart ? _starCell : null,
                 starQuiet: _starDone,
@@ -2283,9 +2389,9 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       setState(() {});
       unawaited(_claimRoads());
     });
-    ref.listen(familyOnlineProvider.select((s) => s.planet?.wallOpen), (_, __) {
+    ref.listen(familyOnlineProvider.select((s) => s.planet), (_, __) {
       setState(() {});
-      unawaited(_claimClouds());
+      unawaited(_claimClouds().then((_) => _lightLantern()));
     });
     // spec-19: the family's villages arriving or changing.
     ref.listen(familyOnlineProvider.select((s) => (s.stage, s.lands, s.slots, s.family?.members.length)), (_, __) {

@@ -9,6 +9,7 @@ import '../daily/daily_seed.dart' show dailyDateKey;
 import '../players/family_word.dart' show familyRevealOrder, kFamilyWordCoins, kFamilyWordEarlyCoins;
 import '../players/players.dart';
 import '../fair/word_bridge.dart' show BridgeGame;
+import '../game/word_runs.dart' show WordRun;
 import 'family_online_models.dart';
 import 'firebase_family_backend.dart';
 import 'helping.dart';
@@ -107,6 +108,10 @@ class FamilyOnlineState {
   /// clouds to open). On your own the Cloud Cap opens by reaching it.
   bool get sharesPlanet => stage == OnlineStage.member && (family == null || family!.members.length >= 2);
 
+  /// The Great Lantern shines and your own pane is one of those glowing.
+  bool get lanternShinesForMe =>
+      sharesPlanet && (planet?.lanternLit ?? false) && (planet?.panes.containsKey(account?.uid) ?? false);
+
   /// The roads that start at this player's village.
   List<Road> get myRoads {
     final me = account?.uid;
@@ -201,6 +206,9 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
   StreamSubscription<PlanetState>? _planetSub;
   String? _dayKey;
   bool _opening = false;
+
+  /// Panes lit in a CLOUDS_TEST build, which never reach the server.
+  PlanetState? _testPlanet;
 
   /// Roads being made right now, so one is never sent twice at once.
   final Set<String> _making = {};
@@ -351,6 +359,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
       final first = state.family == null || _daySub == null;
       state = state.copyWith(stage: OnlineStage.member, familyId: familyId, family: family);
       unawaited(openCloudsIfJoined());
+      unawaited(_shineIfComplete());
       if (first) {
         watchToday();
         // The account's uid goes into the save for the other players here.
@@ -426,9 +435,77 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     }, onError: (Object _) {});
     _planetSub = _backend!.watchPlanet(familyId).listen((planet) {
       if (!mounted || state.familyId != familyId) return;
-      state = state.copyWith(planet: planet);
+      final test = _testPlanet;
+      state = state.copyWith(
+          planet: test == null ? planet : planet.copyWith(panes: {...test.panes, ...planet.panes}));
       unawaited(openCloudsIfJoined());
+      unawaited(_shineIfComplete());
     }, onError: (Object _) {});
+  }
+
+  /// Lights what your [runs] can: your own pane, and those of anyone away,
+  /// each with its own light word. Returns the panes lit now.
+  Future<List<({String owner, String word})>> lightPanes(List<WordRun> runs) async {
+    await _ready;
+    final family = state.family;
+    final planet = state.planet;
+    final slots = state.slots;
+    if (!mounted || !_inFamily || family == null || planet == null || slots == null) return const [];
+    if (!planet.wallOpen && !kCloudsTestOpen) return const [];
+    final me = state.account!.uid;
+    final now = _clock();
+    final members = _memberUids;
+    final plan = panesToLight(
+      runs,
+      me: me,
+      slots: slots,
+      dark: {
+        for (final uid in members)
+          if (!planet.panes.containsKey(uid)) uid,
+      },
+      away: {
+        for (final m in family.members)
+          if (m.uid != me && awayEnoughToLightFor(m.seenOn, m.playedDay, now)) m.uid,
+      },
+      used: {
+        for (final pane in planet.panes.values)
+          if (pane.by == me) pane.run,
+      },
+    );
+    final out = <({String owner, String word})>[];
+    for (final p in plan) {
+      PlanetState light(PlanetState s) => lightPane(s,
+          owner: p.owner, by: me, run: p.run, members: members, at: now.millisecondsSinceEpoch);
+      try {
+        final PlanetState after;
+        if (kCloudsTestOpen) {
+          after = _testPlanet = light(state.planet ?? const PlanetState());
+        } else {
+          after = await _backend!.changePlanet(state.familyId!, light);
+        }
+        if (!mounted) return out;
+        state = state.copyWith(planet: after);
+        final lit = after.panes[p.owner];
+        if (lit != null && lit.by == me && lit.run == runKey(p.run)) out.add((owner: p.owner, word: p.run.word));
+      } catch (_) {
+        break; // Offline: the word is still there next time.
+      }
+    }
+    return out;
+  }
+
+  // Someone leaving can leave every remaining pane lit.
+  Future<void> _shineIfComplete() async {
+    final planet = state.planet;
+    if (kCloudsTestOpen || !_inFamily || state.family == null || planet == null || planet.lanternLit) return;
+    final members = _memberUids;
+    if (members.length < 2 || !members.every(planet.panes.containsKey)) return;
+    try {
+      await _backend!.changePlanet(
+          state.familyId!, (p) => p.lanternLit ? p : p.copyWith(lanternLit: true));
+    } catch (_) {
+      // Offline: another phone will.
+    }
   }
 
   /// Opens the clouds once everyone who has played this week is joined into one

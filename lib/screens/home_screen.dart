@@ -83,6 +83,8 @@ typedef _Village = ({
   Set<int> regionsDone,
   // spec-19: the clouds have opened for you.
   bool wallSeen,
+  // spec-19: the Great Lantern has shone for you.
+  bool lanternSeen,
 });
 
 // The app's one entry screen (spec-11): three pages you swipe between,
@@ -143,6 +145,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       await _tellNeighbours();
       await _tellRoads();
       await _tellClouds();
+      await _tellLantern();
     } finally {
       _telling = false;
     }
@@ -166,6 +169,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       await showRoadMoment(context, ref.read(familyOnlineProvider), road, onSee: () => see = true);
     }
     if (see && mounted) await _openPlanet();
+  }
+
+  // The Lantern started to shine while you were away.
+  Future<void> _tellLantern() async {
+    if (!mounted || !_onTop) return;
+    final portfolio = ref.read(portfolioProvider.notifier);
+    await portfolio.ready;
+    if (!mounted || !_onTop || !await ref.read(familyPlanetProvider).claimLantern()) return;
+    portfolio.addCurrency(kLanternCoins);
+    // The badge on Me shows from now.
+    await _loadVillage();
+    if (mounted) await showLanternMoment(context);
   }
 
   // The clouds opened while you were away.
@@ -258,6 +273,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             runs: const [],
             regionsDone: saved?.regionsDone ?? const {},
             wallSeen: saved?.wallSeen ?? false,
+            lanternSeen: saved?.lanternSeen ?? false,
           ));
       _showPlanet();
       if (saved != null) _shareLand(saved, const [], const []);
@@ -319,6 +335,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           runs: [for (final st in structures) (word: st.def.word, cells: st.ordered)],
           regionsDone: saved.regionsDone,
           wallSeen: saved.wallSeen,
+          lanternSeen: saved.lanternSeen,
         ));
     _showPlanet();
     _shareLand(saved, runs, structures);
@@ -541,7 +558,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (_village != null) _showPlanet();
       _joinFamilyPlanet();
     });
-    ref.listen(familyOnlineProvider.select((s) => s.planet?.wallOpen), (_, __) => _joinFamilyPlanet());
+    ref.listen(familyOnlineProvider.select((s) => (s.planet?.wallOpen, s.lanternShinesForMe)),
+        (_, __) => _joinFamilyPlanet());
     // The family loading, or someone new on the planet (spec-19).
     ref.listen(
         familyOnlineProvider.select((s) => '${s.stage.name} ${s.family?.members.length} ${s.slots?.length}'),
@@ -609,6 +627,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         child: _MePage(
         level: level,
         player: players.current,
+        lanternLighter: _village?.lanternSeen ?? false,
         wordOfDay: wordOfDay,
         wordClaimed: wordClaimed,
         wordLevel: wordLevel,
@@ -1099,6 +1118,28 @@ class _Chip extends StatelessWidget {
 
 // ---- Me -----------------------------------------------------------------------
 
+/// spec-19: the Lantern lighter badge on your picture.
+class _LanternBadge extends StatelessWidget {
+  const _LanternBadge();
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: 'Lantern lighter',
+        child: Container(
+          key: const ValueKey('lantern-badge'),
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            color: WColors.sun,
+            shape: BoxShape.circle,
+            border: Border.all(color: WColors.ink, width: WSize.outline),
+            boxShadow: wLip(WSize.lipSmall),
+          ),
+          child: const Icon(Icons.wb_incandescent, color: WColors.ink, size: 26),
+        ),
+      );
+}
+
 class _MePage extends StatelessWidget {
   const _MePage({
     required this.level,
@@ -1117,8 +1158,11 @@ class _MePage extends StatelessWidget {
     required this.onProperties,
     required this.onStats,
     required this.onWordLevel,
+    this.lanternLighter = false,
   });
 
+  /// spec-19: you have lit the Great Lantern.
+  final bool lanternLighter;
   final LevelInfo level;
   final Player player;
   final WordOfDay? wordOfDay;
@@ -1147,7 +1191,8 @@ class _MePage extends StatelessWidget {
       Spacer(flex: playedToday ? 2 : 1),
       Semantics(
         button: true,
-        label: '${player.name}. Level ${level.level}. $toNext points to Level ${level.level + 1}. Open My properties',
+        label: '${player.name}. Level ${level.level}. $toNext points to Level ${level.level + 1}. '
+            '${lanternLighter ? 'Lantern lighter. ' : ''}Open My properties',
         excludeSemantics: true,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -1166,6 +1211,8 @@ class _MePage extends StatelessWidget {
                   ),
                 ),
                 PlayerAvatar(player: player, size: 112),
+                if (lanternLighter)
+                  const Positioned(right: -2, top: -2, child: _LanternBadge()),
                 Positioned(
                   bottom: -14,
                   child: Container(
