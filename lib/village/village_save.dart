@@ -40,6 +40,14 @@ import '../villagers/village_book.dart';
 //   planet              — {slot, migratedFrom}: the harbor spot this village
 //                         sits on and, for a moved village, the old version.
 //
+// spec-19 (saveVersion 10) Letterra together:
+//   claimedRoads        — ids of the family roads whose coins were paid and
+//                         whose moment was shown (optional).
+//   wallSeen            — the clouds have opened for this player (optional).
+//   lanternSeen         — the Lantern has shone for this player (optional).
+//   landSlots           — harbors shared with family: their bays count as land
+//                         for this village, for good (optional).
+//
 // spec-22 E (saveVersion 8) buildings by region:
 //   keptBuildings       — building words standing when the region rule
 //                         arrived; they stay buildings wherever they are until
@@ -137,7 +145,20 @@ class VillageSaveData {
   /// spec-22 E: regions (Band index) whose every building has been built.
   final Set<int> regionsDone;
 
-  static const int currentVersion = 9;
+  /// spec-19: family roads already paid for and celebrated.
+  final Set<String> claimedRoads;
+
+  /// spec-19: the Cloud Cap has opened for this player.
+  final bool wallSeen;
+
+  /// spec-19: the Great Lantern has shone for this player.
+  final bool lanternSeen;
+
+  /// spec-19: harbors this village has shared the planet with. Their bays are
+  /// land for it, even after someone leaves, so no letter ends up at sea.
+  final Set<int> landSlots;
+
+  static const int currentVersion = 10;
 
   /// The fixed seed for the spec-15 island map.
   static const int kDefaultMapSeed = 15001;
@@ -172,6 +193,10 @@ class VillageSaveData {
     this.bandsReached,
     this.keptBuildings = const [],
     this.regionsDone = const {},
+    this.claimedRoads = const {},
+    this.wallSeen = false,
+    this.lanternSeen = false,
+    this.landSlots = const {},
   });
 
   VillageSaveData copyWith({
@@ -186,6 +211,10 @@ class VillageSaveData {
     int? migratedFrom,
     List<WordRun>? keptRuns,
     List<WordRun>? keptBuildings,
+    Set<String>? claimedRoads,
+    bool? wallSeen,
+    bool? lanternSeen,
+    Set<int>? landSlots,
   }) =>
       VillageSaveData(
         boardCells: boardCells ?? this.boardCells,
@@ -216,6 +245,10 @@ class VillageSaveData {
         bandsReached: bandsReached,
         keptBuildings: keptBuildings ?? this.keptBuildings,
         regionsDone: regionsDone,
+        claimedRoads: claimedRoads ?? this.claimedRoads,
+        wallSeen: wallSeen ?? this.wallSeen,
+        lanternSeen: lanternSeen ?? this.lanternSeen,
+        landSlots: landSlots ?? this.landSlots,
       );
 
   Map<String, dynamic> toJson() => {
@@ -262,6 +295,11 @@ class VillageSaveData {
             for (final r in keptBuildings) {'w': r.word, 'p': r.positions, 'a': r.across},
           ],
         if (regionsDone.isNotEmpty) 'regionsDone': regionsDone.toList(),
+        // spec-19
+        if (claimedRoads.isNotEmpty) 'claimedRoads': claimedRoads.toList(),
+        if (wallSeen) 'wallSeen': true,
+        if (lanternSeen) 'lanternSeen': true,
+        if (landSlots.isNotEmpty) 'landSlots': landSlots.toList(),
       };
 
   factory VillageSaveData.fromJson(Map<String, dynamic> json) => VillageSaveData(
@@ -307,6 +345,10 @@ class VillageSaveData {
         bandsReached: (json['bandsReached'] as List?)?.map((e) => e as int).toSet(),
         keptBuildings: _runs(json['keptBuildings']),
         regionsDone: (json['regionsDone'] as List?)?.map((e) => e as int).toSet() ?? const {},
+        claimedRoads: (json['claimedRoads'] as List?)?.map((e) => e as String).toSet() ?? const {},
+        wallSeen: json['wallSeen'] as bool? ?? false,
+        lanternSeen: json['lanternSeen'] as bool? ?? false,
+        landSlots: (json['landSlots'] as List?)?.map((e) => e as int).toSet() ?? const {},
       );
 
   static List<WordRun> _runs(Object? raw) => [

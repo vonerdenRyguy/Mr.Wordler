@@ -172,6 +172,10 @@ class IslandMap {
   /// Letterra only: harbor spots somebody holds; the rest are open bays.
   final Set<int> takenSlots;
 
+  /// spec-19: harbors family members hold. Their bays are land too, but they
+  /// never move a special, so your own map stays the same.
+  final Set<int> familySlots;
+
   IslandMap({
     required this.seed,
     required this.homes,
@@ -180,6 +184,7 @@ class IslandMap {
     this.layout = MapLayout.legacy,
     this.slot = 0,
     this.takenSlots = const {0},
+    this.familySlots = const {},
   }) {
     specials = _generateSpecials();
     _byCell = {for (final s in specials) s.cell: s};
@@ -193,6 +198,7 @@ class IslandMap {
     required int seed,
     int slot = 0,
     Set<int>? takenSlots,
+    Set<int> familySlots = const {},
   }) =>
       IslandMap(
         seed: seed,
@@ -202,6 +208,7 @@ class IslandMap {
         layout: MapLayout.letterra,
         slot: slot,
         takenSlots: takenSlots ?? {slot},
+        familySlots: familySlots,
       );
 
   bool get isLetterra => layout == MapLayout.letterra;
@@ -310,7 +317,8 @@ class IslandMap {
   bool isSeaIndex(int index) {
     if (!isLetterra) return false;
     final r = index ~/ boardWidth, c = index % boardWidth;
-    return bandAt(r, c) == Band.deep || isBay(r, c, takenSlots);
+    if (bandAt(r, c) == Band.deep) return true;
+    return isBay(r, c, takenSlots) && (familySlots.isEmpty || isBay(r, c, familySlots));
   }
 
   /// Whether ([row], [col]) is a water (river-ring) cell.

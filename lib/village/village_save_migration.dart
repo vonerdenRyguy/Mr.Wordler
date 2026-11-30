@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import '../explore/fog.dart';
 import '../game/word_runs.dart' show WordRun;
 import '../letterra/planet.dart';
+import '../letterra/slide.dart';
 import '../villagers/village_book.dart';
 import 'magic_word.dart' show magicWordFor;
 import 'village_save.dart';
@@ -206,6 +207,12 @@ VillageSaveData migrateVillageSave(
     );
   }
 
+  // ── v9 → v10 (spec-19) ───────────────────────────────────────────────────
+  // Only the version: nothing is claimed or seen yet.
+  if (data.saveVersion < 10) {
+    data = data.copyWith(saveVersion: 10);
+  }
+
   // On Letterra: if any letter stands in the sea (an earlier build let old
   // words rest there), the village slides onto land.
   if (planetSlot != null && cameIn >= 6) {
@@ -280,21 +287,60 @@ VillageSaveData moveOutward(
   return landOnShore(moved.copyWith(saveVersion: 7), slot: slot, boardWidth: boardWidth, boardHeight: boardHeight);
 }
 
-bool _isSea(int row, int col, int slot) => bandAt(row, col) == Band.deep || isBay(row, col, {slot});
-
-/// Whether any letter of [data] sits in the sea (the Deep or an open bay).
+/// Whether any letter of [data] sits in the sea (the Deep, or the bay of a
+/// harbor neither it nor its family holds).
 bool hasLettersInSea(VillageSaveData data, {required int slot, int boardWidth = 500}) {
+  final land = {slot, ...data.landSlots};
   for (var i = 0; i < data.boardCells.length; i++) {
-    if (data.boardCells[i] != null && _isSea(i ~/ boardWidth, i % boardWidth, slot)) return true;
+    if (data.boardCells[i] != null && isSeaFor(i ~/ boardWidth, i % boardWidth, land)) return true;
   }
   return false;
 }
 
+/// spec-19: slides the village, as one piece, from its harbor to harbor [to]
+/// in its family. Every letter, villager home, kept word, kept building and
+/// bit of cleared fog moves by the same amount; it lands on land, and one
+/// square clear of [familyLetters]. Nothing turns, so every word still reads
+/// the same way. Running it again changes nothing.
+VillageSaveData moveToHarbor(
+  VillageSaveData data,
+  int to, {
+  Set<int> landSlots = const {},
+  Set<int> familyLetters = const {},
+}) {
+  final from = data.planetSlot ?? 0;
+  final land = {...landSlots, to};
+  if (from == to) {
+    final all = {...data.landSlots, ...land};
+    return all.length == data.landSlots.length ? data : data.copyWith(landSlots: all);
+  }
+  final letters = [
+    for (var i = 0; i < data.boardCells.length; i++)
+      if (data.boardCells[i] != null) i,
+  ];
+  final cleared = data.cleared == null ? null : FogMap.fromBase64(data.cleared!);
+  final by = slideOffset(
+    letters: letters,
+    from: from,
+    to: to,
+    landSlots: land,
+    avoid: familyLetters,
+    keepOnBoard: [
+      ...data.everUsed,
+      for (final v in data.villagers.villagers) v.cell,
+      if (cleared != null)
+        for (var i = 0; i < kPlanetBoard * kPlanetBoard; i++)
+          if (cleared.isCleared(i)) i,
+    ],
+  );
+  return shiftVillage(data, by.dRow, by.dCol).copyWith(planetSlot: to, landSlots: land);
+}
+
 /// Moves the whole village (board, fog, squares ever used, villager homes and
 /// kept words) so every letter stands on land. Letters never rest on the water:
-/// the village slides inland (north from the harbor) by the smallest amount
-/// that clears the sea. A village with no letters in the sea is returned
-/// unchanged, so this is safe to run on every load.
+/// the village slides inland (from its harbor towards the Lantern) by the
+/// smallest amount that clears the sea. A village with no letters in the sea is
+/// returned unchanged, so this is safe to run on every load.
 VillageSaveData landOnShore(
   VillageSaveData data, {
   required int slot,
@@ -306,16 +352,19 @@ VillageSaveData landOnShore(
     for (var i = 0; i < data.boardCells.length; i++)
       if (data.boardCells[i] != null) i,
   ];
+  final land = {slot, ...data.landSlots};
+  final angle = slotAngle(slot);
   for (var up = 1; up <= 200; up++) {
+    final dRow = (-up * math.cos(angle)).round(), dCol = (-up * math.sin(angle)).round();
     var ok = true;
     for (final i in letters) {
-      final r = i ~/ boardWidth - up, c = i % boardWidth;
-      if (r < 0 || _isSea(r, c, slot)) {
+      final r = i ~/ boardWidth + dRow, c = i % boardWidth + dCol;
+      if (r < 0 || isSeaFor(r, c, land)) {
         ok = false;
         break;
       }
     }
-    if (ok) return shiftVillage(data, -up, 0, boardWidth: boardWidth, boardHeight: boardHeight);
+    if (ok) return shiftVillage(data, dRow, dCol, boardWidth: boardWidth, boardHeight: boardHeight);
   }
   return data;
 }

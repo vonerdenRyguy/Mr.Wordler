@@ -321,6 +321,12 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   // every building has been built.
   List<WordRun> _keptBuildings = const [];
   Set<int> _regionsDone = const {};
+  // spec-19: family roads already celebrated, whether the clouds and the
+  // Lantern have had their moment, and the harbors shared with family.
+  Set<String> _claimedRoads = const {};
+  bool _wallSeen = false;
+  bool _lanternSeen = false;
+  Set<int> _landSlots = const {};
   // spec-17: an old village is tidied once; the note about letters Mr. W put
   // back waits here (and in the save) until the player has seen it.
   bool _tidiedLoose = true;
@@ -815,10 +821,14 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       _keptRuns = migrated.keptRuns;
       _keptBuildings = migrated.keptBuildings;
       _regionsDone = migrated.regionsDone;
+      _claimedRoads = migrated.claimedRoads;
+      _wallSeen = migrated.wallSeen;
+      _lanternSeen = migrated.lanternSeen;
+      _landSlots = migrated.landSlots;
       // Build the island map for the restored seed.
       _slot = migrated.planetSlot ?? 0;
       _migratedFrom = migrated.migratedFrom;
-      _islandMap = IslandMap.letterra(seed: _mapSeed, slot: _slot);
+      _islandMap = IslandMap.letterra(seed: _mapSeed, slot: _slot, familySlots: _landSlots);
       // Restore fog; migration guarantees `cleared` is non-null for v3 saves.
       final clearedB64 = migrated.cleared;
       _fog = clearedB64 != null
@@ -956,6 +966,10 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       starStart: _starStart,
       starDone: _starDone,
       bandsReached: _bandsReached,
+      claimedRoads: _claimedRoads,
+      wallSeen: _wallSeen,
+      lanternSeen: _lanternSeen,
+      landSlots: _landSlots,
     ));
   }
 
