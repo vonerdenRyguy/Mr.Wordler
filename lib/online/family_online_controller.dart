@@ -56,6 +56,7 @@ class FamilyOnlineState {
     this.bridges = const [],
     this.slots,
     this.lands = const {},
+    this.roads = const [],
   });
 
   final OnlineStage stage;
@@ -95,6 +96,18 @@ class FamilyOnlineState {
   /// Everyone's village on the family planet (uid -> land).
   final Map<String, FamilyLand> lands;
 
+  /// The roads between family members' villages.
+  final List<Road> roads;
+
+  /// The roads that start at this player's village.
+  List<Road> get myRoads {
+    final me = account?.uid;
+    return me == null ? const [] : [for (final road in roads) if (road.has(me)) road];
+  }
+
+  /// Building bonuses shared with this player along their roads.
+  ({bool farm, bool well}) get bonuses => sharedBonuses(account?.uid ?? '', roads, lands);
+
   /// The others' villages: current members only.
   List<FamilyLand> get familyLands {
     final me = account?.uid;
@@ -128,6 +141,7 @@ class FamilyOnlineState {
     List<OnlineBridge>? bridges,
     Map<String, int>? slots,
     Map<String, FamilyLand>? lands,
+    List<Road>? roads,
     bool clearFamily = false,
     bool clearWaiting = false,
     bool clearAccount = false,
@@ -149,6 +163,7 @@ class FamilyOnlineState {
         bridges: clearFamily ? const [] : (bridges ?? this.bridges),
         slots: clearFamily ? null : (slots ?? this.slots),
         lands: clearFamily ? const {} : (lands ?? this.lands),
+        roads: clearFamily ? const [] : (roads ?? this.roads),
       );
 }
 
@@ -172,7 +187,11 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
   StreamSubscription<List<OnlineBridge>>? _bridgesSub;
   StreamSubscription<Map<String, int>>? _slotsSub;
   StreamSubscription<Map<String, FamilyLand>>? _landsSub;
+  StreamSubscription<List<Road>>? _roadsSub;
   String? _dayKey;
+
+  /// Roads being made right now, so one is never sent twice at once.
+  final Set<String> _making = {};
 
   /// Sends this player's land, at most once a minute (spec-19).
   late final LandUploader _uploader = LandUploader((land) async {
@@ -347,6 +366,8 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _slotsSub = null;
     unawaited(_landsSub?.cancel());
     _landsSub = null;
+    unawaited(_roadsSub?.cancel());
+    _roadsSub = null;
     _dayKey = null;
   }
 
@@ -383,6 +404,31 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _landsSub = _backend!.watchLands(familyId).listen((lands) {
       if (mounted && state.familyId == familyId) state = state.copyWith(lands: lands);
     }, onError: (Object _) {});
+    _roadsSub = _backend!.watchRoads(familyId).listen((roads) {
+      if (mounted && state.familyId == familyId) state = state.copyWith(roads: roads);
+    }, onError: (Object _) {});
+  }
+
+  /// Joins this player to everyone in [reached] (uid -> the word that got
+  /// there) they aren't joined to yet. Offline ones are made next time.
+  Future<void> makeRoads(Map<String, String> reached) async {
+    await _ready;
+    if (!mounted || !_inFamily) return;
+    final me = state.account!.uid;
+    final fid = state.familyId!;
+    for (final e in reached.entries) {
+      final id = roadId(me, e.key);
+      if (e.key == me || state.family?.member(e.key) == null) continue;
+      if (state.roads.any((r) => r.id == id) || !_making.add(id)) continue;
+      try {
+        await _backend!.createRoad(
+            fid, Road.made(by: me, other: e.key, word: e.value, at: _clock().millisecondsSinceEpoch));
+      } catch (_) {
+        // Offline: the words are still there next time.
+      } finally {
+        _making.remove(id);
+      }
+    }
   }
 
   /// The family's harbors and villages as the server has them now. Null
@@ -1063,6 +1109,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _bridgesSub?.cancel();
     _slotsSub?.cancel();
     _landsSub?.cancel();
+    _roadsSub?.cancel();
     _uploader.reset();
     super.dispose();
   }

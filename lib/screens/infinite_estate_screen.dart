@@ -34,7 +34,9 @@ import '../game/word_landing.dart' show fixedLettersProvider, startCellProvider,
 import '../game/word_runs.dart';
 import '../online/family_online_controller.dart';
 import '../online/family_planet.dart';
+import '../online/family_online_models.dart';
 import '../online/family_villages.dart';
+import 'planet_moments.dart';
 import '../village/village_words.dart';
 import 'family_online_screens.dart' show FamilyOnlineScreen;
 import 'family_screens.dart' show FamilyScreen, VisitVillageScreen;
@@ -497,6 +499,10 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   @override
   void initState() {
     super.initState();
+    if (widget.startOnPlanet && widget.focusCell != null) {
+      _planetCell = widget.focusCell;
+      _planetZoom = kStreetZoom;
+    }
     _dropAnim = AnimationController(vsync: this, duration: const Duration(milliseconds: 650));
     initSpellCheck();
     WidgetsBinding.instance.addObserver(this);
@@ -732,8 +738,103 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   // Tells the walkers who lives where and which slabs they may use.
   void _syncWalkers() {
     if (!mounted) return;
-    _walkers.sync({for (final v in _book.villagers) v.id: v.cell}, _walkableNow());
+    final walkable = _walkableNow();
+    _visitor = _todaysVisitor(walkable);
+    _walkers.sync({
+      for (final v in _book.villagers) v.id: v.cell,
+      if (_visitor case final guest?) guest.sprite.id: guest.home,
+    }, walkable);
   }
+
+  // ── spec-19: roads ──────────────────────────────────────────────────────
+
+  // A villager from a joined neighbour, strolling on your streets: one at a
+  // time, a different one each day. A picture only.
+  ({VillagerSprite sprite, int home})? _visitor;
+
+  ({VillagerSprite sprite, int home})? _todaysVisitor(Set<int> walkable) {
+    final online = ref.read(familyOnlineProvider);
+    final me = online.account?.uid;
+    if (me == null || walkable.isEmpty) return null;
+    final guests = [
+      for (final road in online.myRoads)
+        for (final v in online.lands[road.partnerOf(me)]?.villagers ?? const <LandVillager>[])
+          (from: road.partnerOf(me), villager: v),
+    ]..sort((a, b) => '${a.from}${a.villager.id}'.compareTo('${b.from}${b.villager.id}'));
+    if (guests.isEmpty) return null;
+    final day = DateTime.now().toUtc().millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+    final guest = guests[day % guests.length];
+    final streets = walkable.toList()..sort();
+    return (
+      sprite: VillagerSprite(id: 'visit-${guest.from}-${guest.villager.id}', name: guest.villager.name, best: false),
+      home: streets[day % streets.length],
+    );
+  }
+
+  bool _claiming = false;
+
+  // Roads that reach this village and haven't had their moment: coins first,
+  // then the moment, one at a time.
+  Future<void> _claimRoads() async {
+    if (_claiming || _restoring) return;
+    _claiming = true;
+    try {
+      while (mounted) {
+        final online = ref.read(familyOnlineProvider);
+        final road = online.myRoads.where((r) => !_claimedRoads.contains(r.id)).firstOrNull;
+        if (road == null) return;
+        _claimedRoads = {..._claimedRoads, road.id};
+        ref.read(portfolioProvider.notifier).addCurrency(kRoadCoins);
+        await _saveVillage();
+        await _rewardsShowing; // one moment at a time
+        if (!mounted) return;
+        var see = false;
+        _rewardsShowing = showRoadMoment(context, online, road, onSee: () => see = true);
+        await _rewardsShowing;
+        if (see && mounted) _seeRoad(road.partnerOf(online.account!.uid));
+      }
+    } finally {
+      _claiming = false;
+    }
+  }
+
+  // The planet, looking at where your letters come closest to theirs.
+  void _seeRoad(String uid) {
+    final land = ref.read(familyOnlineProvider).lands[uid];
+    final board = ref.read(gridGameControllerProvider).boardCells;
+    const bw = InfiniteEstateScreen.boardSize;
+    var cell = _harborIndex;
+    var best = 1 << 30;
+    for (final mine in [
+      for (var i = 0; i < board.length; i++)
+        if (board[i] != null) i,
+    ]) {
+      for (final theirs in land?.letters.keys ?? const <int>[]) {
+        final d = (mine ~/ bw - theirs ~/ bw).abs() + (mine % bw - theirs % bw).abs();
+        if (d < best) {
+          best = d;
+          cell = mine;
+        }
+      }
+    }
+    setState(() => _showPlanetAt(cell, kStreetZoom));
+  }
+
+  // Your letters that reach a family member's join your villages.
+  Future<void> _joinNeighbours(List<WordRun> runs) async {
+    if (!_inOnlineFamily || _family.isEmpty) return;
+    final reached = roadsMadeBy(
+      runs,
+      ref.read(gridGameControllerProvider).boardCells,
+      {for (final e in _family.entries) e.key: e.value.uid},
+    );
+    if (reached.isEmpty) return;
+    await ref.read(familyOnlineProvider.notifier).makeRoads(reached);
+  }
+
+  // A joined neighbour's Farm and Well count as yours (they don't stack).
+  bool get _hasFarm => _hasStructure('FARM') || ref.read(familyOnlineProvider).bonuses.farm;
+  bool get _hasWell => _hasStructure('WELL') || ref.read(familyOnlineProvider).bonuses.well;
 
   // The rings the player can already see (fog cleared somewhere), for wishes
   // about places. Looks at the area around home, where all the rings are.
@@ -867,6 +968,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 
   List<VillagerSprite> _sprites() => [
         for (final v in _book.villagers) VillagerSprite(id: v.id, name: v.name, best: v.bestFriend),
+        if (_visitor case final guest?) guest.sprite,
       ];
 
   // Words view: a villager stands still on an empty square beside their word.
@@ -1045,6 +1147,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     setState(() => _restoring = false);
     // The family as it stands now (changes arrive through build's listener).
     if (_inOnlineFamily) _applyFamily(read: false);
+    unawaited(_claimRoads());
     // Write the migrated save straight away so migration only ever runs
     // once.
     if (needsSave) await _saveVillage();
@@ -1373,6 +1476,9 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       }
       await _checkRegionsDone();
       _syncWalkers();
+      // A road is made as soon as a word of yours reaches them; its moment
+      // waits its turn.
+      await _joinNeighbours(mine);
       await _processExploreRewards(mine);
       await _processVillagers(mine);
       await _claimWordOfDay(mine);
@@ -1445,7 +1551,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     }
   }
 
-  int get _freeSwapsLeft => freeSwapsLeft(used: _freeSwapsUsed, hasFarm: _hasStructure('FARM'));
+  int get _freeSwapsLeft => freeSwapsLeft(used: _freeSwapsUsed, hasFarm: _hasFarm);
 
   // spec-15: flash a small "+N XP" SnackBar after a word rewards XP.
   void _showXpFloat(int xp) {
@@ -1722,7 +1828,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     final family = online.stage == OnlineStage.member;
     final Object others =
         family ? online.lands : widget.planet?.value?.others ?? const <PlanetVillage>[];
-    final key = [board, _structures, _looseCells, _seenFog, _foundSpecials, _book, others, online.family];
+    final key = [board, _structures, _looseCells, _seenFog, _foundSpecials, _book, others, online.family, online.roads];
     var same = _planetData != null && key.length == _planetKey.length;
     for (var i = 0; same && i < key.length; i++) {
       same = identical(key[i], _planetKey[i]);
@@ -1752,6 +1858,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         letters: letters.keys,
         level: ref.read(settingsProvider).wordLevel,
       ),
+      roadSlotsOf(online),
     );
   }
 
@@ -2135,6 +2242,11 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       }
       if (!_restoring) _saveVillage();
     });
+    ref.listen(familyOnlineProvider.select((s) => s.roads), (_, __) {
+      _syncWalkers();
+      setState(() {});
+      unawaited(_claimRoads());
+    });
     // spec-19: the family's villages arriving or changing.
     ref.listen(familyOnlineProvider.select((s) => (s.stage, s.lands, s.slots, s.family?.members.length)), (_, __) {
       if (!_restoring) _applyFamily();
@@ -2209,7 +2321,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                   villagersMet: _book.count,
                   villagersTotal: _islandMap.villagers.length,
                   onVillagers: _openVillagersPage,
-                  showWell: _hasStructure('WELL'),
+                  showWell: ref.watch(familyOnlineProvider.select((s) => s.bonuses.well)) || _hasWell,
                   wellUsed: _wellUsedThisVisit,
                   onWell: _drawFromWell,
                   showBridge: _hasStructure('BRIDGE') && _foundPlaces().isNotEmpty,

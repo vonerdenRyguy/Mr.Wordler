@@ -56,6 +56,7 @@ import 'helping_screens.dart';
 import 'town_square_screens.dart';
 import 'home_tips.dart';
 import 'infinite_estate_screen.dart';
+import 'planet_moments.dart';
 import 'portfolio_screen.dart';
 import 'settings_screen.dart';
 import 'stats_screen.dart';
@@ -133,7 +134,38 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       await _loadVillage();
       if (!mounted) return;
     }
-    if (!_onTop) return;
+    if (!_onTop || _telling) return;
+    _telling = true;
+    try {
+      await _tellNeighbours();
+      await _tellRoads();
+    } finally {
+      _telling = false;
+    }
+  }
+
+  // One family card at a time.
+  bool _telling = false;
+
+  // spec-19: roads made since you last played: paid, then the moment.
+  Future<void> _tellRoads() async {
+    if (!mounted || !_onTop) return;
+    final portfolio = ref.read(portfolioProvider.notifier);
+    await portfolio.ready;
+    if (!mounted || !_onTop) return;
+    final roads = await ref.read(familyPlanetProvider).claimRoads();
+    if (roads.isEmpty) return;
+    portfolio.addCurrency(kRoadCoins * roads.length);
+    var see = false;
+    for (final road in roads) {
+      if (!mounted) return;
+      await showRoadMoment(context, ref.read(familyOnlineProvider), road, onSee: () => see = true);
+    }
+    if (see && mounted) await _openPlanet();
+  }
+
+  Future<void> _tellNeighbours() async {
+    if (!mounted || !_onTop) return;
     final news = await ref.read(familyOnlineProvider.notifier).takeNeighbours();
     if (news == null || !mounted) return;
     final next = news.neighbour;
@@ -311,12 +343,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       fog: v.fog,
       footbridges: ref.read(fairProvider).bridgesBuilt,
     );
-    _planet.value = PlanetData.of(_mine!, _shownOthers(), _find);
+    _planet.value = PlanetData.of(_mine!, _shownOthers(), _find, _roadSlots());
     if (!_othersRead) {
       _othersRead = true;
       _readOthers();
     }
   }
+
+  List<(int, int)> _roadSlots() => roadSlotsOf(ref.read(familyOnlineProvider));
 
   // In an online family the planet shows the family; else the players on this
   // phone.
@@ -352,7 +386,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
     if (found.isEmpty) return;
     _others = found;
-    _planet.value = PlanetData.of(_mine!, _shownOthers(), _find);
+    _planet.value = PlanetData.of(_mine!, _shownOthers(), _find, _roadSlots());
   }
 
   Future<void> _openPlanet() =>
@@ -481,6 +515,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     // The family's villages changing (spec-19).
     ref.listen(familyOnlineProvider.select((s) => s.lands), (_, __) => _loadVillage());
+    ref.listen(familyOnlineProvider.select((s) => s.roads), (_, __) {
+      if (_village != null) _showPlanet();
+      _joinFamilyPlanet();
+    });
     // The family loading, or someone new on the planet (spec-19).
     ref.listen(
         familyOnlineProvider.select((s) => '${s.stage.name} ${s.family?.members.length} ${s.slots?.length}'),

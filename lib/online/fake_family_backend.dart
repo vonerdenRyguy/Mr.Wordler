@@ -22,6 +22,7 @@ class _FakeFamily {
   final Map<String, OnlineBridge> bridges = {};
   final Map<String, int> slots = {};
   final Map<String, FamilyLand> lands = {};
+  final Map<String, Road> roads = {};
 }
 
 class FakeFamilyServer {
@@ -514,6 +515,26 @@ class FakeFamilyBackend implements FamilyBackend {
     server.landWrites++;
     server._changed();
   }
+
+  @override
+  Stream<List<Road>> watchRoads(String familyId) => _watch(familyId, (f) => f.roads.values.toList());
+
+  @override
+  Future<void> createRoad(String familyId, Road road) async {
+    server._check();
+    final f = _family(familyId);
+    // As the rules: your own road, between two members, made once.
+    if (road.by != _uid || !road.has(_uid)) throw StateError('only your own road');
+    if (road.a.compareTo(road.b) >= 0 || !f.members.containsKey(road.a) || !f.members.containsKey(road.b)) {
+      throw StateError('between two of the family');
+    }
+    if (f.roads.containsKey(road.id)) return;
+    f.roads[road.id] = road;
+    server._changed();
+  }
+
+  /// Every road on the server, for tests.
+  List<Road> roadsOf(String familyId) => [...?server._families[familyId]?.roads.values];
 
   /// Everyone's harbor as the server has it, for tests.
   Map<String, int> slotsOf(String familyId) => {...?server._families[familyId]?.slots};

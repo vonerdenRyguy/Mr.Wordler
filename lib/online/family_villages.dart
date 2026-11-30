@@ -66,6 +66,14 @@ PlanetVillage familyVillage(FamilyOnlineState state, FamilyLand land) {
 // Worked out once for each land as it arrives (the planet asks often).
 final _villages = Expando<PlanetVillage>();
 
+/// The roads as pairs of harbors, for the planet.
+List<(int, int)> roadSlotsOf(FamilyOnlineState state) => [
+      if (state.stage == OnlineStage.member)
+        for (final road in state.roads)
+          if (state.lands[road.a]?.slot case final a?)
+            if (state.lands[road.b]?.slot case final b?) (a, b),
+    ];
+
 /// The rest of the family on the planet, in harbor order.
 List<PlanetVillage> familyVillagesOf(FamilyOnlineState state) {
   final lands = state.familyLands..sort((a, b) => a.slot.compareTo(b.slot));

@@ -4,11 +4,13 @@ import '../settings/word_level.dart';
 import 'bridges_online.dart';
 import 'land_sync.dart';
 import 'planet_slots.dart';
+import 'roads.dart';
 import 'town_square.dart';
 
 export 'bridges_online.dart';
 export 'land_sync.dart';
 export 'planet_slots.dart';
+export 'roads.dart';
 export 'town_square.dart';
 
 // Family online (spec-08): the shapes of the data that live on the server,
@@ -433,6 +435,13 @@ abstract class FamilyBackend {
 
   /// Saves this account's own land.
   Future<void> putLand(String familyId, FamilyLand land);
+
+  /// The roads between family members' villages, as they change.
+  Stream<List<Road>> watchRoads(String familyId);
+
+  /// Saves [road] unless the two are joined already. This account must be one
+  /// end of it and its maker.
+  Future<void> createRoad(String familyId, Road road);
 
   /// Takes a harbor for this account in one step on the server (see
   /// [slotToClaim]), or returns the one it already holds. Null when the

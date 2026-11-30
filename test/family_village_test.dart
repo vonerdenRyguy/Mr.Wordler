@@ -14,6 +14,7 @@ import 'package:namer_app/letterra/planet.dart';
 import 'package:namer_app/main.dart';
 import 'package:namer_app/online/family_online_controller.dart';
 import 'package:namer_app/online/family_online_models.dart';
+import 'package:namer_app/portfolio/portfolio_controller.dart';
 import 'package:namer_app/util/theme_notifier.dart';
 import 'package:namer_app/village/village_save.dart';
 import 'package:provider/provider.dart';
@@ -48,6 +49,8 @@ void main() {
           slot: 0,
           letters: {_at(0, 1): 'P', _at(1, 1): 'E', _at(2, 1): 'A'},
           fog: FogMap.empty().clearAround([_at(0, 1)], radius: 5).toBase64(),
+          farm: true,
+          villagers: const [(id: 'v0', name: 'Pip')],
         ),
       );
     });
@@ -113,6 +116,19 @@ void main() {
     await place('E', _at(0, 2));
     await place('N', _at(0, 3));
 
+    // spec-19 5: the word reaches Nana, so the villages are joined.
+    expect(find.text('Your roads meet!'), findsOneWidget);
+    expect(find.textContaining('Your word OPEN reached Nana.'), findsOneWidget);
+    expect(find.textContaining("Nana's Farm gives you a free Swap too."), findsOneWidget);
+    expect(find.text('See the road'), findsOneWidget);
+    final coins = ProviderScope.containerOf(tester.element(find.byType(MaterialApp))).read(portfolioProvider).currency;
+    expect(coins, kRoadCoins);
+    await tester.tap(find.text('Collect'));
+    await tester.pumpAndSettle();
+    expect(f.members[0].roadsOf(f.id).single.word, 'OPEN');
+    // Nana's Farm: two free Swaps this visit, and her villager comes to visit.
+    expect(find.bySemanticsLabel('Swap letters, Free x2'), findsOneWidget);
+
     final saved = (await VillageSaveController().load())!;
     expect(saved.boardCells[_at(0, 2)], 'E');
     expect(saved.boardCells[_at(0, 1)], isNull, reason: "Nana's letter stays hers");
@@ -120,6 +136,7 @@ void main() {
     expect(saved.held.single.mine, isTrue);
     expect(saved.held.single.borrowed, {_at(0, 1)});
     expect(saved.discoveredWords, isEmpty);
+    expect(saved.claimedRoads, {roadId(f.uid(0), f.uid(1))});
     // Your own fog stays yours; hers is kept beside it.
     expect(FogMap.fromBase64(saved.familyCleared!).isCleared(_at(0, 5)), isTrue);
     // XP only for your own three letters.
@@ -134,5 +151,7 @@ void main() {
     late Map<String, FamilyLand> lands;
     await tester.runAsync(() async => lands = await f.members[0].getLands(f.id));
     expect(lands[f.uid(1)]!.letters, {_at(0, 0): 'O', _at(0, 2): 'E', _at(0, 3): 'N'});
+    // Home never pays the same road again.
+    expect(find.text('Your roads meet!'), findsNothing);
   });
 }

@@ -4,6 +4,7 @@ import '../players/players.dart';
 import '../village/village_save.dart';
 import '../village/village_save_migration.dart';
 import 'family_online_controller.dart';
+import 'roads.dart';
 
 // spec-19: one planet for the family. A member's village slides to their own
 // harbor the first time they open the game; this is the only thing that does
@@ -22,6 +23,26 @@ class FamilyPlanet {
 
   void villageOpened() => _villagesOpen++;
   void villageClosed() => _villagesOpen--;
+
+  /// Pays for any new roads from the saved village (while the village screen
+  /// is closed: open, it does this itself), marking them as seen first. Returns
+  /// the roads whose moment is still to be played; their coins are for the
+  /// caller to add straight away.
+  Future<List<Road>> claimRoads() async {
+    final online = _ref.read(familyOnlineProvider);
+    if (_villagesOpen > 0 || online.myRoads.isEmpty) return const [];
+    final epoch = _epoch;
+    final saves = VillageSaveController();
+    final saved = await saves.load();
+    if (saved == null || epoch != _epoch || _villagesOpen > 0) return const [];
+    final fresh = [
+      for (final road in online.myRoads)
+        if (!saved.claimedRoads.contains(road.id)) road,
+    ];
+    if (fresh.isEmpty) return const [];
+    await saves.save(saved.copyWith(claimedRoads: {...saved.claimedRoads, for (final road in fresh) road.id}));
+    return fresh;
+  }
 
   /// The village screen is reading its save now.
   void holdSave() => _epoch++;

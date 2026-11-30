@@ -506,6 +506,21 @@ class FirebaseFamilyBackend implements FamilyBackend {
   @override
   Future<void> putLand(String familyId, FamilyLand land) => _lands(familyId).doc(_uid).set(land.toData());
 
+  CollectionReference<Map<String, dynamic>> _roads(String fid) => _family(fid).collection('roads');
+
+  @override
+  Stream<List<Road>> watchRoads(String familyId) => _roads(familyId).snapshots().map((s) => [
+        for (final d in s.docs)
+          if (Road.fromData(d.data()) case final road?) road,
+      ]);
+
+  @override
+  Future<void> createRoad(String familyId, Road road) => _db.runTransaction((tx) async {
+        final ref = _roads(familyId).doc(road.id);
+        if ((await tx.get(ref)).exists) return;
+        tx.set(ref, road.toData());
+      });
+
   // ---- Word Bridge (spec-21) ----
 
   CollectionReference<Map<String, dynamic>> _bridges(String fid) => _family(fid).collection('bridges');
@@ -622,7 +637,8 @@ class FirebaseFamilyBackend implements FamilyBackend {
       final notes = await _notes(familyId).get();
       final square = await _family(familyId).collection('square').get();
       final bridges = await _bridges(familyId).get();
-      for (final d in [...square.docs, ...bridges.docs, ...days.docs, ...notes.docs].take(450)) {
+      final roads = await _roads(familyId).get();
+      for (final d in [...square.docs, ...bridges.docs, ...roads.docs, ...days.docs, ...notes.docs].take(450)) {
         batch.delete(d.reference);
       }
       batch.delete(_family(familyId));

@@ -9,7 +9,7 @@ import '../sound/sound_service.dart';
 import 'chunky_button.dart';
 import 'tokens.dart';
 
-// Reward moments (spec-12): the page dims, a card says what you did and
+// Reward moments (spec-12; a second button since spec-19): the page dims, a card says what you did and
 // what you got, and the button flies the coins up into a coin counter that
 // counts up. The coins are already paid when the moment opens, so closing
 // it any way at all never loses them. With Reduce motion nothing flies or
@@ -29,6 +29,8 @@ Future<void> showRewardMoment(
   String buttonLabel = 'Collect',
   Sfx sound = Sfx.reward,
   bool lookThrough = false,
+  String? secondLabel,
+  VoidCallback? onSecond,
 }) {
   return showGeneralDialog<void>(
     context: context,
@@ -47,6 +49,8 @@ Future<void> showRewardMoment(
       buttonLabel: buttonLabel,
       sound: sound,
       lookThrough: lookThrough,
+      secondLabel: secondLabel,
+      onSecond: onSecond,
     ),
   );
 }
@@ -63,10 +67,16 @@ class RewardMoment extends ConsumerStatefulWidget {
     this.buttonLabel = 'Collect',
     this.sound = Sfx.reward,
     this.lookThrough = false,
+    this.secondLabel,
+    this.onSecond,
   });
 
   /// The card sits at the bottom, so what's behind it can be seen.
   final bool lookThrough;
+
+  /// A second, quieter button: it closes the card and then runs [onSecond].
+  final String? secondLabel;
+  final VoidCallback? onSecond;
 
   final String title;
   final String? word;
@@ -313,6 +323,20 @@ class _RewardMomentState extends ConsumerState<RewardMoment> with TickerProvider
                     onPressed: _collecting ? null : _collect,
                   ),
                 ),
+                if (widget.secondLabel != null) ...[
+                  const SizedBox(height: WSize.gap3),
+                  ChunkyButton(
+                    label: widget.secondLabel!,
+                    kind: ChunkyKind.secondary,
+                    expand: true,
+                    onPressed: _collecting
+                        ? null
+                        : () {
+                            Navigator.of(context).pop();
+                            widget.onSecond?.call();
+                          },
+                  ),
+                ],
               ],
             ),
           ),

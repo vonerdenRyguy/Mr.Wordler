@@ -42,7 +42,11 @@ class PlanetVillage {
 class PlanetData {
   PlanetData._(this.villages, this.players, this.mySlot, this._slices, this.finds, this.others);
 
-  factory PlanetData.of(PlanetVillage mine, [List<PlanetVillage> others = const [], List<SomethingToFind> finds = const []]) {
+  /// [roads] are pairs of harbors whose villages are joined (spec-19).
+  factory PlanetData.of(PlanetVillage mine,
+      [List<PlanetVillage> others = const [],
+      List<SomethingToFind> finds = const [],
+      List<(int, int)> roads = const []]) {
     final villages = <GlobeVillage>[];
     final players = <int, Player>{};
     final slices = <int, _Slice>{};
@@ -75,6 +79,10 @@ class PlanetData {
         letters: v.letters,
         loose: v.loose,
         buildingRuns: v.runs,
+        roadsTo: [
+          for (final (a, b) in roads)
+            if (a == slot) b,
+        ],
       ));
     }
     return PlanetData._(villages, players, mine.slot, slices, finds, others);
