@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'local_meanings.dart';
+
 // Looks up a short, primary definition for a word via the free,
 // no-key-required dictionaryapi.dev, caching results locally
 // (shared_preferences, matching the app's existing storage pattern) so
@@ -18,15 +20,26 @@ import 'package:shared_preferences/shared_preferences.dart';
 class DefinitionService {
   // Injectable only for tests, so they don't hit the real network --
   // defaults to a real client in production.
-  DefinitionService({http.Client? client}) : _client = client ?? http.Client();
+  DefinitionService({
+    http.Client? client,
+    Future<Map<String, String>> Function()? localMeanings,
+  })  : _client = client ?? http.Client(),
+        _localMeanings = localMeanings ?? loadLocalMeanings;
 
   final http.Client _client;
+  final Future<Map<String, String>> Function() _localMeanings;
 
   static const _cacheKeyPrefix = 'definitionCache_';
   static const _notFoundSentinel = ''; // empty string can't be a real definition
 
+  /// spec-23: the app's own plain meanings first (they work offline and are
+  /// written for kids); the website and its cache only for anything else.
   Future<String?> getDefinition(String word) async {
     final normalized = word.toLowerCase();
+    try {
+      final local = (await _localMeanings())[normalized];
+      if (local != null) return local;
+    } catch (_) {}
     final prefs = await SharedPreferences.getInstance();
     final cacheKey = '$_cacheKeyPrefix$normalized';
 

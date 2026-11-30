@@ -45,8 +45,14 @@ Rules:
 - A plural or a verb form points to its base word: CATS: "More than one cat." \
 RAN: "Moved fast on your feet; the past of run." RUNNING: "Moving fast on your \
 feet." TALLER: "More tall than something else."
+- If two meanings are both everyday, give both in the one sentence when they \
+fit (TRAINERS: "Sports shoes, or people who teach a sport or skill.").
 - Kind and safe for children: for a word with a rude or grown-up sense, give \
-only a gentle sense. Never mention violence in detail, drugs, or anything sexual.
+only a gentle sense, and leave out illnesses, death and the body when a \
+gentle sense exists (AIDS: "Helps someone."). Never mention violence in \
+detail, drugs, or anything sexual.
+- Use American spelling in the meaning (color, honor, traveling), even when \
+the word itself is spelled the British way.
 - Start with a capital letter and end with a full stop.
 Return every word you are given, spelled exactly as given."""
 
