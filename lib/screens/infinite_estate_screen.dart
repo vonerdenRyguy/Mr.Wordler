@@ -366,6 +366,41 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 
   bool get _inOnlineFamily => ref.read(familyOnlineProvider).stage == OnlineStage.member;
 
+  // ── spec-19: the clouds ─────────────────────────────────────────────────
+
+  // The Cloud Cap refuses tiles to a family until its clouds open.
+  bool get _cloudsClosed => cloudsClosedFor(ref.read(familyOnlineProvider), wallSeen: _wallSeen);
+
+  bool _underClouds(int index) =>
+      isUnderClouds(index ~/ InfiniteEstateScreen.boardSize, index % InfiniteEstateScreen.boardSize);
+
+  bool _clouding = false;
+
+  // The clouds opening, once: when the family's open, or (on your own) when a
+  // word of yours reaches them. Coins first, then the moment.
+  Future<void> _claimClouds() async {
+    if (_wallSeen || _clouding || _restoring || kCloudsTestOpen) return;
+    final online = ref.read(familyOnlineProvider);
+    String? ownWord;
+    if (online.sharesPlanet) {
+      if (!(online.planet?.wallOpen ?? false)) return;
+    } else {
+      ownWord = _myRuns.where((r) => r.positions.any(_underClouds)).firstOrNull?.word;
+      if (ownWord == null) return;
+    }
+    _clouding = true;
+    _wallSeen = true;
+    ref.read(portfolioProvider.notifier).addCurrency(kCloudCoins);
+    await _saveVillage();
+    if (mounted) {
+      setState(() {});
+      var climb = false;
+      await _inTurn(() => showCloudsMoment(context, online, ownWord: ownWord, onClimb: () => climb = true));
+      if (climb && mounted) setState(() => _showPlanetAt(kLanternCell, kStreetZoom));
+    }
+    _clouding = false;
+  }
+
   // The family letters your words may use.
   Map<int, String> _familyText() => {for (final e in _family.entries) e.key: e.value.letter};
 
@@ -555,6 +590,12 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     }
     // A family letter is always plain to see.
     if (_family.containsKey(index)) return null;
+    // Closed clouds lie over the whole top of the planet (spec-19).
+    if (_underClouds(index) && _cloudsClosed) {
+      return (index + index ~/ InfiniteEstateScreen.boardSize).isEven
+          ? const Color(0xF2E9EEF2)
+          : const Color(0xF2DDE5EC);
+    }
     final seen = _seenFog;
     if (!seen.isCleared(index)) {
       if (seen.canSee(index)) return const Color(0x55888888); // edge haze
@@ -614,7 +655,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       // ── Fog clearing ────────────────────────────────────────────────────
       final clears = wordClearsFog(
         run,
-        ringAt: _islandMap.ringAtIndex,
+        ringAt: _islandMap.climbRingAt,
         isWater: _islandMap.isWaterIndex,
         level: level,
       );
@@ -693,37 +734,31 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     ref.read(portfolioProvider.notifier).addCurrency(regionDoneCoins * done.length);
     await _saveVillage();
     for (final reach in done.toList()..sort()) {
-      await _rewardsShowing;
-      if (!mounted) return;
       final band = kBuildingBands[reach];
-      _rewardsShowing = showRewardMoment(
-        context,
-        ribbon: 'Region complete!',
-        title: 'Every ${band.displayName} building!',
-        message: 'You built all ${buildingsOf(band).length} of them.',
-        coins: regionDoneCoins,
-        buttonLabel: 'Hooray!',
-      );
+      await _inTurn(() => showRewardMoment(
+            context,
+            ribbon: 'Region complete!',
+            title: 'Every ${band.displayName} building!',
+            message: 'You built all ${buildingsOf(band).length} of them.',
+            coins: regionDoneCoins,
+            buttonLabel: 'Hooray!',
+          ));
     }
-    await _rewardsShowing;
   }
 
   // The first time cleared land reaches a region (spec-18b); already paid.
   Future<void> _celebrateRegion(Set<int> reached) async {
-    await _rewardsShowing;
-    if (!mounted) return;
     final furthest = reached.reduce(math.max);
-    _rewardsShowing = showRewardMoment(
-      context,
-      ribbon: 'New region!',
-      title: 'You reached ${reachName(furthest)}!',
-      message: furthest < kBuildingBands.length
-          ? 'New land, and ${buildingsOf(kBuildingBands[furthest]).length} new buildings to find here. '
-              'Their clues are in your Journal.'
-          : 'New land, and new things to find.',
-      coins: kRegionCoins * reached.length,
-    );
-    await _rewardsShowing;
+    await _inTurn(() => showRewardMoment(
+          context,
+          ribbon: 'New region!',
+          title: 'You reached ${reachName(furthest)}!',
+          message: furthest < kBuildingBands.length
+              ? 'New land, and ${buildingsOf(kBuildingBands[furthest]).length} new buildings to find here. '
+                  'Their clues are in your Journal.'
+              : 'New land, and new things to find.',
+          coins: kRegionCoins * reached.length,
+        ));
   }
 
   // ── spec-16 villagers ────────────────────────────────────────────────────
@@ -786,11 +821,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         _claimedRoads = {..._claimedRoads, road.id};
         ref.read(portfolioProvider.notifier).addCurrency(kRoadCoins);
         await _saveVillage();
-        await _rewardsShowing; // one moment at a time
-        if (!mounted) return;
         var see = false;
-        _rewardsShowing = showRoadMoment(context, online, road, onSee: () => see = true);
-        await _rewardsShowing;
+        await _inTurn(() => showRoadMoment(context, online, road, onSee: () => see = true));
         if (see && mounted) _seeRoad(road.partnerOf(online.account!.uid));
       }
     } finally {
@@ -885,10 +917,9 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         wish: _newWishFor(tile.cell, runs),
       );
       _setBook(_book.moveIn(villager));
-      await _rewardsShowing; // one moment at a time
-      if (!mounted) return;
-      final name = await showMoveIn(context, villager: villager, word: hit.first.word, nameChoices: names);
-      if (!mounted) return;
+      final name = await _inTurn(
+          () => showMoveIn(context, villager: villager, word: hit.first.word, nameChoices: names));
+      if (!mounted || name == null) return;
       _setBook(_book.rename(villager.id, name));
     }
     if (_book.isEmpty) return;
@@ -909,9 +940,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       portfolio.addCurrency(g.coins); // paid first, as a moment requires
     }
     for (final g in result.granted) {
-      await _rewardsShowing;
+      await _inTurn(() => showWishGranted(context, g));
       if (!mounted) return;
-      await showWishGranted(context, g);
     }
     for (final g in result.granted) {
       await _giveXp(g.xp);
@@ -1147,7 +1177,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     setState(() => _restoring = false);
     // The family as it stands now (changes arrive through build's listener).
     if (_inOnlineFamily) _applyFamily(read: false);
-    unawaited(_claimRoads());
+    unawaited(_claimRoads().then((_) => _claimClouds()));
     // Write the migrated save straight away so migration only ever runs
     // once.
     if (needsSave) await _saveVillage();
@@ -1362,6 +1392,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         foundLandmarks: foundLandmarks,
         regionsReached: _bandsReached ?? const {0, 1},
         regionsDone: _regionsDone,
+        cloudsOpen: _wallSeen || !_cloudsClosed && ref.read(familyOnlineProvider).sharesPlanet || kCloudsTestOpen,
         villagersMet: _book.count,
         villagersTotal: _islandMap.villagers.length,
         onVillagers: () {
@@ -1482,6 +1513,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       await _processExploreRewards(mine);
       await _processVillagers(mine);
       await _claimWordOfDay(mine);
+      await _claimClouds();
   }
 
   static bool _sameHeld(List<HeldRun> a, List<HeldRun> b) {
@@ -1512,20 +1544,25 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     await claims.loaded;
     if (!mounted || !claims.claim(now)) return;
     ref.read(portfolioProvider.notifier).addCurrency(kWordOfDayCoins);
-    await _rewardsShowing; // one moment at a time (a new building first)
-    if (!mounted) return;
-    await showRewardMoment(
-      context,
-      title: 'Word of the day!',
-      word: today,
-      message: 'You spelled it in your village.',
-      coins: kWordOfDayCoins,
-    );
+    await _inTurn(() => showRewardMoment(
+          context,
+          title: 'Word of the day!',
+          word: today,
+          message: 'You spelled it in your village.',
+          coins: kWordOfDayCoins,
+        ));
   }
 
-  // The new-building moment, while it's open; the word of the day waits
-  // for it so two moments never stack.
+  // The moments (new building, region, road...), one at a time.
   Future<void> _rewardsShowing = Future.value();
+
+  // Opens [show] once every moment asked for before it has closed. Null if the
+  // village was left meanwhile.
+  Future<T?> _inTurn<T>(Future<T> Function() show) {
+    final next = _rewardsShowing.then<T?>((_) => mounted ? show() : Future<T?>.value());
+    _rewardsShowing = next.then<void>((_) {}, onError: (Object _) {});
+    return next;
+  }
 
   Future<void> _refreshScore() async {
     if (_starActive) return;
@@ -1573,16 +1610,14 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     _levelTreats = {..._levelTreats, level};
     await _saveVillage();
     if (!mounted) return;
-    await _rewardsShowing;
-    if (!mounted) return;
-    _rewardsShowing = showRewardMoment(
-      context,
-      ribbon: 'Level up!',
-      title: 'Level $level!',
-      message: 'Your village is growing. Keep exploring!',
-      coins: 0,
-      buttonLabel: 'Onward!',
-    );
+    unawaited(_inTurn(() => showRewardMoment(
+          context,
+          ribbon: 'Level up!',
+          title: 'Level $level!',
+          message: 'Your village is growing. Keep exploring!',
+          coins: 0,
+          buttonLabel: 'Onward!',
+        )));
   }
 
   // spec-18: the band under the centre of the view, with its word length.
@@ -1598,6 +1633,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       _islandMap.bandAtIndex(index),
       ref.read(settingsProvider).wordLevel,
       bay: _islandMap.isSeaIndex(index) && _islandMap.bandAtIndex(index) != Band.deep,
+      clouds: _cloudsClosed,
     );
     return Container(
       key: const ValueKey('band-chip'),
@@ -1641,22 +1677,22 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         ? 'You built a ${names.first}!'
         : 'You built a ${names.sublist(0, names.length - 1).join(', a ')} and a ${names.last}!';
     final what = names.length == 1 ? defs.first.description : null;
-    _rewardsShowing = _newBuildingMoment(
-      defs.first.word,
-      () => showRewardMoment(
-        context,
-        ribbon: 'New building!',
-        title: title,
-        message: [
-          if (what != null) what,
-          'Tap ${names.length == 1 ? 'it' : 'them'} on the planet to see more.',
-        ].join('\n'),
-        coins: coins,
-        buttonLabel: 'Hooray!',
-        sound: Sfx.building,
-        lookThrough: true,
-      ),
-    );
+    unawaited(_inTurn(() => _newBuildingMoment(
+          defs.first.word,
+          () => showRewardMoment(
+            context,
+            ribbon: 'New building!',
+            title: title,
+            message: [
+              if (what != null) what,
+              'Tap ${names.length == 1 ? 'it' : 'them'} on the planet to see more.',
+            ].join('\n'),
+            coins: coins,
+            buttonLabel: 'Hooray!',
+            sound: Sfx.building,
+            lookThrough: true,
+          ),
+        )));
   }
 
   // The planet's close-up, the building dropping into place beside its word,
@@ -2247,6 +2283,10 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       setState(() {});
       unawaited(_claimRoads());
     });
+    ref.listen(familyOnlineProvider.select((s) => s.planet?.wallOpen), (_, __) {
+      setState(() {});
+      unawaited(_claimClouds());
+    });
     // spec-19: the family's villages arriving or changing.
     ref.listen(familyOnlineProvider.select((s) => (s.stage, s.lands, s.slots, s.family?.members.length)), (_, __) {
       if (!_restoring) _applyFamily();
@@ -2367,7 +2407,10 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                               // spec-15: fog overlay and drop gate.
                               cellOverlay: _fogOverlay,
                               canDropAt: (i) =>
-                                  _seenFog.canSee(i) && !_islandMap.isSeaIndex(i) && !_family.containsKey(i),
+                                  _seenFog.canSee(i) &&
+                                  !_islandMap.isSeaIndex(i) &&
+                                  !_family.containsKey(i) &&
+                                  !(_underClouds(i) && _cloudsClosed),
                               guests: guests,
                               onGuestTap: _openFamilyLetter,
                               cellMarker: (i) => _wordsMarker(i, standing),

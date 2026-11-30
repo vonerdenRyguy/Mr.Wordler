@@ -44,6 +44,7 @@ import '../village/village_save.dart';
 import '../village/village_save_migration.dart';
 import '../letterra/globe_painter.dart';
 import '../letterra/globe_view.dart';
+import '../letterra/planet.dart' show kLanternCell;
 import '../letterra/planet_data.dart';
 import '../letterra/something_to_find.dart';
 import 'daily_challenge_screen.dart';
@@ -80,6 +81,8 @@ typedef _Village = ({
   List<({String word, List<int> cells})> runs,
   // spec-22 E: regions whose every building has been built.
   Set<int> regionsDone,
+  // spec-19: the clouds have opened for you.
+  bool wallSeen,
 });
 
 // The app's one entry screen (spec-11): three pages you swipe between,
@@ -139,6 +142,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     try {
       await _tellNeighbours();
       await _tellRoads();
+      await _tellClouds();
     } finally {
       _telling = false;
     }
@@ -162,6 +166,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       await showRoadMoment(context, ref.read(familyOnlineProvider), road, onSee: () => see = true);
     }
     if (see && mounted) await _openPlanet();
+  }
+
+  // The clouds opened while you were away.
+  Future<void> _tellClouds() async {
+    if (!mounted || !_onTop) return;
+    final portfolio = ref.read(portfolioProvider.notifier);
+    await portfolio.ready;
+    if (!mounted || !_onTop || !await ref.read(familyPlanetProvider).claimClouds()) return;
+    portfolio.addCurrency(kCloudCoins);
+    if (!mounted) return;
+    var climb = false;
+    await showCloudsMoment(context, ref.read(familyOnlineProvider), onClimb: () => climb = true);
+    if (climb && mounted) await _open(InfiniteEstateScreen(startOnPlanet: true, focusCell: kLanternCell, planet: _planet));
   }
 
   Future<void> _tellNeighbours() async {
@@ -240,6 +257,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             letters: const {},
             runs: const [],
             regionsDone: saved?.regionsDone ?? const {},
+            wallSeen: saved?.wallSeen ?? false,
           ));
       _showPlanet();
       if (saved != null) _shareLand(saved, const [], const []);
@@ -300,6 +318,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           letters: letters,
           runs: [for (final st in structures) (word: st.def.word, cells: st.ordered)],
           regionsDone: saved.regionsDone,
+          wallSeen: saved.wallSeen,
         ));
     _showPlanet();
     _shareLand(saved, runs, structures);
@@ -450,6 +469,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         loadDefinition: ref.read(definitionServiceProvider).getDefinition,
         regionsReached: {for (var r = 0; r <= (village?.reach ?? 1); r++) r},
         regionsDone: village?.regionsDone ?? const {},
+        cloudsOpen: (village?.wallSeen ?? false) ||
+            kCloudsTestOpen ||
+            (ref.read(familyOnlineProvider).planet?.wallOpen ?? false),
       ),
     );
   }
@@ -519,6 +541,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (_village != null) _showPlanet();
       _joinFamilyPlanet();
     });
+    ref.listen(familyOnlineProvider.select((s) => s.planet?.wallOpen), (_, __) => _joinFamilyPlanet());
     // The family loading, or someone new on the planet (spec-19).
     ref.listen(
         familyOnlineProvider.select((s) => '${s.stage.name} ${s.family?.members.length} ${s.slots?.length}'),

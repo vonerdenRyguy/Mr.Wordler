@@ -31,7 +31,7 @@ class MagicWordDef {
 }
 
 /// The regions that have buildings, from the shore upward (the Journal's
-/// order). The Cloud Cap's come with spec-19.
+/// order). The Cloud Cap's open with its clouds (spec-19).
 const List<Band> kBuildingBands = [
   Band.sunnyShore,
   Band.meadow,
@@ -39,6 +39,7 @@ const List<Band> kBuildingBands = [
   Band.ribbonRiver,
   Band.ruinHills,
   Band.echoMountains,
+  Band.cloudCap,
 ];
 
 MagicWordDef _w(String word, String name, IconData icon, int color, Band band, String clue, String description,
@@ -110,6 +111,15 @@ final List<MagicWordDef> kMagicWords = [
       'Cold outside, cozy inside.'),
   _w('TUNNEL', 'Tunnel', Icons.subway, 0xFF7E7E7E, Band.echoMountains, 'A long path that goes through a mountain',
       'A shortcut through the rock.'),
+  // Cloud Cap (spec-19)
+  _w('BELL', 'Bell', Icons.notifications, 0xFFF2C94C, Band.cloudCap, 'It rings out over the whole planet',
+      'Ding dong!'),
+  _w('KITE', 'Kite', Icons.kitesurfing, 0xFFEF8A7A, Band.cloudCap, 'It flies when the wind is up',
+      'Hold on to the string!'),
+  _w('BALLOON', 'Balloon', Icons.celebration, 0xFFE67EB3, Band.cloudCap, 'It floats you up, up and away',
+      'Up among the clouds.'),
+  _w('WINDMILL', 'Windmill', Icons.wind_power, 0xFF9FC5E8, Band.cloudCap, 'Its sails turn in the high wind',
+      'Round and round it goes.'),
 ];
 
 MagicWordDef? magicWordFor(String word) {
@@ -155,6 +165,7 @@ String whereToBuild(Band band) => switch (band) {
       Band.ribbonRiver => 'by the River',
       Band.ruinHills => 'in the Hills',
       Band.echoMountains => 'in the Mountains',
+      Band.cloudCap => 'in the Cloud Cap',
       _ => 'on the ${band.displayName}',
     };
 

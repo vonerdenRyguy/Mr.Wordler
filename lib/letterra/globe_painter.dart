@@ -998,6 +998,11 @@ class GlobePainter extends CustomPainter {
         'MINE' => GlobeSprite.mine,
         'IGLOO' => GlobeSprite.igloo,
         'TUNNEL' => GlobeSprite.tunnel,
+        // The Cloud Cap's borrow pictures until the art pass (spec-19).
+        'BELL' => GlobeSprite.tower,
+        'KITE' => GlobeSprite.flagGold,
+        'BALLOON' => GlobeSprite.garden,
+        'WINDMILL' => GlobeSprite.mill,
         _ => const [
             GlobeSprite.houseRed,
             GlobeSprite.houseBlue,

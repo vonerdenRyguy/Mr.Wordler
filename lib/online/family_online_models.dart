@@ -4,12 +4,14 @@ import '../settings/word_level.dart';
 import 'bridges_online.dart';
 import 'land_sync.dart';
 import 'planet_slots.dart';
+import 'planet_state.dart';
 import 'roads.dart';
 import 'town_square.dart';
 
 export 'bridges_online.dart';
 export 'land_sync.dart';
 export 'planet_slots.dart';
+export 'planet_state.dart';
 export 'roads.dart';
 export 'town_square.dart';
 
@@ -435,6 +437,13 @@ abstract class FamilyBackend {
 
   /// Saves this account's own land.
   Future<void> putLand(String familyId, FamilyLand land);
+
+  /// The clouds and the Lantern, as they change.
+  Stream<PlanetState> watchPlanet(String familyId);
+
+  /// Applies [change] to the planet's state in one step on the server.
+  /// Returns it as saved.
+  Future<PlanetState> changePlanet(String familyId, PlanetState Function(PlanetState now) change);
 
   /// The roads between family members' villages, as they change.
   Stream<List<Road>> watchRoads(String familyId);

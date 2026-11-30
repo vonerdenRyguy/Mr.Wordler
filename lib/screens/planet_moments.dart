@@ -8,6 +8,43 @@ import '../ui/reward_moment.dart';
 // spec-19: the moments the family planet plays for each person the next time
 // they play. The coins are always paid before a moment opens.
 
+/// Coins each when the clouds open.
+const int kCloudCoins = 50;
+
+/// "The clouds opened!". In a family it says whose word joined the last road;
+/// on your own, that your word reached them.
+Future<void> showCloudsMoment(
+  BuildContext context,
+  FamilyOnlineState state, {
+  String? ownWord,
+  VoidCallback? onClimb,
+}) {
+  final String message;
+  if (ownWord != null) {
+    message = 'Your word $ownWord reached the clouds, and they opened. The path to the Great Lantern is yours.';
+  } else {
+    final planet = state.planet;
+    final by = planet?.openedBy;
+    final word = planet?.openedWord;
+    final name = by == null ? null : state.family?.member(by)?.name;
+    final who = by != null && by == state.account?.uid ? 'Your' : (name == null ? null : "$name's");
+    message = [
+      'Everyone is joined.',
+      if (who != null && word != null) '$who word $word made the last road.',
+      'The path to the Great Lantern is open for everyone.',
+    ].join(' ');
+  }
+  return showRewardMoment(
+    context,
+    title: 'The clouds opened!',
+    message: message,
+    coins: kCloudCoins,
+    sound: Sfx.building,
+    secondLabel: onClimb == null ? null : 'Climb to the Lantern',
+    onSecond: onClimb,
+  );
+}
+
 /// "Your roads meet!" for [road], as [state]'s player sees it. [onSee] runs
 /// after the card closes with "See the road".
 Future<void> showRoadMoment(

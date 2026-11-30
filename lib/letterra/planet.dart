@@ -7,6 +7,7 @@ const String kPlanetName = 'Letterra';
 const int kPlanetBoard = 500;
 const int kLanternRow = 250;
 const int kLanternCol = 250;
+const int kLanternCell = kLanternRow * kPlanetBoard + kLanternCol;
 
 /// Distance from the Lantern to every harbor (spec-22 D: 120 before).
 const int kHarborDistance = 213;
@@ -84,6 +85,14 @@ Band bandAt(int row, int col) {
     if (d2 <= e * e) return b;
   }
   return Band.deep;
+}
+
+/// Whether ([row], [col]) is up in the clouds (the Cloud Cap and the North
+/// Peak above it): closed to an online family until everyone is joined
+/// (spec-19).
+bool isUnderClouds(int row, int col) {
+  final band = bandAt(row, col);
+  return band == Band.cloudCap || band == Band.northPeak;
 }
 
 /// Angle of harbor [slot] in radians. Slot 0 points down (south) in the

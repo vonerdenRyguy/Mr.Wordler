@@ -76,6 +76,39 @@ Map<String, String> roadsMadeBy(
   return out;
 }
 
+/// Someone who hasn't played for this many days isn't waited for.
+const int kAwayDays = 7;
+
+/// Whole days from the day [day] ("2026-11-30") to [now], in UTC; null when
+/// there is no day.
+int? daysSince(String? day, DateTime now) {
+  final then = day == null ? null : DateTime.tryParse('${day}T00:00:00Z');
+  if (then == null) return null;
+  final utc = now.toUtc();
+  return DateTime.utc(utc.year, utc.month, utc.day).difference(then).inDays;
+}
+
+/// Whether the family is one: everyone in [active] reachable from each other
+/// along [roads] (any way round, through anyone), with at least one road
+/// between them. [members] is the whole family.
+bool everyoneJoined(List<String> members, Iterable<Road> roads, Set<String> active) {
+  if (members.length < 2 || active.isEmpty) return false;
+  final reached = <String>{active.first};
+  var grew = true;
+  while (grew) {
+    grew = false;
+    for (final road in roads) {
+      if (reached.contains(road.a) == reached.contains(road.b)) continue;
+      reached
+        ..add(road.a)
+        ..add(road.b);
+      grew = true;
+    }
+  }
+  // Someone playing alone (everyone else away) still needs a road of their own.
+  return reached.length > 1 && reached.containsAll(active);
+}
+
 /// Building bonuses shared along [uid]'s roads: whether anyone joined to them
 /// has a Farm or a Well. They never stack.
 ({bool farm, bool well}) sharedBonuses(String uid, Iterable<Road> roads, Map<String, FamilyLand> lands) {

@@ -57,6 +57,7 @@ class FamilyOnlineState {
     this.slots,
     this.lands = const {},
     this.roads = const [],
+    this.planet,
   });
 
   final OnlineStage stage;
@@ -98,6 +99,13 @@ class FamilyOnlineState {
 
   /// The roads between family members' villages.
   final List<Road> roads;
+
+  /// The clouds and the Lantern, once they have loaded.
+  final PlanetState? planet;
+
+  /// Whether this player shares the planet with others (and so waits for the
+  /// clouds to open). On your own the Cloud Cap opens by reaching it.
+  bool get sharesPlanet => stage == OnlineStage.member && (family == null || family!.members.length >= 2);
 
   /// The roads that start at this player's village.
   List<Road> get myRoads {
@@ -142,6 +150,7 @@ class FamilyOnlineState {
     Map<String, int>? slots,
     Map<String, FamilyLand>? lands,
     List<Road>? roads,
+    PlanetState? planet,
     bool clearFamily = false,
     bool clearWaiting = false,
     bool clearAccount = false,
@@ -164,6 +173,7 @@ class FamilyOnlineState {
         slots: clearFamily ? null : (slots ?? this.slots),
         lands: clearFamily ? const {} : (lands ?? this.lands),
         roads: clearFamily ? const [] : (roads ?? this.roads),
+        planet: clearFamily ? null : (planet ?? this.planet),
       );
 }
 
@@ -188,7 +198,9 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
   StreamSubscription<Map<String, int>>? _slotsSub;
   StreamSubscription<Map<String, FamilyLand>>? _landsSub;
   StreamSubscription<List<Road>>? _roadsSub;
+  StreamSubscription<PlanetState>? _planetSub;
   String? _dayKey;
+  bool _opening = false;
 
   /// Roads being made right now, so one is never sent twice at once.
   final Set<String> _making = {};
@@ -338,6 +350,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
       }
       final first = state.family == null || _daySub == null;
       state = state.copyWith(stage: OnlineStage.member, familyId: familyId, family: family);
+      unawaited(openCloudsIfJoined());
       if (first) {
         watchToday();
         // The account's uid goes into the save for the other players here.
@@ -368,6 +381,8 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _landsSub = null;
     unawaited(_roadsSub?.cancel());
     _roadsSub = null;
+    unawaited(_planetSub?.cancel());
+    _planetSub = null;
     _dayKey = null;
   }
 
@@ -405,8 +420,42 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
       if (mounted && state.familyId == familyId) state = state.copyWith(lands: lands);
     }, onError: (Object _) {});
     _roadsSub = _backend!.watchRoads(familyId).listen((roads) {
-      if (mounted && state.familyId == familyId) state = state.copyWith(roads: roads);
+      if (!mounted || state.familyId != familyId) return;
+      state = state.copyWith(roads: roads);
+      unawaited(openCloudsIfJoined());
     }, onError: (Object _) {});
+    _planetSub = _backend!.watchPlanet(familyId).listen((planet) {
+      if (!mounted || state.familyId != familyId) return;
+      state = state.copyWith(planet: planet);
+      unawaited(openCloudsIfJoined());
+    }, onError: (Object _) {});
+  }
+
+  /// Opens the clouds once everyone who has played this week is joined into one
+  /// family (spec-19). Once open they stay open.
+  Future<void> openCloudsIfJoined() async {
+    final family = state.family;
+    final planet = state.planet;
+    if (!mounted || !_inFamily || family == null || planet == null || planet.wallOpen || _opening) return;
+    final now = _clock();
+    final active = {
+      for (final m in family.members)
+        if ([daysSince(m.seenOn, now), daysSince(m.playedDay, now)].any((d) => d != null && d < kAwayDays)) m.uid,
+    };
+    if (!everyoneJoined(_memberUids, state.roads, active)) return;
+    _opening = true;
+    final last = [...state.roads]..sort((a, b) => a.at.compareTo(b.at));
+    try {
+      final after = await _backend!.changePlanet(
+        state.familyId!,
+        (p) => p.opened(by: last.last.by, word: last.last.word, at: now.millisecondsSinceEpoch),
+      );
+      if (mounted) state = state.copyWith(planet: after);
+    } catch (_) {
+      // Offline: the next phone to look opens them.
+    } finally {
+      _opening = false;
+    }
   }
 
   /// Joins this player to everyone in [reached] (uid -> the word that got
@@ -1110,6 +1159,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _slotsSub?.cancel();
     _landsSub?.cancel();
     _roadsSub?.cancel();
+    _planetSub?.cancel();
     _uploader.reset();
     super.dispose();
   }

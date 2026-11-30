@@ -39,6 +39,9 @@ Map<String, dynamic> _save(List<String?> board, {int version = 7, List<dynamic>?
       if (version >= 3) 'cleared': '',
       if (version >= 6) 'planet': {'slot': 0},
       if (villagers != null) 'villagers': villagers,
+      // These old villages stand at the middle of the board, up in the clouds:
+      // they have had that moment (spec-19).
+      'wallSeen': true,
     };
 
 void main() {

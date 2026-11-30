@@ -506,6 +506,21 @@ class FirebaseFamilyBackend implements FamilyBackend {
   @override
   Future<void> putLand(String familyId, FamilyLand land) => _lands(familyId).doc(_uid).set(land.toData());
 
+  DocumentReference<Map<String, dynamic>> _planet(String fid) => _family(fid).collection('planet').doc('state');
+
+  @override
+  Stream<PlanetState> watchPlanet(String familyId) =>
+      _planet(familyId).snapshots().map((s) => PlanetState.fromData(s.data()));
+
+  @override
+  Future<PlanetState> changePlanet(String familyId, PlanetState Function(PlanetState now) change) =>
+      _db.runTransaction((tx) async {
+        final before = PlanetState.fromData((await tx.get(_planet(familyId))).data());
+        final after = change(before);
+        if (!identical(after, before)) tx.set(_planet(familyId), after.toData());
+        return after;
+      });
+
   CollectionReference<Map<String, dynamic>> _roads(String fid) => _family(fid).collection('roads');
 
   @override
@@ -631,6 +646,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
     if (land.exists) batch.delete(land.reference);
     if (members.docs.length == 1) {
       if (slots.exists) batch.delete(_slots(familyId));
+      if ((await _planet(familyId).get()).exists) batch.delete(_planet(familyId));
       // The last one out closes the family, and its family-word days and
       // gifts and cheers go too.
       final days = await _family(familyId).collection('days').get();

@@ -15,6 +15,7 @@ import 'package:namer_app/main.dart';
 import 'package:namer_app/online/family_online_controller.dart';
 import 'package:namer_app/online/family_online_models.dart';
 import 'package:namer_app/portfolio/portfolio_controller.dart';
+import 'package:namer_app/screens/planet_moments.dart' show kCloudCoins;
 import 'package:namer_app/util/theme_notifier.dart';
 import 'package:namer_app/village/village_save.dart';
 import 'package:provider/provider.dart';
@@ -121,10 +122,17 @@ void main() {
     expect(find.textContaining('Your word OPEN reached Nana.'), findsOneWidget);
     expect(find.textContaining("Nana's Farm gives you a free Swap too."), findsOneWidget);
     expect(find.text('See the road'), findsOneWidget);
-    final coins = ProviderScope.containerOf(tester.element(find.byType(MaterialApp))).read(portfolioProvider).currency;
-    expect(coins, kRoadCoins);
+    int coins() =>
+        ProviderScope.containerOf(tester.element(find.byType(MaterialApp))).read(portfolioProvider).currency;
     await tester.tap(find.text('Collect'));
     await tester.pumpAndSettle();
+    // spec-19 6: the two of you are everyone playing, so the clouds open too,
+    // one card after the other.
+    expect(find.text('The clouds opened!'), findsOneWidget);
+    expect(coins(), kRoadCoins + kCloudCoins);
+    await tester.tap(find.text('Collect'));
+    await tester.pumpAndSettle();
+    expect(f.members[0].planetOf(f.id).wallOpen, isTrue);
     expect(f.members[0].roadsOf(f.id).single.word, 'OPEN');
     // Nana's Farm: two free Swaps this visit, and her villager comes to visit.
     expect(find.bySemanticsLabel('Swap letters, Free x2'), findsOneWidget);

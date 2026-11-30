@@ -49,7 +49,11 @@ class DiscoveryJournalView extends StatelessWidget {
     this.onVillagers,
     this.regionsReached = const {0, 1},
     this.regionsDone = const {},
+    this.cloudsOpen = false,
   });
+
+  /// spec-19: the clouds are open, so the Cloud Cap's clues show.
+  final bool cloudsOpen;
 
   /// spec-22 E: regions (reach numbers: 0 Shore, 1 Meadow, 2 Woods...) your
   /// cleared land has reached. Only their clues show.
@@ -124,7 +128,14 @@ class DiscoveryJournalView extends StatelessWidget {
                   done: regionsDone.contains(reach),
                 ),
                 const SizedBox(height: 8),
-                if (regionsReached.contains(reach) || reach <= 1)
+                if (cloudsOpen && kBuildingBands[reach] == Band.cloudCap)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: WSize.gap2),
+                    child: Text('The clouds are open! Spell these up there.', style: WText.body),
+                  ),
+                if (regionsReached.contains(reach) ||
+                    reach <= 1 ||
+                    (cloudsOpen && kBuildingBands[reach] == Band.cloudCap))
                   for (final def in buildingsOf(kBuildingBands[reach]))
                     discoveredWords.contains(def.word)
                         ? _JournalEntry(

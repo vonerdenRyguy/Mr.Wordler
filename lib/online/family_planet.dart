@@ -44,6 +44,20 @@ class FamilyPlanet {
     return fresh;
   }
 
+  /// The same for the clouds (spec-19): true once, if they have opened for the
+  /// family and this saved village hasn't had the moment yet.
+  Future<bool> claimClouds() async {
+    final online = _ref.read(familyOnlineProvider);
+    if (_villagesOpen > 0 || !online.sharesPlanet || !(online.planet?.wallOpen ?? false)) return false;
+    if (kCloudsTestOpen) return false;
+    final epoch = _epoch;
+    final saves = VillageSaveController();
+    final saved = await saves.load();
+    if (saved == null || saved.wallSeen || epoch != _epoch || _villagesOpen > 0) return false;
+    await saves.save(saved.copyWith(wallSeen: true));
+    return true;
+  }
+
   /// The village screen is reading its save now.
   void holdSave() => _epoch++;
 
@@ -95,3 +109,16 @@ class FamilyPlanet {
 }
 
 final familyPlanetProvider = Provider<FamilyPlanet>((ref) => FamilyPlanet(ref));
+
+/// For a phone check of the Cloud Cap and the Lantern:
+/// `flutter build apk --debug --dart-define=CLOUDS_TEST=open`. The clouds are
+/// open on this phone only; the family on the server is left as it is.
+const bool kCloudsTestOpen = String.fromEnvironment('CLOUDS_TEST') == 'open';
+
+/// Whether the Cloud Cap still refuses tiles to this player: only in a shared
+/// family, until its clouds open. [wallSeen] stands in until that has loaded.
+bool cloudsClosedFor(FamilyOnlineState online, {required bool wallSeen}) {
+  if (kCloudsTestOpen || !online.sharesPlanet) return false;
+  final planet = online.planet;
+  return planet == null ? !wallSeen : !planet.wallOpen;
+}

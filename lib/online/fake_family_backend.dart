@@ -23,6 +23,7 @@ class _FakeFamily {
   final Map<String, int> slots = {};
   final Map<String, FamilyLand> lands = {};
   final Map<String, Road> roads = {};
+  PlanetState planet = const PlanetState();
 }
 
 class FakeFamilyServer {
@@ -532,6 +533,38 @@ class FakeFamilyBackend implements FamilyBackend {
     f.roads[road.id] = road;
     server._changed();
   }
+
+  @override
+  Stream<PlanetState> watchPlanet(String familyId) => _watch(familyId, (f) => f.planet);
+
+  @override
+  Future<PlanetState> changePlanet(String familyId, PlanetState Function(PlanetState now) change) async {
+    server._check();
+    final f = _family(familyId);
+    if (!f.members.containsKey(_uid)) throw StateError('members only');
+    final before = f.planet;
+    final after = change(before);
+    if (identical(after, before)) return before;
+    // As the rules: nothing goes back, and you light one pane at a time, as
+    // yourself.
+    if (before.wallOpen && !after.wallOpen) throw StateError('open stays open');
+    if (before.lanternLit && !after.lanternLit) throw StateError('lit stays lit');
+    for (final e in before.panes.entries) {
+      final now = after.panes[e.key];
+      if (now == null || now.word != e.value.word || now.by != e.value.by) throw StateError('a lit pane stays lit');
+    }
+    final added = after.panes.keys.where((k) => !before.panes.containsKey(k)).toList();
+    if (added.length > 1) throw StateError('one pane at a time');
+    if (added.isNotEmpty && (after.panes[added.single]!.by != _uid || after.lastPane != added.single)) {
+      throw StateError('only as yourself');
+    }
+    f.planet = after;
+    server._changed();
+    return after;
+  }
+
+  /// The clouds and the Lantern as the server has them, for tests.
+  PlanetState planetOf(String familyId) => server._families[familyId]?.planet ?? const PlanetState();
 
   /// Every road on the server, for tests.
   List<Road> roadsOf(String familyId) => [...?server._families[familyId]?.roads.values];

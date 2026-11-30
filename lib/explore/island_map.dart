@@ -307,6 +307,14 @@ class IslandMap {
   Ring ringAtIndex(int index) =>
       ringAt(index ~/ boardWidth, index % boardWidth);
 
+  /// The ring a word plays by when it clears fog on [index]: like
+  /// [ringAtIndex], except that the Cloud Cap and the North Peak ask for the
+  /// Mountains' length (spec-19). Specials never use this.
+  Ring climbRingAt(int index) {
+    if (isLetterra && isUnderClouds(index ~/ boardWidth, index % boardWidth)) return Ring.mountains;
+    return ringAtIndex(index);
+  }
+
   /// The Letterra band of cell [index] (legacy maps have none: the Deep
   /// stands in for off-island cells).
   Band bandAtIndex(int index) => bandAt(index ~/ boardWidth, index % boardWidth);
