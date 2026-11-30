@@ -60,9 +60,9 @@ service cloud.firestore {
         && request.resource.data.colorIndex is int
         && request.resource.data.level is string
         && (!('buildings' in request.resource.data) || (request.resource.data.buildings is map
-                                                        && request.resource.data.buildings.size() <= 20))
+                                                        && request.resource.data.buildings.size() <= 40))
         && (!('newBuildings' in request.resource.data) || (request.resource.data.newBuildings is list
-                                                           && request.resource.data.newBuildings.size() <= 20));
+                                                           && request.resource.data.newBuildings.size() <= 40));
     }
     function dayFields() {
       return request.resource.data.keys().hasOnly(['found', 'solved', 'solvedEarly', 'solvedBy', 'streak'])

@@ -1305,8 +1305,10 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       await _saveVillage();
     }
     await _refreshScore();
+    // Left already, before the village finished loading.
+    if (!mounted) return;
     // The family sees this player is playing (spec-19).
-    if (mounted) unawaited(ref.read(familyOnlineProvider.notifier).markSeen());
+    unawaited(ref.read(familyOnlineProvider.notifier).markSeen());
     await _takeGifts();
     if (widget.openVillagers && mounted) _openVillagersPage();
   }
