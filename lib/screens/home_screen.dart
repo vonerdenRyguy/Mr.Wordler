@@ -7,7 +7,7 @@ import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../game/word_runs.dart' show WordRun, settle;
+import '../game/word_runs.dart' show WordRun;
 import '../daily/daily_challenge_controller.dart';
 import '../daily/word_of_the_day.dart';
 import '../daily/word_of_the_day_controller.dart';
@@ -15,6 +15,8 @@ import '../dictionary/definition_service.dart';
 import '../game/word_landing.dart' show wordCheckProvider;
 import '../online/family_online_controller.dart';
 import '../online/family_planet.dart';
+import '../online/family_villages.dart';
+import '../village/village_words.dart';
 import '../online/family_online_models.dart';
 import '../online/helping.dart' show HelpItem;
 import '../portfolio/level_info.dart';
@@ -227,12 +229,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ), const [], _find);
     }
     const size = InfiniteEstateScreen.boardSize;
-    // Nothing counts until the first word covers the gold star.
-    final runs = saved.starActive
-        ? const <WordRun>[]
-        : (await settle(saved.boardCells, size, size, ref.read(wordCheckProvider), kept: saved.keptRuns)).settledRuns;
+    // Nothing counts until the first word covers the gold star. Family letters
+    // count as they would in the village (spec-19); nothing new is claimed here.
+    final online = ref.read(familyOnlineProvider);
+    final read = saved.starActive
+        ? null
+        : await readVillageWords(saved.boardCells, size, size, ref.read(wordCheckProvider),
+            kept: saved.keptRuns,
+            family: {for (final e in familyLettersOf(online).entries) e.key: e.value.letter},
+            held: saved.held,
+            inFamily: online.stage == OnlineStage.member);
     if (!mounted || generation != _loadGeneration) return;
-    final structures = computeStructures(runs, kept: saved.keptBuildings);
+    final runs = read?.board.settledRuns ?? const <WordRun>[];
+    final structures = computeStructures(read?.mine ?? const [], kept: saved.keptBuildings);
     // An online family sees which buildings you have (spec-09).
     final counts = <String, int>{};
     for (final s in structures) {
@@ -242,7 +251,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // The same fog and outlines as the village (spec-16): an old save gets its
     // fog worked out the way the village does when it opens.
     final migrated = saved;
-    final fog = migrated.cleared == null ? null : FogMap.fromBase64(migrated.cleared!);
+    var fog = migrated.cleared == null ? null : FogMap.fromBase64(migrated.cleared!);
+    if (migrated.familyCleared case final theirs?) {
+      fog = fog?.union(FogMap.fromBase64(theirs)) ?? FogMap.fromBase64(theirs);
+    }
     setState(() => _village = (
           hasSave: true,
           journal: saved.discoveredWords.length,
@@ -299,11 +311,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       fog: v.fog,
       footbridges: ref.read(fairProvider).bridgesBuilt,
     );
-    _planet.value = PlanetData.of(_mine!, _others, _find);
+    _planet.value = PlanetData.of(_mine!, _shownOthers(), _find);
     if (!_othersRead) {
       _othersRead = true;
       _readOthers();
     }
+  }
+
+  // In an online family the planet shows the family; else the players on this
+  // phone.
+  List<PlanetVillage> _shownOthers() {
+    final online = ref.read(familyOnlineProvider);
+    return online.stage == OnlineStage.member ? familyVillagesOf(online) : _others;
   }
 
   Future<void> _readOthers() async {
@@ -333,7 +352,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
     if (found.isEmpty) return;
     _others = found;
-    _planet.value = PlanetData.of(_mine!, found, _find);
+    _planet.value = PlanetData.of(_mine!, _shownOthers(), _find);
   }
 
   Future<void> _openPlanet() =>
@@ -460,6 +479,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // The family's villages changing (spec-19).
+    ref.listen(familyOnlineProvider.select((s) => s.lands), (_, __) => _loadVillage());
     // The family loading, or someone new on the planet (spec-19).
     ref.listen(
         familyOnlineProvider.select((s) => '${s.stage.name} ${s.family?.members.length} ${s.slots?.length}'),

@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import '../explore/fog.dart';
-import '../game/word_runs.dart' show WordRun;
+import '../game/word_runs.dart' show HeldRun, WordRun;
 import '../letterra/planet.dart';
 import '../letterra/slide.dart';
 import '../villagers/village_book.dart';
@@ -429,7 +429,20 @@ VillageSaveData shiftVillage(
             WordRun(r.word, [for (final i in r.positions) shift(i)!], r.across),
       ];
 
+  // spec-19: held words move with their letters, borrowed squares and all.
+  final held = <HeldRun>[];
+  for (final h in data.held) {
+    final positions = [for (final i in h.run.positions) shift(i)];
+    if (positions.contains(null)) continue;
+    held.add(HeldRun(
+      WordRun(h.run.word, positions.cast<int>(), h.run.across),
+      borrowed: {for (final i in h.borrowed) if (shift(i) case final n?) n},
+      mine: h.mine,
+    ));
+  }
+
   return data.copyWith(
+    held: held,
     keptRuns: kept,
     keptBuildings: moveRuns(data.keptBuildings),
     boardCells: board,

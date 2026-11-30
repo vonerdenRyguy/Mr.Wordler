@@ -195,7 +195,9 @@ class LandUploader {
     final now = _clock();
     if (last != null && now.difference(last) < every) {
       _timer ??= Timer(every - now.difference(last), () {
+        // The timer has waited out the rest of the minute.
         _timer = null;
+        _lastTry = null;
         flush();
       });
       return;

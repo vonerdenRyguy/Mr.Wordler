@@ -30,10 +30,12 @@ import '../game/grid_board_widget.dart';
 import '../game/grid_config.dart';
 import '../game/grid_game_state.dart';
 import '../game/grid_providers.dart';
-import '../game/word_landing.dart' show startCellProvider, wordCheckProvider;
+import '../game/word_landing.dart' show fixedLettersProvider, startCellProvider, wordCheckProvider;
 import '../game/word_runs.dart';
 import '../online/family_online_controller.dart';
 import '../online/family_planet.dart';
+import '../online/family_villages.dart';
+import '../village/village_words.dart';
 import 'family_online_screens.dart' show FamilyOnlineScreen;
 import 'family_screens.dart' show FamilyScreen, VisitVillageScreen;
 import 'helping_screens.dart' show showGiftsArrived;
@@ -151,6 +153,7 @@ class InfiniteEstateScreen extends StatelessWidget {
           ),
         ),
         startCellProvider.overrideWith((ref) => null),
+        fixedLettersProvider.overrideWith((ref) => const {}),
       ],
       child: _InfiniteEstateBody(
         openVillagers: openVillagers,
@@ -330,6 +333,148 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   bool _wallSeen = false;
   bool _lanternSeen = false;
   Set<int> _landSlots = const {};
+
+  // ── spec-19: the family on the same planet ──────────────────────────────
+  // Their letters (never over yours), the fog they cleared, and your words as
+  // they last counted.
+  Map<int, FamilyLetter> _family = const {};
+  FogMap? _familyCleared;
+  String? _familyClearedText;
+  List<HeldRun> _held = const [];
+  // The board as the words were last read, to know which letters are new.
+  List<String?>? _scannedBoard;
+  // The settled words that count for you (your own, and the ones you
+  // completed through family letters).
+  List<WordRun> _myRuns = const [];
+  bool _refreshAgain = false;
+
+  // Everything you can see: your cleared land and the family's.
+  FogMap get _seenFog {
+    final theirs = _familyCleared;
+    if (theirs == null) return _fog;
+    if (!identical(_seenFrom.$1, _fog) || !identical(_seenFrom.$2, theirs)) {
+      _seenFrom = (_fog, theirs);
+      _seen = _fog.union(theirs);
+    }
+    return _seen!;
+  }
+
+  (FogMap?, FogMap?) _seenFrom = (null, null);
+  FogMap? _seen;
+
+  bool get _inOnlineFamily => ref.read(familyOnlineProvider).stage == OnlineStage.member;
+
+  // The family letters your words may use.
+  Map<int, String> _familyText() => {for (final e in _family.entries) e.key: e.value.letter};
+
+  // The family's villages changed (or just arrived). With [read] false the
+  // words are about to be read anyway.
+  void _applyFamily({bool read = true}) {
+    final online = ref.read(familyOnlineProvider);
+    if (online.stage != OnlineStage.member) {
+      if (_family.isEmpty) return;
+      _family = const {};
+      ref.read(fixedLettersProvider.notifier).state = const {};
+      setState(() {});
+      _refreshStructures();
+      return;
+    }
+    final slots = {...?online.slots?.values, for (final land in online.familyLands) land.slot};
+    if (!_landSlots.containsAll(slots)) {
+      _landSlots = {..._landSlots, ...slots};
+      _islandMap = IslandMap.letterra(seed: _mapSeed, slot: _slot, familySlots: _landSlots);
+    }
+    final theirs = familyFogOf(online);
+    var fogChanged = false;
+    if (theirs != null) {
+      final all = _familyCleared?.union(theirs) ?? theirs;
+      final text = all.toBase64();
+      if (text != _familyClearedText) {
+        _familyCleared = all;
+        _familyClearedText = text;
+        fogChanged = true;
+      }
+    }
+    _family = familyLettersOf(online);
+    ref.read(fixedLettersProvider.notifier).state = _familyText();
+    setState(() => _walkable = null);
+    if (fogChanged) _saveVillage();
+    if (read) _refreshStructures();
+  }
+
+  // Their letters as Words draws them, and faint ones your words still use.
+  Map<int, GuestLetter> _guests(List<String?> board) {
+    final out = <int, GuestLetter>{
+      for (final e in _family.entries)
+        if (board[e.key] == null)
+          e.key: GuestLetter(e.value.letter,
+              color: Color.lerp(e.value.color, WColors.white, 0.45)!,
+              label: "${e.value.name}'s letter ${e.value.letter}"),
+    };
+    for (final e in ghostLetters(_held, board, _familyText()).entries) {
+      out[e.key] = GuestLetter(e.value,
+          color: WColors.boardCell, label: 'Borrowed letter ${e.value}, still part of your word', faded: true);
+    }
+    return out;
+  }
+
+  // Theirs are theirs: you spell through them.
+  Future<void> _openFamilyLetter(int index) async {
+    final theirs = _family[index];
+    final title = theirs == null ? 'A borrowed letter' : "${theirs.name}'s letters";
+    final text = theirs == null
+        ? 'Your family moved this letter. Your word keeps it.'
+        : "${theirs.name}'s letters are ${theirs.name}'s: you can't move them, but you can spell through them. "
+            'A word of yours that uses one joins your villages.';
+    await showVillageSheet<void>(
+      context,
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(header: true, child: Text(title, style: WText.heading)),
+          const SizedBox(height: WSize.gap2),
+          Text(text, style: WText.body),
+          const SizedBox(height: WSize.gap3),
+          Builder(
+            builder: (sheet) => ChunkyButton(label: 'Got it', expand: true, onPressed: () => Navigator.of(sheet).pop()),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // "Nana's letters", while some are near the middle of the view.
+  Widget _familyChip(Size viewport) {
+    if (_family.isEmpty) return const SizedBox.shrink();
+    const bw = InfiniteEstateScreen.boardSize;
+    final c = centerCellOfFlatView(_transformController.value, viewport, InfiniteEstateScreen.cellSize,
+        boardWidth: bw, boardHeight: bw);
+    final near = <String, FamilyLetter>{};
+    for (final e in _family.entries) {
+      if ((e.key ~/ bw - c.r).abs() <= 10 && (e.key % bw - c.c).abs() <= 8) near[e.value.uid] = e.value;
+    }
+    if (near.isEmpty) return const SizedBox.shrink();
+    return Column(
+      key: const ValueKey('family-chip'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        for (final who in near.values.take(3))
+          Container(
+            margin: const EdgeInsets.only(top: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: Color.lerp(who.color, WColors.white, 0.45),
+              border: Border.all(color: WColors.ink, width: 2),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text("${who.name}'s letters", style: WText.bodyBold.copyWith(fontSize: 14, color: WColors.ink)),
+          ),
+      ],
+    );
+  }
+
   // spec-17: an old village is tidied once; the note about letters Mr. W put
   // back waits here (and in the save) until the player has seen it.
   bool _tidiedLoose = true;
@@ -402,8 +547,11 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
           ? const Color(0x88805A2A)
           : const Color(0xB32E86C8);
     }
-    if (!_fog.isCleared(index)) {
-      if (_fog.canSee(index)) return const Color(0x55888888); // edge haze
+    // A family letter is always plain to see.
+    if (_family.containsKey(index)) return null;
+    final seen = _seenFog;
+    if (!seen.isCleared(index)) {
+      if (seen.canSee(index)) return const Color(0x55888888); // edge haze
       return const Color(0xCC555555); // solid fog
     }
     // Subtle ring tint for cleared cells (water = blue; others uncolored).
@@ -433,6 +581,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     if (runs.isEmpty) return;
     final level = ref.read(settingsProvider).wordLevel;
     final radius = clearRadius(level);
+    final board = ref.read(gridGameControllerProvider).boardCells;
 
     var fogChanged = false;
     var newXp = 0;
@@ -440,13 +589,17 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     final newlyActivated = <String>[];
 
     for (final run in runs) {
-      final newCells = run.positions.where((p) => !_everUsed.contains(p)).toList();
+      // spec-19: a family member's letter in your word earns you nothing, but
+      // your word does reach what lies under it.
+      final reached = run.positions.where((p) => !_everUsed.contains(p)).toList();
+      final theirs = {for (final p in run.positions) if (board[p] == null) p};
+      final newCells = reached.where((p) => !theirs.contains(p)).toList();
       if (newCells.isEmpty) continue;
 
       // ── XP ──────────────────────────────────────────────────────────────
       newXp += xpFor(
         run: run,
-        everUsed: _everUsed,
+        everUsed: theirs.isEmpty ? _everUsed : {..._everUsed, ...theirs},
         everWords: _everWords,
         goldenCells: _goldenCells,
         hasGoldenLetter: false, // golden letter tiles tracked in a later commit
@@ -466,7 +619,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       }
 
       // ── Specials ────────────────────────────────────────────────────────
-      for (final cell in newCells) {
+      for (final cell in reached) {
         final special = _islandMap.specialAt(cell);
         if (special == null) continue;
         if (special.kind == SpecialKind.villager) continue; // spec-16: the villager book handles them
@@ -491,7 +644,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       }
 
       // ── Track usage ─────────────────────────────────────────────────────
-      _everUsed = {..._everUsed, ...run.positions};
+      _everUsed = {..._everUsed, ...run.positions.where((p) => !theirs.contains(p))};
       _everWords = {..._everWords, run.word};
     }
 
@@ -505,6 +658,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     }
     if (newCoins > 0) ref.read(portfolioProvider.notifier).addCurrency(newCoins);
     if (fogChanged) setState(() {}); // redraw fog overlay
+    // Regions reached are your own climbing, not the family's.
     final reached = fogChanged ? regionsCleared(_fog).difference(_bandsReached ?? const {}) : const <int>{};
     _bandsReached = {...?_bandsReached, ...reached};
     final celebrate = reached.isNotEmpty && !_bandsQuiet;
@@ -592,7 +746,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       for (var dc = -110; dc <= 110; dc += 2) {
         if (homeR + dr < 0 || homeR + dr >= bw || homeC + dc < 0 || homeC + dc >= bw) continue;
         final idx = (homeR + dr) * bw + homeC + dc;
-        if (!_fog.isCleared(idx)) continue;
+        if (!_seenFog.isCleared(idx)) continue;
         seen.add(_islandMap.ringAtIndex(idx));
       }
     }
@@ -708,7 +862,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   List<GroundMark> _markers() => [
         for (final sp in _islandMap.specials)
           if (sp.kind == SpecialKind.villager ? !_book.isMet(sp.id) : !_foundSpecials.contains(sp.id))
-            GroundMark(sp.cell, specialMarkerColor(sp.kind), seen: _fog.canSee(sp.cell)),
+            GroundMark(sp.cell, specialMarkerColor(sp.kind), seen: _seenFog.canSee(sp.cell)),
       ];
 
   List<VillagerSprite> _sprites() => [
@@ -758,7 +912,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     if (sp == null) return null;
     final unfound = sp.kind == SpecialKind.villager ? !_book.isMet(sp.id) : !_foundSpecials.contains(sp.id);
     if (!unfound) return null;
-    final seen = _fog.canSee(index);
+    if (_family.containsKey(index)) return null;
+    final seen = _seenFog.canSee(index);
     final color = specialMarkerColor(sp.kind);
     return IgnorePointer(
       child: Center(
@@ -835,6 +990,10 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       _wallSeen = migrated.wallSeen;
       _lanternSeen = migrated.lanternSeen;
       _landSlots = migrated.landSlots;
+      _held = migrated.held;
+      _familyClearedText = migrated.familyCleared;
+      _familyCleared = migrated.familyCleared == null ? null : FogMap.fromBase64(migrated.familyCleared!);
+      _scannedBoard = migrated.boardCells;
       // Build the island map for the restored seed.
       _slot = migrated.planetSlot ?? 0;
       _migratedFrom = migrated.migratedFrom;
@@ -884,6 +1043,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     _bandsReached ??= {0, 1, ...regionsCleared(_fog)};
     _placeStar();
     setState(() => _restoring = false);
+    // The family as it stands now (changes arrive through build's listener).
+    if (_inOnlineFamily) _applyFamily(read: false);
     // Write the migrated save straight away so migration only ever runs
     // once.
     if (needsSave) await _saveVillage();
@@ -966,6 +1127,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       mapSeed: _mapSeed,
       mapVersion: _mapVersion,
       cleared: _fog.toBase64(),
+      familyCleared: _familyClearedText,
+      held: _held,
       everUsed: Set<int>.unmodifiable(_everUsed),
       everWords: Set<String>.unmodifiable(_everWords),
       foundSpecials: Set<String>.unmodifiable(_foundSpecials),
@@ -1117,10 +1280,23 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   // marked discovered even if its letters are later moved away and the
   // structure itself disappears.
   Future<void> _refreshStructures() async {
-    if (_computingStructures) return;
+    // One reading at a time; a change that arrives meanwhile is read after.
+    if (_computingStructures) {
+      _refreshAgain = true;
+      return;
+    }
     _computingStructures = true;
     try {
-      final controller = ref.read(gridGameControllerProvider.notifier);
+      do {
+        _refreshAgain = false;
+        await _readBoard();
+      } while (_refreshAgain && mounted);
+    } finally {
+      _computingStructures = false;
+    }
+  }
+
+  Future<void> _readBoard() async {
       // A kept word stops being kept as soon as a letter of it moves.
       final cellsNow = ref.read(gridGameControllerProvider).boardCells;
       final stillKept = pruneKept(_keptRuns, cellsNow);
@@ -1130,28 +1306,58 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         _keptRuns = stillKept;
         _keptBuildings = stillBuildings;
       }
-      final board = await controller.settledBoard(isValid: ref.read(wordCheckProvider), kept: _keptRuns);
-      var runs = board.settledRuns;
+      // spec-19: which letters are new since the last reading.
+      final scanned = _scannedBoard;
+      final placed = <int>{
+        if (scanned != null && !identical(scanned, cellsNow))
+          for (var i = 0; i < cellsNow.length; i++)
+            if (cellsNow[i] != null && cellsNow[i] != scanned[i]) i,
+      };
+      const size = InfiniteEstateScreen.boardSize;
+      final words = await readVillageWords(
+        cellsNow,
+        size,
+        size,
+        ref.read(wordCheckProvider),
+        kept: _keptRuns,
+        family: _familyText(),
+        held: _held,
+        placed: placed,
+        inFamily: _inOnlineFamily,
+      );
       if (!mounted) return;
+      _scannedBoard = cellsNow;
+      final heldChanged = !_sameHeld(_held, words.held);
+      _held = words.held;
+      final board = words.board;
+      var runs = board.settledRuns;
+      var mine = words.mine;
       // The first word must cover the gold star; after that it never matters.
       var offStar = const <int>{};
       if (_starActive) {
-        if (runs.any((r) => r.positions.contains(_starCell))) {
+        if (mine.any((r) => r.positions.contains(_starCell))) {
           _starDone = true;
           ref.read(startCellProvider.notifier).state = null;
           await _saveVillage();
           if (!mounted) return;
         } else {
-          offStar = {for (final r in runs) ...r.positions};
+          offStar = {
+            for (final r in runs)
+              for (final p in r.positions)
+                if (cellsNow[p] != null) p,
+          };
           runs = const [];
+          mine = const [];
         }
       }
-      if (keptChanged) await _saveVillage();
-      final structures = computeStructures(runs, kept: _keptBuildings);
+      if (keptChanged || heldChanged) await _saveVillage();
+      if (!mounted) return;
+      final structures = computeStructures(mine, kept: _keptBuildings);
       final newlyDiscovered = newDiscoveries(structures, _discoveredWords);
       setState(() {
         _structures = structures;
         _wordRuns = runs;
+        _myRuns = mine;
         _badRuns = board.badRuns;
         _looseCells = offStar.isEmpty ? board.looseCells : {...board.looseCells, ...offStar};
         _offStarCells = offStar;
@@ -1167,12 +1373,19 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       }
       await _checkRegionsDone();
       _syncWalkers();
-      await _processExploreRewards(runs);
-      await _processVillagers(runs);
-      await _claimWordOfDay(runs);
-    } finally {
-      _computingStructures = false;
+      await _processExploreRewards(mine);
+      await _processVillagers(mine);
+      await _claimWordOfDay(mine);
+  }
+
+  static bool _sameHeld(List<HeldRun> a, List<HeldRun> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].run != b[i].run || a[i].mine != b[i].mine || a[i].borrowed.length != b[i].borrowed.length) {
+        return false;
+      }
     }
+    return true;
   }
 
   // Word of the day (spec-05): the first time today that the word is
@@ -1210,17 +1423,25 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 
   Future<void> _refreshScore() async {
     if (_starActive) return;
-    final controller = ref.read(gridGameControllerProvider.notifier);
-    final result = await controller.checkWords();
-    if (!mounted) return;
-    // Only a fully-valid, connected board's word list is meaningful as a
-    // score -- an in-progress invalid word shouldn't count yet.
-    if (result.areValid && result.areConnected) {
-      final newScore = scoreForWords(result.words);
-      if (newScore != _score) {
-        setState(() => _score = newScore);
-        ref.read(modeStatsProvider.notifier).reportInfiniteEstateScore(newScore);
-      }
+    // Words through family letters aren't whole on your own board: score your
+    // settled words once nothing is loose (spec-19).
+    final shared = _held.any((h) => h.borrowed.isNotEmpty);
+    List<String>? words;
+    if (shared) {
+      if (_looseCells.isEmpty) words = [for (final r in _myRuns) r.word];
+    } else {
+      final controller = ref.read(gridGameControllerProvider.notifier);
+      final result = await controller.checkWords();
+      if (!mounted) return;
+      // Only a fully-valid, connected board's word list is meaningful as a
+      // score -- an in-progress invalid word shouldn't count yet.
+      if (result.areValid && result.areConnected) words = result.words;
+    }
+    if (words == null) return;
+    final newScore = scoreForWords(words);
+    if (newScore != _score) {
+      setState(() => _score = newScore);
+      ref.read(modeStatsProvider.notifier).reportInfiniteEstateScore(newScore);
     }
   }
 
@@ -1291,7 +1512,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         fullscreenDialog: true,
         builder: (_) => IslandMapPage(
           islandMap: _islandMap,
-          fog: _fog,
+          fog: _seenFog,
           foundSpecialIds: {..._foundSpecials, for (final v in _book.villagers) v.id},
           onJumpTo: (boardIndex) {
             _centerWordsOn(boardIndex, transformScale(_transformController.value));
@@ -1495,8 +1716,13 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   // something on it changes, so nothing is worked out or painted again.
   PlanetData _livePlanet() {
     final board = ref.read(gridGameControllerProvider).boardCells;
-    final others = widget.planet?.value?.others ?? const <PlanetVillage>[];
-    final key = [board, _structures, _looseCells, _fog, _foundSpecials, _book, others];
+    // spec-19: an online family shares one planet; on one phone the others are
+    // the players on it.
+    final online = ref.read(familyOnlineProvider);
+    final family = online.stage == OnlineStage.member;
+    final Object others =
+        family ? online.lands : widget.planet?.value?.others ?? const <PlanetVillage>[];
+    final key = [board, _structures, _looseCells, _seenFog, _foundSpecials, _book, others, online.family];
     var same = _planetData != null && key.length == _planetKey.length;
     for (var i = 0; same && i < key.length; i++) {
       same = identical(key[i], _planetKey[i]);
@@ -1514,11 +1740,11 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         slot: _slot,
         letters: letters,
         runs: [for (final b in _structures) (word: b.def.word, cells: b.ordered)],
-        fog: _fog,
+        fog: _seenFog,
         loose: _looseCells,
         footbridges: ref.read(fairProvider).bridgesBuilt,
       ),
-      others,
+      family ? familyVillagesOf(online) : others as List<PlanetVillage>,
       thingsToFind(
         map: _islandMap,
         count: _shrines.contains(ShrineKind.sight) ? 3 : 1,
@@ -1556,10 +1782,11 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     if (!mounted) return;
     final player = data.players[slot];
     if (slot != data.mySlot && player != null) {
+      final theirs = ref.read(familyOnlineProvider).lands.containsKey(player.id) ? player.id : null;
       await Navigator.of(context).push(PageRouteBuilder<void>(
         transitionDuration: Duration(milliseconds: reduce ? 0 : 280),
         reverseTransitionDuration: Duration(milliseconds: reduce ? 0 : 220),
-        pageBuilder: (_, __, ___) => VisitVillageScreen(player: player),
+        pageBuilder: (_, __, ___) => VisitVillageScreen(player: player, familyUid: theirs),
         transitionsBuilder: (_, a, __, child) => FadeTransition(opacity: a, child: child),
       ));
       if (!mounted) return;
@@ -1899,13 +2126,18 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     // press anything or remember to save before leaving.
     ref.listen(gridGameControllerProvider, (previous, next) {
       _lastGrid = next;
-      if (previous?.boardCells != next.boardCells) {
+      // While the save is loading, the load reads the words itself.
+      if (previous?.boardCells != next.boardCells && !_restoring) {
         _refreshStructures();
       }
       if (previous != null && previous.rackCells != next.rackCells) {
         _updatePinsAfterRackChange(previous, next);
       }
       if (!_restoring) _saveVillage();
+    });
+    // spec-19: the family's villages arriving or changing.
+    ref.listen(familyOnlineProvider.select((s) => (s.stage, s.lands, s.slots, s.family?.members.length)), (_, __) {
+      if (!_restoring) _applyFamily();
     });
 
     if (_viewMode == _ViewMode.planet) return _planetPage();
@@ -1919,6 +2151,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 
     final stripes = buildingStripes(_structures);
     final standing = _standCells();
+    final guests = _guests(ref.watch(gridGameControllerProvider.select((s) => s.boardCells)));
 
     // Leaving never needs a confirm: the village saves after every change.
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -2021,7 +2254,10 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                               stripes: stripes,
                               // spec-15: fog overlay and drop gate.
                               cellOverlay: _fogOverlay,
-                              canDropAt: (i) => _fog.canSee(i) && !_islandMap.isSeaIndex(i),
+                              canDropAt: (i) =>
+                                  _seenFog.canSee(i) && !_islandMap.isSeaIndex(i) && !_family.containsKey(i),
+                              guests: guests,
+                              onGuestTap: _openFamilyLetter,
                               cellMarker: (i) => _wordsMarker(i, standing),
                               looseCells: _looseCells,
                               onLooseTap: _openWordCard,
@@ -2029,6 +2265,17 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                           ),
                           if (_starActive)
                             const Positioned(top: 8, left: 12, right: 12, child: IgnorePointer(child: _StarHint())),
+                          // spec-19: whose letters are in view.
+                          Positioned(
+                            right: 8,
+                            bottom: 8,
+                            child: IgnorePointer(
+                              child: ValueListenableBuilder<Matrix4>(
+                                valueListenable: _transformController,
+                                builder: (context, _, __) => _familyChip(constraints.biggest),
+                              ),
+                            ),
+                          ),
                           // spec-18: which band is under the middle of the view.
                           Positioned(
                             left: 8,

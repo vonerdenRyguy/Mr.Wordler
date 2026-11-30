@@ -49,6 +49,20 @@ Future<void> _showDefinitionIfAny(BuildContext context, WidgetRef ref, int board
   );
 }
 
+/// A letter on the board that isn't yours to move (spec-19: a family
+/// member's). [faded] marks one that has left but that your word still uses;
+/// a tile may be dropped there.
+class GuestLetter {
+  const GuestLetter(this.letter, {required this.color, required this.label, this.faded = false});
+
+  final String letter;
+  final Color color;
+
+  /// What a screen reader says for it.
+  final String label;
+  final bool faded;
+}
+
 // Board/rack color theme. Defaults are the 10x10 modes' token colors; a
 // mode can pass its own (e.g. Infinite Estate's grass field) without
 // affecting the others, since they all share this widget.
@@ -83,7 +97,13 @@ class GridTileWidget extends ConsumerWidget {
     this.marker,
     this.loose = false,
     this.onLooseTap,
+    this.guest,
+    this.onGuestTap,
   });
+
+  /// Someone else's letter on this square, shown while you have none there.
+  final GuestLetter? guest;
+  final ValueChanged<int>? onGuestTap;
 
   final TileLocation location;
   final bool isBoardStyle;
@@ -184,6 +204,20 @@ class GridTileWidget extends ConsumerWidget {
               child: placed(LetterTile(letter: letter, isBoard: isBoard, isPinned: showPin, fx: fx, stripe: stripe, loose: isBoard && loose)),
             ),
           );
+        } else if (guest case final guest?) {
+          content = Semantics(
+            button: onGuestTap != null,
+            label: guest.label,
+            excludeSemantics: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onGuestTap == null ? null : () => onGuestTap!(location.index),
+              child: Opacity(
+                opacity: guest.faded ? 0.5 : 1,
+                child: placed(LetterTile(letter: guest.letter, isBoard: isBoard, faceColor: guest.color)),
+              ),
+            ),
+          );
         } else {
           content = const SizedBox.expand();
         }
@@ -197,6 +231,7 @@ class GridTileWidget extends ConsumerWidget {
             ? ref.read(gridGameControllerProvider).boardCells
             : ref.read(gridGameControllerProvider).rackCells)[location.index];
         if (currentLetter != null) return false;
+        if (guest != null && !guest!.faded) return false;
         // spec-15: board cells behind solid fog refuse drops.
         if (isBoard && canDropAt != null && !canDropAt!(location.index)) return false;
         return true;
@@ -248,7 +283,13 @@ class GridBoardView extends ConsumerWidget {
     this.looseCells = const {},
     this.onLooseTap,
     this.farScale,
+    this.guests = const {},
+    this.onGuestTap,
   });
+
+  /// Board index -> a letter that isn't yours (see [GuestLetter]).
+  final Map<int, GuestLetter> guests;
+  final ValueChanged<int>? onGuestTap;
 
   final GridTheme theme;
   // Lazy path only: zoomed out below this, the visible squares are painted
@@ -336,6 +377,8 @@ class GridBoardView extends ConsumerWidget {
                       marker: cellMarker?.call(index),
                       loose: looseCells.contains(index),
                       onLooseTap: onLooseTap,
+                      guest: guests[index],
+                      onGuestTap: onGuestTap,
                     ),
                   ),
                 );
@@ -373,6 +416,7 @@ class GridBoardView extends ConsumerWidget {
             canDropAt: canDropAt,
             cellMarker: cellMarker,
             looseCells: looseCells,
+            guests: guests,
           );
         }
 
@@ -399,6 +443,8 @@ class GridBoardView extends ConsumerWidget {
                       marker: cellMarker?.call(row * config.boardWidth + col),
                       loose: looseCells.contains(row * config.boardWidth + col),
                       onLooseTap: onLooseTap,
+                      guest: guests[row * config.boardWidth + col],
+                      onGuestTap: onGuestTap,
                     ),
                   ),
             ],
@@ -426,7 +472,10 @@ class _FarBoard extends ConsumerWidget {
     required this.canDropAt,
     required this.cellMarker,
     required this.looseCells,
+    required this.guests,
   });
+
+  final Map<int, GuestLetter> guests;
 
   final GridConfig config;
   final double size;
@@ -480,6 +529,7 @@ class _FarBoard extends ConsumerWidget {
                   final index = row * w + col;
                   final state = ref.read(gridGameControllerProvider);
                   if (state.boardCells[index] != null) return;
+                  if (guests[index] case final g? when !g.faded) return;
                   if (canDropAt != null && !canDropAt!(index)) return;
                   ref
                       .read(gridGameControllerProvider.notifier)
@@ -498,6 +548,7 @@ class _FarBoard extends ConsumerWidget {
                     overlays: overlays,
                     stripes: stripes,
                     looseCells: looseCells,
+                    guests: guests,
                   ),
                 ),
               ),
@@ -523,7 +574,10 @@ class _FarBoardPainter extends CustomPainter {
     required this.overlays,
     required this.stripes,
     required this.looseCells,
+    required this.guests,
   });
+
+  final Map<int, GuestLetter> guests;
 
   final List<String?> cells;
   final int width;
@@ -571,11 +625,13 @@ class _FarBoardPainter extends CustomPainter {
     for (int row = firstRow; row < lastRow; row++) {
       for (int col = firstCol; col < lastCol; col++) {
         final i = row * width + col;
-        final l = cells[i];
+        final guest = cells[i] == null ? guests[i] : null;
+        final l = cells[i] ?? guest?.letter;
         if (l == null) continue;
         final rect = Rect.fromLTWH(col * size + 2, row * size + 2, size - 4, size - 4);
         final rr = RRect.fromRectAndRadius(rect, const Radius.circular(7));
-        canvas.drawRRect(rr, face);
+        canvas.drawRRect(
+            rr, guest == null ? face : (Paint()..color = guest.color.withOpacity(guest.faded ? 0.5 : 1)));
         canvas.drawRRect(rr, looseCells.contains(i) ? looseEdge : edge);
         final stripe = stripes[i];
         if (stripe != null) {

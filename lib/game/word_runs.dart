@@ -62,6 +62,71 @@ List<WordRun> runsThrough(List<String?> board, int width, int height, int index)
   return runs;
 }
 
+/// A word of yours as it last counted, remembered so that nothing a family
+/// member does can break it (spec-19).
+class HeldRun {
+  const HeldRun(this.run, {this.borrowed = const {}, this.mine = true});
+
+  final WordRun run;
+
+  /// The squares where it spells through a family member's letter. The word
+  /// keeps that letter even if they move theirs.
+  final Set<int> borrowed;
+
+  /// Whether you laid its last letter: only then does it count for your
+  /// buildings, coins, XP and Journal.
+  final bool mine;
+
+  Map<String, dynamic> toJson() => {
+        'w': run.word,
+        'p': run.positions,
+        'a': run.across,
+        if (borrowed.isNotEmpty) 'b': borrowed.toList(),
+        if (!mine) 'm': false,
+      };
+
+  factory HeldRun.fromJson(Map<dynamic, dynamic> json) => HeldRun(
+        WordRun(json['w'] as String, (json['p'] as List).cast<int>(), json['a'] as bool? ?? true),
+        borrowed: (json['b'] as List?)?.cast<int>().toSet() ?? const {},
+        mine: json['m'] as bool? ?? true,
+      );
+}
+
+/// The [held] words whose own letters are all still in place. A word drops out
+/// as soon as you pick up or change one of your letters in it.
+List<HeldRun> pruneHeld(List<HeldRun> held, List<String?> cells) => [
+      for (final h in held)
+        if (_heldStillThere(h, cells)) h,
+    ];
+
+bool _heldStillThere(HeldRun h, List<String?> cells) {
+  var own = 0;
+  for (var i = 0; i < h.run.positions.length; i++) {
+    final p = h.run.positions[i];
+    if (p >= cells.length) return false;
+    final letter = cells[p];
+    if (h.borrowed.contains(p)) {
+      // Their square: fine while you have nothing different standing there.
+      if (letter != null && letter != h.run.word[i]) return false;
+      continue;
+    }
+    if (letter != h.run.word[i]) return false;
+    own++;
+  }
+  return own > 0;
+}
+
+/// Borrowed letters their owner has since taken away: they still show, faintly,
+/// where your word uses them.
+Map<int, String> ghostLetters(List<HeldRun> held, List<String?> cells, Map<int, String> family) => {
+      for (final h in held)
+        for (var i = 0; i < h.run.positions.length; i++)
+          if (h.borrowed.contains(h.run.positions[i]) &&
+              cells[h.run.positions[i]] == null &&
+              !family.containsKey(h.run.positions[i]))
+            h.run.positions[i]: h.run.word[i],
+    };
+
 /// The result of [settle]: which runs count, which don't, and which
 /// letters are loose.
 class BoardWords {
@@ -84,12 +149,16 @@ class BoardWords {
   /// loose letter that is also part of a real word is shared and stays.
   final Set<int> strayCells;
 
+  /// spec-19: for each run that uses family letters, the squares it borrows.
+  final Map<WordRun, Set<int>> borrowed;
+
   const BoardWords(
     this.settledRuns,
     this.badRuns,
     this.looseCells, [
     this.validRuns = const [],
     this.strayCells = const {},
+    this.borrowed = const {},
   ]);
 }
 
@@ -101,33 +170,60 @@ class BoardWords {
 /// existed) still counts as settled while its letters are unchanged, even
 /// if one of them sits in a bad crossing, so a building already standing
 /// never disappears. It earns nothing new: its rewards were paid before.
+///
+/// spec-19: [fixed] are family members' letters on squares you haven't filled.
+/// Your words may spell through them. They are never loose, runs of theirs
+/// alone are theirs to judge, and only runs with at least one of your letters
+/// are returned. [held] are your words as they last counted: if what a family
+/// member does would break one (a letter of theirs moved, lengthened it or met
+/// it as a non-word) it counts as before, and none of your letters goes loose.
 Future<BoardWords> settle(
   List<String?> cells,
   int w,
   int h,
   Future<bool> Function(String word) isValid, {
   List<WordRun> kept = const [],
+  Map<int, String> fixed = const {},
+  List<HeldRun> held = const [],
 }) async {
   assert(cells.length == w * h);
   final valid = <WordRun>[];
   final bad = <WordRun>[];
   final keptSet = kept.toSet();
+  final holding = held.isEmpty ? const <HeldRun>[] : pruneHeld(held, cells);
+  final family = {...ghostLetters(holding, cells, fixed), ...fixed};
+  final board = family.isEmpty ? cells : List<String?>.of(cells);
+  if (family.isNotEmpty) {
+    family.forEach((i, letter) => board[i] ??= letter);
+  }
+  bool own(int i) => cells[i] != null;
+  final heldCells = {
+    for (final held in holding)
+      for (final p in held.run.positions)
+        if (own(p)) p,
+  };
 
   Future<void> scanLine(int count, int Function(int i) indexAt, bool across) async {
     var positions = <int>[];
     Future<void> flush() async {
-      if (positions.length > 1) {
-        final word = positions.map((i) => cells[i]!).join();
+      if (positions.length > 1 && (family.isEmpty || positions.any(own))) {
+        final word = positions.map((i) => board[i]!).join();
         final run = WordRun(word, positions, across);
         // A kept word counts even if the word list no longer has it (spec-23).
-        (keptSet.contains(run) || await isValid(word) ? valid : bad).add(run);
+        if (keptSet.contains(run) || await isValid(word)) {
+          valid.add(run);
+        } else if (!(positions.any((i) => !own(i)) && positions.where(own).every(heldCells.contains))) {
+          // Otherwise it is a clash a family member's letters made out of
+          // words that already counted: it counts for nobody (spec-19).
+          bad.add(run);
+        }
       }
       positions = <int>[];
     }
 
     for (int i = 0; i < count; i++) {
       final index = indexAt(i);
-      if (cells[index] != null) {
+      if (board[index] != null) {
         positions.add(index);
       } else {
         await flush();
@@ -143,6 +239,26 @@ Future<BoardWords> settle(
     await scanLine(h, (row) => row * w + col, false);
   }
 
+  // Your words that a family member's letters have broken apart or made longer
+  // still count, as long as it wasn't one of your letters that did it.
+  final survivors = <WordRun>{};
+  final found = valid.toSet();
+  for (final held in holding) {
+    final r = held.run;
+    if (found.contains(r)) continue;
+    final step = r.across ? 1 : w;
+    final before = r.positions.first - step, after = r.positions.last + step;
+    final startsLine = r.across ? r.positions.first % w == 0 : r.positions.first < w;
+    final endsLine = r.across ? r.positions.last % w == w - 1 : r.positions.last >= w * (h - 1);
+    if ((!startsLine && own(before)) || (!endsLine && own(after))) continue;
+    final theirDoing = r.positions.any((p) => !own(p)) ||
+        (!startsLine && family.containsKey(before)) ||
+        (!endsLine && family.containsKey(after));
+    if (!theirDoing) continue;
+    survivors.add(r);
+    valid.add(r);
+  }
+
   final tainted = <int>{for (final r in bad) ...r.positions};
   final inValid = <int>{for (final r in valid) ...r.positions};
   final loose = <int>{
@@ -152,9 +268,14 @@ Future<BoardWords> settle(
   final stray = <int>{for (final i in loose) if (!inValid.contains(i)) i};
   final settled = [
     for (final r in valid)
-      if (!r.positions.any(loose.contains) || kept.contains(r)) r,
+      if (!r.positions.any(loose.contains) || kept.contains(r) || survivors.contains(r)) r,
   ];
-  return BoardWords(settled, bad, loose, valid, stray);
+  final borrowed = <WordRun, Set<int>>{
+    if (family.isNotEmpty || survivors.isNotEmpty)
+      for (final r in settled)
+        if (r.positions.any((p) => !own(p))) r: {for (final p in r.positions) if (!own(p)) p},
+  };
+  return BoardWords(settled, bad, loose, valid, stray, borrowed);
 }
 
 /// The [kept] runs whose letters are all still on the board exactly as they

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../explore/island_map.dart';
-import '../game/word_runs.dart' show WordRun;
+import '../game/word_runs.dart' show HeldRun, WordRun;
 import '../players/players.dart';
 import '../villagers/village_book.dart';
 
@@ -47,6 +47,10 @@ import '../villagers/village_book.dart';
 //   lanternSeen         — the Lantern has shone for this player (optional).
 //   landSlots           — harbors shared with family: their bays count as land
 //                         for this village, for good (optional).
+//   familyCleared       — base64 FogMap of the fog family members cleared. Kept
+//                         apart from `cleared`, which is only your own.
+//   held                — your words as they last counted, so a family member's
+//                         letters can't break them (optional).
 //
 // spec-22 E (saveVersion 8) buildings by region:
 //   keptBuildings       — building words standing when the region rule
@@ -158,6 +162,12 @@ class VillageSaveData {
   /// land for it, even after someone leaves, so no letter ends up at sea.
   final Set<int> landSlots;
 
+  /// spec-19: fog family members have cleared (cleared for you too, for good).
+  final String? familyCleared;
+
+  /// spec-19: see [HeldRun].
+  final List<HeldRun> held;
+
   static const int currentVersion = 10;
 
   /// The fixed seed for the spec-15 island map.
@@ -197,6 +207,8 @@ class VillageSaveData {
     this.wallSeen = false,
     this.lanternSeen = false,
     this.landSlots = const {},
+    this.familyCleared,
+    this.held = const [],
   });
 
   VillageSaveData copyWith({
@@ -215,6 +227,8 @@ class VillageSaveData {
     bool? wallSeen,
     bool? lanternSeen,
     Set<int>? landSlots,
+    String? familyCleared,
+    List<HeldRun>? held,
   }) =>
       VillageSaveData(
         boardCells: boardCells ?? this.boardCells,
@@ -249,6 +263,8 @@ class VillageSaveData {
         wallSeen: wallSeen ?? this.wallSeen,
         lanternSeen: lanternSeen ?? this.lanternSeen,
         landSlots: landSlots ?? this.landSlots,
+        familyCleared: familyCleared ?? this.familyCleared,
+        held: held ?? this.held,
       );
 
   Map<String, dynamic> toJson() => {
@@ -300,6 +316,8 @@ class VillageSaveData {
         if (wallSeen) 'wallSeen': true,
         if (lanternSeen) 'lanternSeen': true,
         if (landSlots.isNotEmpty) 'landSlots': landSlots.toList(),
+        if (familyCleared != null) 'familyCleared': familyCleared,
+        if (held.isNotEmpty) 'held': [for (final h in held) h.toJson()],
       };
 
   factory VillageSaveData.fromJson(Map<String, dynamic> json) => VillageSaveData(
@@ -349,6 +367,8 @@ class VillageSaveData {
         wallSeen: json['wallSeen'] as bool? ?? false,
         lanternSeen: json['lanternSeen'] as bool? ?? false,
         landSlots: (json['landSlots'] as List?)?.map((e) => e as int).toSet() ?? const {},
+        familyCleared: json['familyCleared'] as String?,
+        held: [for (final h in (json['held'] as List?) ?? const []) HeldRun.fromJson(h as Map)],
       );
 
   static List<WordRun> _runs(Object? raw) => [
