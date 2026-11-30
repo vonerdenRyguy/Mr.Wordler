@@ -24,8 +24,9 @@ export 'week_goal.dart';
 //
 // What goes online is only the shared bits: first name, color, word level,
 // grown-up or not, and the day someone last played; since spec-09 also the
-// family word's letters and each member's list of buildings. Villages'
-// words, coins and puzzles stay on each phone.
+// family word's letters and each member's list of buildings. Since spec-19 the
+// family shares one planet, so each member's settled words, cleared fog,
+// buildings and villager names go too. Coins and puzzles stay on each phone.
 
 /// How old someone is, which decides how they get in.
 enum AgeGroup {

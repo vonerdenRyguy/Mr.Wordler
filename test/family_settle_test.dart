@@ -127,6 +127,18 @@ void main() {
     expect(read.mine.map((r) => r.word), ['CATS']);
   });
 
+  test("the first time the family appears, their letter beside your word can't spoil it", () async {
+    final mine = _board(_across(5, 2, 'CAT'));
+    final read = await readVillageWords(mine, _w, _h, _valid, family: {_c(4, 3): 'X'}, inFamily: true);
+    expect(read.mine.map((r) => r.word), ['CAT']);
+    expect(read.board.looseCells, isEmpty);
+    // A letter you have just laid gets no such benefit.
+    final fresh = await readVillageWords(mine, _w, _h, _valid,
+        family: {_c(4, 3): 'X'}, placed: {_c(5, 3)}, inFamily: true);
+    expect(fresh.mine, isEmpty);
+    expect(fresh.board.looseCells, contains(_c(5, 3)));
+  });
+
   test('outside a family nothing is remembered', () async {
     final read = await readVillageWords(_board(_across(5, 2, 'CAT')), _w, _h, _valid, placed: {_c(5, 4)});
     expect(read.mine.single.word, 'CAT');

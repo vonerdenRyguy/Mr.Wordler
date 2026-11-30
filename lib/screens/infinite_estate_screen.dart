@@ -497,7 +497,9 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         fogChanged = true;
       }
     }
-    _family = familyLettersOf(online);
+    // Their letters count only once this village stands on its own harbor:
+    // before that (offline at the move) the two could lie on top of each other.
+    _family = online.mySlot == _slot ? familyLettersOf(online) : const {};
     ref.read(fixedLettersProvider.notifier).state = _familyText();
     setState(() => _walkable = null);
     if (fogChanged) _saveVillage();
@@ -655,8 +657,9 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     }
     // A family letter is always plain to see.
     if (_family.containsKey(index)) return null;
-    // Closed clouds lie over the whole top of the planet (spec-19).
-    if (_underClouds(index) && _cloudsClosed) {
+    // Closed clouds lie over the whole top of the planet (spec-19), but never
+    // hide a letter already up there.
+    if (_underClouds(index) && _cloudsClosed && ref.read(gridGameControllerProvider).boardCells[index] == null) {
       return (index + index ~/ InfiniteEstateScreen.boardSize).isEven
           ? const Color(0xF2E9EEF2)
           : const Color(0xF2DDE5EC);
@@ -1101,11 +1104,12 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     return out;
   }
 
-  Widget? _wordsMarker(int index, Map<int, String> standing) {
+  Widget? _wordsMarker(
+      int index, Map<int, String> standing, Map<int, ({String name, bool lit, Color color})> panes) {
     if (portTile(_portNow(), index) case final tile?) return tile;
     // An empty Lantern pane: tap it for the Lantern. The picture takes no
     // touches, so a letter can still be dropped there.
-    if (_panes()[index] case final pane? when ref.read(gridGameControllerProvider).boardCells[index] == null) {
+    if (panes[index] case final pane? when ref.read(gridGameControllerProvider).boardCells[index] == null) {
       if (_family.containsKey(index) || (_underClouds(index) && _cloudsClosed)) return null;
       return GestureDetector(
         behavior: HitTestBehavior.translucent,
@@ -1620,13 +1624,13 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       await _checkRegionsDone();
       _syncWalkers();
       // A road is made as soon as a word of yours reaches them; its moment
-      // waits its turn.
-      await _joinNeighbours(mine);
+      // waits its turn. (Never awaited: offline it can take a long while.)
+      unawaited(_joinNeighbours(mine));
       await _processExploreRewards(mine);
       await _processVillagers(mine);
       await _claimWordOfDay(mine);
       await _claimClouds();
-      await _lightLantern();
+      unawaited(_lightLantern());
   }
 
   static bool _sameHeld(List<HeldRun> a, List<HeldRun> b) {
@@ -2425,6 +2429,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     final stripes = buildingStripes(_structures);
     final standing = _standCells();
     final guests = _guests(ref.watch(gridGameControllerProvider.select((s) => s.boardCells)));
+    final panes = _panes();
 
     // Leaving never needs a confirm: the village saves after every change.
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -2534,7 +2539,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                                   !(_underClouds(i) && _cloudsClosed),
                               guests: guests,
                               onGuestTap: _openFamilyLetter,
-                              cellMarker: (i) => _wordsMarker(i, standing),
+                              cellMarker: (i) => _wordsMarker(i, standing, panes),
                               looseCells: _looseCells,
                               onLooseTap: _openWordCard,
                             ),

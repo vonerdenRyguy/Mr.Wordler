@@ -784,7 +784,9 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
   Future<void> _retireSquare() async {
     final square = state.square;
     final fid = state.familyId;
-    if (!_inFamily || square == null || fid == null || square.retired || square.building == null) return;
+    if (!_inFamily || square == null || fid == null || square.retired) return;
+    // A square the family never used is left alone.
+    if (square.building == null && square.bricks == 0 && square.built.isEmpty) return;
     // What was already built counts as seen first, so the free one is paid.
     if (_squareSeen == null || _squareSeen!.familyId != fid) {
       _squareSeen = (familyId: fid, count: square.built.length);

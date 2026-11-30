@@ -410,9 +410,13 @@ VillageSaveData shiftVillage(
       if (shift(i) case final n?) n,
   };
 
+  // A villager is never lost: one who would fall off the board stops at its
+  // edge.
+  int atEdge(int idx) =>
+      (idx ~/ boardWidth + dRow).clamp(0, boardHeight - 1) * boardWidth +
+      (idx % boardWidth + dCol).clamp(0, boardWidth - 1);
   final villagers = VillagerBook([
-    for (final v in data.villagers.villagers)
-      if (shift(v.cell) case final n?) v.moved(n),
+    for (final v in data.villagers.villagers) v.moved(shift(v.cell) ?? atEdge(v.cell)),
   ]);
 
   // Words kept from before the real-words rule move with the board.

@@ -32,8 +32,18 @@ Future<VillageWords> readVillageWords(
   Set<int> placed = const {},
   bool inFamily = false,
 }) async {
-  final board = await settle(cells, width, height, isValid, kept: kept, fixed: family, held: held);
-  final before = {for (final h in held) h.run: h};
+  var remembered = held;
+  if (inFamily && held.isEmpty && family.isNotEmpty) {
+    // The first reading with the family there: what already stood without them
+    // is remembered first, so a letter of theirs beside it can't spoil it.
+    final alone = await settle(cells, width, height, isValid, kept: kept);
+    remembered = [
+      for (final run in alone.settledRuns)
+        if (!run.positions.any(placed.contains)) HeldRun(run),
+    ];
+  }
+  final board = await settle(cells, width, height, isValid, kept: kept, fixed: family, held: remembered);
+  final before = {for (final h in remembered) h.run: h};
   final mine = <WordRun>[];
   final next = <HeldRun>[];
   for (final run in board.settledRuns) {

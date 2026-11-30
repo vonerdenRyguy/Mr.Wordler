@@ -8,8 +8,9 @@ import 'planet_state.dart';
 import 'roads.dart';
 
 // spec-19: one planet for the family. A member's village slides to their own
-// harbor the first time they open the game; this is the only thing that does
-// it, so two screens never write the village at once.
+// harbor the first time they open the game, and the family's news is paid from
+// the saved village while the village screen is closed. Everything here that
+// writes the village takes turns, so it is never written twice at once.
 
 class FamilyPlanet {
   FamilyPlanet(this._ref);
@@ -17,79 +18,34 @@ class FamilyPlanet {
   final Ref _ref;
   int _villagesOpen = 0;
 
-  /// Bumped whenever the village screen is about to read its save: a move that
-  /// started before then must not write over it.
+  /// Bumped whenever the village screen is about to read its save: a change
+  /// that started before then must not write over it.
   int _epoch = 0;
-  Future<bool> _last = Future.value(false);
+  Future<void> _turn = Future.value();
 
   void villageOpened() => _villagesOpen++;
   void villageClosed() => _villagesOpen--;
 
-  /// Pays for any new roads from the saved village (while the village screen
-  /// is closed: open, it does this itself), marking them as seen first. Returns
-  /// the roads whose moment is still to be played; their coins are for the
-  /// caller to add straight away.
-  Future<List<Road>> claimRoads() async {
-    final online = _ref.read(familyOnlineProvider);
-    if (_villagesOpen > 0 || online.myRoads.isEmpty) return const [];
-    final epoch = _epoch;
-    final saves = VillageSaveController();
-    final saved = await saves.load();
-    if (saved == null || epoch != _epoch || _villagesOpen > 0) return const [];
-    final fresh = [
-      for (final road in online.myRoads)
-        if (!saved.claimedRoads.contains(road.id)) road,
-    ];
-    if (fresh.isEmpty) return const [];
-    await saves.save(saved.copyWith(claimedRoads: {...saved.claimedRoads, for (final road in fresh) road.id}));
-    return fresh;
-  }
-
-  /// The same for the clouds (spec-19): true once, if they have opened for the
-  /// family and this saved village hasn't had the moment yet.
-  Future<bool> claimClouds() async {
-    final online = _ref.read(familyOnlineProvider);
-    if (_villagesOpen > 0 || !online.sharesPlanet || !(online.planet?.wallOpen ?? false)) return false;
-    if (kCloudsTestOpen) return false;
-    final epoch = _epoch;
-    final saves = VillageSaveController();
-    final saved = await saves.load();
-    if (saved == null || saved.wallSeen || epoch != _epoch || _villagesOpen > 0) return false;
-    await saves.save(saved.copyWith(wallSeen: true));
-    return true;
-  }
-
-  /// The same for the Great Lantern: true once, when it shines and this
-  /// player's pane glows but they haven't had the moment.
-  Future<bool> claimLantern() async {
-    final online = _ref.read(familyOnlineProvider);
-    if (_villagesOpen > 0 || !online.lanternShinesForMe || kCloudsTestOpen) return false;
-    final epoch = _epoch;
-    final saves = VillageSaveController();
-    final saved = await saves.load();
-    if (saved == null || saved.lanternSeen || epoch != _epoch || _villagesOpen > 0) return false;
-    await saves.save(saved.copyWith(lanternSeen: true));
-    return true;
-  }
-
   /// The village screen is reading its save now.
   void holdSave() => _epoch++;
+
+  // Reading, changing and saving the village, one at a time.
+  Future<T> _inTurn<T>(Future<T> Function() change) {
+    final next = _turn.then((_) => change());
+    _turn = next.then<void>((_) {}, onError: (Object _) {});
+    return next;
+  }
 
   /// Puts this player's saved village on their family harbor, if it isn't
   /// there yet. True when the save changed. Does nothing outside an online
   /// family, when the server can't be reached, or (unless [fromVillage]) while
-  /// the village screen is open. One move at a time.
-  Future<bool> moveIn({bool fromVillage = false}) {
-    final next = _last.catchError((Object _) => false).then((_) => _moveIn(fromVillage));
-    _last = next;
-    return next;
-  }
-
-  Future<bool> _moveIn(bool fromVillage) async {
+  /// the village screen is open.
+  Future<bool> moveIn({bool fromVillage = false}) async {
     final epoch = _epoch;
     final player = _ref.read(currentPlayerIdProvider);
     final saves = VillageSaveController();
     final online = _ref.read(familyOnlineProvider.notifier);
+    // Asking the server comes first: it can take a while, and holds up nothing.
     final slot = await online.ensureSlot();
     if (slot == null) return false;
     final planet = await online.fetchPlanet();
@@ -98,32 +54,84 @@ class FamilyPlanet {
         epoch != _epoch ||
         (!fromVillage && _villagesOpen > 0) ||
         _ref.read(currentPlayerIdProvider) != player;
-    final raw = await saves.load();
-    if (raw == null || stale()) return false;
-    final migrated = migrateVillageSave(raw, rackSize: kVillageRackSize, planetSlot: raw.planetSlot ?? 0);
-    final others = [
-      for (final land in planet.lands.values)
-        if (land.uid != planet.me) land,
-    ];
-    final moved = moveToHarbor(
-      migrated,
-      slot,
-      landSlots: {...planet.slots.values, for (final land in others) land.slot},
-      familyLetters: {for (final land in others) ...land.letters.keys},
-    );
-    if (identical(moved, raw)) return false;
-    final slid = moved.planetSlot != migrated.planetSlot;
-    // The village as it was, kept aside in case anything ever looks wrong.
-    if (slid) await saves.backUp(raw);
-    if (stale()) return false;
-    await saves.save(moved);
-    if (slid) await online.noteVillageMoved();
-    return true;
+    return _inTurn(() async {
+      if (stale()) return false;
+      final raw = await saves.load();
+      if (raw == null || stale()) return false;
+      final migrated = migrateVillageSave(raw, rackSize: kVillageRackSize, planetSlot: raw.planetSlot ?? 0);
+      final others = [
+        for (final land in planet.lands.values)
+          if (land.uid != planet.me) land,
+      ];
+      final moved = moveToHarbor(
+        migrated,
+        slot,
+        landSlots: {...planet.slots.values, for (final land in others) land.slot},
+        familyLetters: {for (final land in others) ...land.letters.keys},
+      );
+      if (identical(moved, raw)) return false;
+      final slid = moved.planetSlot != migrated.planetSlot;
+      // The village as it was, kept aside in case anything ever looks wrong.
+      if (slid) await saves.backUp(raw);
+      if (stale()) return false;
+      await saves.save(moved);
+      if (slid) await online.noteVillageMoved();
+      return true;
+    });
+  }
+
+  // Changes the saved village while the village screen is closed: [change]
+  // returns the new save, or null to leave it. False when nothing was written.
+  Future<bool> _claim(VillageSaveData? Function(VillageSaveData saved) change) {
+    final saves = VillageSaveController();
+    return _inTurn(() async {
+      if (_villagesOpen > 0) return false;
+      final epoch = _epoch;
+      final saved = await saves.load();
+      if (saved == null || epoch != _epoch || _villagesOpen > 0) return false;
+      final next = change(saved);
+      if (next == null) return false;
+      await saves.save(next);
+      return true;
+    });
+  }
+
+  /// Marks any new roads in the saved village as seen (while the village screen
+  /// is closed: open, it does this itself). Returns the roads whose moment is
+  /// still to be played; their coins are for the caller to add straight away.
+  Future<List<Road>> claimRoads() async {
+    final roads = _ref.read(familyOnlineProvider).myRoads;
+    if (roads.isEmpty) return const [];
+    var fresh = <Road>[];
+    final written = await _claim((saved) {
+      fresh = [
+        for (final road in roads)
+          if (!saved.claimedRoads.contains(road.id)) road,
+      ];
+      return fresh.isEmpty
+          ? null
+          : saved.copyWith(claimedRoads: {...saved.claimedRoads, for (final road in fresh) road.id});
+    });
+    return written ? fresh : const [];
+  }
+
+  /// The same for the clouds: true once, if they have opened for the family and
+  /// this saved village hasn't had the moment yet.
+  Future<bool> claimClouds() async {
+    final online = _ref.read(familyOnlineProvider);
+    if (kCloudsTestOpen || !online.sharesPlanet || !(online.planet?.wallOpen ?? false)) return false;
+    return _claim((saved) => saved.wallSeen ? null : saved.copyWith(wallSeen: true));
+  }
+
+  /// The same for the Great Lantern: true once, when it shines and this
+  /// player's pane glows but they haven't had the moment.
+  Future<bool> claimLantern() async {
+    if (kCloudsTestOpen || !_ref.read(familyOnlineProvider).lanternShinesForMe) return false;
+    return _claim((saved) => saved.lanternSeen ? null : saved.copyWith(lanternSeen: true));
   }
 }
 
 final familyPlanetProvider = Provider<FamilyPlanet>((ref) => FamilyPlanet(ref));
-
 
 /// Whether the Cloud Cap still refuses tiles to this player: only in a shared
 /// family, until its clouds open. [wallSeen] stands in until that has loaded.

@@ -221,6 +221,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Future<void> _tellNeighbours() async {
     if (!mounted || !_onTop) return;
+    // Not before your village has made the move (offline, it can wait).
+    final village = _village;
+    final slot = ref.read(familyOnlineProvider).mySlot;
+    if (village == null || (village.hasSave && village.slot != slot)) return;
     final news = await ref.read(familyOnlineProvider.notifier).takeNeighbours();
     if (news == null || !mounted) return;
     final next = news.neighbour;
@@ -325,7 +329,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ? null
         : await readVillageWords(saved.boardCells, size, size, ref.read(wordCheckProvider),
             kept: saved.keptRuns,
-            family: {for (final e in familyLettersOf(online).entries) e.key: e.value.letter},
+            // Only once this village stands on its own harbor (see the village).
+            family: online.mySlot == saved.planetSlot
+                ? {for (final e in familyLettersOf(online).entries) e.key: e.value.letter}
+                : const {},
             held: saved.held,
             inFamily: online.stage == OnlineStage.member);
     if (!mounted || generation != _loadGeneration) return;
