@@ -14,6 +14,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:namer_app/explore/fog.dart';
+import 'package:namer_app/fair/tug_of_words.dart';
 import 'package:namer_app/fair/word_bridge.dart';
 import 'package:namer_app/game/word_runs.dart' show WordRun;
 import 'package:namer_app/online/family_online_models.dart';
@@ -197,6 +198,24 @@ OnlineBridge freshBridge(String id, Person a, Person b) => OnlineBridge(
       startA: 'WORDS',
       startB: 'WORDS',
     );
+
+OnlineTug freshTug(String id, Person a, Person b, {int turn = 0}) => OnlineTug(TugGame(
+      id: id,
+      seats: [TugSeat(id: a.uid, level: WordLevel.sprout), TugSeat(id: b.uid, level: WordLevel.wordsmith)],
+      hands: ['TRAINES'.split(''), 'CATOXSU'.split('')],
+      turn: turn,
+    ));
+
+/// The match after the turn's seat plays [word] for [steps] (null: new
+/// letters).
+OnlineTug pulled(OnlineTug t, String? word, int steps) {
+  final g = t.game;
+  return t.withGame(g.copyWith(
+    marker: (g.marker + (g.turn == 0 ? steps : -steps)).clamp(-kTugGoal, kTugGoal),
+    turn: 1 - g.turn,
+    moves: [...g.moves, TugMove(g.turn, word, steps)],
+  ));
+}
 
 Future<void> run() async {
   const names = ['Nana', 'Ryan', 'Sam', 'Leo', 'Ada', 'Max', 'Ivy', 'Bo'];
@@ -411,6 +430,64 @@ Future<void> run() async {
     await sam.backend.deleteBridge(fid, started.id);
   });
 
+  // ---- Tug of Words ----
+  late OnlineTug tug;
+  await check('a match between two, a few turns each', () async {
+    tug = await ryan.backend.startTug(fid, partner: sam.uid, from: 0, make: (id) => freshTug(id, ryan, sam));
+    await ryan.backend.changeTug(fid, tug.id, (t) => pulled(t, 'AT', 1));
+    await sam.backend.changeTug(fid, tug.id, (t) => pulled(t, null, 0));
+    await ryan.backend.changeTug(fid, tug.id, (t) => pulled(t, 'TRAIN', 2));
+    await seen(sam.backend.watchTugs(fid),
+        (t) => t.length == 1 && t.single.game.moves.length == 3 && t.single.game.marker == 3);
+  });
+  await refused('a match played on the other\'s turn',
+      () => ryan.backend.changeTug(fid, tug.id, (t) => pulled(t, 'RAT', 1)));
+  await refused('a third person playing in a match',
+      () => leo.backend.changeTug(fid, tug.id, (t) => pulled(t, 'CAT', 1)));
+  await refused('pulling the marker your partner\'s way', () => sam.backend.changeTug(fid, tug.id, (t) {
+        final next = pulled(t, 'CAT', 1);
+        return next.withGame(next.game.copyWith(marker: 4));
+      }));
+  await refused('rewriting a past turn', () => sam.backend.changeTug(fid, tug.id, (t) {
+        final next = pulled(t, 'CAT', 1);
+        return next.withGame(next.game.copyWith(moves: [const TugMove(0, 'OX', 1), ...next.game.moves.skip(1)]));
+      }));
+  await refused('changing your partner\'s letters', () => sam.backend.changeTug(fid, tug.id, (t) {
+        final next = pulled(t, 'CAT', 1);
+        return next.withGame(next.game.copyWith(hands: ['ZZZZZZZ'.split(''), next.game.hands[1]]));
+      }));
+  await refused('changing a level', () => sam.db.doc('families/$fid/tugs/${tug.id}').update({'levelB': 'sprout'}));
+  await check('the match ends and stays as it ended', () async {
+    await sam.backend.changeTug(fid, tug.id, (t) => pulled(t, 'CAT', 1));
+    final won = await ryan.backend.changeTug(fid, tug.id, (t) => pulled(t, 'ANT', 2));
+    expectThat(won!.game.done, 'done at 4');
+  });
+  await refused('playing on in a finished match',
+      () => sam.backend.changeTug(fid, tug.id, (t) => pulled(t, 'SUN', 1)));
+  await check('play again: the partner pulls first, to twelve turns', () async {
+    final again = await ryan.backend
+        .startTug(fid, partner: sam.uid, from: 1, make: (id) => freshTug(id, ryan, sam, turn: 1));
+    for (var i = 0; i < kTugTurns; i++) {
+      final p = i.isEven ? sam : ryan;
+      await p.backend.changeTug(fid, again.id, (t) => pulled(t, null, 0));
+    }
+    await seen(sam.backend.watchTugs(fid), (t) => t.where((x) => x.game.done).length == 2);
+    await sam.backend.deleteTug(fid, again.id);
+    await ryan.backend.deleteTug(fid, tug.id);
+  });
+  await refused('a match started in the other\'s name',
+      () => leo.backend.startTug(fid, partner: sam.uid, from: 0, make: (id) => freshTug(id, ryan, sam)));
+  // Left for later: one whose partner is removed, and one left for the
+  // family's closing.
+  late OnlineTug waiting;
+  await check('two matches left waiting', () async {
+    waiting = await ryan.backend
+        .startTug(fid, partner: f[6].uid, from: 0, make: (id) => freshTug(id, ryan, f[6], turn: 1));
+    await leo.backend.startTug(fid, partner: f[4].uid, from: 0, make: (id) => freshTug(id, leo, f[4]));
+  });
+  await refused('playing a partner\'s turn too soon',
+      () => ryan.backend.changeTug(fid, waiting.id, (t) => pulled(t, 'CAT', 1)));
+
   // ---- Grown-up jobs, leaving and removing ----
   await refused('a child changing the family code', () => leo.backend.newCode(fid));
   late String code2;
@@ -433,6 +510,9 @@ Future<void> run() async {
   await check('a grown-up removes someone', () async {
     await ryan.backend.removeMember(fid, f[6].uid);
     expectThat((await nana.backend.getSlots(fid)).length == 7, 'seven harbors');
+  });
+  await check('their turn is played for them once they are gone', () async {
+    expectThat(await ryan.backend.changeTug(fid, waiting.id, (t) => pulled(t, 'CAT', 1)) != null, 'played');
   });
   await check('a child deletes their account', () async {
     await f[5].backend.deleteAccount(fid);

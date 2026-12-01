@@ -440,8 +440,12 @@ final fairWaitingProvider = Provider<int>((ref) {
       (uid == null
           ? 0
           : online.bridges
-              .where((b) => b.turnOf(uid) || (b.game.done && b.has(uid) && !fair.claimed.contains(b.id)))
-              .length);
+                  .where((b) => b.turnOf(uid) || (b.game.done && b.has(uid) && !fair.claimed.contains(b.id)))
+                  .length +
+              online.tugs
+                  .where((t) =>
+                      t.turnOf(uid) || (t.game.done && t.has(uid) && !fair.claimed.contains(tugClaimKey(t.id))))
+                  .length);
 });
 
 /// The bridge rules with the whole dictionary, loaded once (off the main

@@ -637,6 +637,63 @@ class FirebaseFamilyBackend implements FamilyBackend {
   @override
   Future<void> deleteBridge(String familyId, String id) => _bridges(familyId).doc(id).delete();
 
+  // ---- Tug of Words (spec-25) ----
+
+  CollectionReference<Map<String, dynamic>> _tugs(String fid) => _family(fid).collection('tugs');
+
+  OnlineTug? _toTug(DocumentSnapshot<Map<String, dynamic>> d) {
+    final data = d.data();
+    if (data == null) return null;
+    final at = data['movedAt'];
+    return OnlineTug.fromData(d.id, data, movedAt: at is Timestamp ? at.millisecondsSinceEpoch : 0);
+  }
+
+  @override
+  Stream<List<OnlineTug>> watchTugs(String familyId) =>
+      _tugs(familyId).where('owners', arrayContains: _uid).snapshots().map((s) => [
+            for (final d in s.docs)
+              if (_toTug(d) case final t?) t,
+          ]);
+
+  @override
+  Future<OnlineTug> startTug(
+    String familyId, {
+    required String partner,
+    required int from,
+    required OnlineTug Function(String id) make,
+  }) =>
+      _inOneStep((tx) async {
+        final me = _uid;
+        for (var n = from; n < from + 20; n++) {
+          final ref = _tugs(familyId).doc(onlineBridgeId(me, partner, n));
+          final snap = await tx.get(ref);
+          if (snap.exists) {
+            final there = _toTug(snap);
+            if (there != null && !there.game.done) return there;
+            continue;
+          }
+          final made = make(ref.id);
+          tx.set(ref, {...made.toData(), 'movedAt': FieldValue.serverTimestamp()});
+          return made.withGame(made.game, movedAt: DateTime.now().millisecondsSinceEpoch);
+        }
+        throw StateError('too many matches');
+      });
+
+  @override
+  Future<OnlineTug?> changeTug(String familyId, String id, OnlineTug? Function(OnlineTug now) change) =>
+      _inOneStep((tx) async {
+        final ref = _tugs(familyId).doc(id);
+        final before = _toTug(await tx.get(ref));
+        if (before == null) return null;
+        final after = change(before);
+        if (after == null) return null;
+        tx.set(ref, {...after.toData(), 'movedAt': FieldValue.serverTimestamp()});
+        return after.withGame(after.game, movedAt: DateTime.now().millisecondsSinceEpoch);
+      });
+
+  @override
+  Future<void> deleteTug(String familyId, String id) => _tugs(familyId).doc(id).delete();
+
   Future<List<String>> _adultNames(String familyId) async {
     final members = await _family(familyId).collection('members').get();
     return [
@@ -697,10 +754,18 @@ class FirebaseFamilyBackend implements FamilyBackend {
       final notes = await _notes(familyId).get();
       final square = await _family(familyId).collection('square').get();
       final bridges = await _bridges(familyId).get();
+      final tugs = await _tugs(familyId).get();
       final roads = await _roads(familyId).get();
       final weeks = await _family(familyId).collection('week').get();
-      for (final d in [...square.docs, ...bridges.docs, ...roads.docs, ...weeks.docs, ...days.docs, ...notes.docs]
-          .take(450)) {
+      for (final d in [
+        ...square.docs,
+        ...bridges.docs,
+        ...tugs.docs,
+        ...roads.docs,
+        ...weeks.docs,
+        ...days.docs,
+        ...notes.docs
+      ].take(450)) {
         batch.delete(d.reference);
       }
       batch.delete(_family(familyId));

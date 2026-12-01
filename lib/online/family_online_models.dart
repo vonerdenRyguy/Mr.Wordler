@@ -7,9 +7,11 @@ import 'planet_slots.dart';
 import 'planet_state.dart';
 import 'roads.dart';
 import 'town_square.dart';
+import 'tugs_online.dart';
 import 'week_goal.dart';
 
 export 'bridges_online.dart';
+export 'tugs_online.dart';
 export 'land_sync.dart';
 export 'lantern.dart';
 export 'planet_slots.dart';
@@ -495,6 +497,27 @@ abstract class FamilyBackend {
   Future<OnlineBridge?> changeBridge(String familyId, String id, OnlineBridge? Function(OnlineBridge now) change);
 
   Future<void> deleteBridge(String familyId, String id);
+
+  // ---- Tug of Words (spec-25) ----
+
+  /// The matches this account is one of the two people on, as they change.
+  Stream<List<OnlineTug>> watchTugs(String familyId);
+
+  /// Starts a match with [partner] in one step, naming it as bridges are
+  /// named: opens an unfinished match found from [from] up, else makes
+  /// `make(id)` at the first free id.
+  Future<OnlineTug> startTug(
+    String familyId, {
+    required String partner,
+    required int from,
+    required OnlineTug Function(String id) make,
+  });
+
+  /// Applies [change] to match [id] in one step. [change] returns null to
+  /// leave it as it is (someone else moved first).
+  Future<OnlineTug?> changeTug(String familyId, String id, OnlineTug? Function(OnlineTug now) change);
+
+  Future<void> deleteTug(String familyId, String id);
 }
 
 enum NoteKind { gift, cheer }

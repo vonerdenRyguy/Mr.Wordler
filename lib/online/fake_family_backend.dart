@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import '../fair/tug_of_words.dart' show kTugGoal, kTugTurns;
 import 'family_online_models.dart';
 
 // An in-memory family server for tests: several FakeFamilyBackends (one
@@ -20,6 +21,7 @@ class _FakeFamily {
   final Map<String, FamilyNote> notes = {};
   TownSquare square = const TownSquare();
   final Map<String, OnlineBridge> bridges = {};
+  final Map<String, OnlineTug> tugs = {};
   final Map<String, int> slots = {};
   final Map<String, FamilyLand> lands = {};
   final Map<String, Road> roads = {};
@@ -747,6 +749,122 @@ class FakeFamilyBackend implements FamilyBackend {
     f.bridges.remove(id);
     server._changed();
   }
+
+  // ---- spec-25 ----
+
+  @override
+  Stream<List<OnlineTug>> watchTugs(String familyId) async* {
+    final uid = _uid;
+    List<OnlineTug>? read() {
+      final f = server._families[familyId];
+      if (f == null || !f.members.containsKey(uid)) return null;
+      return [
+        for (final t in f.tugs.values)
+          if (t.has(uid)) t
+      ];
+    }
+
+    final first = read();
+    if (first == null) return;
+    yield first;
+    await for (final _ in server._changes.stream) {
+      final s = read();
+      if (s == null) return;
+      yield s;
+    }
+  }
+
+  static final _tugHand = RegExp(r'^[A-Z]{7}$');
+
+  @override
+  Future<OnlineTug> startTug(
+    String familyId, {
+    required String partner,
+    required int from,
+    required OnlineTug Function(String id) make,
+  }) async {
+    server._check();
+    final f = _family(familyId);
+    final me = _uid;
+    if (!f.members.containsKey(me) || !f.members.containsKey(partner) || partner == me) {
+      throw StateError('both must be in the family');
+    }
+    for (var n = from; n < from + 20; n++) {
+      final id = onlineBridgeId(me, partner, n);
+      final there = f.tugs[id];
+      if (there != null && !there.game.done) return there;
+      if (there != null) continue;
+      final made = make(id);
+      // As the rules: you are seat a, in the middle, nothing played, 7 each.
+      if (made.a != me || made.b != partner || made.game.moves.isNotEmpty || made.game.marker != 0) {
+        throw StateError('a new match starts in the middle, with you as seat a');
+      }
+      if (made.game.hands.any((h) => !_tugHand.hasMatch(h.join()))) throw StateError('7 letters each');
+      final saved = made.withGame(made.game, movedAt: server.now().millisecondsSinceEpoch);
+      f.tugs[id] = saved;
+      server._changed();
+      return saved;
+    }
+    throw StateError('too many matches');
+  }
+
+  @override
+  Future<OnlineTug?> changeTug(String familyId, String id, OnlineTug? Function(OnlineTug now) change) async {
+    server._check();
+    final f = _family(familyId);
+    final me = _uid;
+    final before = f.tugs[id];
+    if (before == null || !f.members.containsKey(me)) return null;
+    final after = change(before);
+    if (after == null) return null;
+    // As the rules.
+    final was = before.game, now = after.game;
+    if (!before.has(me)) throw StateError('only the two of you');
+    if (was.done) throw StateError('a finished match never changes');
+    if (after.a != before.a ||
+        after.b != before.b ||
+        now.seats[0].level != was.seats[0].level ||
+        now.seats[1].level != was.seats[1].level) {
+      throw StateError('seats and levels never change');
+    }
+    final mover = was.turn;
+    if (now.turn != 1 - mover || now.moves.length != was.moves.length + 1 || now.moves.length > kTugTurns) {
+      throw StateError('one turn at a time');
+    }
+    for (var i = 0; i < was.moves.length; i++) {
+      if (now.moves[i] != was.moves[i]) throw StateError('past turns never change');
+    }
+    final pull = mover == 0 ? now.marker - was.marker : was.marker - now.marker;
+    if (now.moves.last.seat != mover || pull < 0 || pull > 3 || now.marker.abs() > kTugGoal) {
+      throw StateError('the marker moves at most 3, toward the one who moved');
+    }
+    if (now.hands[1 - mover].join() != was.hands[1 - mover].join() ||
+        now.hands.any((h) => !_tugHand.hasMatch(h.join()))) {
+      throw StateError("the other's letters never change");
+    }
+    final myTurn = mover == before.seatOf(me);
+    final away = server.now().millisecondsSinceEpoch - before.movedAt >= kMrWHelpsAfter.inMilliseconds;
+    final gone = !f.members.containsKey(before.partnerOf(me));
+    if (!myTurn && !away && !gone) throw StateError('not your turn');
+    final saved = after.withGame(now, movedAt: server.now().millisecondsSinceEpoch);
+    f.tugs[id] = saved;
+    server._changed();
+    return saved;
+  }
+
+  @override
+  Future<void> deleteTug(String familyId, String id) async {
+    server._check();
+    final f = _family(familyId);
+    final t = f.tugs[id];
+    if (t == null) return;
+    if (!t.has(_uid)) throw StateError('only the two of you');
+    f.tugs.remove(id);
+    server._changed();
+  }
+
+  /// Every match on the server, for tests.
+  List<OnlineTug> allTugs(String familyId) => [...?server._families[familyId]?.tugs.values];
 
   /// Every bridge on the server, for tests.
   List<OnlineBridge> allBridges(String familyId) => [...?server._families[familyId]?.bridges.values];

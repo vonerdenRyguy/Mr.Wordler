@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../daily/daily_seed.dart' show dailyDateKey;
 import '../players/family_word.dart' show familyRevealOrder, kFamilyWordCoins, kFamilyWordEarlyCoins;
 import '../players/players.dart';
+import '../fair/tug_of_words.dart' show TugGame;
 import '../fair/word_bridge.dart' show BridgeGame;
 import '../game/word_runs.dart' show WordRun;
 import 'family_online_models.dart';
@@ -56,6 +57,7 @@ class FamilyOnlineState {
     this.notes = const [],
     this.square,
     this.bridges = const [],
+    this.tugs = const [],
     this.slots,
     this.lands = const {},
     this.roads = const [],
@@ -97,6 +99,9 @@ class FamilyOnlineState {
 
   /// Word Bridges this account is on (spec-21).
   final List<OnlineBridge> bridges;
+
+  /// Tug of Words matches this account is on (spec-25).
+  final List<OnlineTug> tugs;
 
   /// Everyone's harbor (spec-19), once it has loaded.
   final Map<String, int>? slots;
@@ -161,6 +166,7 @@ class FamilyOnlineState {
     List<FamilyNote>? notes,
     TownSquare? square,
     List<OnlineBridge>? bridges,
+    List<OnlineTug>? tugs,
     Map<String, int>? slots,
     Map<String, FamilyLand>? lands,
     List<Road>? roads,
@@ -186,6 +192,7 @@ class FamilyOnlineState {
         notes: clearFamily ? const [] : (notes ?? this.notes),
         square: clearFamily ? null : (square ?? this.square),
         bridges: clearFamily ? const [] : (bridges ?? this.bridges),
+        tugs: clearFamily ? const [] : (tugs ?? this.tugs),
         slots: clearFamily ? null : (slots ?? this.slots),
         lands: clearFamily ? const {} : (lands ?? this.lands),
         roads: clearFamily ? const [] : (roads ?? this.roads),
@@ -213,6 +220,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
   StreamSubscription<List<FamilyNote>>? _notesSub;
   StreamSubscription<TownSquare>? _squareSub;
   StreamSubscription<List<OnlineBridge>>? _bridgesSub;
+  StreamSubscription<List<OnlineTug>>? _tugsSub;
   StreamSubscription<Map<String, int>>? _slotsSub;
   StreamSubscription<Map<String, FamilyLand>>? _landsSub;
   StreamSubscription<List<Road>>? _roadsSub;
@@ -407,6 +415,8 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _squareSub = null;
     unawaited(_bridgesSub?.cancel());
     _bridgesSub = null;
+    unawaited(_tugsSub?.cancel());
+    _tugsSub = null;
     unawaited(_daySub?.cancel());
     _daySub = null;
     unawaited(_notesSub?.cancel());
@@ -434,6 +444,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _stopDay();
     _watchSquare(fid);
     _watchBridges(fid);
+    _watchTugs(fid);
     _watchPlanet(fid);
     _watchWeek(fid, weekKeyFor(_clock()));
     _dayKey = key;
@@ -752,6 +763,76 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
       );
       if (b != null) _putBridge(b);
       return b;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ---- Tug of Words (spec-25) ----
+
+  void _watchTugs(String familyId) {
+    unawaited(_tugsSub?.cancel());
+    var tidied = false;
+    _tugsSub = _backend!.watchTugs(familyId).listen((tugs) {
+      if (!mounted || state.familyId != familyId) return;
+      state = state.copyWith(tugs: tugs);
+      if (tidied) return;
+      tidied = true;
+      // Finished matches go after a week.
+      final now = _clock().millisecondsSinceEpoch;
+      for (final t in tugs) {
+        if (t.game.done && now - t.movedAt >= kTugKeep.inMilliseconds) {
+          unawaited(_backend!.deleteTug(familyId, t.id).catchError((Object _) {}));
+        }
+      }
+    }, onError: (Object _) {});
+  }
+
+  OnlineTug? tug(String id) => state.tugs.where((t) => t.id == id).firstOrNull;
+
+  void _putTug(OnlineTug t) {
+    if (!mounted) return;
+    state = state.copyWith(tugs: [...state.tugs.where((x) => x.id != t.id), t]);
+  }
+
+  /// Starts a match with [partnerUid] from the deal [make] gives (or opens the
+  /// one already going between you). Null when offline.
+  Future<OnlineTug?> startTug(String partnerUid, TugGame Function(String id) make) async {
+    await _ready;
+    if (!_inFamily) return null;
+    final between = [
+      for (final t in state.tugs)
+        if (t.has(partnerUid)) t,
+    ];
+    final open = between.where((t) => !t.game.done).firstOrNull;
+    if (open != null) return open;
+    try {
+      final t = await _backend!.startTug(
+        state.familyId!,
+        partner: partnerUid,
+        from: between.isEmpty ? 0 : between.map((t) => onlineBridgeNumber(t.id)).reduce(max) + 1,
+        make: (id) => OnlineTug(make(id)),
+      );
+      _putTug(t);
+      return t;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Saves a turn on match [id], from [before] to [after]. Null if someone
+  /// else moved first (the match on the server isn't [before]) or offline.
+  Future<OnlineTug?> moveTug(String id, TugGame before, TugGame after) async {
+    await _ready;
+    if (!_inFamily) return null;
+    try {
+      final t = await _backend!.changeTug(
+        state.familyId!,
+        id,
+        (now) => jsonEncode(now.toData()) == jsonEncode(now.withGame(before).toData()) ? now.withGame(after) : null,
+      );
+      if (t != null) _putTug(t);
+      return t;
     } catch (_) {
       return null;
     }
@@ -1381,6 +1462,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _notesSub?.cancel();
     _squareSub?.cancel();
     _bridgesSub?.cancel();
+    _tugsSub?.cancel();
     _slotsSub?.cancel();
     _landsSub?.cancel();
     _roadsSub?.cancel();

@@ -6,6 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../dictionary/definition_service.dart';
 import '../game/letter_tile.dart';
+import '../online/family_online_controller.dart';
+import '../online/family_online_models.dart';
 import '../players/players.dart';
 import '../portfolio/portfolio_controller.dart';
 import '../screens/players_screens.dart';
@@ -26,7 +28,10 @@ import 'tug_of_words.dart';
 // always on the right.
 
 /// Who the match is with.
-enum TugWith { mrW, phone }
+enum TugWith { mrW, phone, online }
+
+/// Said when a turn can't be sent, or someone else moved first.
+const _noReach = "Couldn't reach the family just now. Your letters are back; try again.";
 
 const _mrWName = 'Mr. W';
 
@@ -78,6 +83,26 @@ Future<String> startTugWithPlayer(WidgetRef ref, Player partner, {bool theyStart
   return tug.id;
 }
 
+/// Starts (or reopens) your match with [partner], a member of your online
+/// family: its id, or null when the family can't be reached. [theyStart] has
+/// the partner pull first.
+Future<String?> startTugOnline(WidgetRef ref, OnlineMember partner, {bool theyStart = false}) async {
+  final rules = await ref.read(tugRulesProvider.future);
+  final mine = ref.read(settingsProvider).wordLevel;
+  final uid = ref.read(familyOnlineProvider).account?.uid;
+  if (uid == null) return null;
+  final tug = await ref.read(familyOnlineProvider.notifier).startTug(
+        partner.uid,
+        (id) => rules.deal(
+          id,
+          [TugSeat(id: uid, level: mine), TugSeat(id: partner.uid, level: partner.level)],
+          Random(DateTime.now().microsecondsSinceEpoch),
+          firstTurn: theyStart ? 1 : 0,
+        ),
+      );
+  return tug?.id;
+}
+
 Future<void> openTug(BuildContext context, String id, [TugWith kind = TugWith.mrW]) => Navigator.of(context)
     .push(MaterialPageRoute<void>(builder: (_) => TugScreen(tugId: id, kind: kind)));
 
@@ -125,11 +150,16 @@ class _TugScreenState extends ConsumerState<TugScreen> {
   /// Your seat, kept so a finished match that has left the save still shows.
   int _seat = 0;
 
+  /// An online partner's name, kept if they leave the family.
+  String? _onlineName;
+  bool _partnerInFamily = true;
+
   TugWith get _kind => widget.kind;
 
   TugGame? get _game => switch (_kind) {
         TugWith.mrW => ref.read(fairProvider.notifier).mrWTug(widget.tugId),
         TugWith.phone => ref.read(fairPhoneTugProvider.notifier).byId(widget.tugId)?.game,
+        TugWith.online => ref.read(familyOnlineProvider.notifier).tug(widget.tugId)?.game,
       };
 
   @override
@@ -147,6 +177,11 @@ class _TugScreenState extends ConsumerState<TugScreen> {
         await ref.read(fairProvider.notifier).updateMrWTug(after);
       case TugWith.phone:
         await ref.read(fairPhoneTugProvider.notifier).update(after);
+      case TugWith.online:
+        if (await ref.read(familyOnlineProvider.notifier).moveTug(widget.tugId, before, after) == null) {
+          if (mounted) setState(() => _note = _noReach);
+          return false;
+        }
     }
     return true;
   }
@@ -208,6 +243,26 @@ class _TugScreenState extends ConsumerState<TugScreen> {
     setState(() => _mrWThinking = false);
     playSfx(context, Sfx.clack);
     await _save(g, next);
+    if (next.done) await _finish(next);
+  }
+
+  /// Online, partner away 20 hours (or gone): Mr. W plays their turn.
+  Future<void> _askMrW(TugRules rules, TugGame g) async {
+    if (_saving) return;
+    final partner = _partnerName(g);
+    setState(() {
+      _saving = true;
+      _note = null;
+    });
+    final next = rules.mrWMove(g, _random);
+    final saved = await _save(g, next);
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (!saved) return;
+    playSfx(context, Sfx.clack);
+    final word = next.moves.last.word;
+    setState(() =>
+        _note = word == null ? 'Mr. W took new letters for $partner.' : 'Mr. W played $word for $partner.');
     if (next.done) await _finish(next);
   }
 
@@ -274,6 +329,19 @@ class _TugScreenState extends ConsumerState<TugScreen> {
         final partner = ref.read(playersProvider).byId(g.seats[1 - _seat].id);
         if (partner == null) return;
         id = await startTugWithPlayer(ref, partner, theyStart: true);
+      case TugWith.online:
+        final member = ref.read(familyOnlineProvider).family?.member(g.seats[1 - _seat].id);
+        if (member == null) return;
+        final started = await startTugOnline(ref, member, theyStart: true);
+        if (started == null) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text("Couldn't reach the family just now. Try again in a moment.")),
+            );
+          }
+          return;
+        }
+        id = started;
     }
     if (!mounted) return;
     await Navigator.of(context)
@@ -287,11 +355,18 @@ class _TugScreenState extends ConsumerState<TugScreen> {
     ref.watch(playersProvider);
     final rules = ref.watch(tugRulesProvider).valueOrNull;
     final g = _game ?? _doneGame;
-    final me = ref.watch(currentPlayerIdProvider);
+    final player = ref.watch(currentPlayerIdProvider);
+    final online = ref.watch(familyOnlineProvider);
+    final me = _kind == TugWith.online ? (online.account?.uid ?? '') : player;
     if (g != null) {
       // Someone else holding the phone is not a seat of this match: keep the
       // view as it was.
       if (g.seatOf(me) >= 0) _seat = g.seatOf(me);
+      if (_kind == TugWith.online) {
+        final member = online.family?.member(g.seats[1 - _seat].id);
+        _partnerInFamily = member != null;
+        _onlineName = member?.name ?? _onlineName;
+      }
       // Finished elsewhere (or opened from the fair already finished).
       if (g.done && !_finished) {
         WidgetsBinding.instance.addPostFrameCallback((_) => _finish(g));
@@ -319,7 +394,12 @@ class _TugScreenState extends ConsumerState<TugScreen> {
     final myTurn = !g.done && g.turn == seat && !_mrWThinking;
     final children = <Widget>[
       _RopeCard(game: g, seat: seat, partner: partner, headline: _headline(g, seat, partner)),
-      if (g.done) ..._end(g, seat, partner) else if (myTurn) ..._yourTurn(rules, g) else ..._theirTurn(g, partner),
+      if (g.done)
+        ..._end(g, seat, partner)
+      else if (myTurn)
+        ..._yourTurn(rules, g)
+      else
+        ..._theirTurn(rules, g, partner),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -331,8 +411,11 @@ class _TugScreenState extends ConsumerState<TugScreen> {
 
   String _partnerName(TugGame g) {
     final seat = g.seats[1 - _seat];
-    if (_kind == TugWith.phone) return ref.read(playersProvider).byId(seat.id)?.name ?? seat.name;
-    return seat.name;
+    return switch (_kind) {
+      TugWith.mrW => seat.name,
+      TugWith.phone => ref.read(playersProvider).byId(seat.id)?.name ?? seat.name,
+      TugWith.online => _onlineName ?? 'Your partner',
+    };
   }
 
   String _headline(TugGame g, int seat, String partner) {
@@ -427,13 +510,34 @@ class _TugScreenState extends ConsumerState<TugScreen> {
     ];
   }
 
-  List<Widget> _theirTurn(TugGame g, String partner) => [
-        _PlainCard(center: false, children: [
-          Text("$partner's turn now", style: WText.heading.copyWith(fontSize: 19)),
-        ]),
-        _WordsCard(label: 'WORDS SO FAR', game: g, seat: _seat, partner: partner, onWord: _meaning),
-        ..._wayOn(g, partner),
-      ];
+  List<Widget> _theirTurn(TugRules rules, TugGame g, String partner) {
+    final tug = _kind == TugWith.online ? ref.read(familyOnlineProvider.notifier).tug(widget.tugId) : null;
+    final uid = ref.read(familyOnlineProvider).account?.uid;
+    final canAskMrW = tug != null &&
+        uid != null &&
+        tug.mrWCanHelp(uid, DateTime.now(), kMrWHelpsAfter, partnerInFamily: _partnerInFamily);
+    final line = WText.body.copyWith(fontSize: 15, height: 1.25);
+    return [
+      _PlainCard(center: false, children: [
+        Text("$partner's turn now", style: WText.heading.copyWith(fontSize: 19)),
+        if (_note != null)
+          Text(_note!, key: const ValueKey('tug-note'), style: line)
+        else if (_kind == TugWith.online && !canAskMrW)
+          Text("We'll show a red number on Games when $partner has played.", style: line),
+      ]),
+      _WordsCard(label: 'WORDS SO FAR', game: g, seat: _seat, partner: partner, onWord: _meaning),
+      if (canAskMrW)
+        ChunkyButton(
+          key: const ValueKey('tug-ask-mrw'),
+          label: 'Ask Mr. W to help',
+          kind: ChunkyKind.mode,
+          modeColor: WColors.sun,
+          expand: true,
+          onPressed: _saving ? null : () => _askMrW(rules, g),
+        ),
+      ..._wayOn(g, partner),
+    ];
+  }
 
   /// On one phone, pass it or leave it for later; otherwise back to the fair.
   List<Widget> _wayOn(TugGame g, String partner) {

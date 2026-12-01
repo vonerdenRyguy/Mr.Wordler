@@ -92,13 +92,20 @@ class _FairScreenState extends ConsumerState<FairScreen> {
         if (g.done) (id: g.id, kind: TugWith.mrW),
       for (final t in ref.read(fairPhoneTugProvider))
         if (t.game.done && t.has(me) && !t.paid.contains(me)) (id: t.id, kind: TugWith.phone),
+      if (uid != null)
+        for (final t in ref.read(familyOnlineProvider).tugs)
+          if (t.game.done && t.has(uid) && !ref.read(fairProvider).claimed.contains(tugClaimKey(t.id)))
+            (id: t.id, kind: TugWith.online),
     ];
     for (final t in ended) {
-      if (!mounted) break;
+      // Only from the fair itself, never on top of a match being played.
+      if (!mounted || !_onTop) break;
       await openTug(context, t.id, t.kind);
     }
     _collecting = false;
   }
+
+  bool get _onTop => ModalRoute.of(context)?.isCurrent ?? true;
 
   /// Online family members to build a bridge with, else the other players
   /// here.
@@ -124,9 +131,18 @@ class _FairScreenState extends ConsumerState<FairScreen> {
   static bool _inOnlineFamily(FamilyOnlineState s) =>
       s.stage == OnlineStage.member && s.account != null && s.family != null;
 
-  /// The other players here with no open match with you.
+  /// Online family members, else the other players here, with no open match
+  /// with you.
   List<Player> _tugPartners() {
-    if (_inOnlineFamily(ref.read(familyOnlineProvider))) return const [];
+    final online = ref.read(familyOnlineProvider);
+    final uid = online.account?.uid;
+    if (_inOnlineFamily(online)) {
+      return [
+        for (final m in online.family!.members)
+          if (m.uid != uid && !online.tugs.any((t) => !t.game.done && t.has(m.uid)))
+            Player(id: m.uid, name: m.name, colorIndex: m.colorIndex),
+      ];
+    }
     final players = ref.read(playersProvider);
     final me = players.currentId;
     final tugs = ref.read(fairPhoneTugProvider.notifier);
@@ -180,9 +196,17 @@ class _FairScreenState extends ConsumerState<FairScreen> {
         mrW: ref.read(fairProvider).mrWTugs.every((g) => g.done));
     if (choice == null || !mounted) return;
     if (choice.id.isEmpty) return _startTugWithMrW();
-    final id = await startTugWithPlayer(ref, choice);
+    final member = ref.read(familyOnlineProvider).family?.member(choice.id);
+    final kind = member == null ? TugWith.phone : TugWith.online;
+    final id = member == null ? await startTugWithPlayer(ref, choice) : await startTugOnline(ref, member);
     if (!mounted) return;
-    await openTug(context, id, TugWith.phone);
+    if (id == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Couldn't reach the family just now. Try again in a moment.")),
+      );
+      return;
+    }
+    await openTug(context, id, kind);
     if (mounted) await _collect();
   }
 
@@ -253,8 +277,10 @@ class _FairScreenState extends ConsumerState<FairScreen> {
     // A bridge finished on someone else's phone while the fair is open.
     ref.listen(familyOnlineProvider, (_, next) {
       final u = next.account?.uid;
-      if (u != null &&
-          next.bridges.any((b) => b.game.done && b.has(u) && !ref.read(fairProvider).claimed.contains(b.id))) {
+      if (u == null || !_onTop) return;
+      final claimed = ref.read(fairProvider).claimed;
+      if (next.bridges.any((b) => b.game.done && b.has(u) && !claimed.contains(b.id)) ||
+          next.tugs.any((t) => t.game.done && t.has(u) && !claimed.contains(tugClaimKey(t.id)))) {
         _collect();
       }
     });
@@ -306,7 +332,9 @@ class _FairScreenState extends ConsumerState<FairScreen> {
             partner: null,
             line: _tugLine('Mr. W', g),
             yourTurn: g.turn == 0,
-            open: () => _open(TugScreen(tugId: g.id))),
+            open: () => _open(TugScreen(tugId: g.id)),
+            // Left while it was his turn: looking in lets him play.
+            canLook: true),
       for (final t in phoneTugs)
         _Row(
           partner: players.byId(t.partnerOf(me)),
@@ -315,6 +343,17 @@ class _FairScreenState extends ConsumerState<FairScreen> {
           open: () => _open(TugScreen(tugId: t.id, kind: TugWith.phone)),
           canPass: true,
         ),
+      if (uid != null)
+        for (final t in online.tugs)
+          if (!t.game.done && t.has(uid))
+            _Row(
+              partner: _asPlayer(online.family?.member(t.partnerOf(uid))),
+              line: _tugLine(_asPlayer(online.family?.member(t.partnerOf(uid))).name, t.game),
+              yourTurn: t.game.turn == t.seatOf(uid),
+              open: () => _open(TugScreen(tugId: t.id, kind: TugWith.online)),
+              // The words so far, and Mr. W's help after a day.
+              canLook: true,
+            ),
     ]..sort((a, b) => (b.yourTurn ? 1 : 0) - (a.yourTurn ? 1 : 0));
     final full = rows.length >= kMaxOpenFairGames;
     final anyOther = _bridgePartners().isNotEmpty;
@@ -368,6 +407,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
                                   line: r.line,
                                   yourTurn: r.yourTurn,
                                   onPlay: r.open,
+                                  onLook: !r.canLook || r.yourTurn ? null : r.open,
                                   onPass: !r.canPass || r.yourTurn
                                       ? null
                                       : () => Navigator.of(context).push(
@@ -445,7 +485,13 @@ String _bridgeLine(String partner, BridgeGame g) =>
 String _tugLine(String partner, TugGame g) => 'Tug with $partner · turn ${g.turnsPlayed + 1} of $kTugTurns';
 
 class _Row {
-  _Row({required this.partner, required this.line, required this.yourTurn, required this.open, this.canPass = false});
+  _Row(
+      {required this.partner,
+      required this.line,
+      required this.yourTurn,
+      required this.open,
+      this.canPass = false,
+      this.canLook = false});
   final Player? partner; // null: Mr. W
   final String line;
   final bool yourTurn;
@@ -453,19 +499,28 @@ class _Row {
 
   /// A player of this phone: the phone can be passed to them.
   final bool canPass;
+
+  /// Can be opened while it isn't your turn.
+  final bool canLook;
 }
 
-/// One game: who with, how far it is, and Play (your turn) or Pass (a player
-/// of this phone's turn).
+/// One game: who with, how far it is, and Play (your turn), Pass (a player of
+/// this phone's turn) or Look.
 class _GameRow extends StatelessWidget {
   const _GameRow(
-      {required this.partner, required this.line, required this.yourTurn, required this.onPlay, this.onPass});
+      {required this.partner,
+      required this.line,
+      required this.yourTurn,
+      required this.onPlay,
+      this.onPass,
+      this.onLook});
 
   final String partner;
   final String line;
   final bool yourTurn;
   final VoidCallback onPlay;
   final VoidCallback? onPass;
+  final VoidCallback? onLook;
 
   @override
   Widget build(BuildContext context) {
@@ -484,7 +539,9 @@ class _GameRow extends StatelessWidget {
         if (yourTurn)
           ChunkyButton(label: 'Play', size: ChunkySize.small, onPressed: onPlay)
         else if (onPass != null)
-          ChunkyButton(label: 'Pass', size: ChunkySize.small, kind: ChunkyKind.secondary, onPressed: onPass),
+          ChunkyButton(label: 'Pass', size: ChunkySize.small, kind: ChunkyKind.secondary, onPressed: onPass)
+        else if (onLook != null)
+          ChunkyButton(label: 'Look', size: ChunkySize.small, kind: ChunkyKind.secondary, onPressed: onLook),
       ]),
     );
   }
