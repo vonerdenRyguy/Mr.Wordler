@@ -217,6 +217,12 @@ OnlineTug pulled(OnlineTug t, String? word, int steps) {
   ));
 }
 
+/// [p] writes match [t] straight to the server, past the app's own checks (a
+/// plain write: a refused one leaves nothing locked on the test server).
+Future<void> putTug(Person p, String fid, OnlineTug t) => p.db
+    .doc('families/$fid/tugs/${t.id}')
+    .set({...t.toData(), 'movedAt': FieldValue.serverTimestamp()});
+
 Future<void> run() async {
   const names = ['Nana', 'Ryan', 'Sam', 'Leo', 'Ada', 'Max', 'Ivy', 'Bo'];
   final f = <Person>[];
@@ -440,30 +446,38 @@ Future<void> run() async {
     await seen(sam.backend.watchTugs(fid),
         (t) => t.length == 1 && t.single.game.moves.length == 3 && t.single.game.marker == 3);
   });
-  await refused('a match played on the other\'s turn',
-      () => ryan.backend.changeTug(fid, tug.id, (t) => pulled(t, 'RAT', 1)));
-  await refused('a third person playing in a match',
-      () => leo.backend.changeTug(fid, tug.id, (t) => pulled(t, 'CAT', 1)));
-  await refused('pulling the marker your partner\'s way', () => sam.backend.changeTug(fid, tug.id, (t) {
-        final next = pulled(t, 'CAT', 1);
-        return next.withGame(next.game.copyWith(marker: 4));
-      }));
-  await refused('rewriting a past turn', () => sam.backend.changeTug(fid, tug.id, (t) {
-        final next = pulled(t, 'CAT', 1);
-        return next.withGame(next.game.copyWith(moves: [const TugMove(0, 'OX', 1), ...next.game.moves.skip(1)]));
-      }));
-  await refused('changing your partner\'s letters', () => sam.backend.changeTug(fid, tug.id, (t) {
-        final next = pulled(t, 'CAT', 1);
-        return next.withGame(next.game.copyWith(hands: ['ZZZZZZZ'.split(''), next.game.hands[1]]));
-      }));
-  await refused('changing a level', () => sam.db.doc('families/$fid/tugs/${tug.id}').update({'levelB': 'sprout'}));
-  await check('the match ends and stays as it ended', () async {
-    await sam.backend.changeTug(fid, tug.id, (t) => pulled(t, 'CAT', 1));
-    final won = await ryan.backend.changeTug(fid, tug.id, (t) => pulled(t, 'ANT', 2));
-    expectThat(won!.game.done, 'done at 4');
+  late OnlineTug before; // as it stands: Sam's turn
+  await check('read the match', () async {
+    before = (await seen(sam.backend.watchTugs(fid), (t) => t.length == 1 && t.single.game.moves.length == 3)).single;
   });
-  await refused('playing on in a finished match',
-      () => sam.backend.changeTug(fid, tug.id, (t) => pulled(t, 'SUN', 1)));
+  await refused('a match played on the other\'s turn', () => putTug(ryan, fid, pulled(before, 'RAT', 1)));
+  await refused('a third person playing in a match', () => putTug(leo, fid, pulled(before, 'CAT', 1)));
+  await refused('pulling the marker your partner\'s way', () {
+    final next = pulled(before, 'CAT', 1);
+    return putTug(sam, fid, next.withGame(next.game.copyWith(marker: 4)));
+  });
+  await refused('pulling more than 3', () {
+    final next = pulled(before, 'CAT', 1);
+    return putTug(sam, fid, next.withGame(next.game.copyWith(marker: -2)));
+  });
+  await refused('rewriting a past turn', () {
+    final next = pulled(before, 'CAT', 1);
+    return putTug(sam, fid,
+        next.withGame(next.game.copyWith(moves: [const TugMove(0, 'OX', 1), ...next.game.moves.skip(1)])));
+  });
+  await refused('changing your partner\'s letters', () {
+    final next = pulled(before, 'CAT', 1);
+    return putTug(sam, fid, next.withGame(next.game.copyWith(hands: ['ZZZZZZZ'.split(''), next.game.hands[1]])));
+  });
+  await refused('two turns at once', () => putTug(sam, fid, pulled(pulled(before, 'CAT', 1), 'SUN', 1)));
+  await refused('changing a level', () => sam.db.doc('families/$fid/tugs/${tug.id}').update({'levelB': 'sprout'}));
+  late OnlineTug won;
+  await check('the match ends at four', () async {
+    await sam.backend.changeTug(fid, tug.id, (t) => pulled(t, 'CAT', 1));
+    won = (await ryan.backend.changeTug(fid, tug.id, (t) => pulled(t, 'ANT', 2)))!;
+    expectThat(won.game.done && won.game.marker == 4, 'done at 4');
+  });
+  await refused('playing on in a finished match', () => putTug(sam, fid, pulled(won, 'SUN', 1)));
   await check('play again: the partner pulls first, to twelve turns', () async {
     final again = await ryan.backend
         .startTug(fid, partner: sam.uid, from: 1, make: (id) => freshTug(id, ryan, sam, turn: 1));
@@ -476,7 +490,11 @@ Future<void> run() async {
     await ryan.backend.deleteTug(fid, tug.id);
   });
   await refused('a match started in the other\'s name',
-      () => leo.backend.startTug(fid, partner: sam.uid, from: 0, make: (id) => freshTug(id, ryan, sam)));
+      () => putTug(leo, fid, freshTug(onlineBridgeId(leo.uid, sam.uid, 7), ryan, sam)));
+  await refused('a match that starts off-centre', () {
+    final t = freshTug(onlineBridgeId(leo.uid, sam.uid, 8), leo, sam);
+    return putTug(leo, fid, t.withGame(t.game.copyWith(marker: 2)));
+  });
   // Left for later: one whose partner is removed, and one left for the
   // family's closing.
   late OnlineTug waiting;
@@ -485,8 +503,7 @@ Future<void> run() async {
         .startTug(fid, partner: f[6].uid, from: 0, make: (id) => freshTug(id, ryan, f[6], turn: 1));
     await leo.backend.startTug(fid, partner: f[4].uid, from: 0, make: (id) => freshTug(id, leo, f[4]));
   });
-  await refused('playing a partner\'s turn too soon',
-      () => ryan.backend.changeTug(fid, waiting.id, (t) => pulled(t, 'CAT', 1)));
+  await refused('playing a partner\'s turn too soon', () => putTug(ryan, fid, pulled(waiting, 'CAT', 1)));
 
   // ---- Grown-up jobs, leaving and removing ----
   await refused('a child changing the family code', () => leo.backend.newCode(fid));
