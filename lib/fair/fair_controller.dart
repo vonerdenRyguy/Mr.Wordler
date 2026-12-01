@@ -220,8 +220,8 @@ final fairProvider = StateNotifierProvider<FairController, FairData>((ref) {
   return FairController();
 });
 
-/// Open bridges one person may have at a time (Mr. W's and the phone's).
-const int kMaxOpenBridges = 6;
+/// Open fair games (bridges and tugs together) one person may have at a time.
+const int kMaxOpenFairGames = 6;
 
 /// A bridge between two players of this phone. Seat 0 started it and plays
 /// first. [paid] lists who has collected the finish; once both have, it goes.
@@ -328,15 +328,16 @@ class FairPhoneController extends StateNotifier<List<PhoneBridge>> {
 
 final fairPhoneProvider = StateNotifierProvider<FairPhoneController, List<PhoneBridge>>((ref) => FairPhoneController());
 
-/// Bridges waiting for you (the Games badge's red number): Mr. W has played,
-/// a player of this phone has played, or a finished one waits to be collected.
+/// Fair games waiting for you (the Games badge's red number): Mr. W has
+/// played, a partner has played, or a finished one waits to be collected.
 final fairWaitingProvider = Provider<int>((ref) {
   final fair = ref.watch(fairProvider);
   final me = ref.watch(currentPlayerIdProvider);
   final phone = ref.watch(fairPhoneProvider);
   final online = ref.watch(familyOnlineProvider);
   final uid = online.account?.uid;
-  return fair.mrW.where((b) => !b.game.done && b.game.turn == 0 && b.game.planks.isNotEmpty).length +
+  return fair.mrWTugs.where((g) => g.done || g.turnIsWaiting(0)).length +
+      fair.mrW.where((b) => !b.game.done && b.game.turn == 0 && b.game.planks.isNotEmpty).length +
       phone.where((b) => b.waitingOn(me)).length +
       (uid == null
           ? 0

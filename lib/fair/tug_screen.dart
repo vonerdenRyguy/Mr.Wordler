@@ -429,7 +429,7 @@ class _PlainCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ChunkyCard(
         color: color,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         child: Column(
           crossAxisAlignment: center ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
           children: [
@@ -498,10 +498,15 @@ class _RopeCard extends StatelessWidget {
         ]),
       ),
       const SizedBox(height: 6),
-      Row(children: [
-        Expanded(child: Text('← $partner wins here', style: end)),
+      // The arrows are icons: the game's font has none.
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Icon(Icons.arrow_back, size: 16, color: WColors.ink),
+        const SizedBox(width: 2),
+        Expanded(child: Text('$partner wins here', style: end)),
         const SizedBox(width: WSize.gap2),
-        Expanded(child: Text('You win here →', style: end, textAlign: TextAlign.end)),
+        Expanded(child: Text('You win here', style: end, textAlign: TextAlign.end)),
+        const SizedBox(width: 2),
+        const Icon(Icons.arrow_forward, size: 16, color: WColors.ink),
       ]),
       if (!game.done)
         Center(child: Text('Turn ${game.turnsPlayed + 1} of $kTugTurns', style: WText.label)),
@@ -590,7 +595,7 @@ class _WordsCard extends StatelessWidget {
     final style = WText.body.copyWith(fontSize: 15);
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 4,
+      spacing: 10,
       children: [
         Text('$who:', style: style.copyWith(fontWeight: FontWeight.w700)),
         if (words.isEmpty) SizedBox(height: 40, child: Center(widthFactor: 1, child: Text('none yet', style: style))),

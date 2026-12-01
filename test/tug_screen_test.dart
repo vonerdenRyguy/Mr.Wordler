@@ -51,8 +51,8 @@ void main() {
     final container = await pump(tester, _mine());
     expect(find.text('You pull first'), findsOneWidget);
     expect(find.text('Turn 1 of 12'), findsOneWidget);
-    expect(find.text('← Mr. W wins here'), findsOneWidget);
-    expect(find.text('You win here →'), findsOneWidget);
+    expect(find.text('Mr. W wins here'), findsOneWidget);
+    expect(find.text('You win here'), findsOneWidget);
     expect(find.text('Your pull: up to 4 letters 1 step · 5 letters 2 · 6 or more 3'), findsOneWidget);
     expect(find.text('Pull!'), findsOneWidget);
     fitsOneScreen(tester, 'your turn');

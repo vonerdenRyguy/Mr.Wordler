@@ -12,12 +12,14 @@ import '../ui/chunky_card.dart';
 import '../ui/reward_moment.dart';
 import '../ui/tokens.dart';
 import 'fair_controller.dart';
+import 'tug_of_words.dart';
+import 'tug_screen.dart';
 import 'word_bridge.dart';
 import 'word_bridge_screen.dart';
 
 // The Letter Fair (spec-21 K332): the fair picture fills the page; Back, the
-// title, and cards at the bottom: bridges waiting for you first, then the
-// others, then Start a bridge. Only the Word Bridge tent is open.
+// title, and cards at the bottom: games waiting for you first, then the
+// others, then Word Bridge and Tug of Words (spec-25) to start one.
 
 /// The fair picture.
 const kFairPicture = 'assets/fair/fair.jpg';
@@ -81,11 +83,17 @@ class _FairScreenState extends ConsumerState<FairScreen> {
         buttonLabel: 'Hooray!',
       );
     }
+    // A finished match shows its own end: who won, coins and the words.
+    for (final g in [...ref.read(fairProvider).mrWTugs.where((g) => g.done)]) {
+      if (!mounted) break;
+      await openTug(context, g.id);
+    }
     _collecting = false;
   }
 
-  /// Online family members to play with, else the other players here.
-  List<Player> _partners() {
+  /// Online family members to build a bridge with, else the other players
+  /// here.
+  List<Player> _bridgePartners() {
     final online = ref.read(familyOnlineProvider);
     final uid = online.account?.uid;
     if (_inOnlineFamily(online)) {
@@ -107,42 +115,65 @@ class _FairScreenState extends ConsumerState<FairScreen> {
   static bool _inOnlineFamily(FamilyOnlineState s) =>
       s.stage == OnlineStage.member && s.account != null && s.family != null;
 
-  Future<void> _start() async {
-    final others = _partners();
-    final choice = await showModalBottomSheet<Player?>(
-      context: context,
-      backgroundColor: WColors.paper,
-      builder: (sheet) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(WSize.screenPadding),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Build a bridge with', style: WText.heading.copyWith(fontSize: 22), textAlign: TextAlign.center),
-              const SizedBox(height: WSize.gap3),
-              for (final p in others) ...[
-                ChunkyButton(
-                  key: ValueKey('fair-start-${p.id}'),
-                  label: p.name,
-                  expand: true,
-                  onPressed: () => Navigator.of(sheet).pop(p),
-                ),
-                const SizedBox(height: WSize.gap2),
+  /// Players to start a match with (commit 3: Mr. W only).
+  List<Player> _tugPartners() => const [];
+
+  /// "Who with?": a button for each of [others], and Mr. W if [mrW]. Mr. W
+  /// comes back with an empty id.
+  Future<Player?> _choose(String title, String key, List<Player> others, {required bool mrW}) =>
+      showModalBottomSheet<Player?>(
+        context: context,
+        backgroundColor: WColors.paper,
+        isScrollControlled: true,
+        builder: (sheet) => SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(WSize.screenPadding),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(title, style: WText.heading.copyWith(fontSize: 22), textAlign: TextAlign.center),
+                const SizedBox(height: WSize.gap3),
+                for (final p in others) ...[
+                  ChunkyButton(
+                    key: ValueKey('$key-${p.id}'),
+                    label: p.name,
+                    expand: true,
+                    onPressed: () => Navigator.of(sheet).pop(p),
+                  ),
+                  const SizedBox(height: WSize.gap2),
+                ],
+                if (mrW)
+                  ChunkyButton(
+                    key: ValueKey('$key-mrw'),
+                    label: 'Mr. W',
+                    kind: ChunkyKind.secondary,
+                    expand: true,
+                    onPressed: () => Navigator.of(sheet).pop(const Player(id: '', name: 'Mr. W', colorIndex: 0)),
+                  ),
               ],
-              if (ref.read(fairProvider).mrW.every((b) => b.game.done))
-                ChunkyButton(
-                  key: const ValueKey('fair-start-mrw'),
-                  label: 'Mr. W',
-                  kind: ChunkyKind.secondary,
-                  expand: true,
-                  onPressed: () => Navigator.of(sheet).pop(const Player(id: '', name: 'Mr. W', colorIndex: 0)),
-                ),
-            ],
+            ),
           ),
         ),
-      ),
-    );
+      );
+
+  Future<void> _startTug() async {
+    final choice = await _choose('Play Tug of Words with', 'tug-start', _tugPartners(),
+        mrW: ref.read(fairProvider).mrWTugs.every((g) => g.done));
+    if (choice == null || !mounted) return;
+    await _startTugWithMrW();
+  }
+
+  Future<void> _startTugWithMrW() async {
+    final id = await startTugWithMrW(ref);
+    if (!mounted) return;
+    await openTug(context, id);
+    if (mounted) await _collect();
+  }
+
+  Future<void> _start() async {
+    final choice = await _choose('Build a bridge with', 'fair-start', _bridgePartners(),
+        mrW: ref.read(fairProvider).mrW.every((b) => b.game.done));
     if (choice == null || !mounted) return;
     final member = ref.read(familyOnlineProvider).family?.member(choice.id);
     if (choice.id.isEmpty) {
@@ -158,6 +189,32 @@ class _FairScreenState extends ConsumerState<FairScreen> {
     }
     if (mounted) await _collect();
   }
+
+  /// One tent's card: its name, what it is, and the way to start.
+  Widget _tent(String title, String line, {required bool full, Widget? start, String? foot}) => Padding(
+        padding: const EdgeInsets.only(bottom: WSize.gap2),
+        child: ChunkyCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(title, style: WText.heading.copyWith(fontSize: 22)),
+              const SizedBox(height: 4),
+              Text(line, style: WText.body),
+              if (full) ...[
+                const SizedBox(height: WSize.gap2),
+                const Text('Six games going. Finish one to start another.', style: WText.body),
+              ] else if (start != null) ...[
+                const SizedBox(height: WSize.gap2),
+                start,
+              ],
+              if (foot != null) ...[
+                const SizedBox(height: WSize.gap2),
+                Text(foot, style: WText.label),
+              ],
+            ],
+          ),
+        ),
+      );
 
   Future<void> _open(Widget screen) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
@@ -192,17 +249,21 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       for (final b in fair.mrW)
         if (!b.game.done) b
     ];
+    final mrWTugs = [
+      for (final g in fair.mrWTugs)
+        if (!g.done) g
+    ];
     final rows = <_Row>[
       for (final b in mrW)
         _Row(
             partner: null,
-            game: b.game,
+            line: _bridgeLine('Mr. W', b.game),
             yourTurn: b.game.turn == 0,
             open: () => _open(WordBridgeScreen(bridgeId: b.id))),
       for (final b in phone)
         _Row(
           partner: players.byId(b.partnerOf(me)),
-          game: b.game,
+          line: _bridgeLine(players.byId(b.partnerOf(me))!.name, b.game),
           yourTurn: b.game.turn == b.seatOf(me),
           open: () => _open(WordBridgeScreen(bridgeId: b.id, kind: BridgeWith.phone)),
           canPass: true,
@@ -210,14 +271,23 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       for (final b in onlineOpen)
         _Row(
           partner: _asPlayer(online.family?.member(b.partnerOf(uid!))),
-          game: b.game,
+          line: _bridgeLine(_asPlayer(online.family?.member(b.partnerOf(uid!))).name, b.game),
           yourTurn: b.game.turn == b.seatOf(uid!),
           open: () => _open(WordBridgeScreen(bridgeId: b.id, kind: BridgeWith.online)),
         ),
+      for (final g in mrWTugs)
+        _Row(
+            partner: null,
+            line: _tugLine('Mr. W', g),
+            yourTurn: g.turn == 0,
+            open: () => _open(TugScreen(tugId: g.id))),
     ]..sort((a, b) => (b.yourTurn ? 1 : 0) - (a.yourTurn ? 1 : 0));
-    final full = rows.length >= kMaxOpenBridges;
-    final anyOther = _partners().isNotEmpty;
+    final full = rows.length >= kMaxOpenFairGames;
+    final anyOther = _bridgePartners().isNotEmpty;
     final canStartMrW = mrW.isEmpty;
+    final choosing = players.isFamily || _inOnlineFamily(online);
+    final anyTugOther = _tugPartners().isNotEmpty;
+    final canStartTugMrW = mrWTugs.isEmpty;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: wordlerOverlayStyle,
       child: Scaffold(
@@ -259,9 +329,9 @@ class _FairScreenState extends ConsumerState<FairScreen> {
                             for (final r in rows)
                               Padding(
                                 padding: const EdgeInsets.only(bottom: WSize.gap2),
-                                child: _BridgeRow(
+                                child: _GameRow(
                                   partner: r.partner?.name ?? 'Mr. W',
-                                  game: r.game,
+                                  line: r.line,
                                   yourTurn: r.yourTurn,
                                   onPlay: r.open,
                                   onPass: !r.canPass || r.yourTurn
@@ -270,37 +340,49 @@ class _FairScreenState extends ConsumerState<FairScreen> {
                                           MaterialPageRoute<void>(builder: (_) => PassPhoneScreen(player: r.partner!))),
                                 ),
                               ),
-                            ChunkyCard(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Text('Word Bridge', style: WText.heading.copyWith(fontSize: 22)),
-                                  const SizedBox(height: 4),
-                                  const Text('Build one word across the river, taking turns.', style: WText.body),
-                                  const SizedBox(height: WSize.gap2),
-                                  if (full)
-                                    const Text('Six bridges going. Finish one to start another.', style: WText.body)
-                                  else if ((players.isFamily || _inOnlineFamily(online)) && (anyOther || canStartMrW))
-                                    ChunkyButton(
+                            _tent(
+                              'Word Bridge',
+                              'Build one word across the river, taking turns.',
+                              full: full,
+                              start: choosing && (anyOther || canStartMrW)
+                                  ? ChunkyButton(
                                       key: const ValueKey('fair-start'),
                                       label: 'Start a bridge',
                                       expand: true,
                                       onPressed: _start,
                                     )
-                                  else if (canStartMrW)
-                                    ChunkyButton(
-                                      key: const ValueKey('fair-start-mrw'),
-                                      label: 'Start a bridge with Mr. W',
+                                  : canStartMrW
+                                      ? ChunkyButton(
+                                          key: const ValueKey('fair-start-mrw'),
+                                          label: 'Start a bridge with Mr. W',
+                                          expand: true,
+                                          onPressed: () async {
+                                            await openBridgeWithMrW(context, ref);
+                                            if (mounted) await _collect();
+                                          },
+                                        )
+                                      : null,
+                            ),
+                            _tent(
+                              'Tug of Words',
+                              'Your words pull the rope, taking turns.',
+                              full: full,
+                              start: choosing && (anyTugOther || canStartTugMrW)
+                                  ? ChunkyButton(
+                                      key: const ValueKey('tug-start'),
+                                      label: 'Start a match',
                                       expand: true,
-                                      onPressed: () async {
-                                        await openBridgeWithMrW(context, ref);
-                                        if (mounted) await _collect();
-                                      },
-                                    ),
-                                  const SizedBox(height: WSize.gap2),
-                                  const Text('More tents are opening later.', style: WText.label),
-                                ],
-                              ),
+                                      onPressed: _startTug,
+                                    )
+                                  : canStartTugMrW
+                                      ? ChunkyButton(
+                                          key: const ValueKey('tug-start-mrw'),
+                                          label: 'Start a match with Mr. W',
+                                          expand: true,
+                                          onPressed: _startTugWithMrW,
+                                        )
+                                      : null,
+                              foot: 'More tents are opening later.',
                             ),
                           ],
                         ),
@@ -321,10 +403,17 @@ Player _asPlayer(OnlineMember? m) => m == null
     ? const Player(id: '', name: 'Someone', colorIndex: 0)
     : Player(id: m.uid, name: m.name, colorIndex: m.colorIndex);
 
+/// "With Sam · PLAN _ _".
+String _bridgeLine(String partner, BridgeGame g) =>
+    'With $partner · ${[g.word, for (var i = g.planks.length; i < g.length; i++) '_'].join(' ').trim()}';
+
+/// "Tug with Sam · turn 5 of 12".
+String _tugLine(String partner, TugGame g) => 'Tug with $partner · turn ${g.turnsPlayed + 1} of $kTugTurns';
+
 class _Row {
-  _Row({required this.partner, required this.game, required this.yourTurn, required this.open, this.canPass = false});
+  _Row({required this.partner, required this.line, required this.yourTurn, required this.open, this.canPass = false});
   final Player? partner; // null: Mr. W
-  final BridgeGame game;
+  final String line;
   final bool yourTurn;
   final VoidCallback open;
 
@@ -332,21 +421,20 @@ class _Row {
   final bool canPass;
 }
 
-/// One bridge: who with, the word so far (`PLAN _ _`), and Play (your turn)
-/// or Pass (a player of this phone's turn).
-class _BridgeRow extends StatelessWidget {
-  const _BridgeRow(
-      {required this.partner, required this.game, required this.yourTurn, required this.onPlay, this.onPass});
+/// One game: who with, how far it is, and Play (your turn) or Pass (a player
+/// of this phone's turn).
+class _GameRow extends StatelessWidget {
+  const _GameRow(
+      {required this.partner, required this.line, required this.yourTurn, required this.onPlay, this.onPass});
 
   final String partner;
-  final BridgeGame game;
+  final String line;
   final bool yourTurn;
   final VoidCallback onPlay;
   final VoidCallback? onPass;
 
   @override
   Widget build(BuildContext context) {
-    final sofar = [game.word, for (var i = game.planks.length; i < game.length; i++) '_'].join(' ').trim();
     return ChunkyCard(
       color: yourTurn ? WColors.sunTint : WColors.card,
       child: Row(children: [
@@ -355,7 +443,7 @@ class _BridgeRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(yourTurn ? 'Your turn' : "$partner's turn", style: WText.bodyBold),
-              Text('With $partner · $sofar', style: WText.body, maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(line, style: WText.body, maxLines: 1, overflow: TextOverflow.ellipsis),
             ],
           ),
         ),
