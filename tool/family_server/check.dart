@@ -226,6 +226,13 @@ Future<void> run() async {
       await familyAs(p, fid, (x) => x.members.length == 8);
     }
   });
+  await check('everyone is listed in the order they joined', () async {
+    for (final p in [nana, bo]) {
+      final family = await familyAs(p, fid, (x) => x.members.length == 8);
+      final listed = [for (final m in family.members) m.name].join(', ');
+      expectThat(listed == names.join(', '), '${names.join(', ')}, not $listed');
+    }
+  });
   await check('a ninth person is told the family is full', () async {
     final preview = (await cal.backend.findFamily(code))!;
     await cal.backend.requestToJoin(family: preview, code: code, me: cal.info, birthYear: 2018, group: AgeGroup.child);

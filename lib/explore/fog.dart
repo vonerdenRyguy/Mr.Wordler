@@ -78,6 +78,19 @@ class FogMap {
     return false;
   }
 
+  /// Every cleared cell, in board order (much quicker than asking each square).
+  Iterable<int> get clearedCells sync* {
+    final total = boardWidth * boardHeight;
+    for (var i = 0; i < _bits.length; i++) {
+      final byte = _bits[i];
+      if (byte == 0) continue;
+      for (var bit = 0; bit < 8; bit++) {
+        final index = i * 8 + bit;
+        if ((byte >> bit) & 1 == 1 && index < total) yield index;
+      }
+    }
+  }
+
   // ── Clearing ──────────────────────────────────────────────────────────────
 
   /// Returns a new [FogMap] with the Chebyshev neighbourhood of every cell

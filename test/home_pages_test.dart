@@ -87,6 +87,30 @@ void main() {
     expect(saved['ids'], ['first-building']);
   });
 
+  testWidgets('a family on one phone: no tip and no squares on the Family tab', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      SettingsController.homeIntroSeenKey: true,
+      'playersData': jsonEncode({
+        'players': [
+          {'id': 'p1', 'name': 'Nana', 'colorIndex': 0},
+          {'id': 'p2', 'name': 'Leo', 'colorIndex': 3},
+        ],
+        'currentId': 'p1',
+        'nextNumber': 3,
+      }),
+    });
+    await pumpHome(tester);
+    await tester.tap(find.text('Nana'));
+    await tester.pumpAndSettle();
+    await goToHomePage(tester, 'Family');
+    await tester.pumpAndSettle();
+    expect(find.text("TODAY'S FAMILY WORD"), findsOneWidget);
+    expect(find.byType(TipBar), findsNothing);
+    for (final old in ['The family', 'Pass the phone', 'FROM YOUR FAMILY']) {
+      expect(find.text(old), findsNothing, reason: old);
+    }
+  });
+
   testWidgets('a tip hidden yesterday comes back; Show tips off hides them all', (tester) async {
     SharedPreferences.setMockInitialValues({
       SettingsController.homeIntroSeenKey: true,
@@ -228,21 +252,13 @@ void main() {
       bool played = false,
       int? buildings = 1,
       int waiting = 0,
-      bool family = false,
-      bool solved = false,
       bool claimed = true,
-      String? asker,
-      String? letter,
     }) =>
         TipFacts(
           playedToday: played,
           buildings: buildings,
           waitingFromFamily: waiting,
-          hasFamily: family,
-          familyWordSolved: solved,
           wordOfDayClaimed: claimed,
-          askerName: asker,
-          askedLetter: letter,
         );
 
     test('Play: family first, then a first building; never the Daily', () {
@@ -254,13 +270,10 @@ void main() {
       expect(homeTipFor(HomePage.play, facts(played: true, buildings: null)), isNull);
     });
 
-    test('Family: a request names the letter with a or an', () {
-      expect(homeTipFor(HomePage.family, facts(asker: 'Nana', letter: 'R'))!.text, 'Nana needs an R. Tap Send to help.');
-      expect(homeTipFor(HomePage.family, facts(asker: 'Leo', letter: 'B'))!.text, 'Leo needs a B. Tap Send to help.');
-      expect(homeTipFor(HomePage.family, facts(family: true))!.id, 'family-word');
-      expect(homeTipFor(HomePage.family, facts(family: true, played: true)), isNull);
-      expect(homeTipFor(HomePage.family, facts(family: true, solved: true)), isNull);
+    test('Family: no tip, whatever is going on (spec-24)', () {
       expect(homeTipFor(HomePage.family, facts()), isNull);
+      expect(homeTipFor(HomePage.family, facts(waiting: 3)), isNull);
+      expect(homeTipFor(HomePage.family, facts(played: true, claimed: false)), isNull);
     });
 
     test('Me: after the Daily, the word of the day until it is claimed', () {

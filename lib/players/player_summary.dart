@@ -4,9 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../daily/daily_seed.dart';
+import '../letterra/planet.dart' show Band;
+import '../online/family_page_lines.dart' show savedRegion;
 import '../portfolio/level_info.dart';
+import '../screens/infinite_estate_screen.dart' show InfiniteEstateScreen;
 import '../settings/word_level.dart';
 import '../ui/tokens.dart';
+import '../village/village_save.dart';
 import 'players.dart';
 
 /// What the "Who's playing?" and Family screens show about a player,
@@ -19,6 +23,7 @@ class PlayerSummary {
     required this.coins,
     required this.playedToday,
     required this.journal,
+    this.region,
   });
 
   final WordLevel level;
@@ -28,6 +33,9 @@ class PlayerSummary {
 
   /// Magic words discovered in their village.
   final int journal;
+
+  /// How far their village has climbed (spec-24), or null with no village.
+  final Band? region;
 
   static Future<PlayerSummary> load(Player player, DateTime now) async {
     final prefs = await SharedPreferences.getInstance();
@@ -43,12 +51,20 @@ class PlayerSummary {
     final portfolio = json('portfolioData');
     final daily = json('dailyChallengeData');
     final village = json('infiniteEstateVillageSave');
+    Band? region;
+    try {
+      final saved = await VillageSaveController(prefix: player.prefix).load();
+      if (saved != null) region = savedRegion(saved, rackSize: InfiniteEstateScreen.rackSize);
+    } catch (_) {
+      // A save that can't be read says nothing about how far they are.
+    }
     return PlayerSummary(
       level: wordLevelFromName(prefs.getString('${player.prefix}wordLevel')) ?? WordLevel.wordsmith,
       portfolioLevel: levelInfoForXp(portfolio['totalXp'] as int? ?? 0).level,
       coins: portfolio['currency'] as int? ?? 0,
       playedToday: daily['lastPlayedDateKey'] == dailyDateKey(now),
       journal: (village['discoveredWords'] as List?)?.length ?? 0,
+      region: region,
     );
   }
 }

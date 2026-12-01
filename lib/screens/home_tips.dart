@@ -6,7 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../daily/daily_seed.dart';
 
 // Mr. W's tips on Home (spec-11): at most one short tip on a page, and
-// only when it would help.
+// only when it would help. The Family page has none (spec-24): its own lines
+// already say what to do.
 
 /// The three Home pages, left to right.
 enum HomePage { me, play, family }
@@ -25,11 +26,7 @@ class TipFacts {
     required this.playedToday,
     required this.buildings,
     required this.waitingFromFamily,
-    required this.hasFamily,
-    required this.familyWordSolved,
     required this.wordOfDayClaimed,
-    this.askerName,
-    this.askedLetter,
   });
 
   final bool playedToday;
@@ -39,16 +36,8 @@ class TipFacts {
 
   /// Gifts, cheers and requests from the online family.
   final int waitingFromFamily;
-  final bool hasFamily;
-  final bool familyWordSolved;
   final bool wordOfDayClaimed;
-
-  /// Someone in the family who asked for a letter today.
-  final String? askerName;
-  final String? askedLetter;
 }
-
-String _a(String letter) => 'AEFHILMNORSX'.contains(letter) ? 'an' : 'a';
 
 /// The tip for [page], or null when there's nothing worth saying.
 HomeTip? homeTipFor(HomePage page, TipFacts f) {
@@ -62,13 +51,6 @@ HomeTip? homeTipFor(HomePage page, TipFacts f) {
       }
       return null;
     case HomePage.family:
-      if (f.askerName != null && f.askedLetter != null) {
-        return HomeTip('ask-${f.askedLetter}',
-            '${f.askerName} needs ${_a(f.askedLetter!)} ${f.askedLetter}. Tap Send to help.');
-      }
-      if (f.hasFamily && !f.familyWordSolved && !f.playedToday) {
-        return const HomeTip('family-word', 'Play the Daily puzzle to find your family-word letters.');
-      }
       return null;
     case HomePage.me:
       // The Daily's own card asks first.

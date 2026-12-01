@@ -168,7 +168,8 @@ class DiscoveryJournalView extends StatelessWidget {
   }
 }
 
-/// spec-19: the old Town Square's buildings, which stand round the Lantern.
+/// spec-19: the old Town Square's buildings. Since spec-24 this is where they
+/// can be seen.
 class _OldSquare extends StatelessWidget {
   const _OldSquare({required this.ids});
 
@@ -195,7 +196,7 @@ class _OldSquare extends StatelessWidget {
           ]),
           Text(
             '${[for (final e in counts.entries) e.value > 1 ? '${e.key} x${e.value}' : e.key].join(', ')}: '
-            'your family built these. They stand around the Lantern.',
+            'your family built these.',
             style: WText.body.copyWith(fontSize: 15),
           ),
         ]),
