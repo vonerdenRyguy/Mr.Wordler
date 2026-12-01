@@ -219,6 +219,14 @@ VillageSaveData migrateVillageSave(
     data = landOnShore(data, slot: data.planetSlot ?? planetSlot, boardWidth: boardWidth, boardHeight: boardHeight);
   }
 
+  if (planetSlot != null && _neverBegun(data)) {
+    data = data.copyWith(
+      starStart: true,
+      cleared: FogMap.empty(boardWidth: boardWidth, boardHeight: boardHeight)
+          .clearAround([harborCell(data.planetSlot ?? planetSlot)], radius: kStartClearRadius).toBase64(),
+    );
+  }
+
   return data;
 }
 
@@ -456,6 +464,18 @@ VillageSaveData shiftVillage(
     everUsed: used,
     villagers: villagers,
   );
+}
+
+/// How far round its harbor a brand-new village is clear of fog.
+const kStartClearRadius = 6;
+
+/// A saved village with no letter on it, none ever used and no fog cleared:
+/// an old save that was opened and never built in. It has nowhere to put a
+/// first word, so it starts like a new village.
+bool _neverBegun(VillageSaveData data) {
+  if (data.everUsed.isNotEmpty || data.boardCells.any((c) => c != null)) return false;
+  final cleared = data.cleared;
+  return cleared == null || FogMap.fromBase64(cleared).clearedCount == 0;
 }
 
 /// Fixed radius used when initialising fog from an existing v2 save.

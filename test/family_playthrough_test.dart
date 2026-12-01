@@ -15,6 +15,7 @@ import 'package:namer_app/game/tile_location.dart';
 import 'package:namer_app/game/word_landing.dart' show wordCheckProvider;
 import 'package:namer_app/game/word_runs.dart' show WordRun;
 import 'package:namer_app/game/word_runs.dart' as runs_lib show settle;
+import 'package:namer_app/letterra/port_view.dart' show GoldStarMark;
 import 'package:namer_app/letterra/planet.dart';
 import 'package:namer_app/main.dart';
 import 'package:namer_app/online/fake_family_backend.dart';
@@ -401,6 +402,49 @@ void main() {
     expect(nana.letters, {at(0, 1): 'P', at(1, 1): 'E', at(2, 1): 'A'});
     expect(ryan.letters, {at(0, 0): 'O', at(0, 2): 'E', at(0, 3): 'N'});
     expect(sam.letters, {at(6, 3): 'A', at(6, 4): 'T', at(1, 3): 'E', at(2, 3): 'T'});
+  });
+
+  testWidgets('an old save that was never built in starts on a clear shore with the gold star', (tester) async {
+    phoneSize(tester);
+    late FakeFamily f;
+    await tester.runAsync(() async {
+      f = await fakeFamily(2);
+      await f.members[0].claimSlot(f.id);
+    });
+    // As found on the Samsung: version 2, an empty board, 13 letters in hand.
+    final rack = <String?>['A', 'T', ...List<String>.filled(11, 'Z')];
+    final old = VillageSaveData(
+      boardCells: List<String?>.filled(_bw * _bw, null),
+      rackCells: rack,
+      pool: List<String>.filled(30, 'Z'),
+      dealtLetters: rack.cast<String>(),
+      lastCashedOutScore: 0,
+      saveVersion: 2,
+    );
+    // Opened once by the first spec-19 build: moved next door, still all grey.
+    final stuck = migrateVillageSave(old, rackSize: 10, planetSlot: 0)
+        .copyWith(planetSlot: 1, landSlots: {0, 1}, starStart: false, cleared: FogMap.empty().toBase64());
+    for (final (name, save) in [('old', old), ('already moved', stuck)]) {
+      final now = moveToHarbor(migrateVillageSave(save, rackSize: 10, planetSlot: save.planetSlot ?? 0), 1);
+      expect(now.starStart, isTrue, reason: name);
+      expect(FogMap.fromBase64(now.cleared!).isCleared(harborCell(1)), isTrue, reason: name);
+      expect(FogMap.fromBase64(now.cleared!).isCleared(harborCell(1) - 6 * _bw), isTrue, reason: name);
+      final again = migrateVillageSave(now, rackSize: 10, planetSlot: 1);
+      expect(again.cleared, now.cleared, reason: '$name: only once');
+    }
+
+    final child = _phone(f, 1, stuck);
+    await _visit(tester, child, {'AT'}, play: (_) async {
+      await _openVillage(tester);
+      await _answerCards(tester, child);
+      expect(find.byType(GoldStarMark), findsOneWidget);
+      await _place(tester, 0, harborCell(1));
+      await _place(tester, 1, harborCell(1) + 1);
+      await _answerCards(tester, child);
+      await _leaveVillage(tester);
+    });
+    expect(child.letters, {harborCell(1): 'A', harborCell(1) + 1: 'T'});
+    expect(child.save!.starDone, isTrue);
   });
 
   testWidgets("a shared phone opens on Who's playing and sends nobody's village", (tester) async {

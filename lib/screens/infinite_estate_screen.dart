@@ -1254,7 +1254,9 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       _starDone = migrated.starDone;
       _bandsReached = migrated.bandsReached;
       _bandsQuiet = migrated.bandsReached == null;
-      needsSave = saved.saveVersion != migrated.saveVersion || !identical(migrated.boardCells, saved.boardCells);
+      needsSave = saved.saveVersion != migrated.saveVersion ||
+          migrated.starStart != saved.starStart ||
+          !identical(migrated.boardCells, saved.boardCells);
     }
     // spec-17: the first time an old village loads, any letters that aren't
     // in a real word go back to the rack. Nothing already earned is touched.
@@ -1283,7 +1285,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         _islandMap = IslandMap.letterra(seed: _mapSeed, slot: _slot, familySlots: _landSlots);
       }
       // A brand-new village starts on the shore with a clear patch round it.
-      _fog = FogMap.empty().clearAround([_harborIndex], radius: 6);
+      _fog = FogMap.empty().clearAround([_harborIndex], radius: kStartClearRadius);
       _starStart = true;
     }
     // The shore and the meadow are where everyone starts: never celebrated.

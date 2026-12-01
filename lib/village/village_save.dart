@@ -229,6 +229,7 @@ class VillageSaveData {
     Set<int>? landSlots,
     String? familyCleared,
     List<HeldRun>? held,
+    bool? starStart,
   }) =>
       VillageSaveData(
         boardCells: boardCells ?? this.boardCells,
@@ -254,7 +255,7 @@ class VillageSaveData {
         keptRuns: keptRuns ?? this.keptRuns,
         planetSlot: planetSlot ?? this.planetSlot,
         migratedFrom: migratedFrom ?? this.migratedFrom,
-        starStart: starStart,
+        starStart: starStart ?? this.starStart,
         starDone: starDone,
         bandsReached: bandsReached,
         keptBuildings: keptBuildings ?? this.keptBuildings,
