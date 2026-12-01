@@ -52,6 +52,22 @@ class FirebaseFamilyBackend implements FamilyBackend {
     return u.uid;
   }
 
+  /// Runs [body] as one step on the server. When two phones write the same
+  /// thing at the very same moment, the rules can see the other's write first
+  /// and refuse a step that was fair when it was worked out, so it is worked
+  /// out again from what is there now. Something that really isn't allowed is
+  /// still refused, a few seconds later.
+  Future<T> _inOneStep<T>(Future<T> Function(Transaction tx) body) async {
+    for (var tries = 1;; tries++) {
+      try {
+        return await _db.runTransaction(body);
+      } on FirebaseException catch (e) {
+        if (tries >= 8 || e.code != 'permission-denied') rethrow;
+        await Future<void>.delayed(Duration(milliseconds: 80 * tries + _random.nextInt(250)));
+      }
+    }
+  }
+
   DocumentReference<Map<String, dynamic>> _family(String fid) => _db.collection('families').doc(fid);
   DocumentReference<Map<String, dynamic>> _member(String fid, String uid) =>
       _family(fid).collection('members').doc(uid);
@@ -383,7 +399,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
     required String yesterdayKey,
     required FamilyDay Function(FamilyDay today, FamilyDay yesterday) change,
   }) =>
-      _db.runTransaction((tx) async {
+      _inOneStep((tx) async {
         final today = await tx.get(_day(familyId, dayKey));
         final yesterday = await tx.get(_day(familyId, yesterdayKey));
         final after = change(FamilyDay.fromData(today.data()), FamilyDay.fromData(yesterday.data()));
@@ -451,7 +467,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
 
   @override
   Future<TownSquare> changeSquare(String familyId, TownSquare Function(TownSquare square) change) =>
-      _db.runTransaction((tx) async {
+      _inOneStep((tx) async {
         final before = await tx.get(_square(familyId));
         final after = change(TownSquare.fromData(before.data()));
         tx.set(_square(familyId), after.toData());
@@ -476,7 +492,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
     }
 
     final order = [...members.docs]..sort((a, b) => joined(a).compareTo(joined(b)));
-    return _db.runTransaction((tx) async {
+    return _inOneStep((tx) async {
       final slots = slotsFromData((await tx.get(_slots(familyId))).data());
       final slot = slotToClaim(slots, uid: uid, joinOrder: [for (final d in order) d.id]);
       if (slot != null && slots[uid] != slot) tx.set(_slots(familyId), {...slots, uid: slot});
@@ -514,7 +530,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
 
   @override
   Future<PlanetState> changePlanet(String familyId, PlanetState Function(PlanetState now) change) =>
-      _db.runTransaction((tx) async {
+      _inOneStep((tx) async {
         final before = PlanetState.fromData((await tx.get(_planet(familyId))).data());
         final after = change(before);
         if (!identical(after, before)) tx.set(_planet(familyId), after.toData());
@@ -530,7 +546,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
       ]);
 
   @override
-  Future<void> createRoad(String familyId, Road road) => _db.runTransaction((tx) async {
+  Future<void> createRoad(String familyId, Road road) => _inOneStep((tx) async {
         final ref = _roads(familyId).doc(road.id);
         if ((await tx.get(ref)).exists) return;
         tx.set(ref, road.toData());
@@ -551,7 +567,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
 
   @override
   Future<FamilyWeek> changeWeek(String familyId, String weekKey, FamilyWeek Function(FamilyWeek now) change) =>
-      _db.runTransaction((tx) async {
+      _inOneStep((tx) async {
         final before = FamilyWeek.fromData(weekKey, (await tx.get(_week(familyId, weekKey))).data());
         final after = change(before);
         if (!identical(after, before)) tx.set(_week(familyId, weekKey), after.toData());
@@ -583,7 +599,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
     required int from,
     required OnlineBridge Function(String id) make,
   }) =>
-      _db.runTransaction((tx) async {
+      _inOneStep((tx) async {
         final me = _uid;
         for (var n = from; n < from + 20; n++) {
           final ref = _bridges(familyId).doc(onlineBridgeId(me, partner, n));
@@ -602,7 +618,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
 
   @override
   Future<OnlineBridge?> changeBridge(String familyId, String id, OnlineBridge? Function(OnlineBridge now) change) =>
-      _db.runTransaction((tx) async {
+      _inOneStep((tx) async {
         final ref = _bridges(familyId).doc(id);
         final before = _toBridge(await tx.get(ref));
         if (before == null) return null;

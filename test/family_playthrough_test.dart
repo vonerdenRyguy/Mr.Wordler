@@ -405,6 +405,8 @@ void main() {
 
   test('eight phones at the very same moment: one harbor, one road and one payment each', () async {
     final f = await fakeFamily(8);
+    // A Monday, so the week's vote waits for everyone whatever day this runs.
+    final monday = DateTime.utc(2026, 11, 30, 12);
     SharedPreferences.setMockInitialValues({
       for (var i = 0; i < 8; i++)
         '${i == 0 ? '' : 'p${i + 1}_'}${FamilyOnlineController.prefsKey}':
@@ -416,7 +418,8 @@ void main() {
       PlayerKeys.prefix = i == 0 ? '' : 'p${i + 1}_';
       final app = ProviderContainer(overrides: [
         currentPlayerIdProvider.overrideWithValue('p${i + 1}'),
-        familyBackendFactoryProvider.overrideWithValue((id) async => f.members[i]),
+        familyOnlineProvider
+            .overrideWith((ref) => FamilyOnlineController(backend: Future.value(f.members[i]), clock: () => monday)),
       ]);
       apps.add(app);
       online.add(app.read(familyOnlineProvider.notifier));
@@ -449,7 +452,7 @@ void main() {
     await Future.wait([for (final o in online) o.addGoalProgress(words: 3)]);
     await Future.wait([for (final o in online) o.addGoalProgress(words: 4)]);
     await settle();
-    final week = await f.members[0].getWeek(f.id, weekKeyFor(DateTime.now()));
+    final week = await f.members[0].getWeek(f.id, weekKeyFor(monday));
     expect(week.picks, hasLength(8));
     expect(week.goal, GoalKind.words);
     expect(week.total, 8 * 7);
