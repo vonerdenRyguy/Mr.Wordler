@@ -56,7 +56,8 @@ void main() {
       expect(bandMinLength(Band.ruinHills, WordLevel.wordsmith), 6);
       expect(bandMinLength(Band.echoMountains, WordLevel.wordsmith), 7);
       expect(bandMinLength(Band.echoMountains, WordLevel.sprout), 4);
-      expect(bandMinLength(Band.cloudCap, WordLevel.wordsmith), isNull);
+      // spec-19: up in the clouds it's the Mountains' length.
+      expect(bandMinLength(Band.cloudCap, WordLevel.wordsmith), 7);
       expect(bandMinLength(Band.deep, WordLevel.wordsmith), isNull);
     });
 

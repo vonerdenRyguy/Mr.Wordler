@@ -2,10 +2,21 @@ import 'dart:math';
 
 import '../settings/word_level.dart';
 import 'bridges_online.dart';
+import 'land_sync.dart';
+import 'planet_slots.dart';
+import 'planet_state.dart';
+import 'roads.dart';
 import 'town_square.dart';
+import 'week_goal.dart';
 
 export 'bridges_online.dart';
+export 'land_sync.dart';
+export 'lantern.dart';
+export 'planet_slots.dart';
+export 'planet_state.dart';
+export 'roads.dart';
 export 'town_square.dart';
+export 'week_goal.dart';
 
 // Family online (spec-08): the shapes of the data that live on the server,
 // and the one interface the app talks to. FirebaseFamilyBackend is the real
@@ -13,8 +24,9 @@ export 'town_square.dart';
 //
 // What goes online is only the shared bits: first name, color, word level,
 // grown-up or not, and the day someone last played; since spec-09 also the
-// family word's letters and each member's list of buildings. Villages'
-// words, coins and puzzles stay on each phone.
+// family word's letters and each member's list of buildings. Since spec-19 the
+// family shares one planet, so each member's settled words, cleared fog,
+// buildings and villager names go too. Coins and puzzles stay on each phone.
 
 /// How old someone is, which decides how they get in.
 enum AgeGroup {
@@ -83,6 +95,7 @@ class OnlineMember {
     this.newOn,
     this.wants,
     this.wantsOn,
+    this.seenOn,
   });
 
   final String uid;
@@ -108,6 +121,10 @@ class OnlineMember {
   final String? wants;
   final String? wantsOn;
 
+  /// The UTC day this member last opened the village or played the Daily
+  /// (spec-19): it says who counts as active.
+  final String? seenOn;
+
   bool playedOn(String dayKey) => playedDay == dayKey;
 
   /// Their request, if it's from [dayKey] (requests last one day).
@@ -123,6 +140,7 @@ class OnlineMember {
     String? newOn,
     String? wants,
     String? wantsOn,
+    String? seenOn,
     bool clearWants = false,
   }) =>
       OnlineMember(
@@ -137,6 +155,7 @@ class OnlineMember {
         newOn: newOn ?? this.newOn,
         wants: clearWants ? null : (wants ?? this.wants),
         wantsOn: clearWants ? null : (wantsOn ?? this.wantsOn),
+        seenOn: seenOn ?? this.seenOn,
       );
 
   int get buildingCount => buildings.values.fold(0, (a, b) => a + b);
@@ -405,9 +424,55 @@ abstract class FamilyBackend {
   /// The family's Town Square as it changes (empty until someone adds to it).
   Stream<TownSquare> watchSquare(String familyId);
 
-  /// Applies [change] to the Town Square in one step on the server, so
-  /// bricks from two phones at once both count. Returns it as saved.
+  /// Applies [change] to the Town Square in one step on the server (since
+  /// spec-19, only to retire it). Returns it as saved.
   Future<TownSquare> changeSquare(String familyId, TownSquare Function(TownSquare square) change);
+
+  // ---- This week's goal (spec-19) ----
+
+  /// The week [weekKey] as it changes (empty until someone plays or votes).
+  Stream<FamilyWeek> watchWeek(String familyId, String weekKey);
+  Future<FamilyWeek> getWeek(String familyId, String weekKey);
+
+  /// Applies [change] to the week in one step on the server, so progress from
+  /// two phones at once both counts. Returns it as saved.
+  Future<FamilyWeek> changeWeek(String familyId, String weekKey, FamilyWeek Function(FamilyWeek now) change);
+
+  // ---- One planet (spec-19) ----
+
+  /// Everyone's harbor (uid -> slot), as it changes.
+  Stream<Map<String, int>> watchSlots(String familyId);
+
+  Future<Map<String, int>> getSlots(String familyId);
+
+  /// Everyone's village on the planet (uid -> land), as it changes.
+  Stream<Map<String, FamilyLand>> watchLands(String familyId);
+  Future<Map<String, FamilyLand>> getLands(String familyId);
+
+  /// Saves this account's own land.
+  Future<void> putLand(String familyId, FamilyLand land);
+
+  /// The clouds and the Lantern, as they change.
+  Stream<PlanetState> watchPlanet(String familyId);
+
+  /// Applies [change] to the planet's state in one step on the server.
+  /// Returns it as saved.
+  Future<PlanetState> changePlanet(String familyId, PlanetState Function(PlanetState now) change);
+
+  /// The roads between family members' villages, as they change.
+  Stream<List<Road>> watchRoads(String familyId);
+
+  /// Saves [road] unless the two are joined already. This account must be one
+  /// end of it and its maker.
+  Future<void> createRoad(String familyId, Road road);
+
+  /// Takes a harbor for this account in one step on the server (see
+  /// [slotToClaim]), or returns the one it already holds. Null when the
+  /// family is full.
+  Future<int?> claimSlot(String familyId);
+
+  /// This account opened the village or played today.
+  Future<void> setSeen(String familyId, String dayKey);
 
   // ---- Word Bridge (spec-21) ----
 

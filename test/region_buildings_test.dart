@@ -38,9 +38,9 @@ void main() {
   WordRun across(String word, int row, [int col = kLanternCol - 2]) =>
       WordRun(word, [for (var i = 0; i < word.length; i++) row * w + col + i], true);
 
-  test('25 building words in six regions, each with a short one, all unique', () {
-    expect(kMagicWords.length, 25);
-    expect({for (final m in kMagicWords) m.word}.length, 25);
+  test('29 building words in seven regions, each with a short one, all unique', () {
+    expect(kMagicWords.length, 29);
+    expect({for (final m in kMagicWords) m.word}.length, 29);
     for (final band in kBuildingBands) {
       final words = buildingsOf(band);
       expect(words.length, greaterThanOrEqualTo(4), reason: '$band');
@@ -49,7 +49,8 @@ void main() {
         expect(m.clue, isNotEmpty);
       }
     }
-    expect(buildingsOf(Band.cloudCap), isEmpty);
+    // spec-19: the Cloud Cap's four.
+    expect([for (final m in buildingsOf(Band.cloudCap)) m.word], ['BELL', 'KITE', 'BALLOON', 'WINDMILL']);
     // The old eight are still here, three of them in new places.
     for (final word in ['WELL', 'FARM', 'BARN', 'HOUSE', 'GARDEN']) {
       expect(magicWordFor(word)!.band, Band.meadow);

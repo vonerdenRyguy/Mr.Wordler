@@ -1,0 +1,456 @@
+// Plays a family of eight against LOCAL Firebase test servers, through the
+// app's real server code (FirebaseFamilyBackend) and the real rules. It only
+// ever talks to the demo project on this computer, never the family's server.
+//
+// Not part of `flutter test`: it runs on the Android simulator. See README.md
+// beside this file.
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/material.dart';
+import 'package:namer_app/explore/fog.dart';
+import 'package:namer_app/fair/word_bridge.dart';
+import 'package:namer_app/game/word_runs.dart' show WordRun;
+import 'package:namer_app/online/family_online_models.dart';
+import 'package:namer_app/online/firebase_family_backend.dart';
+import 'package:namer_app/settings/word_level.dart';
+import 'package:namer_app/village/magic_word.dart' show kMagicWords;
+
+const _host = String.fromEnvironment('TEST_HOST', defaultValue: '10.0.2.2');
+const _authPort = 9099;
+const _dbPort = 8089;
+
+/// A "demo-" project only exists on the local test servers.
+const _project = 'demo-mr-wordler';
+
+const _today = '2026-11-30';
+const _yesterday = '2026-11-29';
+
+int _passed = 0, _failed = 0;
+
+void _log(String line) {
+  // ignore: avoid_print
+  print('CHECK $line');
+}
+
+/// [body] must work.
+Future<void> check(String name, Future<void> Function() body) async {
+  try {
+    await body().timeout(const Duration(seconds: 40));
+    _passed++;
+    _log('ok    $name');
+  } catch (e) {
+    _failed++;
+    final text = '$e'.replaceAll('\n', ' ');
+    _log('FAIL  $name: ${text.length > 300 ? text.substring(0, 300) : text}');
+  }
+}
+
+/// [write] for the first four one after another, then for the rest at the
+/// very same moment, so a rules problem and a crowding problem show apart.
+/// Anything that failed is written again afterwards so later checks can run.
+Future<void> turnsThenCrowd(String what, List<Person> people, Future<void> Function(Person p) write) async {
+  final missed = <Person>[];
+  Future<void> one(Person p) async {
+    try {
+      await write(p);
+    } catch (_) {
+      missed.add(p);
+      rethrow;
+    }
+  }
+
+  await check('$what: four in turn', () async {
+    for (final p in people.take(4)) {
+      await one(p);
+    }
+  });
+  await check('$what: ${people.length - 4} at the same moment',
+      () => Future.wait([for (final p in people.skip(4)) one(p)]));
+  for (final p in missed) {
+    try {
+      await write(p);
+    } catch (_) {}
+  }
+}
+
+/// The server's rules must refuse [body].
+Future<void> refused(String name, Future<Object?> Function() body) => check('refused: $name', () async {
+      try {
+        await body();
+      } on FirebaseException catch (e) {
+        if (e.code == 'permission-denied') return;
+        rethrow;
+      }
+      throw StateError('the server allowed it');
+    });
+
+void expectThat(bool ok, String what) {
+  if (!ok) throw StateError('expected $what');
+}
+
+/// Waits for [stream] to show what [test] is looking for.
+Future<T> seen<T>(Stream<T> stream, bool Function(T value) test) =>
+    stream.firstWhere(test).timeout(const Duration(seconds: 20));
+
+/// One person with their own sign-in, like one phone.
+class Person {
+  Person(this.name, this.adult, this.db, this.backend);
+
+  final String name;
+  final bool adult;
+  final FirebaseFirestore db;
+  final FirebaseFamilyBackend backend;
+
+  String get uid => backend.account!.uid;
+  MemberInfo get info => MemberInfo(name: name, colorIndex: name.length % 6, level: WordLevel.wordsmith);
+}
+
+Future<Map<String, dynamic>> _fetchJson(String url) async {
+  final client = HttpClient();
+  try {
+    final response = await (await client.getUrl(Uri.parse(url))).close();
+    return jsonDecode(await response.transform(utf8.decoder).join()) as Map<String, dynamic>;
+  } finally {
+    client.close();
+  }
+}
+
+Future<Person> person(int n, String name, {required bool adult}) async {
+  final app = await Firebase.initializeApp(
+    name: 'player_m$n',
+    options: const FirebaseOptions(
+        apiKey: 'demo-key', appId: '1:1234567890:android:abcdef', messagingSenderId: '1234567890', projectId: _project),
+  );
+  await FirebaseAuth.instanceFor(app: app).useAuthEmulator(_host, _authPort);
+  final db = FirebaseFirestore.instanceFor(app: app)..useFirestoreEmulator(_host, _dbPort);
+  final backend = await FirebaseFamilyBackend.forPlayer('m$n');
+  expectThat(app.options.projectId == _project, 'the demo project');
+  await backend.signOut();
+  if (adult) {
+    // A grown-up signs in with an emailed link; the test server keeps it.
+    final email = '${name.toLowerCase()}@example.com';
+    await backend.sendEmailLink(email);
+    final codes = await _fetchJson('http://$_host:$_authPort/emulator/v1/projects/$_project/oobCodes');
+    final link = (codes['oobCodes'] as List).cast<Map<String, dynamic>>().lastWhere((c) => c['email'] == email);
+    await backend.finishEmailLink(email: email, link: link['oobLink'] as String);
+  } else {
+    await backend.signInAsChild();
+  }
+  await backend.saveProfile(birthYear: adult ? 1980 : 2018, group: adult ? AgeGroup.adult : AgeGroup.child);
+  return Person(name, adult, db, backend);
+}
+
+Future<OnlineFamily> familyAs(Person p, String fid, [bool Function(OnlineFamily f)? test]) async =>
+    (await seen<OnlineFamily?>(p.backend.watchFamily(fid), (f) => f != null && (test == null || test(f))))!;
+
+/// [p] asks to join and [grownUp] says yes.
+Future<void> joinFamily(Person p, Person grownUp, String fid, String code) async {
+  final preview = (await p.backend.findFamily(code))!;
+  await p.backend.requestToJoin(
+      family: preview,
+      code: code,
+      me: p.info,
+      birthYear: p.adult ? 1980 : 2018,
+      group: p.adult ? AgeGroup.adult : AgeGroup.child);
+  await seen(p.backend.watchRequest(fid), (s) => s == RequestStatus.waiting);
+  final family = await familyAs(grownUp, fid, (f) => f.requests.any((r) => r.uid == p.uid));
+  await grownUp.backend.approve(fid, family.requests.firstWhere((r) => r.uid == p.uid));
+  await seen(p.backend.watchRequest(fid), (s) => s == RequestStatus.accepted);
+}
+
+/// A village far bigger than anyone's so far.
+FamilyLand bigLand(Person p, int slot) {
+  final first = 200000 + slot * 3000;
+  var fog = FogMap.empty();
+  for (var i = 0; i < 20; i++) {
+    fog = fog.clearAround([first + i * 500], radius: 20);
+  }
+  return FamilyLand(
+    uid: p.uid,
+    slot: slot,
+    letters: {for (var i = 0; i < 2500; i++) first + i: 'A'},
+    fog: fog.toBase64(),
+    buildings: [
+      for (var i = 0; i < 200; i++) (word: kMagicWords[i % kMagicWords.length].word, cells: [first, first + 1, first + 2, first + 3]),
+    ],
+    villagers: [for (var i = 0; i < 20; i++) (id: 'v$i', name: 'Villager $i')],
+    farm: true,
+    well: true,
+    updated: DateTime.now().millisecondsSinceEpoch,
+  );
+}
+
+OnlineBridge freshBridge(String id, Person a, Person b) => OnlineBridge(
+      id: id,
+      a: a.uid,
+      b: b.uid,
+      game: const BridgeGame(length: 4, hands: [
+        ['W', 'O', 'R', 'D', 'S'],
+        ['W', 'O', 'R', 'D', 'S'],
+      ]),
+      startA: 'WORDS',
+      startB: 'WORDS',
+    );
+
+Future<void> run() async {
+  const names = ['Nana', 'Ryan', 'Sam', 'Leo', 'Ada', 'Max', 'Ivy', 'Bo'];
+  final f = <Person>[];
+  for (var i = 0; i < 8; i++) {
+    await check('${names[i]} signs in', () async => f.add(await person(i + 1, names[i], adult: i < 3)));
+  }
+  final cal = await person(9, 'Cal', adult: false);
+  if (f.length < 8) return;
+  final nana = f[0], ryan = f[1], sam = f[2], leo = f[3];
+  final bo = f[7];
+
+  // ---- Starting a family and joining it ----
+  late final String fid, code;
+  await refused('a child starting a family', () => leo.backend.createFamily(name: 'No', me: leo.info));
+  await check('a grown-up starts a family', () async {
+    final made = await nana.backend.createFamily(name: 'The Test family', me: nana.info);
+    fid = made.id;
+    code = made.code;
+  });
+  await refused('a stranger reading the family', () => cal.db.doc('families/$fid').get(const GetOptions(source: Source.server)));
+  for (final p in f.skip(1)) {
+    await check('${p.name} asks to join and gets a yes', () => joinFamily(p, nana, fid, code));
+  }
+  await check('everyone sees all eight', () async {
+    for (final p in f) {
+      await familyAs(p, fid, (x) => x.members.length == 8);
+    }
+  });
+  await check('a ninth person is told the family is full', () async {
+    final preview = (await cal.backend.findFamily(code))!;
+    await cal.backend.requestToJoin(family: preview, code: code, me: cal.info, birthYear: 2018, group: AgeGroup.child);
+    final family = await familyAs(ryan, fid, (x) => x.requests.any((r) => r.uid == cal.uid));
+    try {
+      await ryan.backend.approve(fid, family.requests.firstWhere((r) => r.uid == cal.uid));
+      throw StateError('a ninth was let in');
+    } on FamilyFull {
+      await cal.backend.cancelRequest(fid);
+    }
+  });
+
+  // ---- Everyday family writes ----
+  await check('everyone marks seen, played, renames themselves and asks for a letter', () async {
+    await Future.wait([
+      for (final p in f) ...[
+        p.backend.setSeen(fid, _today),
+        p.backend.setPlayedDay(fid, _today),
+        p.backend.updateMe(fid, p.info),
+        p.backend.setWants(fid, 'E', _today),
+      ],
+    ]);
+    await ryan.backend.setWants(fid, null, _today);
+  });
+  await check('buildings: a few', () async {
+    await ryan.backend
+        .updateBuildings(fid, buildings: {'BARN': 1, 'FARM': 2}, newBuildings: ['BARN'], newOn: _today);
+  });
+  await check('buildings: one of every kind (${kMagicWords.length})', () async {
+    await sam.backend.updateBuildings(fid,
+        buildings: {for (final m in kMagicWords) m.word: 1},
+        newBuildings: [for (final m in kMagicWords) m.word],
+        newOn: _today);
+  });
+  await refused('changing someone else\'s name', () => leo.db.doc('families/$fid/members/${nana.uid}').update({'name': 'X'}));
+  await refused('making yourself a grown-up', () => leo.db.doc('families/$fid/members/${leo.uid}').update({'adult': true}));
+  await turnsThenCrowd('the family word', f, (p) async {
+    await p.backend.changeDay(fid, _today,
+        yesterdayKey: _yesterday,
+        change: (day, _) => FamilyDay(found: {...day.found, p.uid: [f.indexOf(p)]}, streak: 1));
+  });
+  await check('all eight shares are there',
+      () async => expectThat((await nana.backend.getDay(fid, _today)).found.length == 8, 'eight shares'));
+  await check('gifts and cheers', () async {
+    await ryan.backend.sendNote(
+        fid, FamilyNote(kind: NoteKind.gift, from: ryan.uid, to: sam.uid, day: _today, letter: 'Q', at: 1));
+    await leo.backend.sendNote(
+        fid, FamilyNote(kind: NoteKind.cheer, from: leo.uid, to: sam.uid, day: _today, sticker: 'thanks', at: 2));
+    await ryan.backend.sendNote(
+        fid, FamilyNote(kind: NoteKind.gift, from: ryan.uid, to: sam.uid, day: '2026-11-20', letter: 'Z', at: 0));
+    await seen(sam.backend.watchNotes(fid, [_today, _yesterday]), (n) => n.length == 2);
+    await sam.backend.cleanUpNotes(fid, [_today, _yesterday]);
+  });
+  await refused('sending a gift as someone else', () => leo.backend.sendNote(
+      fid, FamilyNote(kind: NoteKind.gift, from: ryan.uid, to: sam.uid, day: _today, letter: 'Q', at: 3)));
+  await check('the old Town Square is retired', () async {
+    await nana.backend.changeSquare(fid, (_) => const TownSquare(building: 'fountain', bricks: 3));
+    final after = await ryan.backend.changeSquare(fid, (s) => retireSquare(s, DateTime.utc(2026, 11, 30)));
+    expectThat(after.retired, 'retired');
+  });
+
+  // ---- One planet ----
+  await turnsThenCrowd('taking a harbor', f, (p) async => expectThat(await p.backend.claimSlot(fid) != null, 'a harbor'));
+  await check('eight different harbors', () async {
+    final got = await leo.backend.getSlots(fid);
+    expectThat(got.length == 8 && got.values.toSet().length == 8, 'eight, got $got');
+    await seen(leo.backend.watchSlots(fid), (s) => s.length == 8);
+  });
+  var slots = <String, int>{};
+  await check('read the harbors', () async => slots = await nana.backend.getSlots(fid));
+  await refused('taking someone else\'s harbor', () => leo.db.doc('families/$fid/planet/slots').update({leo.uid: slots[nana.uid]}));
+  await refused('moving someone else', () => leo.db.doc('families/$fid/planet/slots').update({nana.uid: 5}));
+  await check('everyone shares a very big village', () async {
+    await Future.wait([for (final p in f) p.backend.putLand(fid, bigLand(p, slots[p.uid]!))]);
+    await check('(sharing it again)', () => ryan.backend.putLand(fid, bigLand(ryan, slots[ryan.uid]!)));
+    final lands = await bo.backend.getLands(fid);
+    expectThat(lands.length == 8, 'eight villages, got ${lands.length}');
+    expectThat(lands[sam.uid]!.sameLand(bigLand(sam, slots[sam.uid]!)), 'the same village back');
+    await seen(leo.backend.watchLands(fid), (l) => l.length == 8);
+  });
+  await refused('writing someone else\'s village', () => leo.db.doc('families/$fid/land/${nana.uid}').set(bigLand(nana, 0).toData()));
+  await refused('a stranger reading villages', () => cal.backend.getLands(fid));
+
+  // ---- Roads ----
+  await check('eight roads, each made from both ends at once', () async {
+    await Future.wait([
+      for (var i = 0; i < 8; i++) ...[
+        f[i].backend.createRoad(fid, Road.made(by: f[i].uid, other: f[(i + 1) % 8].uid, word: 'OPEN', at: i)),
+        f[(i + 1) % 8].backend.createRoad(fid, Road.made(by: f[(i + 1) % 8].uid, other: f[i].uid, word: 'PEA', at: i)),
+      ],
+    ]);
+    await seen(sam.backend.watchRoads(fid), (r) => r.length == 8);
+  });
+  await refused('joining two other people', () {
+    final r = Road.made(by: nana.uid, other: sam.uid, word: 'X', at: 1);
+    return leo.db.doc('families/$fid/roads/${r.id}').set(r.toData());
+  });
+
+  // ---- This week's goal ----
+  final week = weekKeyFor(DateTime.utc(2026, 11, 30, 12));
+  final now = DateTime.utc(2026, 11, 30, 12);
+  final uids = [for (final p in f) p.uid];
+  await turnsThenCrowd('voting', f, (p) async {
+    await p.backend.changeWeek(fid, week,
+        (w) => pickGoal(w, p.uid, f.indexOf(p) < 5 ? GoalKind.words : GoalKind.fog, memberUids: uids, now: now));
+  });
+  await check('the vote closed on words', () async {
+    final w = await nana.backend.getWeek(fid, week);
+    expectThat(w.picks.length == 8 && w.goal == GoalKind.words, 'eight votes and words, got ${w.picks.length} ${w.goal}');
+  });
+  for (var round = 1; round <= 2; round++) {
+    await turnsThenCrowd('progress, round $round', f, (p) async {
+      await p.backend.changeWeek(
+          fid, week, (w) => addProgress(w, p.uid, {GoalKind.words: 4, GoalKind.fog: 3}, memberUids: uids, now: now));
+    });
+  }
+  await check('the goal is done, with everything counted', () async {
+    final w = await nana.backend.getWeek(fid, week);
+    expectThat(w.total == 64 && w.done, '64 and done, got ${w.total} ${w.done}');
+    await seen(bo.backend.watchWeek(fid, week), (w) => w.done);
+  });
+  await check('progress: all eight at the very same moment', () async {
+    await Future.wait([
+      for (final p in f)
+        p.backend.changeWeek(fid, week, (w) => addProgress(w, p.uid, {GoalKind.words: 1}, memberUids: uids, now: now)),
+    ]);
+    final w = await nana.backend.getWeek(fid, week);
+    expectThat(w.total == 72, '72, got ${w.total}');
+  });
+  await refused('lowering someone\'s progress', () => leo.db.doc('families/$fid/week/$week').update({'progress.${nana.uid}.words': 0}));
+  await refused('undoing a done goal', () => leo.db.doc('families/$fid/week/$week').update({'done': false}));
+
+  // ---- The clouds and the Great Lantern ----
+  await check('the clouds open (all eight try at once)', () async {
+    await Future.wait([
+      for (final p in f)
+        p.backend.changePlanet(fid, (s) => s.opened(by: p.uid, word: 'OPEN', at: 5)),
+    ]);
+    await seen(bo.backend.watchPlanet(fid), (s) => s.wallOpen);
+  });
+  await refused('closing the clouds', () => leo.db.doc('families/$fid/planet/state').update({'wallOpen': false}));
+  PlanetState lit(PlanetState s, Person owner, Person by, int run) => lightPane(s,
+      owner: owner.uid, by: by.uid, run: WordRun('GLOW', [run, run + 1, run + 2, run + 3], true), members: uids, at: 6);
+  await check('Ryan lights a pane for Bo, who is away', () async {
+    final after = await ryan.backend.changePlanet(fid, (s) => lit(s, bo, ryan, 100));
+    expectThat(after.panes[bo.uid]?.by == ryan.uid, 'Bo\'s pane lit by Ryan');
+  });
+  await refused('lighting a pane in someone else\'s name', () => leo.backend.changePlanet(fid, (s) => lit(s, leo, nana, 200)));
+  await turnsThenCrowd('lighting your pane', f.sublist(0, 7), (p) async {
+    await p.backend.changePlanet(fid, (s) => lit(s, p, p, 300 + f.indexOf(p) * 10));
+  });
+  await check('the Lantern shines', () async {
+    final s = await seen(nana.backend.watchPlanet(fid), (s) => s.panes.length == 8);
+    expectThat(s.lanternLit, 'shining');
+  });
+  await refused('putting out a pane', () => leo.db.doc('families/$fid/planet/state').update({'panes.${nana.uid}': FieldValue.delete()}));
+  await refused('putting out the Lantern', () => leo.db.doc('families/$fid/planet/state').update({'lanternLit': false}));
+
+  // ---- Word Bridge ----
+  await check('a bridge between two, one move each', () async {
+    final started = await ryan.backend
+        .startBridge(fid, partner: sam.uid, from: 0, make: (id) => freshBridge(id, ryan, sam));
+    OnlineBridge move(OnlineBridge now, int seat, String letter) => now.withGame(
+          now.game.copyWith(
+            hands: [
+              for (var s = 0; s < 2; s++)
+                if (s == seat) ([...now.game.hands[s]]..remove(letter)) else now.game.hands[s],
+            ],
+            planks: [...now.game.planks, Plank(letter, seat, now.game.moves)],
+            turn: 1 - seat,
+          ),
+        );
+    await ryan.backend.changeBridge(fid, started.id, (b) => move(b, 0, 'W'));
+    await sam.backend.changeBridge(fid, started.id, (b) => move(b, 1, 'O'));
+    await seen(ryan.backend.watchBridges(fid), (b) => b.length == 1 && b.single.game.planks.length == 2);
+    await sam.backend.deleteBridge(fid, started.id);
+  });
+
+  // ---- Grown-up jobs, leaving and removing ----
+  await refused('a child changing the family code', () => leo.backend.newCode(fid));
+  late String code2;
+  await check('a grown-up renames the family and gets a new code', () async {
+    await sam.backend.renameFamily(fid, 'Renamed');
+    code2 = await nana.backend.newCode(fid);
+  });
+  await refused('a child removing someone', () => leo.backend.removeMember(fid, ryan.uid));
+  await check('a child leaves: their harbor and village go', () async {
+    final freed = slots[bo.uid];
+    await bo.backend.leave(fid);
+    expectThat((await nana.backend.getSlots(fid)).length == 7, 'seven harbors');
+    expectThat((await nana.backend.getLands(fid)).length == 7, 'seven villages');
+    await check('a newcomer takes the free harbor', () async {
+      await joinFamily(cal, nana, fid, code2);
+      expectThat(await cal.backend.claimSlot(fid) == freed, 'harbor $freed');
+      await cal.backend.putLand(fid, bigLand(cal, freed!));
+    });
+  });
+  await check('a grown-up removes someone', () async {
+    await ryan.backend.removeMember(fid, f[6].uid);
+    expectThat((await nana.backend.getSlots(fid)).length == 7, 'seven harbors');
+  });
+  await check('a child deletes their account', () async {
+    await f[5].backend.deleteAccount(fid);
+    expectThat((await nana.backend.getSlots(fid)).length == 6, 'six harbors');
+  });
+  await check('everyone leaves and the family closes cleanly', () async {
+    for (final p in [leo, f[4], cal, sam, ryan, nana]) {
+      try {
+        await p.backend.leave(fid);
+      } catch (e) {
+        throw StateError('${p.name} (${p.adult ? 'grown-up' : 'child'}) could not leave: $e');
+      }
+    }
+    expectThat(await nana.backend.findFamily(code2) == null, 'the code gone');
+  });
+}
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const MaterialApp(home: Scaffold(body: Center(child: Text('Family server check: see the log')))));
+  try {
+    await run();
+  } catch (e, stack) {
+    _failed++;
+    _log('FAIL  the check itself stopped: $e ${'$stack'.split('\n').take(4).join(' | ')}');
+  }
+  _log('DONE passed=$_passed failed=$_failed');
+}

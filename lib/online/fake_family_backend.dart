@@ -20,6 +20,11 @@ class _FakeFamily {
   final Map<String, FamilyNote> notes = {};
   TownSquare square = const TownSquare();
   final Map<String, OnlineBridge> bridges = {};
+  final Map<String, int> slots = {};
+  final Map<String, FamilyLand> lands = {};
+  final Map<String, Road> roads = {};
+  PlanetState planet = const PlanetState();
+  final Map<String, FamilyWeek> weeks = {};
 }
 
 class FakeFamilyServer {
@@ -32,6 +37,9 @@ class FakeFamilyServer {
   final Map<String, String> _uidByEmail = {}; // the same Google or email account signs back in as itself
   final _changes = StreamController<void>.broadcast();
   int _next = 1;
+
+  /// How many times a land has been written, for tests.
+  int landWrites = 0;
 
   /// The server's clock (bridges' movedAt, Mr. W's 20 hours).
   DateTime Function() now = DateTime.now;
@@ -238,7 +246,10 @@ class FakeFamilyBackend implements FamilyBackend {
     server._check();
     final f = _family(familyId);
     if (!_isAdult(f)) throw StateError('only grown-ups can say yes');
-    if (f.requests.remove(request.uid) == null) return;
+    if (!f.requests.containsKey(request.uid)) return;
+    // One person per harbor (spec-19).
+    if (f.members.length >= kFamilySize) throw const FamilyFull();
+    f.requests.remove(request.uid);
     f.members[request.uid] = OnlineMember(
       uid: request.uid,
       name: request.name,
@@ -436,10 +447,10 @@ class FakeFamilyBackend implements FamilyBackend {
     if (!f.members.containsKey(_uid)) throw StateError('members only');
     final before = f.square;
     final after = change(before);
-    // As the rules: bricks only go up, by at most 5; spent bricks and
-    // finished buildings never go away.
-    if (after.bricks < before.bricks || after.bricks > before.bricks + kMaxBricksAtOnce) {
-      throw StateError('bricks go up by at most $kMaxBricksAtOnce');
+    // As the rules: nothing is taken away, and a retired square is left alone.
+    if (before.retired) throw StateError('the Town Square is retired');
+    if (after.bricks < before.bricks || after.bricks > before.bricks + 5) {
+      throw StateError('bricks go up by at most 5');
     }
     if (after.spent < before.spent || after.built.length < before.built.length) {
       throw StateError('finished buildings stay finished');
@@ -449,8 +460,194 @@ class FakeFamilyBackend implements FamilyBackend {
     return after;
   }
 
+  /// Puts the Town Square as an older version left it, for tests.
+  void setSquare(String familyId, TownSquare square) {
+    server._families[familyId]!.square = square;
+    server._changed();
+  }
+
+  // ---- spec-19: this week's goal ----
+
+  @override
+  Stream<FamilyWeek> watchWeek(String familyId, String weekKey) =>
+      _watch(familyId, (f) => f.weeks[weekKey] ?? FamilyWeek(week: weekKey));
+
+  @override
+  Future<FamilyWeek> getWeek(String familyId, String weekKey) async {
+    server._check();
+    return _family(familyId).weeks[weekKey] ?? FamilyWeek(week: weekKey);
+  }
+
+  @override
+  Future<FamilyWeek> changeWeek(String familyId, String weekKey, FamilyWeek Function(FamilyWeek now) change) async {
+    server._check();
+    final f = _family(familyId);
+    final me = _uid;
+    if (!f.members.containsKey(me)) throw StateError('members only');
+    final before = f.weeks[weekKey] ?? FamilyWeek(week: weekKey);
+    final after = change(before);
+    if (identical(after, before)) return before;
+    // As the rules: your own vote and your own progress, which only goes up; a
+    // chosen goal stays chosen and a done one stays done.
+    for (final uid in {...before.picks.keys, ...after.picks.keys}) {
+      if (uid != me && before.picks[uid] != after.picks[uid]) throw StateError('only your own vote');
+    }
+    for (final uid in {...before.progress.keys, ...after.progress.keys}) {
+      for (final kind in GoalKind.values) {
+        final was = before.progress[uid]?[kind] ?? 0, now = after.progress[uid]?[kind] ?? 0;
+        if (uid != me && was != now) throw StateError('only your own progress');
+        if (now < was) throw StateError('progress only goes up');
+      }
+    }
+    if (before.goal != null && (after.goal != before.goal || after.target != before.target)) {
+      throw StateError('a chosen goal stays');
+    }
+    if (before.done && !after.done) throw StateError('done stays done');
+    f.weeks[weekKey] = after;
+    server._changed();
+    return after;
+  }
+
+  /// A week as the server has it, for tests.
+  FamilyWeek weekOf(String familyId, String weekKey) =>
+      server._families[familyId]?.weeks[weekKey] ?? FamilyWeek(week: weekKey);
+
   /// The Town Square as the server has it, for tests.
   TownSquare squareOf(String familyId) => server._families[familyId]?.square ?? const TownSquare();
+
+  // ---- spec-19 ----
+
+  @override
+  Stream<Map<String, int>> watchSlots(String familyId) => _watch(familyId, (f) => Map<String, int>.of(f.slots));
+
+  @override
+  Future<int?> claimSlot(String familyId) async {
+    server._check();
+    final f = _family(familyId);
+    final me = _uid;
+    if (!f.members.containsKey(me)) throw StateError('members only');
+    // Members are kept in the order they joined.
+    final slot = slotToClaim(f.slots, uid: me, joinOrder: f.members.keys.toList());
+    if (slot != null && f.slots[me] != slot) {
+      f.slots[me] = slot;
+      server._changed();
+    }
+    return slot;
+  }
+
+  @override
+  Future<Map<String, int>> getSlots(String familyId) async {
+    server._check();
+    return Map<String, int>.of(_family(familyId).slots);
+  }
+
+  @override
+  Stream<Map<String, FamilyLand>> watchLands(String familyId) =>
+      _watch(familyId, (f) => Map<String, FamilyLand>.of(f.lands));
+
+  @override
+  Future<Map<String, FamilyLand>> getLands(String familyId) async {
+    server._check();
+    final f = _family(familyId);
+    if (!f.members.containsKey(_uid)) throw StateError('members only');
+    return Map<String, FamilyLand>.of(f.lands);
+  }
+
+  @override
+  Future<void> putLand(String familyId, FamilyLand land) async {
+    server._check();
+    final f = _family(familyId);
+    // As the rules: your own land only, and a sensible size.
+    if (!f.members.containsKey(_uid)) throw StateError('members only');
+    if (land.uid != _uid) throw StateError('only your own land');
+    final data = land.toData();
+    if ((data['letters'] as String).length > 40000 || (data['fog'] as String).length > 50000) {
+      throw StateError('too big');
+    }
+    // Stored the way it travels.
+    f.lands[_uid] = FamilyLand.fromData(_uid, data)!;
+    server.landWrites++;
+    server._changed();
+  }
+
+  @override
+  Stream<List<Road>> watchRoads(String familyId) => _watch(familyId, (f) => f.roads.values.toList());
+
+  @override
+  Future<void> createRoad(String familyId, Road road) async {
+    server._check();
+    final f = _family(familyId);
+    // As the rules: your own road, between two members, made once.
+    if (road.by != _uid || !road.has(_uid)) throw StateError('only your own road');
+    if (road.a.compareTo(road.b) >= 0 || !f.members.containsKey(road.a) || !f.members.containsKey(road.b)) {
+      throw StateError('between two of the family');
+    }
+    if (f.roads.containsKey(road.id)) return;
+    f.roads[road.id] = road;
+    server._changed();
+  }
+
+  @override
+  Stream<PlanetState> watchPlanet(String familyId) => _watch(familyId, (f) => f.planet);
+
+  @override
+  Future<PlanetState> changePlanet(String familyId, PlanetState Function(PlanetState now) change) async {
+    server._check();
+    final f = _family(familyId);
+    if (!f.members.containsKey(_uid)) throw StateError('members only');
+    final before = f.planet;
+    final after = change(before);
+    if (identical(after, before)) return before;
+    // As the rules: nothing goes back, and you light one pane at a time, as
+    // yourself.
+    if (before.wallOpen && !after.wallOpen) throw StateError('open stays open');
+    if (before.lanternLit && !after.lanternLit) throw StateError('lit stays lit');
+    for (final e in before.panes.entries) {
+      final now = after.panes[e.key];
+      if (now == null || now.word != e.value.word || now.by != e.value.by) throw StateError('a lit pane stays lit');
+    }
+    final added = after.panes.keys.where((k) => !before.panes.containsKey(k)).toList();
+    if (added.length > 1) throw StateError('one pane at a time');
+    if (added.isNotEmpty && (after.panes[added.single]!.by != _uid || after.lastPane != added.single)) {
+      throw StateError('only as yourself');
+    }
+    f.planet = after;
+    server._changed();
+    return after;
+  }
+
+  /// The clouds and the Lantern as the server has them, for tests.
+  PlanetState planetOf(String familyId) => server._families[familyId]?.planet ?? const PlanetState();
+
+  /// Every road on the server, for tests.
+  List<Road> roadsOf(String familyId) => [...?server._families[familyId]?.roads.values];
+
+  /// Everyone's harbor as the server has it, for tests.
+  Map<String, int> slotsOf(String familyId) => {...?server._families[familyId]?.slots};
+
+  @override
+  Future<void> setSeen(String familyId, String dayKey) async {
+    server._check();
+    final f = _family(familyId);
+    final m = f.members[_uid];
+    if (m == null) return;
+    f.members[_uid] = m.copyWith(seenOn: dayKey);
+    server._changed();
+  }
+
+  /// Something in the family as it changes; ends if this account is out. Like
+  /// Firestore's listeners it keeps the account it started with.
+  Stream<T> _watch<T>(String familyId, T Function(_FakeFamily f) read) async* {
+    final uid = _uid;
+    var f = server._families[familyId];
+    if (f == null || !f.members.containsKey(uid)) return;
+    yield read(f);
+    await for (final _ in server._changes.stream) {
+      f = server._families[familyId];
+      if (f == null || !f.members.containsKey(uid)) return;
+      yield read(f);
+    }
+  }
 
   // ---- spec-21 ----
 
@@ -581,6 +778,9 @@ class FakeFamilyBackend implements FamilyBackend {
     final f = _family(familyId);
     if (uid != _uid && !_isAdult(f)) throw StateError('only grown-ups can remove someone');
     f.members.remove(uid);
+    // Their harbor is free again.
+    f.slots.remove(uid);
+    f.lands.remove(uid);
     if (f.members.isEmpty) {
       server._families.remove(f.id);
       server._codes.remove(f.code);

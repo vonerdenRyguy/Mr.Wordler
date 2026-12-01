@@ -52,13 +52,14 @@ void main() {
   });
 
   test('slot order for 1-8 members', () {
-    expect(kSlotOrder, [0, 4, 2, 6, 1, 5, 3, 7]);
+    // spec-19: neighbours first.
+    expect(kSlotOrder, [0, 1, 7, 2, 6, 3, 5, 4]);
     expect(takenSlotsFor(1), {0});
-    expect(takenSlotsFor(2), {0, 4});
-    expect(takenSlotsFor(3), {0, 4, 2});
-    expect(takenSlotsFor(4), {0, 4, 2, 6});
+    expect(takenSlotsFor(2), {0, 1});
+    expect(takenSlotsFor(3), {0, 1, 7});
+    expect(takenSlotsFor(4), {0, 1, 7, 2});
     expect(takenSlotsFor(8).length, 8);
-    expect(slotForJoinIndex(2), 2);
+    expect(slotForJoinIndex(2), 7);
     expect(slotForJoinIndex(8), isNull);
   });
 
@@ -73,7 +74,7 @@ void main() {
       if (isBay(h ~/ kPlanetBoard, h % kPlanetBoard, alone)) bays++;
     }
     expect(bays, 7);
-    expect(isBay(other ~/ kPlanetBoard, other % kPlanetBoard, takenSlotsFor(2)),
+    expect(isBay(other ~/ kPlanetBoard, other % kPlanetBoard, takenSlotsFor(8)),
         isFalse);
     // Not in the Woods, even straight above a bay.
     expect(isBay(kLanternRow - 150, kLanternCol, alone), isFalse);

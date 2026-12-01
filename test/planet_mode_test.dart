@@ -59,7 +59,7 @@ void main() {
   });
 
   group('PlanetData', () {
-    test('another player on the same harbor is shown across the planet, letters intact', () {
+    test('another player on the same harbor is shown next door, slid, letters intact', () {
       final letters = {for (var i = 0; i < 4; i++) _c(366, 248 + i): 'WELL'[i]};
       final fog = FogMap.empty().clearAround([_c(366, 250)]);
       final d = PlanetData.of(
@@ -75,23 +75,16 @@ void main() {
         ],
       );
       expect(d.players[0], _me);
-      expect(d.players[4], _sam);
+      expect(d.players[1], _sam);
       final sam = d.villages[1];
       expect(sam.letters.length, 4);
-      expect([for (final c in sam.buildingRuns.single.cells) sam.letters[c]].join(), 'WELL');
-      // Sam's cleared land is on Sam's side only.
+      // Slid as one piece: still reading left to right, square by square.
+      final cells = sam.buildingRuns.single.cells;
+      expect([for (final c in cells) sam.letters[c]].join(), 'WELL');
+      expect([for (final c in cells) c - cells.first], [0, 1, 2, 3]);
+      // Sam's cleared land is where Sam's village now stands.
+      expect(d.isHushed(cells.first ~/ kPlanetBoard, cells.first % kPlanetBoard, 0), isFalse);
       expect(d.isHushed(366, 250, 0), isTrue);
-      expect(d.isHushed(134, 250, 0), isFalse);
-    });
-
-    test('a cell turned all the way round is itself', () {
-      for (final cell in [_c(366, 248), _c(250, 250), _c(300, 180)]) {
-        expect(turnedCell(turnedCell(cell, 1)!, 3), cell);
-        expect(turnedCell(turnedCell(cell, 2)!, 2), cell);
-      }
-      // Harbor to harbor.
-      expect(turnedCell(harborCell(0), 1), harborCell(2));
-      expect(turnedCell(harborCell(0), 2), harborCell(4));
     });
 
     test('a phone full of players all get a harbor', () {
@@ -99,7 +92,7 @@ void main() {
         for (var i = 2; i <= 6; i++)
           PlanetVillage(player: Player(id: 'p$i', name: 'P$i', colorIndex: i % 6), slot: 0),
       ]);
-      expect(d.takenSlots, {0, 4, 2, 6, 1, 5});
+      expect(d.takenSlots, {0, 1, 7, 2, 6, 3});
     });
   });
 
@@ -266,9 +259,9 @@ void main() {
     }
     await tester.tap(globe);
     await tester.pumpAndSettle();
-    tester.state<GlobeViewState>(globe).showWhole(4);
+    tester.state<GlobeViewState>(globe).showWhole(1);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('globe-village-4')));
+    await tester.tap(find.byKey(const ValueKey('globe-village-1')));
     await tester.pumpAndSettle();
     expect(find.text("Sam's village"), findsOneWidget);
     // Sam's streets, close up, to look at only (spec-22 C).

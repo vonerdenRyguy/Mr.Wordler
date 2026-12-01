@@ -280,14 +280,14 @@ void main() {
       expect(find.text('Play my puzzle'), findsOneWidget);
     });
 
-    testWidgets('the map shows each plot with its count; a plot shows only buildings', (tester) async {
+    testWidgets('the map shows each plot with its count; a plot lists the buildings', (tester) async {
       final nana = await nanaWithFamily();
       await tester.binding.setSurfaceSize(const Size(390, 1000));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(app(nana, const FamilyMapScreen()));
       await tester.pumpAndSettle();
 
-      expect(find.text('Town\nSquare'), findsOneWidget);
+      expect(find.text('Great\nLantern'), findsOneWidget);
       expect(find.text('Sam'), findsOneWidget);
       expect(find.text('3'), findsOneWidget); // Sam's buildings
       expect(find.text('Your plot: 0 buildings'), findsOneWidget);
@@ -298,7 +298,8 @@ void main() {
       expect(find.text('Well'), findsOneWidget);
       expect(find.text('x2'), findsOneWidget);
       expect(find.text('new today'), findsOneWidget);
-      expect(find.textContaining('Only Sam'), findsOneWidget);
+      // spec-19: the family shares one planet now, and the plot says so.
+      expect(find.textContaining('You share a planet'), findsOneWidget);
     });
   });
 }

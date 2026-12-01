@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../explore/island_map.dart';
-import '../game/word_runs.dart' show WordRun;
+import '../game/word_runs.dart' show HeldRun, WordRun;
 import '../players/players.dart';
 import '../villagers/village_book.dart';
 
@@ -39,6 +39,18 @@ import '../villagers/village_book.dart';
 // spec-18 (saveVersion 6) Letterra:
 //   planet              — {slot, migratedFrom}: the harbor spot this village
 //                         sits on and, for a moved village, the old version.
+//
+// spec-19 (saveVersion 10) Letterra together:
+//   claimedRoads        — ids of the family roads whose coins were paid and
+//                         whose moment was shown (optional).
+//   wallSeen            — the clouds have opened for this player (optional).
+//   lanternSeen         — the Lantern has shone for this player (optional).
+//   landSlots           — harbors shared with family: their bays count as land
+//                         for this village, for good (optional).
+//   familyCleared       — base64 FogMap of the fog family members cleared. Kept
+//                         apart from `cleared`, which is only your own.
+//   held                — your words as they last counted, so a family member's
+//                         letters can't break them (optional).
 //
 // spec-22 E (saveVersion 8) buildings by region:
 //   keptBuildings       — building words standing when the region rule
@@ -137,7 +149,26 @@ class VillageSaveData {
   /// spec-22 E: regions (Band index) whose every building has been built.
   final Set<int> regionsDone;
 
-  static const int currentVersion = 9;
+  /// spec-19: family roads already paid for and celebrated.
+  final Set<String> claimedRoads;
+
+  /// spec-19: the Cloud Cap has opened for this player.
+  final bool wallSeen;
+
+  /// spec-19: the Great Lantern has shone for this player.
+  final bool lanternSeen;
+
+  /// spec-19: harbors this village has shared the planet with. Their bays are
+  /// land for it, even after someone leaves, so no letter ends up at sea.
+  final Set<int> landSlots;
+
+  /// spec-19: fog family members have cleared (cleared for you too, for good).
+  final String? familyCleared;
+
+  /// spec-19: see [HeldRun].
+  final List<HeldRun> held;
+
+  static const int currentVersion = 10;
 
   /// The fixed seed for the spec-15 island map.
   static const int kDefaultMapSeed = 15001;
@@ -172,6 +203,12 @@ class VillageSaveData {
     this.bandsReached,
     this.keptBuildings = const [],
     this.regionsDone = const {},
+    this.claimedRoads = const {},
+    this.wallSeen = false,
+    this.lanternSeen = false,
+    this.landSlots = const {},
+    this.familyCleared,
+    this.held = const [],
   });
 
   VillageSaveData copyWith({
@@ -186,6 +223,13 @@ class VillageSaveData {
     int? migratedFrom,
     List<WordRun>? keptRuns,
     List<WordRun>? keptBuildings,
+    Set<String>? claimedRoads,
+    bool? wallSeen,
+    bool? lanternSeen,
+    Set<int>? landSlots,
+    String? familyCleared,
+    List<HeldRun>? held,
+    bool? starStart,
   }) =>
       VillageSaveData(
         boardCells: boardCells ?? this.boardCells,
@@ -211,11 +255,17 @@ class VillageSaveData {
         keptRuns: keptRuns ?? this.keptRuns,
         planetSlot: planetSlot ?? this.planetSlot,
         migratedFrom: migratedFrom ?? this.migratedFrom,
-        starStart: starStart,
+        starStart: starStart ?? this.starStart,
         starDone: starDone,
         bandsReached: bandsReached,
         keptBuildings: keptBuildings ?? this.keptBuildings,
         regionsDone: regionsDone,
+        claimedRoads: claimedRoads ?? this.claimedRoads,
+        wallSeen: wallSeen ?? this.wallSeen,
+        lanternSeen: lanternSeen ?? this.lanternSeen,
+        landSlots: landSlots ?? this.landSlots,
+        familyCleared: familyCleared ?? this.familyCleared,
+        held: held ?? this.held,
       );
 
   Map<String, dynamic> toJson() => {
@@ -262,6 +312,13 @@ class VillageSaveData {
             for (final r in keptBuildings) {'w': r.word, 'p': r.positions, 'a': r.across},
           ],
         if (regionsDone.isNotEmpty) 'regionsDone': regionsDone.toList(),
+        // spec-19
+        if (claimedRoads.isNotEmpty) 'claimedRoads': claimedRoads.toList(),
+        if (wallSeen) 'wallSeen': true,
+        if (lanternSeen) 'lanternSeen': true,
+        if (landSlots.isNotEmpty) 'landSlots': landSlots.toList(),
+        if (familyCleared != null) 'familyCleared': familyCleared,
+        if (held.isNotEmpty) 'held': [for (final h in held) h.toJson()],
       };
 
   factory VillageSaveData.fromJson(Map<String, dynamic> json) => VillageSaveData(
@@ -307,6 +364,12 @@ class VillageSaveData {
         bandsReached: (json['bandsReached'] as List?)?.map((e) => e as int).toSet(),
         keptBuildings: _runs(json['keptBuildings']),
         regionsDone: (json['regionsDone'] as List?)?.map((e) => e as int).toSet() ?? const {},
+        claimedRoads: (json['claimedRoads'] as List?)?.map((e) => e as String).toSet() ?? const {},
+        wallSeen: json['wallSeen'] as bool? ?? false,
+        lanternSeen: json['lanternSeen'] as bool? ?? false,
+        landSlots: (json['landSlots'] as List?)?.map((e) => e as int).toSet() ?? const {},
+        familyCleared: json['familyCleared'] as String?,
+        held: [for (final h in (json['held'] as List?) ?? const []) HeldRun.fromJson(h as Map)],
       );
 
   static List<WordRun> _runs(Object? raw) => [
@@ -318,6 +381,9 @@ class VillageSaveData {
           ),
       ];
 }
+
+/// The village's rack holds this many letters.
+const int kVillageRackSize = 10;
 
 // Persists the Infinite Estate village as a single JSON blob via
 // shared_preferences, matching the app's existing local-storage pattern.
@@ -343,5 +409,12 @@ class VillageSaveController {
   Future<void> save(VillageSaveData data) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_key, jsonEncode(data.toJson()));
+  }
+
+  /// Keeps a copy of [data] aside, before the village moves house (spec-19).
+  /// Nothing in the app reads it back.
+  Future<void> backUp(VillageSaveData data) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('${_key}_beforeSlide', jsonEncode(data.toJson()));
   }
 }

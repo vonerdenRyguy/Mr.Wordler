@@ -20,6 +20,7 @@ import '../ui/wordler_dialog.dart';
 import '../ui/wordler_scaffold.dart';
 import '../village/magic_word.dart';
 import 'daily_challenge_screen.dart';
+import 'family_screens.dart' show VisitVillageScreen;
 import 'helping_screens.dart';
 
 // The family word and the family map online (spec-09). Everyone in an online
@@ -458,7 +459,7 @@ class FamilyMapScreen extends ConsumerWidget {
   }
 }
 
-/// The plots in a ring around the Town Square (which comes later).
+/// The plots in a ring around the Great Lantern.
 class _MapLayout extends StatelessWidget {
   const _MapLayout({required this.size, required this.members, required this.meUid, required this.onTap});
 
@@ -486,14 +487,13 @@ class _MapLayout extends StatelessWidget {
           width: plot * 1.1,
           height: plot * 1.1,
           child: Semantics(
-            label: 'Town Square, coming later',
+            label: 'The Great Lantern',
             child: const _Diamond(
               fill: WColors.paper,
               dashed: true,
               fitInside: true,
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text('Town\nSquare', textAlign: TextAlign.center, style: WText.buttonSmall),
-                Text('coming later', textAlign: TextAlign.center, style: WText.label),
+                Text('Great\nLantern', textAlign: TextAlign.center, style: WText.buttonSmall),
               ]),
             ),
           ),
@@ -695,6 +695,17 @@ class PlotScreen extends ConsumerWidget {
             ]),
           ),
           const SizedBox(height: WSize.gap3),
+          // spec-19: their village on the family planet, to look at.
+          if (!isMe && (online.lands[m.uid]?.letters.isNotEmpty ?? false)) ...[
+            ChunkyButton(
+              label: "Visit ${m.name}'s village",
+              icon: Icons.public,
+              expand: true,
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => VisitVillageScreen(player: _asPlayer(m), familyUid: m.uid))),
+            ),
+            const SizedBox(height: WSize.gap3),
+          ],
           // Helping each other (spec-10).
           PlotHelp(member: m),
           const SizedBox(height: WSize.gap3),
@@ -729,8 +740,10 @@ class PlotScreen extends ConsumerWidget {
           const SizedBox(height: WSize.gap3),
           Text(
             isMe
-                ? 'The family sees only your buildings. Your words, letters and coins stay on this phone.'
-                : "Only ${m.name}'s buildings are shared. Their words, letters and coins stay on their phone.",
+                ? 'Your family sees your words, buildings and villagers on the planet. Your coins and puzzles stay '
+                    'on this phone.'
+                : "You share a planet: ${m.name}'s words, buildings and villagers show on it. Coins and puzzles stay "
+                    'on their own phone.',
             style: WText.label,
           ),
         ],

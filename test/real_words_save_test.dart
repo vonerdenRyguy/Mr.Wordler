@@ -37,6 +37,9 @@ Map<String, dynamic> _save({required int version, bool tidied = false, int note 
     if (version >= 5) 'tidiedLoose': tidied,
     if (version >= 5) 'looseNote': note,
     if (version >= 6) 'planet': {'slot': 0},
+    // Some of these stand up in the clouds, which have had their moment
+    // (spec-19).
+    'wallSeen': true,
   };
 }
 

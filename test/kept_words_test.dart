@@ -28,7 +28,8 @@ const _qUnderE = (_mid + 1) * _size + _mid - 2;
 // down, straight onto the bigger planet's harbor).
 const _moved = kHarborDistance * _size;
 
-Map<String, dynamic> _save({required int version, bool tidied = false, List<String>? rack, List<String>? bag}) {
+Map<String, dynamic> _save(
+    {required int version, bool tidied = false, List<String>? rack, List<String>? bag, bool spelled = true}) {
   final board = List<String?>.filled(_size * _size, null);
   'WELL'.split('').asMap().forEach((i, l) => board[_mid * _size + _mid - 3 + i] = l);
   board[_qUnderE] = 'Q';
@@ -38,7 +39,7 @@ Map<String, dynamic> _save({required int version, bool tidied = false, List<Stri
     'pool': List<String>.filled(50, 'E'),
     'dealtLetters': [...'WELL'.split(''), ...List<String>.filled(10, 'E')],
     'lastCashedOutScore': 0,
-    'discoveredWords': ['WELL'],
+    'discoveredWords': [if (spelled) 'WELL'],
     'saveVersion': version,
     if (version >= 5) 'tidiedLoose': tidied,
     if (bag != null) 'bag': bag,
@@ -89,7 +90,8 @@ void main() {
   });
 
   testWidgets('without being kept (a village already tidied), a bad crossing builds nothing', (tester) async {
-    SharedPreferences.setMockInitialValues({_key: jsonEncode(_save(version: 5, tidied: true))});
+    // Never spelled before, so the smaller word list (spec-23) keeps nothing.
+    SharedPreferences.setMockInitialValues({_key: jsonEncode(_save(version: 5, tidied: true, spelled: false))});
     await openVillage(tester);
     expect(find.byTooltip('0 buildings'), findsOneWidget); // 0 buildings
   });

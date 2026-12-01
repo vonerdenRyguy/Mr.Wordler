@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 
@@ -6,13 +7,16 @@ import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../game/word_runs.dart' show WordRun, settle;
+import '../game/word_runs.dart' show WordRun;
 import '../daily/daily_challenge_controller.dart';
 import '../daily/word_of_the_day.dart';
 import '../daily/word_of_the_day_controller.dart';
 import '../dictionary/definition_service.dart';
 import '../game/word_landing.dart' show wordCheckProvider;
 import '../online/family_online_controller.dart';
+import '../online/family_planet.dart';
+import '../online/family_villages.dart';
+import '../village/village_words.dart';
 import '../online/family_online_models.dart';
 import '../online/helping.dart' show HelpItem;
 import '../portfolio/level_info.dart';
@@ -30,6 +34,7 @@ import '../ui/home_nav.dart';
 import '../ui/min_height_box.dart';
 import '../ui/tokens.dart';
 import '../ui/wallpaper.dart';
+import '../ui/wordler_dialog.dart';
 import '../explore/fog.dart';
 import '../explore/island_map.dart';
 import '../village/discovery_journal_view.dart';
@@ -39,6 +44,7 @@ import '../village/village_save.dart';
 import '../village/village_save_migration.dart';
 import '../letterra/globe_painter.dart';
 import '../letterra/globe_view.dart';
+import '../letterra/planet.dart' show kLanternCell;
 import '../letterra/planet_data.dart';
 import '../letterra/something_to_find.dart';
 import 'daily_challenge_screen.dart';
@@ -48,9 +54,10 @@ import '../fair/fair_screen.dart';
 import 'family_screens.dart';
 import 'family_word_online_screens.dart';
 import 'helping_screens.dart';
-import 'town_square_screens.dart';
+import 'lantern_screens.dart';
 import 'home_tips.dart';
 import 'infinite_estate_screen.dart';
+import 'planet_moments.dart';
 import 'portfolio_screen.dart';
 import 'settings_screen.dart';
 import 'stats_screen.dart';
@@ -74,6 +81,10 @@ typedef _Village = ({
   List<({String word, List<int> cells})> runs,
   // spec-22 E: regions whose every building has been built.
   Set<int> regionsDone,
+  // spec-19: the clouds have opened for you.
+  bool wallSeen,
+  // spec-19: the Great Lantern has shone for you.
+  bool lanternSeen,
 });
 
 // The app's one entry screen (spec-11): three pages you swipe between,
@@ -117,6 +128,146 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     });
   }
 
+  bool get _onTop => ModalRoute.of(context)?.isCurrent ?? true;
+
+  // spec-19: the village slides to its family harbor if it isn't there, and a
+  // card says "Neighbours now!" once.
+  Future<void> _joinFamilyPlanet() async {
+    final moved = await ref.read(familyPlanetProvider).moveIn();
+    if (!mounted) return;
+    if (moved) {
+      await _loadVillage();
+      if (!mounted) return;
+    }
+    if (_telling) {
+      _tellAgain = true;
+      return;
+    }
+    _telling = true;
+    try {
+      do {
+        _tellAgain = false;
+        await _tellNeighbours();
+        await _tellRoads();
+        await _tellClouds();
+        await _tellLantern();
+        await _tellGoal();
+        // A Town Square building finished (spec-13): We built it! and coins.
+        if (mounted && _onTop) await celebrateSquare(ref, context);
+      } while (_tellAgain && mounted && _onTop);
+    } finally {
+      _telling = false;
+    }
+  }
+
+  // The family's cards play one at a time; news that arrives meanwhile is told
+  // after.
+  bool _telling = false;
+  bool _tellAgain = false;
+
+  // spec-19: roads made since you last played: paid, then the moment.
+  Future<void> _tellRoads() async {
+    if (!mounted || !_onTop) return;
+    final portfolio = ref.read(portfolioProvider.notifier);
+    await portfolio.ready;
+    if (!mounted || !_onTop) return;
+    final roads = await ref.read(familyPlanetProvider).claimRoads();
+    if (roads.isEmpty) return;
+    portfolio.addCurrency(kRoadCoins * roads.length);
+    var see = false;
+    for (final road in roads) {
+      if (!mounted) return;
+      await showRoadMoment(context, ref.read(familyOnlineProvider), road, onSee: () => see = true);
+    }
+    if (see && mounted) await _openPlanet();
+  }
+
+  // This week's goal (or last week's) was done.
+  Future<void> _tellGoal() async {
+    if (!mounted || !_onTop) return;
+    final portfolio = ref.read(portfolioProvider.notifier);
+    await portfolio.ready;
+    if (!mounted || !_onTop) return;
+    final coins = await ref.read(familyOnlineProvider.notifier).claimGoalCoins();
+    if (coins == 0) return;
+    portfolio.addCurrency(coins);
+    if (mounted) await showGoalMoment(context, coins);
+  }
+
+  // The Lantern started to shine while you were away.
+  Future<void> _tellLantern() async {
+    if (!mounted || !_onTop) return;
+    final portfolio = ref.read(portfolioProvider.notifier);
+    await portfolio.ready;
+    if (!mounted || !_onTop || !await ref.read(familyPlanetProvider).claimLantern()) return;
+    portfolio.addCurrency(kLanternCoins);
+    // The badge on Me shows from now.
+    await _loadVillage();
+    if (mounted) await showLanternMoment(context);
+  }
+
+  // The clouds opened while you were away.
+  Future<void> _tellClouds() async {
+    if (!mounted || !_onTop) return;
+    final portfolio = ref.read(portfolioProvider.notifier);
+    await portfolio.ready;
+    if (!mounted || !_onTop || !await ref.read(familyPlanetProvider).claimClouds()) return;
+    portfolio.addCurrency(kCloudCoins);
+    if (!mounted) return;
+    var climb = false;
+    await showCloudsMoment(context, ref.read(familyOnlineProvider), onClimb: () => climb = true);
+    if (climb && mounted) await _open(InfiniteEstateScreen(startOnPlanet: true, focusCell: kLanternCell, planet: _planet));
+  }
+
+  Future<void> _tellNeighbours() async {
+    if (!mounted || !_onTop) return;
+    // Not before your village has made the move (offline, it can wait).
+    final village = _village;
+    final slot = ref.read(familyOnlineProvider).mySlot;
+    if (village == null || (village.hasSave && village.slot != slot)) return;
+    final news = await ref.read(familyOnlineProvider.notifier).takeNeighbours();
+    if (news == null || !mounted) return;
+    final next = news.neighbour;
+    final where = next == null ? 'in your family' : 'next to $next';
+    var build = false;
+    await showWordlerDialog<void>(
+      context,
+      title: 'Neighbours now!',
+      bodyText: [
+        news.moved
+            ? 'Your family shares one planet. Your village sailed to the harbor $where. '
+                'Every letter, building and villager came with it.'
+            : 'Your family shares one planet. Your village is on the harbor $where.',
+        'Fog anyone clears is cleared for everyone.',
+      ].join('\n\n'),
+      actions: [
+        WordlerDialogAction('Later', () {}, kind: ChunkyKind.secondary),
+        WordlerDialogAction("Let's build", () => build = true),
+      ],
+    );
+    if (build && mounted) await _open(InfiniteEstateScreen(planet: _planet));
+  }
+
+  // The family sees your village as it is on your harbor now (spec-19).
+  void _shareLand(VillageSaveData saved, List<WordRun> runs, List<BoardStructure> structures) {
+    final slot = saved.planetSlot;
+    if (slot == null) return;
+    ref.read(familyOnlineProvider.notifier).shareLand((uid) => FamilyLand(
+          uid: uid,
+          slot: slot,
+          letters: {
+            for (final run in runs)
+              for (var i = 0; i < run.positions.length; i++)
+                if (saved.boardCells[run.positions[i]] case final letter?) run.positions[i]: letter,
+          },
+          fog: saved.cleared,
+          buildings: [for (final s in structures) (word: s.def.word, cells: s.ordered)],
+          villagers: [for (final v in saved.villagers.villagers) (id: v.id, name: v.name)],
+          farm: structures.any((s) => s.def.word == 'FARM'),
+          well: structures.any((s) => s.def.word == 'WELL'),
+        ));
+  }
+
   @override
   void dispose() {
     _pages.dispose();
@@ -148,8 +299,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             letters: const {},
             runs: const [],
             regionsDone: saved?.regionsDone ?? const {},
+            wallSeen: saved?.wallSeen ?? false,
+            lanternSeen: saved?.lanternSeen ?? false,
           ));
       _showPlanet();
+      if (saved != null) _shareLand(saved, const [], const []);
+      unawaited(_joinFamilyPlanet());
       return;
     }
     // The planet straight away; its buildings follow once the words are checked.
@@ -167,12 +322,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ), const [], _find);
     }
     const size = InfiniteEstateScreen.boardSize;
-    // Nothing counts until the first word covers the gold star.
-    final runs = saved.starActive
-        ? const <WordRun>[]
-        : (await settle(saved.boardCells, size, size, ref.read(wordCheckProvider), kept: saved.keptRuns)).settledRuns;
+    // Nothing counts until the first word covers the gold star. Family letters
+    // count as they would in the village (spec-19); nothing new is claimed here.
+    final online = ref.read(familyOnlineProvider);
+    final read = saved.starActive
+        ? null
+        : await readVillageWords(saved.boardCells, size, size, ref.read(wordCheckProvider),
+            kept: saved.keptRuns,
+            // Only once this village stands on its own harbor (see the village).
+            family: online.mySlot == saved.planetSlot
+                ? {for (final e in familyLettersOf(online).entries) e.key: e.value.letter}
+                : const {},
+            held: saved.held,
+            inFamily: online.stage == OnlineStage.member);
     if (!mounted || generation != _loadGeneration) return;
-    final structures = computeStructures(runs, kept: saved.keptBuildings);
+    final runs = read?.board.settledRuns ?? const <WordRun>[];
+    final structures = computeStructures(read?.mine ?? const [], kept: saved.keptBuildings);
     // An online family sees which buildings you have (spec-09).
     final counts = <String, int>{};
     for (final s in structures) {
@@ -182,7 +347,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // The same fog and outlines as the village (spec-16): an old save gets its
     // fog worked out the way the village does when it opens.
     final migrated = saved;
-    final fog = migrated.cleared == null ? null : FogMap.fromBase64(migrated.cleared!);
+    var fog = migrated.cleared == null ? null : FogMap.fromBase64(migrated.cleared!);
+    if (migrated.familyCleared case final theirs?) {
+      fog = fog?.union(FogMap.fromBase64(theirs)) ?? FogMap.fromBase64(theirs);
+    }
     setState(() => _village = (
           hasSave: true,
           journal: saved.discoveredWords.length,
@@ -196,8 +364,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           letters: letters,
           runs: [for (final st in structures) (word: st.def.word, cells: st.ordered)],
           regionsDone: saved.regionsDone,
+          wallSeen: saved.wallSeen,
+          lanternSeen: saved.lanternSeen,
         ));
     _showPlanet();
+    _shareLand(saved, runs, structures);
+    unawaited(_joinFamilyPlanet());
   }
 
   // What glows in planet mode: the nearest special not found yet (three with
@@ -237,11 +409,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       fog: v.fog,
       footbridges: ref.read(fairProvider).bridgesBuilt,
     );
-    _planet.value = PlanetData.of(_mine!, _others, _find);
+    _planet.value = PlanetData.of(_mine!, _shownOthers(), _find, _roadSlots());
     if (!_othersRead) {
       _othersRead = true;
       _readOthers();
     }
+  }
+
+  List<(int, int)> _roadSlots() => roadSlotsOf(ref.read(familyOnlineProvider));
+
+  // In an online family the planet shows the family; else the players on this
+  // phone.
+  List<PlanetVillage> _shownOthers() {
+    final online = ref.read(familyOnlineProvider);
+    return online.stage == OnlineStage.member ? familyVillagesOf(online) : _others;
   }
 
   Future<void> _readOthers() async {
@@ -271,7 +452,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
     if (found.isEmpty) return;
     _others = found;
-    _planet.value = PlanetData.of(_mine!, found, _find);
+    _planet.value = PlanetData.of(_mine!, _shownOthers(), _find, _roadSlots());
   }
 
   Future<void> _openPlanet() =>
@@ -283,7 +464,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // The village (buildings, Journal) may have changed.
     _loadVillage();
     await claimFamilyCoins(ref, context);
-    if (mounted) celebrateSquare(ref, context);
   }
 
   // A brand-new player picks a word level before their first Daily.
@@ -335,6 +515,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         loadDefinition: ref.read(definitionServiceProvider).getDefinition,
         regionsReached: {for (var r = 0; r <= (village?.reach ?? 1); r++) r},
         regionsDone: village?.regionsDone ?? const {},
+        squareBuildings: [for (final b in ref.read(familyOnlineProvider).square?.built ?? const []) b.id],
+        cloudsOpen: (village?.wallSeen ?? false) ||
+            kCloudsTestOpen ||
+            (ref.read(familyOnlineProvider).planet?.wallOpen ?? false),
       ),
     );
   }
@@ -398,6 +582,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // The family's villages changing (spec-19).
+    ref.listen(familyOnlineProvider.select((s) => s.lands), (_, __) => _loadVillage());
+    ref.listen(familyOnlineProvider.select((s) => s.roads), (_, __) {
+      if (_village != null) _showPlanet();
+      _joinFamilyPlanet();
+    });
+    ref.listen(familyOnlineProvider.select((s) => (s.planet?.wallOpen, s.lanternShinesForMe)),
+        (_, __) => _joinFamilyPlanet());
+    // The family loading, or someone new on the planet (spec-19).
+    ref.listen(
+        familyOnlineProvider.select((s) => '${s.stage.name} ${s.family?.members.length} ${s.slots?.length}'),
+        (_, __) => _loadVillage());
     // A new footbridge (or the fair's save loading late) redraws the planet.
     ref.listen(fairProvider.select((f) => f.bridgesBuilt), (_, __) {
       if (_village != null) _showPlanet();
@@ -417,10 +613,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.watch(familyWordProvider);
     final familyData = ref.read(familyWordProvider.notifier).today(now);
     // In an online family, the family word is the online family's (spec-09).
-    // A Town Square building finished (spec-13): We built it! and coins.
+    // This week's goal done (spec-19): coins and a card.
+    ref.listen(familyOnlineProvider.select((s) => s.week?.done), (_, done) {
+      if (done == true) _joinFamilyPlanet();
+    });
+    // A Town Square building finished: it waits until Home is back on top.
     ref.listen(familyOnlineProvider.select((s) => s.square?.built.length), (_, n) {
-      // Not in the middle of a game: it waits until Home is back on top.
-      if (n != null && (ModalRoute.of(context)?.isCurrent ?? true)) celebrateSquare(ref, context);
+      if (n != null) _joinFamilyPlanet();
     });
     final online = ref.watch(familyOnlineProvider);
     final onlineFamily = online.stage == OnlineStage.member ? online.family : null;
@@ -461,6 +660,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         child: _MePage(
         level: level,
         player: players.current,
+        lanternLighter: _village?.lanternSeen ?? false,
         wordOfDay: wordOfDay,
         wordClaimed: wordClaimed,
         wordLevel: wordLevel,
@@ -492,12 +692,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
         )
       else if (onlineFamily != null)
-        TownSquarePage(
+        FamilyPlanetPage(
           streak: familyWordData.solved ? familyWordData.streak : 0,
           familyWordAlert: !playedToday && !familyWordData.solved,
           helpCount: helpItems.length,
           onFamilyWord: () => _open(const FamilyWordScreen()),
           onFromFamily: () => _open(const FromFamilyScreen()),
+          onGoToPane: (cell) => _open(InfiniteEstateScreen(focusCell: cell, planet: _planet)),
         )
       else
         Wallpaper(
@@ -951,6 +1152,28 @@ class _Chip extends StatelessWidget {
 
 // ---- Me -----------------------------------------------------------------------
 
+/// spec-19: the Lantern lighter badge on your picture.
+class _LanternBadge extends StatelessWidget {
+  const _LanternBadge();
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: 'Lantern lighter',
+        child: Container(
+          key: const ValueKey('lantern-badge'),
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            color: WColors.sun,
+            shape: BoxShape.circle,
+            border: Border.all(color: WColors.ink, width: WSize.outline),
+            boxShadow: wLip(WSize.lipSmall),
+          ),
+          child: const Icon(Icons.wb_incandescent, color: WColors.ink, size: 26),
+        ),
+      );
+}
+
 class _MePage extends StatelessWidget {
   const _MePage({
     required this.level,
@@ -969,8 +1192,11 @@ class _MePage extends StatelessWidget {
     required this.onProperties,
     required this.onStats,
     required this.onWordLevel,
+    this.lanternLighter = false,
   });
 
+  /// spec-19: you have lit the Great Lantern.
+  final bool lanternLighter;
   final LevelInfo level;
   final Player player;
   final WordOfDay? wordOfDay;
@@ -999,7 +1225,8 @@ class _MePage extends StatelessWidget {
       Spacer(flex: playedToday ? 2 : 1),
       Semantics(
         button: true,
-        label: '${player.name}. Level ${level.level}. $toNext points to Level ${level.level + 1}. Open My properties',
+        label: '${player.name}. Level ${level.level}. $toNext points to Level ${level.level + 1}. '
+            '${lanternLighter ? 'Lantern lighter. ' : ''}Open My properties',
         excludeSemantics: true,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -1018,6 +1245,8 @@ class _MePage extends StatelessWidget {
                   ),
                 ),
                 PlayerAvatar(player: player, size: 112),
+                if (lanternLighter)
+                  const Positioned(right: -2, top: -2, child: _LanternBadge()),
                 Positioned(
                   bottom: -14,
                   child: Container(

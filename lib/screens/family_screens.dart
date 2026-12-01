@@ -25,6 +25,7 @@ import '../village/village_art.dart';
 import '../village/village_cards.dart';
 import '../village/village_save.dart';
 import '../village/village_save_migration.dart';
+import '../online/family_villages.dart';
 import '../dictionary/definition_service.dart';
 import '../explore/fog.dart';
 import '../letterra/globe_view.dart';
@@ -470,9 +471,13 @@ class _FamilyRow extends StatelessWidget {
 /// planet, close up. Pan and zoom, tap a building or word for its card;
 /// nothing can be moved or built.
 class VisitVillageScreen extends ConsumerStatefulWidget {
-  const VisitVillageScreen({super.key, required this.player});
+  const VisitVillageScreen({super.key, required this.player, this.familyUid});
 
   final Player player;
+
+  /// spec-19: an online family member's uid. Their village is then read from
+  /// what they shared, not from a save on this phone.
+  final String? familyUid;
 
   @override
   ConsumerState<VisitVillageScreen> createState() => _VisitVillageScreenState();
@@ -496,6 +501,8 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
   Future<void> _load() async {
     // Only the cards' pictures: the planet doesn't wait for them.
     VillageArt.loadMeta().then((meta) => _meta = meta, onError: (_) {});
+    final uid = widget.familyUid;
+    if (uid != null) return _loadShared(uid);
     final raw = await VillageSaveController(prefix: widget.player.prefix).load();
     PlanetData? planet;
     int? focus;
@@ -524,6 +531,54 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
         footbridges: await footbridgesOf(widget.player),
       ));
       focus = _structures.isNotEmpty ? _structures.last.middle : _middleLetter(letters.keys);
+    }
+    if (mounted) {
+      setState(() {
+        _planet = planet;
+        _focus = focus;
+        _loaded = true;
+      });
+    }
+  }
+
+  // spec-19: a family member's village on the family planet.
+  Future<void> _loadShared(String uid) async {
+    final online = ref.read(familyOnlineProvider);
+    final land = online.lands[uid];
+    PlanetData? planet;
+    int? focus;
+    if (land != null && land.letters.isNotEmpty) {
+      final others = [
+        for (final other in online.lands.values)
+          if (other.uid != uid && online.family?.member(other.uid) != null) other,
+      ];
+      const size = InfiniteEstateScreen.boardSize;
+      final board = List<String?>.filled(size * size, null);
+      land.letters.forEach((i, letter) => board[i] = letter);
+      final words = await settle(board, size, size, ref.read(wordCheckProvider),
+          fixed: {for (final other in others) ...other.letters});
+      _words = words.settledRuns;
+      _structures = [
+        for (final b in land.buildings)
+          if (magicWordFor(b.word) case final def?)
+            BoardStructure(
+              def: def,
+              positions: b.cells.toSet(),
+              ordered: b.cells,
+              across: b.cells.length < 2 || b.cells[1] - b.cells[0] == 1,
+            ),
+      ];
+      planet = PlanetData.of(
+        PlanetVillage(
+          player: widget.player,
+          slot: land.slot,
+          letters: land.letters,
+          runs: [for (final b in _structures) (word: b.def.word, cells: b.ordered)],
+          fog: land.fogMap,
+        ),
+        [for (final other in others) familyVillage(online, other)],
+      );
+      focus = _structures.isNotEmpty ? _structures.last.middle : _middleLetter(land.letters.keys);
     }
     if (mounted) {
       setState(() {

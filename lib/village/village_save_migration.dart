@@ -1,8 +1,9 @@
 import 'dart:math' as math;
 
 import '../explore/fog.dart';
-import '../game/word_runs.dart' show WordRun;
+import '../game/word_runs.dart' show HeldRun, WordRun;
 import '../letterra/planet.dart';
+import '../letterra/slide.dart';
 import '../villagers/village_book.dart';
 import 'magic_word.dart' show magicWordFor;
 import 'village_save.dart';
@@ -206,10 +207,24 @@ VillageSaveData migrateVillageSave(
     );
   }
 
+  // ── v9 → v10 (spec-19) ───────────────────────────────────────────────────
+  // Only the version: nothing is claimed or seen yet.
+  if (data.saveVersion < 10) {
+    data = data.copyWith(saveVersion: 10);
+  }
+
   // On Letterra: if any letter stands in the sea (an earlier build let old
   // words rest there), the village slides onto land.
   if (planetSlot != null && cameIn >= 6) {
     data = landOnShore(data, slot: data.planetSlot ?? planetSlot, boardWidth: boardWidth, boardHeight: boardHeight);
+  }
+
+  if (planetSlot != null && _neverBegun(data)) {
+    data = data.copyWith(
+      starStart: true,
+      cleared: FogMap.empty(boardWidth: boardWidth, boardHeight: boardHeight)
+          .clearAround([harborCell(data.planetSlot ?? planetSlot)], radius: kStartClearRadius).toBase64(),
+    );
   }
 
   return data;
@@ -280,21 +295,60 @@ VillageSaveData moveOutward(
   return landOnShore(moved.copyWith(saveVersion: 7), slot: slot, boardWidth: boardWidth, boardHeight: boardHeight);
 }
 
-bool _isSea(int row, int col, int slot) => bandAt(row, col) == Band.deep || isBay(row, col, {slot});
-
-/// Whether any letter of [data] sits in the sea (the Deep or an open bay).
+/// Whether any letter of [data] sits in the sea (the Deep, or the bay of a
+/// harbor neither it nor its family holds).
 bool hasLettersInSea(VillageSaveData data, {required int slot, int boardWidth = 500}) {
+  final land = {slot, ...data.landSlots};
   for (var i = 0; i < data.boardCells.length; i++) {
-    if (data.boardCells[i] != null && _isSea(i ~/ boardWidth, i % boardWidth, slot)) return true;
+    if (data.boardCells[i] != null && isSeaFor(i ~/ boardWidth, i % boardWidth, land)) return true;
   }
   return false;
 }
 
+/// spec-19: slides the village, as one piece, from its harbor to harbor [to]
+/// in its family. Every letter, villager home, kept word, kept building and
+/// bit of cleared fog moves by the same amount; it lands on land, and one
+/// square clear of [familyLetters]. Nothing turns, so every word still reads
+/// the same way. Running it again changes nothing.
+VillageSaveData moveToHarbor(
+  VillageSaveData data,
+  int to, {
+  Set<int> landSlots = const {},
+  Set<int> familyLetters = const {},
+}) {
+  final from = data.planetSlot ?? 0;
+  final land = {...landSlots, to};
+  if (from == to) {
+    final all = {...data.landSlots, ...land};
+    return all.length == data.landSlots.length ? data : data.copyWith(landSlots: all);
+  }
+  final letters = [
+    for (var i = 0; i < data.boardCells.length; i++)
+      if (data.boardCells[i] != null) i,
+  ];
+  final cleared = data.cleared == null ? null : FogMap.fromBase64(data.cleared!);
+  final by = slideOffset(
+    letters: letters,
+    from: from,
+    to: to,
+    landSlots: land,
+    avoid: familyLetters,
+    keepOnBoard: [
+      ...data.everUsed,
+      for (final v in data.villagers.villagers) v.cell,
+      if (cleared != null)
+        for (var i = 0; i < kPlanetBoard * kPlanetBoard; i++)
+          if (cleared.isCleared(i)) i,
+    ],
+  );
+  return shiftVillage(data, by.dRow, by.dCol).copyWith(planetSlot: to, landSlots: land);
+}
+
 /// Moves the whole village (board, fog, squares ever used, villager homes and
 /// kept words) so every letter stands on land. Letters never rest on the water:
-/// the village slides inland (north from the harbor) by the smallest amount
-/// that clears the sea. A village with no letters in the sea is returned
-/// unchanged, so this is safe to run on every load.
+/// the village slides inland (from its harbor towards the Lantern) by the
+/// smallest amount that clears the sea. A village with no letters in the sea is
+/// returned unchanged, so this is safe to run on every load.
 VillageSaveData landOnShore(
   VillageSaveData data, {
   required int slot,
@@ -306,16 +360,19 @@ VillageSaveData landOnShore(
     for (var i = 0; i < data.boardCells.length; i++)
       if (data.boardCells[i] != null) i,
   ];
+  final land = {slot, ...data.landSlots};
+  final angle = slotAngle(slot);
   for (var up = 1; up <= 200; up++) {
+    final dRow = (-up * math.cos(angle)).round(), dCol = (-up * math.sin(angle)).round();
     var ok = true;
     for (final i in letters) {
-      final r = i ~/ boardWidth - up, c = i % boardWidth;
-      if (r < 0 || _isSea(r, c, slot)) {
+      final r = i ~/ boardWidth + dRow, c = i % boardWidth + dCol;
+      if (r < 0 || isSeaFor(r, c, land)) {
         ok = false;
         break;
       }
     }
-    if (ok) return shiftVillage(data, -up, 0, boardWidth: boardWidth, boardHeight: boardHeight);
+    if (ok) return shiftVillage(data, dRow, dCol, boardWidth: boardWidth, boardHeight: boardHeight);
   }
   return data;
 }
@@ -361,9 +418,13 @@ VillageSaveData shiftVillage(
       if (shift(i) case final n?) n,
   };
 
+  // A villager is never lost: one who would fall off the board stops at its
+  // edge.
+  int atEdge(int idx) =>
+      (idx ~/ boardWidth + dRow).clamp(0, boardHeight - 1) * boardWidth +
+      (idx % boardWidth + dCol).clamp(0, boardWidth - 1);
   final villagers = VillagerBook([
-    for (final v in data.villagers.villagers)
-      if (shift(v.cell) case final n?) v.moved(n),
+    for (final v in data.villagers.villagers) v.moved(shift(v.cell) ?? atEdge(v.cell)),
   ]);
 
   // Words kept from before the real-words rule move with the board.
@@ -380,7 +441,20 @@ VillageSaveData shiftVillage(
             WordRun(r.word, [for (final i in r.positions) shift(i)!], r.across),
       ];
 
+  // spec-19: held words move with their letters, borrowed squares and all.
+  final held = <HeldRun>[];
+  for (final h in data.held) {
+    final positions = [for (final i in h.run.positions) shift(i)];
+    if (positions.contains(null)) continue;
+    held.add(HeldRun(
+      WordRun(h.run.word, positions.cast<int>(), h.run.across),
+      borrowed: {for (final i in h.borrowed) if (shift(i) case final n?) n},
+      mine: h.mine,
+    ));
+  }
+
   return data.copyWith(
+    held: held,
     keptRuns: kept,
     keptBuildings: moveRuns(data.keptBuildings),
     boardCells: board,
@@ -390,6 +464,18 @@ VillageSaveData shiftVillage(
     everUsed: used,
     villagers: villagers,
   );
+}
+
+/// How far round its harbor a brand-new village is clear of fog.
+const kStartClearRadius = 6;
+
+/// A saved village with no letter on it, none ever used and no fog cleared:
+/// an old save that was opened and never built in. It has nowhere to put a
+/// first word, so it starts like a new village.
+bool _neverBegun(VillageSaveData data) {
+  if (data.everUsed.isNotEmpty || data.boardCells.any((c) => c != null)) return false;
+  final cleared = data.cleared;
+  return cleared == null || FogMap.fromBase64(cleared).clearedCount == 0;
 }
 
 /// Fixed radius used when initialising fog from an existing v2 save.

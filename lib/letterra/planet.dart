@@ -7,6 +7,7 @@ const String kPlanetName = 'Letterra';
 const int kPlanetBoard = 500;
 const int kLanternRow = 250;
 const int kLanternCol = 250;
+const int kLanternCell = kLanternRow * kPlanetBoard + kLanternCol;
 
 /// Distance from the Lantern to every harbor (spec-22 D: 120 before).
 const int kHarborDistance = 213;
@@ -25,8 +26,9 @@ const int kHarborSlots = 8;
 /// Every harbor: the planet draws them all as land (spec-22 C waiting shores).
 const Set<int> kAllHarbors = {0, 1, 2, 3, 4, 5, 6, 7};
 
-/// Order family members take harbor spots: every other one first.
-const List<int> kSlotOrder = [0, 4, 2, 6, 1, 5, 3, 7];
+/// Order family members take harbor spots: neighbours first (spec-19), so they
+/// meet sooner.
+const List<int> kSlotOrder = [0, 1, 7, 2, 6, 3, 5, 4];
 
 /// Half-width of an open bay, in degrees either side of its spot.
 const double kBayHalfAngleDegrees = 16;
@@ -83,6 +85,14 @@ Band bandAt(int row, int col) {
     if (d2 <= e * e) return b;
   }
   return Band.deep;
+}
+
+/// Whether ([row], [col]) is up in the clouds (the Cloud Cap and the North
+/// Peak above it): closed to an online family until everyone is joined
+/// (spec-19).
+bool isUnderClouds(int row, int col) {
+  final band = bandAt(row, col);
+  return band == Band.cloudCap || band == Band.northPeak;
 }
 
 /// Angle of harbor [slot] in radians. Slot 0 points down (south) in the

@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math' show max, min;
+import 'dart:math' show max;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,6 +9,7 @@ import '../daily/daily_seed.dart' show dailyDateKey;
 import '../players/family_word.dart' show familyRevealOrder, kFamilyWordCoins, kFamilyWordEarlyCoins;
 import '../players/players.dart';
 import '../fair/word_bridge.dart' show BridgeGame;
+import '../game/word_runs.dart' show WordRun;
 import 'family_online_models.dart';
 import 'firebase_family_backend.dart';
 import 'helping.dart';
@@ -54,6 +55,11 @@ class FamilyOnlineState {
     this.notes = const [],
     this.square,
     this.bridges = const [],
+    this.slots,
+    this.lands = const {},
+    this.roads = const [],
+    this.planet,
+    this.week,
   });
 
   final OnlineStage stage;
@@ -78,11 +84,56 @@ class FamilyOnlineState {
   /// Today's and yesterday's gifts and cheers in the family (spec-10).
   final List<FamilyNote> notes;
 
-  /// The family's Town Square (spec-13), once it has loaded.
+  /// The old Town Square (spec-13, retired by spec-19), once it has loaded.
   final TownSquare? square;
+
+  /// This week's family goal (spec-19), once it has loaded.
+  final FamilyWeek? week;
 
   /// Word Bridges this account is on (spec-21).
   final List<OnlineBridge> bridges;
+
+  /// Everyone's harbor (spec-19), once it has loaded.
+  final Map<String, int>? slots;
+
+  /// This player's harbor, or null until they have one.
+  int? get mySlot => slots?[account?.uid];
+
+  /// Everyone's village on the family planet (uid -> land).
+  final Map<String, FamilyLand> lands;
+
+  /// The roads between family members' villages.
+  final List<Road> roads;
+
+  /// The clouds and the Lantern, once they have loaded.
+  final PlanetState? planet;
+
+  /// Whether this player shares the planet with others (and so waits for the
+  /// clouds to open). On your own the Cloud Cap opens by reaching it.
+  bool get sharesPlanet => stage == OnlineStage.member && (family == null || family!.members.length >= 2);
+
+  /// The Great Lantern shines and your own pane is one of those glowing.
+  bool get lanternShinesForMe =>
+      sharesPlanet && (planet?.lanternLit ?? false) && (planet?.panes.containsKey(account?.uid) ?? false);
+
+  /// The roads that start at this player's village.
+  List<Road> get myRoads {
+    final me = account?.uid;
+    return me == null ? const [] : [for (final road in roads) if (road.has(me)) road];
+  }
+
+  /// Building bonuses shared with this player along their roads.
+  ({bool farm, bool well}) get bonuses => sharedBonuses(account?.uid ?? '', roads, lands);
+
+  /// The others' villages: current members only.
+  List<FamilyLand> get familyLands {
+    final me = account?.uid;
+    final f = family;
+    return [
+      for (final land in lands.values)
+        if (land.uid != me && (f == null || f.member(land.uid) != null)) land,
+    ];
+  }
 
   bool get isAdult => group == AgeGroup.adult;
 
@@ -105,6 +156,11 @@ class FamilyOnlineState {
     List<FamilyNote>? notes,
     TownSquare? square,
     List<OnlineBridge>? bridges,
+    Map<String, int>? slots,
+    Map<String, FamilyLand>? lands,
+    List<Road>? roads,
+    PlanetState? planet,
+    FamilyWeek? week,
     bool clearFamily = false,
     bool clearWaiting = false,
     bool clearAccount = false,
@@ -124,6 +180,11 @@ class FamilyOnlineState {
         notes: clearFamily ? const [] : (notes ?? this.notes),
         square: clearFamily ? null : (square ?? this.square),
         bridges: clearFamily ? const [] : (bridges ?? this.bridges),
+        slots: clearFamily ? null : (slots ?? this.slots),
+        lands: clearFamily ? const {} : (lands ?? this.lands),
+        roads: clearFamily ? const [] : (roads ?? this.roads),
+        planet: clearFamily ? null : (planet ?? this.planet),
+        week: clearFamily ? null : (week ?? this.week),
       );
 }
 
@@ -145,7 +206,31 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
   StreamSubscription<List<FamilyNote>>? _notesSub;
   StreamSubscription<TownSquare>? _squareSub;
   StreamSubscription<List<OnlineBridge>>? _bridgesSub;
+  StreamSubscription<Map<String, int>>? _slotsSub;
+  StreamSubscription<Map<String, FamilyLand>>? _landsSub;
+  StreamSubscription<List<Road>>? _roadsSub;
+  StreamSubscription<PlanetState>? _planetSub;
+  StreamSubscription<FamilyWeek>? _weekSub;
   String? _dayKey;
+  bool _opening = false;
+
+  /// Panes lit in a CLOUDS_TEST build, which never reach the server.
+  PlanetState? _testPlanet;
+
+  /// Roads being made right now, so one is never sent twice at once.
+  final Set<String> _making = {};
+
+  /// Sends this player's land, at most once a minute (spec-19).
+  late final LandUploader _uploader = LandUploader((land) async {
+    final fid = state.familyId;
+    if (!mounted || !_inFamily || fid == null) throw StateError('not in a family');
+    await _backend!.putLand(fid, land);
+  }, clock: _clock);
+
+  /// The family this player has seen the "Neighbours now!" card for, and
+  /// whether their village slid to get there.
+  String? _neighboursSeen;
+  bool _villageSlid = false;
 
   /// Gifts already added to this player's village rack (spec-10).
   List<String> _claimedGifts = const [];
@@ -189,6 +274,16 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _pendingEmail = saved['pendingEmail'] as String?;
     _paidDays = [for (final d in (saved['paidWordDays'] as List? ?? const [])) d as String];
     _claimedGifts = [for (final d in (saved['claimedGifts'] as List? ?? const [])) d as String];
+    _neighboursSeen = saved['neighboursSeen'] as String?;
+    _paidWeeks = [for (final w in (saved['paidGoalWeeks'] as List? ?? const [])) w as String];
+    if (saved['goalPending'] case final Map pending) {
+      _pendingWeek = pending['week'] as String?;
+      _pendingGoal = {
+        for (final k in GoalKind.values)
+          if (pending[k.name] case final num n) k: n.toInt(),
+      };
+    }
+    _villageSlid = saved['villageSlid'] as bool? ?? false;
     final seen = saved['squareSeen'];
     if (seen is Map && seen['familyId'] is String && seen['count'] is int) {
       _squareSeen = (familyId: seen['familyId'] as String, count: seen['count'] as int);
@@ -237,6 +332,11 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
         if (_paidDays.isNotEmpty) 'paidWordDays': _paidDays,
         if (_claimedGifts.isNotEmpty) 'claimedGifts': _claimedGifts,
         if (_squareSeen != null) 'squareSeen': {'familyId': _squareSeen!.familyId, 'count': _squareSeen!.count},
+        if (_neighboursSeen != null) 'neighboursSeen': _neighboursSeen,
+        if (_villageSlid) 'villageSlid': true,
+        if (_paidWeeks.isNotEmpty) 'paidGoalWeeks': _paidWeeks,
+        if (_pendingWeek != null)
+          'goalPending': {'week': _pendingWeek, for (final e in _pendingGoal.entries) e.key.name: e.value},
       }),
     );
   }
@@ -268,6 +368,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
         _familySub?.cancel();
         _familySub = null;
         _stopDay();
+        _uploader.reset();
         state = state.copyWith(stage: OnlineStage.noFamily, clearFamily: true);
         _save();
         _backend?.saveProfile(clearFamily: true).catchError((Object _) {});
@@ -275,6 +376,8 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
       }
       final first = state.family == null || _daySub == null;
       state = state.copyWith(stage: OnlineStage.member, familyId: familyId, family: family);
+      unawaited(openCloudsIfJoined());
+      unawaited(_shineIfComplete());
       if (first) {
         watchToday();
         // The account's uid goes into the save for the other players here.
@@ -299,6 +402,16 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _daySub = null;
     unawaited(_notesSub?.cancel());
     _notesSub = null;
+    unawaited(_slotsSub?.cancel());
+    _slotsSub = null;
+    unawaited(_landsSub?.cancel());
+    _landsSub = null;
+    unawaited(_roadsSub?.cancel());
+    _roadsSub = null;
+    unawaited(_planetSub?.cancel());
+    _planetSub = null;
+    unawaited(_weekSub?.cancel());
+    _weekSub = null;
     _dayKey = null;
   }
 
@@ -312,6 +425,8 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _stopDay();
     _watchSquare(fid);
     _watchBridges(fid);
+    _watchPlanet(fid);
+    _watchWeek(fid, weekKeyFor(_clock()));
     _dayKey = key;
     state = state.copyWith(day: const FamilyDay());
     _daySub = _backend!.watchDay(fid, key).listen((day) {
@@ -325,12 +440,245 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     unawaited(_backend!.cleanUpNotes(fid, days).catchError((Object _) {}));
   }
 
+  // ---- One planet (spec-19) ----
+
+  void _watchPlanet(String familyId) {
+    _slotsSub = _backend!.watchSlots(familyId).listen((slots) {
+      if (mounted && state.familyId == familyId) state = state.copyWith(slots: slots);
+    }, onError: (Object _) {});
+    _landsSub = _backend!.watchLands(familyId).listen((lands) {
+      if (mounted && state.familyId == familyId) state = state.copyWith(lands: lands);
+    }, onError: (Object _) {});
+    _roadsSub = _backend!.watchRoads(familyId).listen((roads) {
+      if (!mounted || state.familyId != familyId) return;
+      state = state.copyWith(roads: roads);
+      unawaited(openCloudsIfJoined());
+    }, onError: (Object _) {});
+    _planetSub = _backend!.watchPlanet(familyId).listen((planet) {
+      if (!mounted || state.familyId != familyId) return;
+      final test = _testPlanet;
+      state = state.copyWith(
+          planet: test == null ? planet : planet.copyWith(panes: {...test.panes, ...planet.panes}));
+      unawaited(openCloudsIfJoined());
+      unawaited(_shineIfComplete());
+    }, onError: (Object _) {});
+  }
+
+  /// Lights what your [runs] can: your own pane, and those of anyone away,
+  /// each with its own light word. Returns the panes lit now.
+  Future<List<({String owner, String word})>> lightPanes(List<WordRun> runs) async {
+    await _ready;
+    final family = state.family;
+    final planet = state.planet;
+    final slots = state.slots;
+    if (!mounted || !_inFamily || family == null || planet == null || slots == null) return const [];
+    if (!planet.wallOpen && !kCloudsTestOpen) return const [];
+    final me = state.account!.uid;
+    final now = _clock();
+    final members = _memberUids;
+    final plan = panesToLight(
+      runs,
+      me: me,
+      slots: slots,
+      dark: {
+        for (final uid in members)
+          if (!planet.panes.containsKey(uid)) uid,
+      },
+      away: {
+        for (final m in family.members)
+          if (m.uid != me && awayEnoughToLightFor(m.seenOn, m.playedDay, now)) m.uid,
+      },
+      used: {
+        for (final pane in planet.panes.values)
+          if (pane.by == me) pane.run,
+      },
+    );
+    final out = <({String owner, String word})>[];
+    for (final p in plan) {
+      PlanetState light(PlanetState s) => lightPane(s,
+          owner: p.owner, by: me, run: p.run, members: members, at: now.millisecondsSinceEpoch);
+      try {
+        final PlanetState after;
+        if (kCloudsTestOpen) {
+          after = _testPlanet = light(state.planet ?? const PlanetState());
+        } else {
+          after = await _backend!.changePlanet(state.familyId!, light);
+        }
+        if (!mounted) return out;
+        state = state.copyWith(planet: after);
+        final lit = after.panes[p.owner];
+        if (lit != null && lit.by == me && lit.run == runKey(p.run)) out.add((owner: p.owner, word: p.run.word));
+      } catch (_) {
+        break; // Offline: the word is still there next time.
+      }
+    }
+    return out;
+  }
+
+  // Someone leaving can leave every remaining pane lit.
+  Future<void> _shineIfComplete() async {
+    final planet = state.planet;
+    if (kCloudsTestOpen || !_inFamily || state.family == null || planet == null || planet.lanternLit) return;
+    final members = _memberUids;
+    if (members.length < 2 || !members.every(planet.panes.containsKey)) return;
+    try {
+      await _backend!.changePlanet(
+          state.familyId!, (p) => p.lanternLit ? p : p.copyWith(lanternLit: true));
+    } catch (_) {
+      // Offline: another phone will.
+    }
+  }
+
+  /// Opens the clouds once everyone who has played this week is joined into one
+  /// family (spec-19). Once open they stay open.
+  Future<void> openCloudsIfJoined() async {
+    final family = state.family;
+    final planet = state.planet;
+    if (!mounted || !_inFamily || family == null || planet == null || planet.wallOpen || _opening) return;
+    final now = _clock();
+    final active = {
+      for (final m in family.members)
+        if ([daysSince(m.seenOn, now), daysSince(m.playedDay, now)].any((d) => d != null && d < kAwayDays)) m.uid,
+    };
+    if (!everyoneJoined(_memberUids, state.roads, active)) return;
+    _opening = true;
+    final last = [...state.roads]..sort((a, b) => a.at.compareTo(b.at));
+    try {
+      final after = await _backend!.changePlanet(
+        state.familyId!,
+        (p) => p.opened(by: last.last.by, word: last.last.word, at: now.millisecondsSinceEpoch),
+      );
+      if (mounted) state = state.copyWith(planet: after);
+    } catch (_) {
+      // Offline: the next phone to look opens them.
+    } finally {
+      _opening = false;
+    }
+  }
+
+  /// Joins this player to everyone in [reached] (uid -> the word that got
+  /// there) they aren't joined to yet. Offline ones are made next time.
+  Future<void> makeRoads(Map<String, String> reached) async {
+    await _ready;
+    if (!mounted || !_inFamily) return;
+    final me = state.account!.uid;
+    final fid = state.familyId!;
+    for (final e in reached.entries) {
+      final id = roadId(me, e.key);
+      if (e.key == me || state.family?.member(e.key) == null) continue;
+      if (state.roads.any((r) => r.id == id) || !_making.add(id)) continue;
+      try {
+        await _backend!.createRoad(
+            fid, Road.made(by: me, other: e.key, word: e.value, at: _clock().millisecondsSinceEpoch));
+      } catch (_) {
+        // Offline: the words are still there next time.
+      } finally {
+        _making.remove(id);
+      }
+    }
+  }
+
+  /// The family's harbors and villages as the server has them now. Null
+  /// outside a family or when it can't be reached.
+  Future<({String me, Map<String, int> slots, Map<String, FamilyLand> lands})?> fetchPlanet() async {
+    await _ready;
+    if (!_inFamily) return null;
+    final fid = state.familyId!;
+    try {
+      final slots = await _backend!.getSlots(fid);
+      final lands = await _backend!.getLands(fid);
+      if (!mounted || state.familyId != fid) return null;
+      return (me: state.account!.uid, slots: slots, lands: lands);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Sends this player's village to the family planet. Only once it stands on
+  /// their own harbor.
+  Future<void> shareLand(FamilyLand Function(String uid) land) async {
+    await _ready;
+    if (!mounted || !_inFamily) return;
+    final mine = land(state.account!.uid);
+    if (mine.slot != state.mySlot) return;
+    await _uploader.share(mine);
+  }
+
+  /// This player's village slid to a new harbor.
+  Future<void> noteVillageMoved() async {
+    _villageSlid = true;
+    await _save();
+  }
+
+  /// The "Neighbours now!" card, once for each family, as soon as there is
+  /// someone to be neighbours with. Null when it isn't due.
+  Future<({String? neighbour, bool moved})?> takeNeighbours() async {
+    await _ready;
+    final family = state.family;
+    final me = state.account?.uid;
+    final slot = state.mySlot;
+    if (!_inFamily || family == null || me == null || slot == null) return null;
+    if (family.members.length < 2 || _neighboursSeen == family.id) return null;
+    _neighboursSeen = family.id;
+    final moved = _villageSlid;
+    _villageSlid = false;
+    await _save();
+    // Whoever lives next door, else the first other person in the family.
+    String? name;
+    for (final m in family.members) {
+      if (m.uid == me) continue;
+      name ??= m.name;
+      final theirs = state.slots?[m.uid];
+      final gap = theirs == null ? null : (theirs - slot) % kFamilySize;
+      if (gap == 1 || gap == kFamilySize - 1) {
+        name = m.name;
+        break;
+      }
+    }
+    return (neighbour: name, moved: moved);
+  }
+
+  /// This player's harbor, taking one if they have none yet. Null outside a
+  /// family, when it is full, or when the server can't be reached.
+  Future<int?> ensureSlot() async {
+    await _ready;
+    if (!_inFamily) return null;
+    final mine = state.mySlot;
+    if (mine != null) return mine;
+    final fid = state.familyId!;
+    try {
+      final slot = await _backend!.claimSlot(fid);
+      if (slot != null && mounted && state.familyId == fid) {
+        state = state.copyWith(slots: {...?state.slots, state.account!.uid: slot});
+      }
+      return slot;
+    } catch (_) {
+      return null; // Offline: next time.
+    }
+  }
+
+  /// This player opened the village or played today (spec-19): they count as
+  /// active, and the family waits for their road.
+  Future<void> markSeen([DateTime? now]) async {
+    await _ready;
+    if (!_inFamily) return;
+    final day = dailyDateKey(now ?? _clock());
+    if (state.me?.seenOn == day) return;
+    try {
+      await _backend!.setSeen(state.familyId!, day);
+    } catch (_) {
+      // Offline: next time.
+    }
+  }
+
   // ---- The Town Square (spec-13) ----
 
   void _watchSquare(String familyId) {
     unawaited(_squareSub?.cancel());
     _squareSub = _backend!.watchSquare(familyId).listen((square) {
-      if (mounted && state.familyId == familyId) state = state.copyWith(square: square);
+      if (!mounted || state.familyId != familyId) return;
+      state = state.copyWith(square: square);
+      unawaited(_retireSquare());
     }, onError: (Object _) {});
   }
 
@@ -406,28 +754,6 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
 
   List<String> get _memberUids => [for (final m in state.family?.members ?? const <OnlineMember>[]) m.uid];
 
-  Future<TownSquare?> _changeSquare(TownSquare Function(TownSquare s, List<String> uids, DateTime now) change) async {
-    await _ready;
-    if (!_inFamily || state.family == null) return null;
-    final uids = _memberUids;
-    final now = _clock();
-    try {
-      final after = await _backend!.changeSquare(state.familyId!, (s) => change(s, uids, now));
-      if (mounted) state = state.copyWith(square: after);
-      return after;
-    } catch (_) {
-      return null; // Offline: these bricks are lost, which is fine.
-    }
-  }
-
-  /// Adds [count] bricks to the Town Square, five at a time.
-  Future<void> addBricks(int count) async {
-    for (var left = count; left > 0; left -= kMaxBricksAtOnce) {
-      final n = min(left, kMaxBricksAtOnce);
-      if (await _changeSquare((s, uids, now) => addSquareBricks(s, n, memberUids: uids, now: now)) == null) return;
-    }
-  }
-
   /// How many finished Town Square buildings this player has celebrated,
   /// for the family it was counted in.
   ({String familyId, int count})? _squareSeen;
@@ -453,24 +779,157 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     return fresh;
   }
 
-  /// This player's vote for what to build next.
-  Future<bool> voteFor(String buildingId) async {
+  // spec-19: bricks are gone. A building still going up is finished for free,
+  // once, by whichever phone sees it first.
+  Future<void> _retireSquare() async {
+    final square = state.square;
+    final fid = state.familyId;
+    if (!_inFamily || square == null || fid == null || square.retired) return;
+    // A square the family never used is left alone.
+    if (square.building == null && square.bricks == 0 && square.built.isEmpty) return;
+    // What was already built counts as seen first, so the free one is paid.
+    if (_squareSeen == null || _squareSeen!.familyId != fid) {
+      _squareSeen = (familyId: fid, count: square.built.length);
+      await _save();
+    }
+    try {
+      final now = _clock();
+      final after = await _backend!.changeSquare(fid, (s) => retireSquare(s, now));
+      if (mounted && state.familyId == fid) state = state.copyWith(square: after);
+    } catch (_) {
+      // Offline: next time.
+    }
+  }
+
+  // ---- This week's goal (spec-19) ----
+
+  void _watchWeek(String familyId, String key) {
+    unawaited(_weekSub?.cancel());
+    _weekSub = _backend!.watchWeek(familyId, key).listen((week) {
+      if (!mounted || state.familyId != familyId) return;
+      state = state.copyWith(week: week);
+      unawaited(_settleWeekIfDue());
+      unawaited(_flushGoalProgress());
+    }, onError: (Object _) {});
+  }
+
+  Future<FamilyWeek?> _changeWeek(
+      String key, FamilyWeek Function(FamilyWeek week, List<String> uids, DateTime now) change) async {
+    await _ready;
+    if (!_inFamily || state.family == null) return null;
+    final uids = _memberUids;
+    final now = _clock();
+    try {
+      final after = await _backend!.changeWeek(state.familyId!, key, (w) => change(w, uids, now));
+      if (mounted && state.week?.week == key) state = state.copyWith(week: after);
+      return after;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // Closes the vote when it is due. Writes only when something changes.
+  Future<void> _settleWeekIfDue() async {
+    final week = state.week;
+    if (!_inFamily || week == null || state.family == null) return;
+    if (identical(settleWeek(week, memberUids: _memberUids, now: _clock()), week)) return;
+    await _changeWeek(week.week, (w, uids, now) => settleWeek(w, memberUids: uids, now: now));
+  }
+
+  /// This player's vote for the week's goal.
+  Future<bool> voteGoal(GoalKind kind) async {
     final me = state.account?.uid;
     if (me == null) return false;
     final after =
-        await _changeSquare((s, uids, now) => pickSquareBuilding(s, me, buildingId, memberUids: uids, now: now));
+        await _changeWeek(weekKeyFor(_clock()), (w, uids, now) => pickGoal(w, me, kind, memberUids: uids, now: now));
     return after != null;
   }
 
-  /// Opens or closes the vote if it's due (a new week, or the square has
-  /// never been used). Writes only when something changes.
-  Future<void> settleSquareIfDue() async {
+  /// What this player has done this week that the family hasn't heard yet
+  /// (kept until it can be sent).
+  String? _pendingWeek;
+  Map<GoalKind, int> _pendingGoal = const {};
+  bool _flushing = false;
+
+  /// Counts [fog] squares cleared, [buildings] raised and long [words] spelled
+  /// towards the family's week.
+  Future<void> addGoalProgress({int fog = 0, int buildings = 0, int words = 0}) async {
     await _ready;
-    final current = state.square;
-    if (!_inFamily || current == null || state.family == null) return;
-    final settled = settleSquare(current, memberUids: _memberUids, now: _clock());
-    if (jsonEncode(settled.toData()) == jsonEncode(current.toData())) return;
-    await _changeSquare((s, uids, now) => settleSquare(s, memberUids: uids, now: now));
+    if (!mounted || !_inFamily || fog + buildings + words <= 0) return;
+    final key = weekKeyFor(_clock());
+    final before = _pendingWeek == key ? _pendingGoal : const <GoalKind, int>{};
+    _pendingWeek = key;
+    _pendingGoal = {
+      GoalKind.fog: (before[GoalKind.fog] ?? 0) + fog,
+      GoalKind.buildings: (before[GoalKind.buildings] ?? 0) + buildings,
+      GoalKind.words: (before[GoalKind.words] ?? 0) + words,
+    };
+    await _save();
+    await _flushGoalProgress();
+  }
+
+  Future<void> _flushGoalProgress() async {
+    final key = _pendingWeek;
+    if (_flushing || key == null || !_inFamily || state.family == null) return;
+    _flushing = true;
+    final sending = _pendingGoal;
+    final me = state.account!.uid;
+    final after = await _changeWeek(
+        key, (w, uids, now) => addProgress(w, me, sending, memberUids: uids, now: now));
+    _flushing = false;
+    if (after == null || !mounted) return; // Offline: it waits.
+    if (identical(_pendingGoal, sending)) {
+      _pendingWeek = null;
+      _pendingGoal = const {};
+      await _save();
+    } else {
+      // More arrived while sending: send only the difference.
+      _pendingGoal = {
+        for (final e in _pendingGoal.entries) e.key: e.value - (sending[e.key] ?? 0),
+      };
+      await _save();
+      await _flushGoalProgress();
+    }
+  }
+
+  /// Weeks whose goal coins this player has collected.
+  List<String> _paidWeeks = const [];
+  Future<int>? _claimingGoal;
+
+  /// Coins for this week's or last week's goal, if done and not collected yet
+  /// (0 if none). The caller adds them to the Portfolio. Safe to call often.
+  Future<int> claimGoalCoins() {
+    final running = _claimingGoal;
+    if (running != null) return running.then((_) => 0);
+    final next = _claimGoal().whenComplete(() => _claimingGoal = null);
+    _claimingGoal = next;
+    return next;
+  }
+
+  Future<int> _claimGoal() async {
+    await _ready;
+    if (!mounted || !_inFamily) return 0;
+    final now = _clock();
+    var coins = 0;
+    final paid = [..._paidWeeks];
+    for (final key in [weekKeyFor(now), weekKeyFor(now.subtract(const Duration(days: 7)))]) {
+      if (paid.contains(key)) continue;
+      var week = state.week?.week == key ? state.week : null;
+      if (week == null || !week.done) {
+        try {
+          week = await _backend!.getWeek(state.familyId!, key);
+        } catch (_) {
+          continue;
+        }
+      }
+      if (!week.done) continue;
+      coins += kGoalCoins;
+      paid.add(key);
+    }
+    if (coins == 0 || !mounted) return 0;
+    _paidWeeks = paid.length > 4 ? paid.sublist(paid.length - 4) : paid;
+    await _save();
+    return coins;
   }
 
   // ---- Helping (spec-10) ----
@@ -500,7 +959,6 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
       final sent = await _backend!.sendNote(state.familyId!, note);
       // Counted straight away, before the server echoes it back.
       if (mounted && !state.notes.any((n) => n.id == sent.id)) state = state.copyWith(notes: [...state.notes, sent]);
-      unawaited(addBricks(kBricksHelp));
       return true;
     } catch (_) {
       return false;
@@ -525,7 +983,6 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
           at: _clock().millisecondsSinceEpoch,
         ),
       );
-      unawaited(addBricks(kBricksHelp));
       return true;
     } catch (_) {
       return false;
@@ -659,13 +1116,8 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
       paid.add(key);
     }
     if (coins == 0 || !mounted) return 0;
-    final newlyPaid = paid.length - _paidDays.length;
     _paidDays = paid.length > 4 ? paid.sublist(paid.length - 4) : paid;
     await _save();
-    // Each person's share of the family word's bricks (spec-13).
-    for (int i = 0; i < newlyPaid; i++) {
-      unawaited(addBricks(kBricksFamilyWord));
-    }
     return coins;
   }
 
@@ -695,9 +1147,10 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     final newList = {...me.newOnDay(key), ...newly}.where(buildings.containsKey).toList();
     try {
       await _backend!.updateBuildings(state.familyId!, buildings: buildings, newBuildings: newList, newOn: key);
+      // New buildings count towards the week's goal (spec-19).
       final added =
           firstTime ? 0 : buildings.entries.fold<int>(0, (n, e) => n + max(0, e.value - (me.buildings[e.key] ?? 0)));
-      if (added > 0) unawaited(addBricks(kBricksNewBuilding * added));
+      if (added > 0) unawaited(addGoalProgress(buildings: added));
     } catch (_) {
       // Offline: sent next time.
     }
@@ -849,10 +1302,9 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     await _ready;
     final fid = state.familyId;
     if (state.stage != OnlineStage.member || fid == null) return;
-    final firstToday = state.me?.playedDay != dailyDateKey(now);
+    unawaited(markSeen(now));
     try {
       await _backend!.setPlayedDay(fid, dailyDateKey(now));
-      if (firstToday) unawaited(addBricks(kBricksDaily));
     } catch (_) {
       // Offline: the family just won't see it today.
     }
@@ -864,6 +1316,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     unawaited(_familySub?.cancel());
     _familySub = null;
     _stopDay();
+    _uploader.reset();
     await _backend!.leave(fid);
     state = state.copyWith(stage: OnlineStage.noFamily, clearFamily: true);
     await _save();
@@ -875,6 +1328,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _familySub = null;
     _requestSub = null;
     _stopDay();
+    _uploader.reset();
     await _backend!.signOut();
     _pendingEmail = null;
     state = const FamilyOnlineState(stage: OnlineStage.signedOut);
@@ -904,6 +1358,13 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _daySub?.cancel();
     _notesSub?.cancel();
     _squareSub?.cancel();
+    _bridgesSub?.cancel();
+    _slotsSub?.cancel();
+    _landsSub?.cancel();
+    _roadsSub?.cancel();
+    _planetSub?.cancel();
+    _weekSub?.cancel();
+    _uploader.reset();
     super.dispose();
   }
 }

@@ -118,6 +118,16 @@ class FogMap {
     return next;
   }
 
+  /// Everything cleared here or in [other] (spec-19: fog anyone in the family
+  /// clears is cleared for everyone).
+  FogMap union(FogMap other) {
+    final bits = Uint8List.fromList(_bits);
+    for (var i = 0; i < bits.length && i < other._bits.length; i++) {
+      bits[i] |= other._bits[i];
+    }
+    return FogMap._(boardWidth: boardWidth, boardHeight: boardHeight, bits: bits);
+  }
+
   /// Clears [cells] themselves (without any radius).
   FogMap clearCells(List<int> cells) => clearAround(cells, radius: 0);
 

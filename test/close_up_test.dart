@@ -55,8 +55,12 @@ List<GlobeVillage> _villages() => [bigTestVillage().first, for (var i = 0; i < 2
 
 void main() {
   test('every building word has its own picture', () {
-    final pictures = {for (final m in kMagicWords) GlobePainter.spriteForWord(m.word)};
-    expect(pictures, hasLength(kMagicWords.length));
+    // (The Cloud Cap's borrow theirs until the art pass, spec-19.)
+    final own = kMagicWords.where((m) => m.band != Band.cloudCap).toList();
+    final pictures = {for (final m in own) GlobePainter.spriteForWord(m.word)};
+    expect(pictures, hasLength(own.length));
+    expect(GlobePainter.spriteForWord('BELL'), GlobeSprite.tower);
+    expect(GlobePainter.spriteForWord('WINDMILL'), GlobeSprite.mill);
     expect(pictures, contains(GlobeSprite.farm));
   });
 

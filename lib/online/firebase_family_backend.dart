@@ -52,6 +52,22 @@ class FirebaseFamilyBackend implements FamilyBackend {
     return u.uid;
   }
 
+  /// Runs [body] as one step on the server. When two phones write the same
+  /// thing at the very same moment, the rules can see the other's write first
+  /// and refuse a step that was fair when it was worked out, so it is worked
+  /// out again from what is there now. Something that really isn't allowed is
+  /// still refused, a few seconds later.
+  Future<T> _inOneStep<T>(Future<T> Function(Transaction tx) body) async {
+    for (var tries = 1;; tries++) {
+      try {
+        return await _db.runTransaction(body);
+      } on FirebaseException catch (e) {
+        if (tries >= 8 || e.code != 'permission-denied') rethrow;
+        await Future<void>.delayed(Duration(milliseconds: 80 * tries + _random.nextInt(250)));
+      }
+    }
+  }
+
   DocumentReference<Map<String, dynamic>> _family(String fid) => _db.collection('families').doc(fid);
   DocumentReference<Map<String, dynamic>> _member(String fid, String uid) =>
       _family(fid).collection('members').doc(uid);
@@ -249,6 +265,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
       newOn: data['newOn'] as String?,
       wants: data['wants'] as String?,
       wantsOn: data['wantsOn'] as String?,
+      seenOn: data['seenOn'] as String?,
     );
   }
 
@@ -335,6 +352,9 @@ class FirebaseFamilyBackend implements FamilyBackend {
     final me = MemberInfo(name: request.name, colorIndex: request.colorIndex, level: request.level);
     final family = await _family(familyId).get();
     final code = family.data()?['code'] as String?;
+    // One person per harbor (spec-19).
+    final members = await _family(familyId).collection('members').get();
+    if (members.docs.length >= kFamilySize) throw const FamilyFull();
     final batch = _db.batch()
       ..set(_member(familyId, request.uid), _memberData(me, adult: adult))
       ..delete(_request(familyId, request.uid));
@@ -379,7 +399,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
     required String yesterdayKey,
     required FamilyDay Function(FamilyDay today, FamilyDay yesterday) change,
   }) =>
-      _db.runTransaction((tx) async {
+      _inOneStep((tx) async {
         final today = await tx.get(_day(familyId, dayKey));
         final yesterday = await tx.get(_day(familyId, yesterdayKey));
         final after = change(FamilyDay.fromData(today.data()), FamilyDay.fromData(yesterday.data()));
@@ -447,10 +467,110 @@ class FirebaseFamilyBackend implements FamilyBackend {
 
   @override
   Future<TownSquare> changeSquare(String familyId, TownSquare Function(TownSquare square) change) =>
-      _db.runTransaction((tx) async {
+      _inOneStep((tx) async {
         final before = await tx.get(_square(familyId));
         final after = change(TownSquare.fromData(before.data()));
         tx.set(_square(familyId), after.toData());
+        return after;
+      });
+
+  // ---- One planet (spec-19) ----
+
+  DocumentReference<Map<String, dynamic>> _slots(String fid) => _family(fid).collection('planet').doc('slots');
+
+  @override
+  Stream<Map<String, int>> watchSlots(String familyId) =>
+      _slots(familyId).snapshots().map((s) => slotsFromData(s.data()));
+
+  @override
+  Future<int?> claimSlot(String familyId) async {
+    final uid = _uid;
+    final members = await _family(familyId).collection('members').get();
+    int joined(DocumentSnapshot<Map<String, dynamic>> d) {
+      final at = d.data()?['joinedAt'];
+      return at is Timestamp ? at.millisecondsSinceEpoch : 1 << 52;
+    }
+
+    final order = [...members.docs]..sort((a, b) => joined(a).compareTo(joined(b)));
+    return _inOneStep((tx) async {
+      final slots = slotsFromData((await tx.get(_slots(familyId))).data());
+      final slot = slotToClaim(slots, uid: uid, joinOrder: [for (final d in order) d.id]);
+      if (slot != null && slots[uid] != slot) tx.set(_slots(familyId), {...slots, uid: slot});
+      return slot;
+    });
+  }
+
+  @override
+  Future<void> setSeen(String familyId, String dayKey) => _member(familyId, _uid).update({'seenOn': dayKey});
+
+  @override
+  Future<Map<String, int>> getSlots(String familyId) async => slotsFromData((await _slots(familyId).get()).data());
+
+  CollectionReference<Map<String, dynamic>> _lands(String fid) => _family(fid).collection('land');
+
+  Map<String, FamilyLand> _toLands(QuerySnapshot<Map<String, dynamic>> s) => {
+        for (final d in s.docs)
+          if (FamilyLand.fromData(d.id, d.data()) case final land?) d.id: land,
+      };
+
+  @override
+  Stream<Map<String, FamilyLand>> watchLands(String familyId) => _lands(familyId).snapshots().map(_toLands);
+
+  @override
+  Future<Map<String, FamilyLand>> getLands(String familyId) async => _toLands(await _lands(familyId).get());
+
+  @override
+  Future<void> putLand(String familyId, FamilyLand land) => _lands(familyId).doc(_uid).set(land.toData());
+
+  DocumentReference<Map<String, dynamic>> _planet(String fid) => _family(fid).collection('planet').doc('state');
+
+  @override
+  Stream<PlanetState> watchPlanet(String familyId) =>
+      _planet(familyId).snapshots().map((s) => PlanetState.fromData(s.data()));
+
+  @override
+  Future<PlanetState> changePlanet(String familyId, PlanetState Function(PlanetState now) change) =>
+      _inOneStep((tx) async {
+        final before = PlanetState.fromData((await tx.get(_planet(familyId))).data());
+        final after = change(before);
+        if (!identical(after, before)) tx.set(_planet(familyId), after.toData());
+        return after;
+      });
+
+  CollectionReference<Map<String, dynamic>> _roads(String fid) => _family(fid).collection('roads');
+
+  @override
+  Stream<List<Road>> watchRoads(String familyId) => _roads(familyId).snapshots().map((s) => [
+        for (final d in s.docs)
+          if (Road.fromData(d.data()) case final road?) road,
+      ]);
+
+  @override
+  Future<void> createRoad(String familyId, Road road) => _inOneStep((tx) async {
+        final ref = _roads(familyId).doc(road.id);
+        if ((await tx.get(ref)).exists) return;
+        tx.set(ref, road.toData());
+      });
+
+  // ---- This week's goal (spec-19) ----
+
+  DocumentReference<Map<String, dynamic>> _week(String fid, String weekKey) =>
+      _family(fid).collection('week').doc(weekKey);
+
+  @override
+  Stream<FamilyWeek> watchWeek(String familyId, String weekKey) =>
+      _week(familyId, weekKey).snapshots().map((s) => FamilyWeek.fromData(weekKey, s.data()));
+
+  @override
+  Future<FamilyWeek> getWeek(String familyId, String weekKey) async =>
+      FamilyWeek.fromData(weekKey, (await _week(familyId, weekKey).get()).data());
+
+  @override
+  Future<FamilyWeek> changeWeek(String familyId, String weekKey, FamilyWeek Function(FamilyWeek now) change) =>
+      _inOneStep((tx) async {
+        final before = FamilyWeek.fromData(weekKey, (await tx.get(_week(familyId, weekKey))).data());
+        final after = change(before);
+        if (!identical(after, before)) tx.set(_week(familyId, weekKey), after.toData());
         return after;
       });
 
@@ -479,7 +599,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
     required int from,
     required OnlineBridge Function(String id) make,
   }) =>
-      _db.runTransaction((tx) async {
+      _inOneStep((tx) async {
         final me = _uid;
         for (var n = from; n < from + 20; n++) {
           final ref = _bridges(familyId).doc(onlineBridgeId(me, partner, n));
@@ -498,7 +618,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
 
   @override
   Future<OnlineBridge?> changeBridge(String familyId, String id, OnlineBridge? Function(OnlineBridge now) change) =>
-      _db.runTransaction((tx) async {
+      _inOneStep((tx) async {
         final ref = _bridges(familyId).doc(id);
         final before = _toBridge(await tx.get(ref));
         if (before == null) return null;
@@ -554,14 +674,27 @@ class FirebaseFamilyBackend implements FamilyBackend {
     final leaving = members.docs.where((d) => d.id == uid).map(_toMember).firstOrNull;
     if (leaving == null) return;
     final batch = _db.batch()..delete(_member(familyId, uid));
+    // Their harbor is free again (spec-19).
+    final slots = await _slots(familyId).get();
+    if (members.docs.length > 1 && (slots.data()?.containsKey(uid) ?? false)) {
+      batch.update(_slots(familyId), {uid: FieldValue.delete()});
+    }
+    // And their village leaves the family's planet.
+    final land = await _lands(familyId).doc(uid).get();
+    if (land.exists) batch.delete(land.reference);
     if (members.docs.length == 1) {
+      if (slots.exists) batch.delete(_slots(familyId));
+      if ((await _planet(familyId).get()).exists) batch.delete(_planet(familyId));
       // The last one out closes the family, and its family-word days and
       // gifts and cheers go too.
       final days = await _family(familyId).collection('days').get();
       final notes = await _notes(familyId).get();
       final square = await _family(familyId).collection('square').get();
       final bridges = await _bridges(familyId).get();
-      for (final d in [...square.docs, ...bridges.docs, ...days.docs, ...notes.docs].take(450)) {
+      final roads = await _roads(familyId).get();
+      final weeks = await _family(familyId).collection('week').get();
+      for (final d in [...square.docs, ...bridges.docs, ...roads.docs, ...weeks.docs, ...days.docs, ...notes.docs]
+          .take(450)) {
         batch.delete(d.reference);
       }
       batch.delete(_family(familyId));

@@ -17,6 +17,10 @@ typedef WordCheck = Future<bool> Function(String word);
 /// Overridable in tests. The real one uses the shared dictionary.
 final wordCheckProvider = Provider<WordCheck>((ref) => WordValidator().isValidWord);
 
+/// Letters standing on the board that aren't yours (spec-19: the family's),
+/// which your words may spell through. Empty everywhere but the village.
+final fixedLettersProvider = StateProvider<Map<int, String>>((ref) => const {}, dependencies: const []);
+
 /// The gold star's square while a brand-new village's first word must cover
 /// it (spec-18b); null everywhere else. The village has its own copy.
 final startCellProvider = StateProvider<int?>((ref) => null, dependencies: const []);
@@ -29,9 +33,21 @@ class TileLanding {
 }
 
 class TileLandingNotifier extends StateNotifier<TileLanding?> {
-  TileLandingNotifier(this._wordCheck, [this._startCell]) : super(null);
+  TileLandingNotifier(this._wordCheck, [this._startCell, this._fixed]) : super(null);
 
   final int? Function()? _startCell;
+  final Map<int, String> Function()? _fixed;
+
+  // [cells] with the fixed letters standing where nothing of yours does.
+  List<String?> _with(List<String?> cells) {
+    final fixed = _fixed?.call() ?? const <int, String>{};
+    if (fixed.isEmpty) return cells;
+    final out = List<String?>.of(cells);
+    fixed.forEach((i, letter) {
+      if (i < out.length) out[i] ??= letter;
+    });
+    return out;
+  }
 
   final WordCheck _wordCheck;
   int _seq = 0;
@@ -83,10 +99,11 @@ class TileLandingNotifier extends StateNotifier<TileLanding?> {
     ];
     // Only words that are settled now and weren't before count as landing:
     // a word with a misspelled crossing stays quiet until it is fixed.
-    final now = await _settledThrough(board.boardCells, w, h, candidates);
+    final cells = _with(board.boardCells);
+    final now = await _settledThrough(cells, w, h, candidates);
     final was = placed == null && removed.isEmpty
         ? const <WordRun>[]
-        : await _settledThrough(before.boardCells, w, h, candidates);
+        : await _settledThrough(_with(before.boardCells), w, h, candidates);
     final fresh = [
       for (final run in now)
         if (!was.contains(run)) run,
@@ -132,10 +149,11 @@ class TileLandingNotifier extends StateNotifier<TileLanding?> {
 }
 
 final tileLandingProvider = StateNotifierProvider.autoDispose<TileLandingNotifier, TileLanding?>((ref) {
-  final notifier = TileLandingNotifier(ref.read(wordCheckProvider), () => ref.read(startCellProvider));
+  final notifier = TileLandingNotifier(
+      ref.read(wordCheckProvider), () => ref.read(startCellProvider), () => ref.read(fixedLettersProvider));
   ref.listen<GridGameState>(gridGameControllerProvider, (prev, next) => notifier.onStateChanged(prev, next));
   return notifier;
-}, dependencies: [gridGameControllerProvider, wordCheckProvider, startCellProvider]);
+}, dependencies: [gridGameControllerProvider, wordCheckProvider, startCellProvider, fixedLettersProvider]);
 
 /// What the board tile at [index] should animate for [landing], or null if
 /// it isn't involved. popOrder is the tile's position across all new words
