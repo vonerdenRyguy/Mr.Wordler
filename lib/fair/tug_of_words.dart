@@ -185,13 +185,12 @@ class TugWords {
     for (final w in words) {
       final u = w.trim().toUpperCase();
       if (u.length < 2 || u.length > kTugHand || !_letters.hasMatch(u)) continue;
-      final list = _bySignature[_signature(u)] ??= <String>[];
-      if (!list.contains(u)) list.add(u);
+      (_bySignature[_signature(u)] ??= <String>{}).add(u);
     }
   }
 
   static final _letters = RegExp(r'^[A-Z]+$');
-  final _bySignature = <String, List<String>>{};
+  final _bySignature = <String, Set<String>>{};
 
   bool isWord(String w) => _bySignature[_signature(w)]?.contains(w) ?? false;
 

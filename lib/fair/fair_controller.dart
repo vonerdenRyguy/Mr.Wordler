@@ -5,20 +5,24 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../daily/daily_easy_words.dart';
+import '../dictionary/local_meanings.dart';
 import '../dictionary/word_list.dart' show kWordListAsset;
 import '../online/family_online_controller.dart';
 import '../players/players.dart';
+import 'tug_of_words.dart';
 import 'word_bridge.dart';
 
-// The Letter Fair's own save (spec-21), per player: bridges with Mr. W, which
-// finished bridges have paid, today's coin count and the footbridges built.
-// Missing keys read as empty; no other save changes.
+// The Letter Fair's own save (spec-21), per player: bridges and Tug of Words
+// matches (spec-25) with Mr. W, which finished games have paid, today's coin
+// count and the footbridges built. Missing keys read as empty; no other save
+// changes.
 
-/// Coins for a finished bridge: with a person, with Mr. W.
+/// Coins for a finished fair game: with a person, with Mr. W.
 const int kBridgeCoins = 10;
 const int kBridgeCoinsMrW = 5;
 
-/// Finished bridges that pay each UTC day.
+/// Finished fair games (bridges and tugs together) that pay each UTC day.
 const int kPaidBridgesPerDay = 3;
 
 /// A bridge with Mr. W (seat 0 is you, seat 1 is Mr. W).
@@ -39,11 +43,15 @@ class FairData {
     this.coinsDay = '',
     this.coinsCount = 0,
     this.bridgesBuilt = 0,
+    this.mrWTugs = const [],
   });
 
   final List<FairBridge> mrW;
 
-  /// Finished bridges already paid (last 60).
+  /// Tug of Words matches with Mr. W (seat 0 is you, seat 1 is Mr. W).
+  final List<TugGame> mrWTugs;
+
+  /// Finished games already paid (last 60).
   final List<String> claimed;
   final String coinsDay;
   final int coinsCount;
@@ -52,8 +60,14 @@ class FairData {
   final int bridgesBuilt;
 
   FairData copyWith(
-          {List<FairBridge>? mrW, List<String>? claimed, String? coinsDay, int? coinsCount, int? bridgesBuilt}) =>
+          {List<FairBridge>? mrW,
+          List<String>? claimed,
+          String? coinsDay,
+          int? coinsCount,
+          int? bridgesBuilt,
+          List<TugGame>? mrWTugs}) =>
       FairData(
+        mrWTugs: mrWTugs ?? this.mrWTugs,
         mrW: mrW ?? this.mrW,
         claimed: claimed ?? this.claimed,
         coinsDay: coinsDay ?? this.coinsDay,
@@ -67,6 +81,7 @@ class FairData {
         'coinsDay': coinsDay,
         'coinsCount': coinsCount,
         'bridgesBuilt': bridgesBuilt,
+        'mrWTugs': [for (final g in mrWTugs) g.toJson()],
       };
 
   factory FairData.fromJson(Map<String, dynamic> j) => FairData(
@@ -75,6 +90,7 @@ class FairData {
         coinsDay: j['coinsDay'] as String? ?? '',
         coinsCount: j['coinsCount'] as int? ?? 0,
         bridgesBuilt: j['bridgesBuilt'] as int? ?? 0,
+        mrWTugs: [for (final g in (j['mrWTugs'] as List? ?? const [])) TugGame.fromJson(g as Map<String, dynamic>)],
       );
 }
 
@@ -130,29 +146,62 @@ class FairController extends StateNotifier<FairData> {
     await _save();
   }
 
-  /// Pays for finished bridge [id] once: the coins (0 once today's three are
-  /// paid, or if it was paid before). With a person it also adds a footbridge.
-  Future<int> claim(String id, {required bool withMrW, required DateTime now}) async {
+  TugGame? mrWTug(String id) {
+    for (final g in state.mrWTugs) {
+      if (g.id == id) return g;
+    }
+    return null;
+  }
+
+  /// A new match with Mr. W (one at a time: an open one is reused).
+  Future<TugGame> startTugWithMrW(TugGame game) async {
     await _ready;
-    if (state.claimed.contains(id)) return 0;
+    for (final g in state.mrWTugs) {
+      if (!g.done) return g;
+    }
+    state = state.copyWith(mrWTugs: [...state.mrWTugs.where((g) => !g.done), game]);
+    await _save();
+    return game;
+  }
+
+  Future<void> updateMrWTug(TugGame game) async {
+    state = state.copyWith(mrWTugs: [for (final g in state.mrWTugs) g.id == game.id ? game : g]);
+    await _save();
+  }
+
+  /// Pays for finished game [id] once: the coins (0 once today's three are
+  /// paid, or if it was paid before). A bridge with a person also adds a
+  /// footbridge; a [tug] never does.
+  Future<int> claim(String id, {required bool withMrW, required DateTime now, bool tug = false}) async {
+    await _ready;
+    final key = tug ? tugClaimKey(id) : id;
+    if (state.claimed.contains(key)) return 0;
     final day = utcDayKey(now);
     final count = state.coinsDay == day ? state.coinsCount : 0;
     final coins = count >= kPaidBridgesPerDay ? 0 : (withMrW ? kBridgeCoinsMrW : kBridgeCoins);
-    final claimed = [...state.claimed, id];
+    final claimed = [...state.claimed, key];
     state = state.copyWith(
       claimed: claimed.length > 60 ? claimed.sublist(claimed.length - 60) : claimed,
       coinsDay: day,
       coinsCount: count + 1,
-      bridgesBuilt: withMrW ? state.bridgesBuilt : state.bridgesBuilt + 1,
+      bridgesBuilt: withMrW || tug ? state.bridgesBuilt : state.bridgesBuilt + 1,
       mrW: [
         for (final b in state.mrW)
-          if (b.id != id) b
+          if (tug || b.id != id) b
+      ],
+      mrWTugs: [
+        for (final g in state.mrWTugs)
+          if (!tug || g.id != id) g
       ],
     );
     await _save();
     return coins;
   }
 }
+
+/// How a finished tug is remembered as paid. Online tugs and bridges are
+/// named the same way, so a tug says it is one.
+String tugClaimKey(String id) => 'tug:$id';
 
 /// Footbridges another player of this phone has built (read from their own
 /// save; for their village on the planet).
@@ -312,3 +361,19 @@ List<String> _lengthWords(String text) => [
       for (final w in const LineSplitter().convert(text))
         if (w.length >= 4 && w.length <= 7) w,
     ];
+
+/// Tug of Words rules with every word a hand could spell, indexed once (off
+/// the main thread). Tests override it.
+final tugRulesProvider = FutureProvider<TugRules>((ref) async {
+  final text = await rootBundle.loadString(kWordListAsset);
+  final words = await compute(_tugWords, text);
+  final everyday = <String>{
+    for (final e in jsonDecode(await rootBundle.loadString('assets/words/bridge_words.json')) as List)
+      e['word'] as String,
+    for (final list in kEasyWords.values)
+      for (final e in list) e.word,
+  };
+  return TugRules(words, everyday: everyday, meanings: await loadLocalMeanings());
+});
+
+TugWords _tugWords(String text) => TugWords(const LineSplitter().convert(text));

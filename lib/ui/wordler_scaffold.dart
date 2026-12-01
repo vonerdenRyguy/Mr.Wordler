@@ -15,12 +15,16 @@ class WordlerScaffold extends StatelessWidget {
     required this.body,
     this.actions = const [],
     this.showBack = true,
+    this.plain = false,
   });
 
   final String title;
   final Widget body;
   final List<Widget> actions;
   final bool showBack;
+
+  /// Plain paper, no wallpaper (the Tug of Words screens, spec-25).
+  final bool plain;
 
   @override
   Widget build(BuildContext context) {
@@ -29,9 +33,8 @@ class WordlerScaffold extends StatelessWidget {
       child: Scaffold(
         backgroundColor: WColors.paper,
         // The quiet pattern wallpaper on every list page (spec-14).
-        body: Wallpaper(
-          kind: WallpaperKind.pattern,
-          child: SafeArea(
+        body: _paper(
+          SafeArea(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -72,4 +75,6 @@ class WordlerScaffold extends StatelessWidget {
       ),
     );
   }
+
+  Widget _paper(Widget child) => plain ? child : Wallpaper(kind: WallpaperKind.pattern, child: child);
 }
