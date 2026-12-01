@@ -403,6 +403,56 @@ void main() {
     expect(sam.letters, {at(6, 3): 'A', at(6, 4): 'T', at(1, 3): 'E', at(2, 3): 'T'});
   });
 
+  testWidgets("a shared phone opens on Who's playing and sends nobody's village", (tester) async {
+    phoneSize(tester);
+    late FakeFamily f;
+    await tester.runAsync(() async {
+      f = await fakeFamily(2);
+      await f.members[0].claimSlot(f.id);
+      // The first player's village as another phone of theirs shared it.
+      await f.members[0].putLand(f.id, FamilyLand(uid: f.uid(0), slot: 0, letters: {harborCell(0) - 20 * _bw: 'P'}, updated: 7));
+    });
+    final old = jsonEncode(_village({harborCell(0) - 8 * _bw: 'A', harborCell(0) - 8 * _bw + 1: 'T'}).toJson());
+    SharedPreferences.setMockInitialValues({
+      'playersData': jsonEncode({
+        'players': [
+          {'id': 'p1', 'name': 'Nana', 'colorIndex': 0},
+          {'id': 'p2', 'name': 'Pip', 'colorIndex': 3},
+        ],
+        'currentId': 'p1',
+        'nextNumber': 3,
+      }),
+      ...savedMember(f, f.members[0]),
+      _saveKey: old,
+      'homeIntroSeen': true,
+    });
+    final app = ProviderContainer(overrides: [
+      wordCheckProvider.overrideWithValue((w) async => w == 'AT'),
+      familyBackendFactoryProvider.overrideWithValue((id) async => f.members[id == 'p2' ? 1 : 0]),
+    ]);
+    // As main() does it.
+    final ready = loadPlayers(app);
+    await tester.pump();
+    await ready;
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: app,
+      child: ChangeNotifierProvider(create: (_) => ThemeNotifier(), child: const MyApp()),
+    ));
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(seconds: 30));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Pip'), findsOneWidget);
+    late Map<String, FamilyLand> lands;
+    await tester.runAsync(() async => lands = await f.members[0].getLands(f.id));
+    expect(lands[f.uid(0)]!.updated, 7, reason: 'nobody has said who is playing');
+    expect((await SharedPreferences.getInstance()).getString(_saveKey), old);
+    await tester.pumpWidget(const SizedBox());
+    app.dispose();
+    await tester.pumpAndSettle();
+  });
+
   test('eight phones at the very same moment: one harbor, one road and one payment each', () async {
     final f = await fakeFamily(8);
     // A Monday, so the week's vote waits for everyone whatever day this runs.

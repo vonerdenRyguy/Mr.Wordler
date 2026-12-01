@@ -31,6 +31,7 @@ void main() async {
     debugPrint('Firebase not available: $e');
   }
   final container = ProviderContainer();
+  await loadPlayers(container);
   if (firebaseReady) _listenForSignInLinks(container);
   runApp(
     // ProviderScope hosts the Riverpod state used by the game-mode engine
@@ -45,6 +46,11 @@ void main() async {
     ),
   );
 }
+
+/// Reads who is on this phone before the first screen is built. Otherwise the
+/// first player's Home starts while "Who's playing?" is still on its way, and
+/// can send their village to the family (spec-19).
+Future<void> loadPlayers(ProviderContainer container) => container.read(playersProvider.notifier).ready;
 
 /// Emailed sign-in links open the app; hand each one to whoever is
 /// holding the phone (the player who asked for it).
