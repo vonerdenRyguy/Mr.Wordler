@@ -2,11 +2,13 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../dictionary/definition_service.dart';
 import '../game/letter_tile.dart';
 import '../players/players.dart';
 import '../portfolio/portfolio_controller.dart';
+import '../screens/players_screens.dart';
 import '../settings/settings_controller.dart';
 import '../settings/word_level.dart';
 import '../sound/sound_service.dart';
@@ -24,7 +26,7 @@ import 'tug_of_words.dart';
 // always on the right.
 
 /// Who the match is with.
-enum TugWith { mrW }
+enum TugWith { mrW, phone }
 
 const _mrWName = 'Mr. W';
 
@@ -48,6 +50,32 @@ Future<String> startTugWithMrW(WidgetRef ref, {bool theyStart = false}) async {
         ),
       );
   return game.id;
+}
+
+/// Starts (or reopens) your match with [partner], another player of this
+/// phone: its id. Each seat keeps the level it has now. [theyStart] has the
+/// partner pull first.
+Future<String> startTugWithPlayer(WidgetRef ref, Player partner, {bool theyStart = false}) async {
+  final rules = await ref.read(tugRulesProvider.future);
+  final mine = ref.read(settingsProvider).wordLevel;
+  final me = ref.read(playersProvider).current;
+  final prefs = await SharedPreferences.getInstance();
+  final theirs =
+      wordLevelFromName(prefs.getString('${partner.prefix}${SettingsController.wordLevelKey}')) ?? WordLevel.wordsmith;
+  final now = DateTime.now();
+  final tug = await ref.read(fairPhoneTugProvider.notifier).start(
+        rules.deal(
+          'tf${now.millisecondsSinceEpoch}',
+          [
+            TugSeat(id: me.id, name: me.name, colorIndex: me.colorIndex, level: mine),
+            TugSeat(id: partner.id, name: partner.name, colorIndex: partner.colorIndex, level: theirs),
+          ],
+          Random(now.microsecondsSinceEpoch),
+          firstTurn: theyStart ? 1 : 0,
+          now: now.millisecondsSinceEpoch,
+        ),
+      );
+  return tug.id;
 }
 
 Future<void> openTug(BuildContext context, String id, [TugWith kind = TugWith.mrW]) => Navigator.of(context)
@@ -101,6 +129,7 @@ class _TugScreenState extends ConsumerState<TugScreen> {
 
   TugGame? get _game => switch (_kind) {
         TugWith.mrW => ref.read(fairProvider.notifier).mrWTug(widget.tugId),
+        TugWith.phone => ref.read(fairPhoneTugProvider.notifier).byId(widget.tugId)?.game,
       };
 
   @override
@@ -116,6 +145,8 @@ class _TugScreenState extends ConsumerState<TugScreen> {
     switch (_kind) {
       case TugWith.mrW:
         await ref.read(fairProvider.notifier).updateMrWTug(after);
+      case TugWith.phone:
+        await ref.read(fairPhoneTugProvider.notifier).update(after);
     }
     return true;
   }
@@ -187,9 +218,12 @@ class _TugScreenState extends ConsumerState<TugScreen> {
     _doneGame = g;
     final portfolio = ref.read(portfolioProvider.notifier);
     await portfolio.ready;
+    final me = ref.read(currentPlayerIdProvider);
     final coins = await ref
         .read(fairProvider.notifier)
         .claim(g.id, withMrW: _kind == TugWith.mrW, tug: true, now: DateTime.now());
+    if (_kind == TugWith.phone) await ref.read(fairPhoneTugProvider.notifier).markPaid(g.id, me);
+    // Paid before the end card says so, as everywhere else.
     if (coins > 0) portfolio.addCurrency(coins);
     if (!mounted) return;
     playSfx(context, Sfx.reward);
@@ -230,7 +264,17 @@ class _TugScreenState extends ConsumerState<TugScreen> {
 
   /// Play again: the same partner, and they pull first.
   Future<void> _again() async {
-    final id = await startTugWithMrW(ref, theyStart: true);
+    final g = _game ?? _doneGame;
+    if (g == null) return;
+    final String id;
+    switch (_kind) {
+      case TugWith.mrW:
+        id = await startTugWithMrW(ref, theyStart: true);
+      case TugWith.phone:
+        final partner = ref.read(playersProvider).byId(g.seats[1 - _seat].id);
+        if (partner == null) return;
+        id = await startTugWithPlayer(ref, partner, theyStart: true);
+    }
     if (!mounted) return;
     await Navigator.of(context)
         .pushReplacement(MaterialPageRoute<void>(builder: (_) => TugScreen(tugId: id, kind: _kind)));
@@ -239,11 +283,15 @@ class _TugScreenState extends ConsumerState<TugScreen> {
   @override
   Widget build(BuildContext context) {
     ref.watch(fairProvider);
+    ref.watch(fairPhoneTugProvider);
+    ref.watch(playersProvider);
     final rules = ref.watch(tugRulesProvider).valueOrNull;
     final g = _game ?? _doneGame;
     final me = ref.watch(currentPlayerIdProvider);
     if (g != null) {
-      _seat = max(0, g.seatOf(me));
+      // Someone else holding the phone is not a seat of this match: keep the
+      // view as it was.
+      if (g.seatOf(me) >= 0) _seat = g.seatOf(me);
       // Finished elsewhere (or opened from the fair already finished).
       if (g.done && !_finished) {
         WidgetsBinding.instance.addPostFrameCallback((_) => _finish(g));
@@ -281,7 +329,11 @@ class _TugScreenState extends ConsumerState<TugScreen> {
     );
   }
 
-  String _partnerName(TugGame g) => g.seats[1 - _seat].name;
+  String _partnerName(TugGame g) {
+    final seat = g.seats[1 - _seat];
+    if (_kind == TugWith.phone) return ref.read(playersProvider).byId(seat.id)?.name ?? seat.name;
+    return seat.name;
+  }
 
   String _headline(TugGame g, int seat, String partner) {
     if (g.done) {
@@ -380,13 +432,39 @@ class _TugScreenState extends ConsumerState<TugScreen> {
           Text("$partner's turn now", style: WText.heading.copyWith(fontSize: 19)),
         ]),
         _WordsCard(label: 'WORDS SO FAR', game: g, seat: _seat, partner: partner, onWord: _meaning),
+        ..._wayOn(g, partner),
+      ];
+
+  /// On one phone, pass it or leave it for later; otherwise back to the fair.
+  List<Widget> _wayOn(TugGame g, String partner) {
+    final next = _kind == TugWith.phone ? ref.read(playersProvider).byId(g.seats[1 - _seat].id) : null;
+    if (next != null) {
+      return [
         ChunkyButton(
-          key: const ValueKey('tug-back'),
-          label: 'Back to the fair',
+          key: const ValueKey('tug-pass'),
+          label: 'Pass to $partner',
+          expand: true,
+          onPressed: () =>
+              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PassPhoneScreen(player: next))),
+        ),
+        ChunkyButton(
+          key: const ValueKey('tug-later'),
+          label: 'Later',
+          kind: ChunkyKind.secondary,
           expand: true,
           onPressed: () => Navigator.of(context).pop(),
         ),
       ];
+    }
+    return [
+      ChunkyButton(
+        key: const ValueKey('tug-back'),
+        label: 'Back to the fair',
+        expand: true,
+        onPressed: () => Navigator.of(context).pop(),
+      ),
+    ];
+  }
 
   List<Widget> _end(TugGame g, int seat, String partner) {
     final coins = _coins;

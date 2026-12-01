@@ -48,8 +48,9 @@ class _FairScreenState extends ConsumerState<FairScreen> {
     final phone = ref.read(fairPhoneProvider.notifier);
     await phone.ready;
     await ref.read(fairProvider.notifier).ready;
+    final phoneTugs = ref.read(fairPhoneTugProvider.notifier);
+    await phoneTugs.ready;
     final me = ref.read(currentPlayerIdProvider);
-    final rules = await ref.read(bridgeRulesProvider.future);
     final online = ref.read(familyOnlineProvider);
     final uid = online.account?.uid;
     final finished = <({String id, String word, String? partner, bool onPhone})>[
@@ -61,8 +62,10 @@ class _FairScreenState extends ConsumerState<FairScreen> {
           if (b.game.done && b.has(uid) && !ref.read(fairProvider).claimed.contains(b.id))
             (id: b.id, word: b.game.word, partner: online.family?.member(b.partnerOf(uid))?.name, onPhone: false),
     ];
+    // The bridge words are only needed for a finished bridge's meaning.
+    final rules = finished.isEmpty || !mounted ? null : await ref.read(bridgeRulesProvider.future);
     for (final b in finished) {
-      if (!mounted) break;
+      if (!mounted || rules == null) break;
       final portfolio = ref.read(portfolioProvider.notifier);
       await portfolio.ready;
       final coins = await ref.read(fairProvider.notifier).claim(b.id, withMrW: false, now: DateTime.now());
@@ -84,9 +87,15 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       );
     }
     // A finished match shows its own end: who won, coins and the words.
-    for (final g in [...ref.read(fairProvider).mrWTugs.where((g) => g.done)]) {
+    final ended = [
+      for (final g in ref.read(fairProvider).mrWTugs)
+        if (g.done) (id: g.id, kind: TugWith.mrW),
+      for (final t in ref.read(fairPhoneTugProvider))
+        if (t.game.done && t.has(me) && !t.paid.contains(me)) (id: t.id, kind: TugWith.phone),
+    ];
+    for (final t in ended) {
       if (!mounted) break;
-      await openTug(context, g.id);
+      await openTug(context, t.id, t.kind);
     }
     _collecting = false;
   }
@@ -115,8 +124,17 @@ class _FairScreenState extends ConsumerState<FairScreen> {
   static bool _inOnlineFamily(FamilyOnlineState s) =>
       s.stage == OnlineStage.member && s.account != null && s.family != null;
 
-  /// Players to start a match with (commit 3: Mr. W only).
-  List<Player> _tugPartners() => const [];
+  /// The other players here with no open match with you.
+  List<Player> _tugPartners() {
+    if (_inOnlineFamily(ref.read(familyOnlineProvider))) return const [];
+    final players = ref.read(playersProvider);
+    final me = players.currentId;
+    final tugs = ref.read(fairPhoneTugProvider.notifier);
+    return [
+      for (final p in players.players)
+        if (p.id != me && tugs.openBetween(me, p.id) == null) p,
+    ];
+  }
 
   /// "Who with?": a button for each of [others], and Mr. W if [mrW]. Mr. W
   /// comes back with an empty id.
@@ -161,7 +179,11 @@ class _FairScreenState extends ConsumerState<FairScreen> {
     final choice = await _choose('Play Tug of Words with', 'tug-start', _tugPartners(),
         mrW: ref.read(fairProvider).mrWTugs.every((g) => g.done));
     if (choice == null || !mounted) return;
-    await _startTugWithMrW();
+    if (choice.id.isEmpty) return _startTugWithMrW();
+    final id = await startTugWithPlayer(ref, choice);
+    if (!mounted) return;
+    await openTug(context, id, TugWith.phone);
+    if (mounted) await _collect();
   }
 
   Future<void> _startTugWithMrW() async {
@@ -253,6 +275,10 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       for (final g in fair.mrWTugs)
         if (!g.done) g
     ];
+    final phoneTugs = [
+      for (final t in ref.watch(fairPhoneTugProvider))
+        if (!t.game.done && t.has(me) && players.byId(t.partnerOf(me)) != null) t,
+    ];
     final rows = <_Row>[
       for (final b in mrW)
         _Row(
@@ -281,6 +307,14 @@ class _FairScreenState extends ConsumerState<FairScreen> {
             line: _tugLine('Mr. W', g),
             yourTurn: g.turn == 0,
             open: () => _open(TugScreen(tugId: g.id))),
+      for (final t in phoneTugs)
+        _Row(
+          partner: players.byId(t.partnerOf(me)),
+          line: _tugLine(players.byId(t.partnerOf(me))!.name, t.game),
+          yourTurn: t.game.turn == t.game.seatOf(me),
+          open: () => _open(TugScreen(tugId: t.id, kind: TugWith.phone)),
+          canPass: true,
+        ),
     ]..sort((a, b) => (b.yourTurn ? 1 : 0) - (a.yourTurn ? 1 : 0));
     final full = rows.length >= kMaxOpenFairGames;
     final anyOther = _bridgePartners().isNotEmpty;

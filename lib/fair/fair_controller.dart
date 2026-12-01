@@ -328,17 +328,115 @@ class FairPhoneController extends StateNotifier<List<PhoneBridge>> {
 
 final fairPhoneProvider = StateNotifierProvider<FairPhoneController, List<PhoneBridge>>((ref) => FairPhoneController());
 
+/// A Tug of Words match between two players of this phone. Seat 0 started it.
+/// [paid] lists who has collected the finish; once both have, it goes.
+class PhoneTug {
+  const PhoneTug({required this.game, this.paid = const []});
+  final TugGame game;
+  final List<String> paid;
+
+  String get id => game.id;
+  bool has(String playerId) => game.seatOf(playerId) >= 0;
+  String partnerOf(String playerId) => game.seats[1 - game.seatOf(playerId)].id;
+
+  /// Waiting on [playerId]: their turn, or finished and not yet collected.
+  bool waitingOn(String playerId) =>
+      has(playerId) && (game.done ? !paid.contains(playerId) : game.turnIsWaiting(game.seatOf(playerId)));
+
+  Map<String, Object> toJson() => {'game': game.toJson(), 'paid': paid};
+  factory PhoneTug.fromJson(Map<String, dynamic> j) => PhoneTug(
+        game: TugGame.fromJson(j['game'] as Map<String, dynamic>),
+        paid: [for (final p in (j['paid'] as List? ?? const [])) p as String],
+      );
+}
+
+/// Matches between players of this phone, saved once for the phone under its
+/// own key (`fairPhoneTugs`), so the bridges' save reads as before.
+class FairPhoneTugController extends StateNotifier<List<PhoneTug>> {
+  FairPhoneTugController() : super(const []) {
+    _ready = _load();
+  }
+
+  static const prefsKey = 'fairPhoneTugs';
+  late final Future<void> _ready;
+  Future<void> get ready => _ready;
+
+  Future<void> _load() async {
+    final raw = (await SharedPreferences.getInstance()).getString(prefsKey);
+    if (raw == null || !mounted) return;
+    try {
+      state = [for (final t in jsonDecode(raw) as List) PhoneTug.fromJson(t as Map<String, dynamic>)];
+    } catch (_) {
+      // Unreadable: start empty, as if new.
+    }
+  }
+
+  Future<void> _save() async {
+    await (await SharedPreferences.getInstance()).setString(prefsKey, jsonEncode([for (final t in state) t.toJson()]));
+  }
+
+  PhoneTug? byId(String id) {
+    for (final t in state) {
+      if (t.id == id) return t;
+    }
+    return null;
+  }
+
+  /// The open match between [a] and [b], if any (one per pair).
+  PhoneTug? openBetween(String a, String b) {
+    for (final t in state) {
+      if (!t.game.done && t.has(a) && t.has(b)) return t;
+    }
+    return null;
+  }
+
+  /// Keeps the new match [game]; an open one between the two is reused.
+  Future<PhoneTug> start(TugGame game) async {
+    await _ready;
+    final open = openBetween(game.seats[0].id, game.seats[1].id);
+    if (open != null) return open;
+    final tug = PhoneTug(game: game);
+    state = [...state, tug];
+    await _save();
+    return tug;
+  }
+
+  Future<void> update(TugGame game) async {
+    state = [for (final t in state) t.id == game.id ? PhoneTug(game: game, paid: t.paid) : t];
+    await _save();
+  }
+
+  /// [playerId] has collected finished match [id]; it goes once both have.
+  Future<void> markPaid(String id, String playerId) async {
+    state = [
+      for (final t in state)
+        if (t.id != id)
+          t
+        else if (t.paid.contains(playerId))
+          t
+        else if (t.paid.length + 1 < 2)
+          PhoneTug(game: t.game, paid: [...t.paid, playerId]),
+    ];
+    await _save();
+  }
+}
+
+final fairPhoneTugProvider =
+    StateNotifierProvider<FairPhoneTugController, List<PhoneTug>>((ref) => FairPhoneTugController());
+
 /// Fair games waiting for you (the Games badge's red number): Mr. W has
 /// played, a partner has played, or a finished one waits to be collected.
 final fairWaitingProvider = Provider<int>((ref) {
   final fair = ref.watch(fairProvider);
   final me = ref.watch(currentPlayerIdProvider);
   final phone = ref.watch(fairPhoneProvider);
+  final phoneTugs = ref.watch(fairPhoneTugProvider);
   final online = ref.watch(familyOnlineProvider);
   final uid = online.account?.uid;
   return fair.mrWTugs.where((g) => g.done || g.turnIsWaiting(0)).length +
       fair.mrW.where((b) => !b.game.done && b.game.turn == 0 && b.game.planks.isNotEmpty).length +
       phone.where((b) => b.waitingOn(me)).length +
+      phoneTugs.where((t) => t.waitingOn(me)).length +
       (uid == null
           ? 0
           : online.bridges
