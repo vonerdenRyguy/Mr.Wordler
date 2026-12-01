@@ -366,8 +366,12 @@ class TugRules {
       ];
     }
     String? meaningOf(String w) {
-      final m = meanings[w.toLowerCase()];
-      if (m == null || RegExp('\\b${w.toLowerCase()}', caseSensitive: false).hasMatch(m)) return null;
+      final lower = w.toLowerCase();
+      final m = meanings[lower];
+      // A two-letter word only gives itself away as a whole word ("at", not
+      // "ate"); a longer one at the start of a word too ("sunlight").
+      final given = RegExp(lower.length > 2 ? '\\b$lower' : '\\b$lower\\b', caseSensitive: false);
+      if (m == null || given.hasMatch(m)) return null;
       return m;
     }
 

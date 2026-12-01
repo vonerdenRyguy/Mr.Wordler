@@ -150,6 +150,9 @@ class _TugScreenState extends ConsumerState<TugScreen> {
   /// Your seat, kept so a finished match that has left the save still shows.
   int _seat = 0;
 
+  /// The turns played when the screen last looked.
+  int? _turnsSeen;
+
   /// An online partner's name, kept if they leave the family.
   String? _onlineName;
   bool _partnerInFamily = true;
@@ -362,6 +365,15 @@ class _TugScreenState extends ConsumerState<TugScreen> {
       // Someone else holding the phone is not a seat of this match: keep the
       // view as it was.
       if (g.seatOf(me) >= 0) _seat = g.seatOf(me);
+      // A turn has passed (maybe from another phone): the letters picked and
+      // the hint belonged to the hand before it.
+      if (g.turnsPlayed != _turnsSeen) {
+        _turnsSeen = g.turnsPlayed;
+        _picked.clear();
+        if (_hintStep > 0) _note = null;
+        _hintStep = 0;
+        _hintTile = null;
+      }
       if (_kind == TugWith.online) {
         final member = online.family?.member(g.seats[1 - _seat].id);
         _partnerInFamily = member != null;

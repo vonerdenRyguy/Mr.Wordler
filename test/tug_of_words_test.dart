@@ -229,7 +229,8 @@ void main() {
       }
       expect(g.hands[0][h.tile!], h.word![0]);
       if (h.meaning != null) {
-        expect(h.meaning!.toLowerCase(), isNot(matches(RegExp('\\b${h.word!.toLowerCase()}'))));
+        final word = h.word!.toLowerCase();
+        expect(h.meaning!.toLowerCase(), isNot(matches(RegExp(word.length > 2 ? '\\b$word' : '\\b$word\\b'))));
       }
       expect(full.hint(g).word, h.word, reason: 'a second tap stays on the same word');
     }

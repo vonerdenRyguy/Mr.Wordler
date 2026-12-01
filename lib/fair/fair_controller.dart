@@ -424,29 +424,54 @@ class FairPhoneTugController extends StateNotifier<List<PhoneTug>> {
 final fairPhoneTugProvider =
     StateNotifierProvider<FairPhoneTugController, List<PhoneTug>>((ref) => FairPhoneTugController());
 
-/// Fair games waiting for you (the Games badge's red number): Mr. W has
-/// played, a partner has played, or a finished one waits to be collected.
-final fairWaitingProvider = Provider<int>((ref) {
+/// A fair game waiting for you: who with (if known), and whether it has
+/// finished and waits to be collected.
+typedef FairWaiting = ({String? partner, bool finished});
+
+/// The fair games waiting for you: Mr. W has played, a partner has played, or
+/// a finished one waits to be collected.
+final fairWaitingGamesProvider = Provider<List<FairWaiting>>((ref) {
   final fair = ref.watch(fairProvider);
+  final players = ref.watch(playersProvider);
   final me = ref.watch(currentPlayerIdProvider);
   final phone = ref.watch(fairPhoneProvider);
   final phoneTugs = ref.watch(fairPhoneTugProvider);
   final online = ref.watch(familyOnlineProvider);
   final uid = online.account?.uid;
-  return fair.mrWTugs.where((g) => g.done || g.turnIsWaiting(0)).length +
-      fair.mrW.where((b) => !b.game.done && b.game.turn == 0 && b.game.planks.isNotEmpty).length +
-      phone.where((b) => b.waitingOn(me)).length +
-      phoneTugs.where((t) => t.waitingOn(me)).length +
-      (uid == null
-          ? 0
-          : online.bridges
-                  .where((b) => b.turnOf(uid) || (b.game.done && b.has(uid) && !fair.claimed.contains(b.id)))
-                  .length +
-              online.tugs
-                  .where((t) =>
-                      t.turnOf(uid) || (t.game.done && t.has(uid) && !fair.claimed.contains(tugClaimKey(t.id))))
-                  .length);
+  String? here(String id) => players.byId(id)?.name;
+  String? there(String id) => online.family?.member(id)?.name;
+  return [
+    for (final g in fair.mrWTugs)
+      if (g.done || g.turnIsWaiting(0)) (partner: 'Mr. W', finished: g.done),
+    for (final b in fair.mrW)
+      if (!b.game.done && b.game.turn == 0 && b.game.planks.isNotEmpty) (partner: 'Mr. W', finished: false),
+    for (final b in phone)
+      if (b.waitingOn(me)) (partner: here(b.partnerOf(me)), finished: b.game.done),
+    for (final t in phoneTugs)
+      if (t.waitingOn(me)) (partner: here(t.partnerOf(me)), finished: t.game.done),
+    if (uid != null) ...[
+      for (final b in online.bridges)
+        if (b.turnOf(uid) || (b.game.done && b.has(uid) && !fair.claimed.contains(b.id)))
+          (partner: there(b.partnerOf(uid)), finished: b.game.done),
+      for (final t in online.tugs)
+        if (t.turnOf(uid) || (t.game.done && t.has(uid) && !fair.claimed.contains(tugClaimKey(t.id))))
+          (partner: there(t.partnerOf(uid)), finished: t.game.done),
+    ],
+  ];
 });
+
+/// The Games badge's red number.
+final fairWaitingProvider = Provider<int>((ref) => ref.watch(fairWaitingGamesProvider).length);
+
+/// The line under the Family page's "Play a game together".
+String playTogetherLine(List<FairWaiting> waiting) {
+  if (waiting.isEmpty) return 'Word Bridge and Tug of Words';
+  if (waiting.length > 1) return '${waiting.length} games are waiting for you';
+  final one = waiting.single;
+  return one.finished || one.partner == null
+      ? '1 game is waiting for you'
+      : '${one.partner} is waiting for your turn';
+}
 
 /// The bridge rules with the whole dictionary, loaded once (off the main
 /// thread). Tests override it.

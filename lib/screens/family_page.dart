@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../daily/daily_challenge_controller.dart';
 import '../daily/daily_seed.dart' show dailyDateKey;
 import '../daily/word_of_the_day.dart';
+import '../fair/fair_controller.dart' show fairWaitingGamesProvider, playTogetherLine;
+import '../fair/fair_screen.dart' show FairScreen;
 import '../letterra/planet.dart' show Band;
 import '../online/family_online_controller.dart';
 import '../online/family_online_models.dart';
@@ -25,9 +27,10 @@ import 'helping_screens.dart' show FromFamilyScreen, sendLetter;
 import 'lantern_screens.dart' show GoalVoteScreen, LanternScreen;
 
 // spec-24: the plain Family tab. No pictures and no wallpaper: a title, today's
-// family word, one line for each person, then (online) this week's goal and the
-// card that grows toward the Lantern. A family on one phone gets the same page
-// without those last two. The words come from family_page_lines.
+// family word, the way into the Letter Fair (spec-25), one line for each
+// person, then (online) this week's goal and the card that grows toward the
+// Lantern. A family on one phone gets the same page without those last two.
+// The words come from family_page_lines.
 
 class FamilyPageView extends ConsumerStatefulWidget {
   const FamilyPageView({super.key, required this.onOpen, required this.onPlay, required this.onGoToPane});
@@ -239,6 +242,7 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
     String belowKey = '',
   }) {
     final pad = MediaQuery.paddingOf(context);
+    final games = playTogetherLine(ref.watch(fairWaitingGamesProvider));
     // Everything that changes the page's height: when any of it does, one
     // person per line is tried again.
     final shown = [
@@ -248,6 +252,7 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
       join,
       streak >= 2,
       word?.card.line,
+      games,
       for (final l in lines) '${l.text} ${l.button.name}',
       belowKey,
     ].join('|');
@@ -284,6 +289,8 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
               ),
               gap,
             ],
+            _PlayTogetherCard(line: games, onTap: () => _openThenRead(const FairScreen())),
+            gap,
             _PeopleCard(
               lines: lines,
               shared: shared,
@@ -421,6 +428,31 @@ class _WordCard extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// One button into the Letter Fair, saying who is waiting.
+class _PlayTogetherCard extends StatelessWidget {
+  const _PlayTogetherCard({required this.line, required this.onTap});
+
+  final String line;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ChunkyCard(
+        key: const ValueKey('play-together'),
+        color: WColors.leafTint,
+        padding: _cardPadding,
+        onTap: onTap,
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Play a game together', style: _cardTitle),
+              Text(line, style: _cardLine),
+            ]),
+          ),
+          const Icon(Icons.chevron_right, color: WColors.ink),
+        ]),
+      );
 }
 
 /// The family: one line each, or two names to a line when there are many.
