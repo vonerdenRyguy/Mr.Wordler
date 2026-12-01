@@ -681,9 +681,9 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   - **Great Lantern** (`lantern.dart`): a pane for each person; a light word
     on your pane lights it (others may light one for someone away 3+ days);
     all lit gives +100 coins and a badge.
-  - **Family page** (`FamilyPlanetPage`, `lib/screens/lantern_screens.dart`)
-    with a **weekly goal** vote (fog, buildings or words; +20 coins). The Town
-    Square is retired (`square/state`; its screens are removed).
+  - A **weekly goal** vote (fog, buildings or words; +20 coins). The Town
+    Square is retired (`square/state`; its screens are removed). This spec's
+    Family page was replaced by spec-24's.
   - `--dart-define=CLOUDS_TEST=open`: clouds and panes are open on that phone
     only; letters and buildings placed there are real.
   - **Found by testing after the build, all fixed:** the server refused writes
@@ -696,6 +696,35 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     real server code and rules on local test servers; run it after changing
     the rules or the Firebase backend. `test/family_playthrough_test.dart`
     plays whole families on the fake server.
+
+- **spec-24 a plain Family page** (branch `spec-24-plain-family-page`;
+  merged 2026-11-30 on Ryan's OK after the Pixel check; Samsung not checked
+  or installed). Spec: `specs\spec-24-plain-family-page.md` (boards
+  FS1-FS5; Ryan approved its 10 guessed decisions as written). No pictures
+  or wallpaper on the tab, no Mr. W tip.
+  - **One page for both kinds of family** (`lib/screens/family_page.dart`,
+    `FamilyPageView`); every line of text is worked out in
+    `lib/online/family_page_lines.dart` (pure, tested). It replaces
+    `FamilyPlanetPage` and Home's old Family boxes.
+  - **Online, top to bottom:** join card (grown-ups only), name and streak,
+    today's family word (Play / Guess), a line per person (region, played
+    today; Open for a new gift or cheer, Send for a request), This week (from
+    day one), and **Toward the Lantern**, which appears once anyone reaches
+    the Ruin Hills (or a road, open clouds or a lit pane).
+  - **One phone:** word (Play / Pass) and a line per player; no week or
+    Lantern.
+  - **Two names a line** from 5 people, or when one a line doesn't fit (the
+    page measures after layout); a red dot marks someone waiting.
+  - A person's **region** is the furthest one with fog they cleared or a
+    letter of theirs (`regionOf`; `landRegion` once per land).
+  - Seen gifts and cheers: `seenNotes` in `familyOnlineData`, set by opening
+    From your family. Once seen, the tab has no way back to that page until
+    something new arrives (Ryan knows).
+  - Members are listed in the order they joined (the Firebase backend sorts
+    them by `joinedAt`).
+  - The Town Square buildings can now only be seen in the Journal.
+  - **For the family minigames:** their one full-width button goes directly
+    under Today's family word.
 
 ## Product direction (set by Ryan, 2026-11-14)
 
@@ -898,7 +927,9 @@ lib/
   ui/                Design tokens + shared chunky widgets
   screens/
     home_screen.dart          Swipe pages Me | Play | Family (spec-11)
-    home_tips.dart            Mr. W's tips + hidden-for-today
+    home_tips.dart            Mr. W's tips + hidden-for-today (none on Family)
+    family_page.dart          The Family tab, plain (spec-24); its words are
+                              in online/family_page_lines.dart
     mode_start_pages.dart     Time Attack's start page
     time_attack_screen.dart, daily_challenge_screen.dart
     infinite_estate_screen.dart  The village (Words + planet)
@@ -933,7 +964,7 @@ SharedPreferences keys: `infiniteEstateVillageSave`, `portfolioData`,
 `dailyChallengeData`, `modeStatsData`, `leaderboardEntries` (unused since
 spec-04, kept), `isDarkMode`, `textSizeStep`, `reduceMotion`, `wordOfDayData` (spec-05),
 `familyWordData` (spec-07), `familyOnlineData` (spec-08, per player;
-spec-10 adds `claimedGifts` inside it), `homeIntroSeen`, `showTips`,
+spec-10 adds `claimedGifts` inside it, spec-24 `seenNotes`), `homeIntroSeen`, `showTips`,
 `hiddenTips` (spec-11, per phone), `musicOn`, `musicVolume`, `soundsOn`, `soundsVolume` (spec-12, per phone),
 `definitionCache_*` (website meanings; since spec-23 only used for a word
 with no meaning shipped in the app),
@@ -944,7 +975,7 @@ as it was before it moved harbor).
 
 - `flutter analyze` — clean except the pre-existing `bananagramsTiles.dart`
   filename-casing lint.
-- `flutter test` — 566 tests as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
+- `flutter test` — 623 tests as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
   `test/family_word_online_test.dart` and `test/helping_test.dart` play
   out the family word, map and helping on the fake server.
   `test/family_online_test.dart` plays out families on the fake server. `widget_test.dart` loads the
@@ -954,6 +985,8 @@ as it was before it moved harbor).
 
 ## Known open items / next steps
 
+1. **spec-24 on the Samsung:** install it and check the Family tab fits one
+   screen at 1.15 and scrolls cleanly at Extra large.
 1. **spec-19, still to see on a phone:** the first road (neighbouring harbors
    are about 160 squares apart), the clouds opening, the Lantern, the weekly
    goal, and how roads, visiting villagers and pane marks look.
