@@ -9,7 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../daily/daily_seed.dart' show dailyDateKey;
 import '../players/family_word.dart' show familyRevealOrder, kFamilyWordCoins, kFamilyWordEarlyCoins;
 import '../players/players.dart';
-import '../fair/tug_of_words.dart' show TugGame;
+import '../fair/tug_of_words.dart' show TugGame, TugPlay;
 import '../fair/word_bridge.dart' show BridgeGame;
 import '../game/word_runs.dart' show WordRun;
 import 'family_online_models.dart';
@@ -820,16 +820,17 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     }
   }
 
-  /// Saves a turn on match [id], from [before] to [after]. Null if someone
-  /// else moved first (the match on the server isn't [before]) or offline.
-  Future<OnlineTug?> moveTug(String id, TugGame before, TugGame after) async {
+  /// Saves [seat]'s finished round (their words) on match [id], onto whatever
+  /// the server has now (the partner may have played meanwhile). Null if that
+  /// round was already played, or offline.
+  Future<OnlineTug?> finishTugRound(String id, int seat, List<TugPlay> plays) async {
     await _ready;
     if (!_inFamily) return null;
     try {
       final t = await _backend!.changeTug(
         state.familyId!,
         id,
-        (now) => jsonEncode(now.toData()) == jsonEncode(now.withGame(before).toData()) ? now.withGame(after) : null,
+        (now) => now.game.finished[seat] ? null : now.withGame(now.game.withRound(seat, plays)),
       );
       if (t != null) _putTug(t);
       return t;

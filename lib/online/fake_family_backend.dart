@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math';
 
-import '../fair/tug_of_words.dart' show kTugGoal, kTugTurns;
 import 'family_online_models.dart';
 
 // An in-memory family server for tests: several FakeFamilyBackends (one
@@ -795,11 +794,14 @@ class FakeFamilyBackend implements FamilyBackend {
       if (there != null && !there.game.done) return there;
       if (there != null) continue;
       final made = make(id);
-      // As the rules: you are seat a, in the middle, nothing played, 7 each.
-      if (made.a != me || made.b != partner || made.game.moves.isNotEmpty || made.game.marker != 0) {
-        throw StateError('a new match starts in the middle, with you as seat a');
+      // As the rules: you are seat a, nothing played, 7 letters.
+      if (made.a != me ||
+          made.b != partner ||
+          made.game.finished.any((f) => f) ||
+          made.game.plays.any((p) => p.isNotEmpty)) {
+        throw StateError('a new match starts with nothing played, with you as seat a');
       }
-      if (made.game.hands.any((h) => !_tugHand.hasMatch(h.join()))) throw StateError('7 letters each');
+      if (!_tugHand.hasMatch(made.game.letters.join())) throw StateError('7 letters');
       final saved = made.withGame(made.game, movedAt: server.now().millisecondsSinceEpoch);
       f.tugs[id] = saved;
       server._changed();
@@ -827,25 +829,26 @@ class FakeFamilyBackend implements FamilyBackend {
         now.seats[1].level != was.seats[1].level) {
       throw StateError('seats and levels never change');
     }
-    final mover = was.turn;
-    if (now.turn != 1 - mover || now.moves.length != was.moves.length + 1 || now.moves.length > kTugTurns) {
-      throw StateError('one turn at a time');
+    if (now.letters.join() != was.letters.join() || now.first != was.first) {
+      throw StateError('the letters and who plays first never change');
     }
-    for (var i = 0; i < was.moves.length; i++) {
-      if (now.moves[i] != was.moves[i]) throw StateError('past turns never change');
+    final played = [
+      for (var s = 0; s < 2; s++)
+        if (!was.finished[s] && now.finished[s]) s
+    ];
+    if (played.length != 1 || [for (var s = 0; s < 2; s++) if (was.finished[s] && !now.finished[s]) s].isNotEmpty) {
+      throw StateError('one round at a time, and a finished round stays');
     }
-    final pull = mover == 0 ? now.marker - was.marker : was.marker - now.marker;
-    if (now.moves.last.seat != mover || pull < 0 || pull > 3 || now.marker.abs() > kTugGoal) {
-      throw StateError('the marker moves at most 3, toward the one who moved');
+    final side = played.single, other = 1 - side;
+    final unchanged = now.plays[other].length == was.plays[other].length &&
+        [for (var i = 0; i < was.plays[other].length; i++) now.plays[other][i] == was.plays[other][i]].every((x) => x);
+    if (!unchanged) throw StateError("the other's words never change");
+    if (now.plays[side].length > 40 || now.plays[side].any((p) => p.pulls < 1 || p.pulls > 3)) {
+      throw StateError('too many words, or a pull that is not 1 to 3');
     }
-    if (now.hands[1 - mover].join() != was.hands[1 - mover].join() ||
-        now.hands.any((h) => !_tugHand.hasMatch(h.join()))) {
-      throw StateError("the other's letters never change");
-    }
-    final myTurn = mover == before.seatOf(me);
     final away = server.now().millisecondsSinceEpoch - before.movedAt >= kMrWHelpsAfter.inMilliseconds;
     final gone = !f.members.containsKey(before.partnerOf(me));
-    if (!myTurn && !away && !gone) throw StateError('not your turn');
+    if (side != before.seatOf(me) && !away && !gone) throw StateError('not your round');
     final saved = after.withGame(now, movedAt: server.now().millisecondsSinceEpoch);
     f.tugs[id] = saved;
     server._changed();

@@ -1,4 +1,5 @@
-// spec-25 commit 4: Tug of Words between two players of one phone.
+// spec-25b: Tug of Words between two players of one phone. Ana plays her
+// round, passes the phone, Leo races her pulls; each collects 10 coins once.
 
 import 'dart:convert';
 
@@ -8,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/dictionary/definition_service.dart';
 import 'package:namer_app/fair/fair_controller.dart';
 import 'package:namer_app/fair/fair_screen.dart';
+import 'package:namer_app/fair/tug_of_words.dart';
 import 'package:namer_app/players/players.dart';
 import 'package:namer_app/portfolio/portfolio_controller.dart';
 import 'package:namer_app/settings/word_level.dart';
@@ -42,16 +44,16 @@ void main() {
     expect(t.waitingOn('p1'), isFalse, reason: 'you started it and have not played yet');
     expect(t.waitingOn('p2'), isFalse);
     expect((await phone.start(tugGame('tf2', seats: _seats))).id, 'tf1', reason: 'one per pair');
-    await phone.update(tugRules.newLetters(t.game, FixedRandom(0))!);
+    await phone.update(t.game.withRound(0, const [TugPlay(4, 'TRAIN', 2)]));
     expect(phone.byId('tf1')!.waitingOn('p2'), isTrue);
     expect(phone.byId('tf1')!.waitingOn('p1'), isFalse);
 
     final again = FairPhoneTugController();
     await again.ready;
-    expect(again.byId('tf1')!.game.moves, hasLength(1));
+    expect(again.byId('tf1')!.game.plays[0], const [TugPlay(4, 'TRAIN', 2)]);
     expect(again.byId('tf1')!.game.seats[1].level, WordLevel.sprout);
 
-    await phone.update(phone.byId('tf1')!.game.copyWith(marker: 4));
+    await phone.update(phone.byId('tf1')!.game.withRound(1, const [TugPlay(8, 'TEA', 2)]));
     expect(phone.byId('tf1')!.waitingOn('p1'), isTrue, reason: 'finished, not collected');
     await phone.markPaid('tf1', 'p2');
     await phone.markPaid('tf1', 'p2');
@@ -84,19 +86,21 @@ void main() {
     return container;
   }
 
-  testWidgets('Start a match offers the other player; each keeps their own level', (tester) async {
+  testWidgets('Start a match offers the other player; each keeps their own level and clock', (tester) async {
     final container = await pump(tester);
     await tester.tap(find.byKey(const ValueKey('tug-start')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('tug-start-mrw')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('tug-start-p2')));
     await tester.pumpAndSettle();
-    expect(find.text('You pull first'), findsOneWidget);
+    expect(find.text('Your round: 60 seconds'), findsOneWidget);
+    expect(find.text("Leo hasn't played yet. You pull the rope alone."), findsOneWidget);
     final tug = container.read(fairPhoneTugProvider).single;
     expect(tug.game.seats.map((s) => s.level), [WordLevel.wordsmith, WordLevel.sprout]);
-    await tester.tap(find.byTooltip('Back'));
+    expect(tug.game.clockFor(1), 90);
+    await tester.tap(find.byKey(const ValueKey('tug-back')));
     await tester.pumpAndSettle();
-    expect(find.text('Tug with Leo · turn 1 of 12'), findsOneWidget);
+    expect(find.text('Tug with Leo · your round'), findsOneWidget);
     // Leo already has a match with Ana.
     await tester.tap(find.byKey(const ValueKey('tug-start')));
     await tester.pumpAndSettle();
@@ -104,50 +108,52 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Ana pulls, passes to Leo, Leo wins; both get 10 coins once', (tester) async {
-    final game = tugGame('tf1', seats: _seats, marker: -2);
+  testWidgets('Ana plays, passes to Leo, Leo races her pulls and wins; both get 10 coins once', (tester) async {
+    final game = tugGame('tf1', seats: _seats);
     final container = await pump(tester, tugs: [PhoneTug(game: game)]);
     await tester.tap(find.text('Play'));
     await tester.pumpAndSettle();
-    await tapWord(tester, game.hands[0], 'AT');
-    await tester.tap(find.byKey(const ValueKey('tug-pull')));
+    await tester.tap(find.byKey(const ValueKey('tug-start')));
+    await tester.pump(const Duration(milliseconds: 200));
+    await pullWord(tester, 'TRAIN'); // Ana, wordsmith: 2 pulls
+    await pullWord(tester, 'AT'); // 1
+    await tester.pump(const Duration(seconds: 61));
     await tester.pumpAndSettle();
-    expect(find.text('You played AT: 1 step'), findsOneWidget);
-    expect(find.text("Leo's turn now"), findsOneWidget);
-    expect(find.byKey(const ValueKey('tug-hand-0')), findsNothing, reason: "no letters on the other's turn");
+    expect(find.text("Time's up! 3 pulls"), findsOneWidget);
+    expect(find.text('You spelled 2 words.'), findsOneWidget);
+    expect(find.text('Leo is next'), findsOneWidget);
+    expect(find.byKey(const ValueKey('tug-hand-0')), findsNothing, reason: "Leo's round isn't Ana's to see");
     expect(find.text('Later'), findsOneWidget);
-    fitsOneScreen(tester, 'their turn on one phone');
+    fitsOneScreen(tester, 'round over on one phone');
+    expect(container.read(fairWaitingProvider), 0);
 
+    // Pass the phone to Leo: he lands back on the fair, with his round.
     await tester.tap(find.byKey(const ValueKey('tug-pass')));
     await tester.pumpAndSettle();
     await tester.tap(find.text("I'm Leo"));
     await tester.pumpAndSettle();
     expect(container.read(currentPlayerIdProvider), 'p2');
     expect(container.read(fairWaitingProvider), 1);
+    expect(find.text('Tug with Ana · Ana has played'), findsOneWidget);
     final leoBefore = await _coins(container);
+
     await tester.tap(find.text('Play'));
     await tester.pumpAndSettle();
-    expect(find.text('Ana played AT: 1 step'), findsOneWidget);
-    expect(find.text('Your pull: 2 letters 1 step · 3 letters 2 · 4 or more 3'), findsOneWidget);
-    // Leo's end is the other one: the marker is 1 step toward him (-2 + 1).
-    expect(find.byKey(const ValueKey('tug-marker-1')), findsOneWidget);
-    await tapWord(tester, game.hands[1], 'CAT');
-    await tester.tap(find.byKey(const ValueKey('tug-pull')));
-    await tester.pumpAndSettle();
-    // From 1, a normal word pulls 2: not yet 4. Ana's turn.
-    expect(find.text('You played CAT: 2 steps'), findsOneWidget);
-    expect(find.byKey(const ValueKey('tug-marker-3')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('tug-later')));
-    await tester.pumpAndSettle();
-
-    // Finish it from where it stands.
-    final phone = container.read(fairPhoneTugProvider.notifier);
-    await phone.update(phone.byId('tf1')!.game.copyWith(marker: -4));
-    await tester.pumpAndSettle();
-    Navigator.of(tester.element(find.byType(FairScreen)))
-        .push(MaterialPageRoute<void>(builder: (_) => const FairScreen()));
+    expect(find.text('Your round: 90 seconds'), findsOneWidget);
+    expect(find.text("Ana has played. You'll see Ana's pulls on the rope as you play."), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('tug-start')));
+    await tester.pump(const Duration(milliseconds: 200));
+    // Ana pulled TRAIN and AT in her first second, so they are on the rope at once.
+    expect(find.text('Ana 3'), findsOneWidget);
+    await pullWord(tester, 'RAT'); // Leo, sprout: a 3-letter word pulls 2
+    await pullWord(tester, 'ART'); // 2
+    await pullWord(tester, 'STAIN'); // 3
+    expect(find.text('You 7'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 91));
     await tester.pumpAndSettle();
     expect(find.text('You won this one!'), findsOneWidget);
+    expect(find.text('You 7'), findsOneWidget);
+    expect(find.text('Ana 3'), findsOneWidget);
     expect(find.text('+10 coins for you, +10 for Ana.'), findsOneWidget);
     expect(await _coins(container), leoBefore + kBridgeCoins);
     fitsOneScreen(tester, 'the end on one phone');
@@ -167,13 +173,15 @@ void main() {
     expect(await _coins(container), anaBefore + kBridgeCoins);
     expect(container.read(fairPhoneTugProvider), isEmpty);
 
-    // Play again: Leo pulls first.
+    // Play again: Leo plays first, so Ana waits.
     await tester.tap(find.byKey(const ValueKey('tug-again')));
     await tester.pumpAndSettle();
-    expect(find.text('Leo pulls first'), findsOneWidget);
+    expect(find.text('Leo plays first'), findsOneWidget);
     final next = container.read(fairPhoneTugProvider).single;
-    expect(next.game.turn, 1);
+    expect(next.game.first, 1);
     expect(next.waitingOn('p2'), isTrue);
+    expect(next.waitingOn('p1'), isFalse);
+    expect(find.byKey(const ValueKey('tug-pass')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

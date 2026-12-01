@@ -4,21 +4,27 @@ import '../components/bananagramsTiles.dart';
 import '../game/balanced_draw.dart';
 import '../settings/word_level.dart';
 
-// Tug of Words (spec-25): a friendly match. Two seats take turns spelling a
-// word from their own seven letters; each word pulls a marker along a rope of
-// nine squares toward the one who played it. No timers, nothing taken away.
-// Pure rules, no widgets and no saving.
+// Tug of Words (spec-25b): a friendly race. Two seats get the same 7 letters
+// and each has a countdown to spell as many words as they can; every word
+// pulls a rope. The second one to play sees the first one's pulls arrive at
+// the moments they happened (a replay), so it feels live without both being
+// there. Whoever pulled more wins. Pure rules, no widgets and no saving.
 
-/// Letters in each hand.
+/// Letters both seats get.
 const int kTugHand = 7;
 
-/// This many steps from the middle wins at once.
+/// The rope's end squares from the middle.
 const int kTugGoal = 4;
 
-/// Turns in a match (6 each).
-const int kTugTurns = 12;
+/// Seconds in a round: more time for the younger levels.
+int tugSecondsFor(WordLevel level) => switch (level) {
+      WordLevel.sprout => 90,
+      WordLevel.explorer => 90,
+      WordLevel.builder => 60,
+      WordLevel.wordsmith => 60,
+    };
 
-/// The word length that pulls 2 steps at [level] (the head start).
+/// The word length that pulls 2 (the head start by word level).
 int normalLengthFor(WordLevel level) => switch (level) {
       WordLevel.sprout => 3,
       WordLevel.explorer => 3,
@@ -34,6 +40,11 @@ int stepsFor(WordLevel level, int length) {
   if (length < normal) return 1;
   return length == normal ? 2 : 3;
 }
+
+/// Where the marker sits for a lead of [difference] pulls: one square for
+/// every 2 (a lead of 1 already moves it), stopping at the end squares.
+int ropeSquares(int difference) =>
+    (difference.sign * ((difference.abs() + 1) ~/ 2)).clamp(-kTugGoal, kTugGoal);
 
 /// One side of the rope.
 class TugSeat {
@@ -57,118 +68,131 @@ class TugSeat {
       );
 }
 
-/// One turn: a word and how far it pulled, or new letters (no word).
-class TugMove {
-  const TugMove(this.seat, [this.word, this.steps = 0]);
+/// One word in a round: how many seconds in, the word, how far it pulled.
+class TugPlay {
+  const TugPlay(this.second, this.word, this.pulls);
 
-  final int seat;
-  final String? word;
-  final int steps;
+  final int second;
+  final String word;
+  final int pulls;
 
-  bool get newLetters => word == null;
-
-  Map<String, Object> toJson() => {'s': seat, 'w': word ?? '', 'n': steps};
-
-  factory TugMove.fromJson(Map<String, dynamic> j) {
-    final word = j['w'] as String? ?? '';
-    return TugMove(j['s'] as int, word.isEmpty ? null : word, j['n'] as int? ?? 0);
-  }
+  Map<String, Object> toJson() => {'t': second, 'w': word, 'n': pulls};
+  factory TugPlay.fromJson(Map<String, dynamic> j) => TugPlay(j['t'] as int, j['w'] as String, j['n'] as int);
 
   @override
   bool operator ==(Object other) =>
-      other is TugMove && other.seat == seat && other.word == word && other.steps == steps;
+      other is TugPlay && other.second == second && other.word == word && other.pulls == pulls;
   @override
-  int get hashCode => Object.hash(seat, word, steps);
+  int get hashCode => Object.hash(second, word, pulls);
 }
 
-/// A match between seats 0 and 1. Seat 0 started it; [turn] says who pulls.
+/// A match between seats 0 and 1. Seat 0 started it; [first] plays first.
 class TugGame {
   const TugGame({
     required this.id,
     required this.seats,
-    required this.hands,
-    this.marker = 0,
-    this.turn = 0,
-    this.moves = const [],
+    required this.letters,
+    this.plays = const [<TugPlay>[], <TugPlay>[]],
+    this.finished = const [false, false],
+    this.first = 0,
     this.movedAt = 0,
   });
 
   final String id;
   final List<TugSeat> seats;
-  final List<List<String>> hands;
 
-  /// -4..4: above zero is toward seat 0, below toward seat 1.
-  final int marker;
+  /// The 7 letters both seats get.
+  final List<String> letters;
 
-  /// Whose turn it is (0 or 1).
-  final int turn;
-  final List<TugMove> moves;
+  /// Each seat's words, in the order they were played.
+  final List<List<TugPlay>> plays;
+
+  /// Whether each seat's round is over.
+  final List<bool> finished;
+
+  /// Who plays first (0 or 1); the other one sees the replay.
+  final int first;
 
   /// Last change, ms since 1970.
   final int movedAt;
 
-  int get turnsPlayed => moves.length;
-  bool get done => marker.abs() >= kTugGoal || turnsPlayed >= kTugTurns;
+  bool get done => finished[0] && finished[1];
 
-  /// The seat that won; null while playing, or when it ended dead even.
-  int? get winner => !done || marker == 0 ? null : (marker > 0 ? 0 : 1);
+  int totalOf(int seat) => plays[seat].fold(0, (sum, p) => sum + p.pulls);
+
+  /// Pulls [seat] had made by [second] seconds into their round.
+  int pullsAt(int seat, int second) =>
+      plays[seat].fold(0, (sum, p) => p.second <= second ? sum + p.pulls : sum);
+
+  /// The seat that pulled more; null while playing, or when it is dead even.
+  int? get winner {
+    if (!done) return null;
+    final a = totalOf(0), b = totalOf(1);
+    return a == b ? null : (a > b ? 0 : 1);
+  }
+
+  /// Whose round is next: the first player's, then the other's; null when
+  /// both are over.
+  int? get roundOf => !finished[first] ? first : (!finished[1 - first] ? 1 - first : null);
+
+  /// Waiting on [seat] to play. A match you started and haven't played is
+  /// not waiting on you; one where your partner has played, or has you play
+  /// first, is.
+  bool waiting(int seat) => roundOf == seat && !(seat == 0 && first == 0);
 
   int seatOf(String id) => seats.indexWhere((s) => s.id == id);
 
-  /// Where the marker is for [seat]: above zero is toward them.
-  int markerFor(int seat) => seat == 0 ? marker : -marker;
+  List<String> wordsOf(int seat) => [for (final p in plays[seat]) p.word];
 
-  /// Every word played in this match, by either seat.
-  Set<String> get played => {
-        for (final m in moves)
-          if (m.word != null) m.word!
-      };
+  /// [seat]'s countdown, in seconds.
+  int clockFor(int seat) => tugSecondsFor(seats[seat].level);
 
-  List<String> wordsOf(int seat) => [
-        for (final m in moves)
-          if (m.seat == seat && m.word != null) m.word!
-      ];
-
-  /// Waiting on [seat] to play. A match you started and haven't touched isn't
-  /// waiting on you; one where your partner has you pull first is.
-  bool turnIsWaiting(int seat) => !done && turn == seat && (moves.isNotEmpty || seat != 0);
-
-  TugGame copyWith({List<List<String>>? hands, int? marker, int? turn, List<TugMove>? moves, int? movedAt}) => TugGame(
+  /// [seat]'s round over, with their words.
+  TugGame withRound(int seat, List<TugPlay> words, {int? movedAt}) => TugGame(
         id: id,
         seats: seats,
-        hands: hands ?? this.hands,
-        marker: marker ?? this.marker,
-        turn: turn ?? this.turn,
-        moves: moves ?? this.moves,
+        letters: letters,
+        plays: [for (var s = 0; s < 2; s++) s == seat ? words : plays[s]],
+        finished: [for (var s = 0; s < 2; s++) s == seat ? true : finished[s]],
+        first: first,
         movedAt: movedAt ?? this.movedAt,
       );
+
+  TugGame withTime(int movedAt) =>
+      TugGame(id: id, seats: seats, letters: letters, plays: plays, finished: finished, first: first, movedAt: movedAt);
 
   Map<String, Object> toJson() => {
         'id': id,
         'seats': [for (final s in seats) s.toJson()],
-        'hands': [for (final h in hands) h.join()],
-        'marker': marker,
-        'turn': turn,
-        'moves': [for (final m in moves) m.toJson()],
+        'letters': letters.join(),
+        'plays': [
+          for (final side in plays) [for (final p in side) p.toJson()]
+        ],
+        'finished': finished,
+        'first': first,
         'movedAt': movedAt,
       };
 
+  /// Throws for a match saved by the turn-based version.
   factory TugGame.fromJson(Map<String, dynamic> j) => TugGame(
         id: j['id'] as String,
         seats: [for (final s in j['seats'] as List) TugSeat.fromJson(s as Map<String, dynamic>)],
-        hands: [for (final h in j['hands'] as List) (h as String).split('')],
-        marker: j['marker'] as int? ?? 0,
-        turn: j['turn'] as int? ?? 0,
-        moves: [for (final m in (j['moves'] as List? ?? const [])) TugMove.fromJson(m as Map<String, dynamic>)],
+        letters: (j['letters'] as String).split(''),
+        plays: [
+          for (final side in j['plays'] as List)
+            [for (final p in side as List) TugPlay.fromJson(p as Map<String, dynamic>)]
+        ],
+        finished: [for (final f in j['finished'] as List) f as bool],
+        first: j['first'] as int? ?? 0,
         movedAt: j['movedAt'] as int? ?? 0,
       );
 }
 
 /// Why a word was refused (nothing changes; try as often as you like).
-enum TugRefusal { notAWord, alreadyPlayed, notInHand, done }
+enum TugRefusal { notAWord, alreadyPlayed, notInHand }
 
-/// What a hint knows: a [word] the hand can make (null: none, so take new
-/// letters), what it means, and where its first letter sits in the hand.
+/// What a hint knows: a [word] the letters can still make (null: none), what
+/// it means, and where its first letter sits.
 class TugHint {
   const TugHint({this.word, this.meaning, this.tile});
   final String? word;
@@ -208,9 +232,11 @@ class TugWords {
     }
     return out;
   }
+
+  Iterable<String> get all => [for (final set in _bySignature.values) ...set];
 }
 
-/// The rules: dealing, playing a word, new letters, hints and Mr. W.
+/// The rules: dealing, checking a word, hints and Mr. W's round.
 class TugRules {
   TugRules(this.words, {this.everyday = const {}, this.meanings = const {}});
 
@@ -222,133 +248,76 @@ class TugRules {
   /// Meanings keyed by lowercase word.
   final Map<String, String> meanings;
 
-  /// Words [hand] can make that haven't been played.
-  List<String> playable(List<String> hand, Set<String> used) => [
-        for (final w in words.from(hand))
+  /// Words [letters] can make that aren't in [used].
+  List<String> playable(List<String> letters, Set<String> used) => [
+        for (final w in words.from(letters))
           if (!used.contains(w)) w
       ]..sort();
 
-  /// A new match. [firstTurn] is 1 when the partner pulls first.
-  TugGame deal(String id, List<TugSeat> seats, Random random, {int firstTurn = 0, int now = 0}) => TugGame(
-        id: id,
-        seats: seats,
-        hands: [
-          for (final s in seats) fill(List<String?>.filled(kTugHand, null), s.level, const {}, random),
-        ],
-        turn: firstTurn,
-        movedAt: now,
-      );
-
-  /// Draws letters into the empty places of [hand]. Draws them again (up to
-  /// 40 tries, keeping the best) until the hand can make an unused word of
-  /// the level's normal length; it can always make at least one unused word.
-  List<String> fill(List<String?> hand, WordLevel level, Set<String> used, Random random) {
-    final normal = normalLengthFor(level);
+  /// A new match. [first] is who plays first (1: the partner starts).
+  /// Every deal can make at least 10 words, 2 or more at each seat's normal
+  /// length (best of 80 tries), so nobody has a dull round.
+  TugGame deal(String id, List<TugSeat> seats, Random random, {int first = 0, int now = 0}) {
     List<String>? best;
     var bestScore = -1;
-    for (var attempt = 0; attempt < 400; attempt++) {
-      if (attempt >= 40 && best != null) break;
-      final slots = [...hand];
-      // The village's letter mix, less the letters kept.
+    for (var attempt = 0; attempt < 80; attempt++) {
       final bag = [
         for (final e in LetterGenerator.letterCounts.entries)
           for (var i = 0; i < e.value; i++) e.key
       ];
-      for (final l in hand.whereType<String>()) {
-        bag.remove(l);
-      }
+      final slots = List<String?>.filled(kTugHand, null);
       for (var i = 0; i < slots.length; i++) {
-        if (slots[i] == null) slots[i] = drawBalanced(bag, slots, random);
+        slots[i] = drawBalanced(bag, slots, random);
       }
-      final drawn = slots.cast<String>().toList();
-      final can = playable(drawn, used);
+      final letters = slots.cast<String>().toList();
+      final can = words.from(letters);
       if (can.isEmpty) continue;
-      if (can.any((w) => w.length == normal)) return drawn;
-      final longest = can.map((w) => min(w.length, normal)).reduce((a, b) => a > b ? a : b);
-      final score = longest * 10000 + can.length;
+      var score = min(can.length, 10);
+      for (final s in seats) {
+        score += min(2, can.where((w) => w.length == normalLengthFor(s.level)).length) * 5;
+      }
       if (score > bestScore) {
-        best = drawn;
+        best = letters;
         bestScore = score;
       }
+      if (score >= 10 + 5 * 2 * seats.length) break;
     }
-    return best ?? _force(hand, used, random);
+    return TugGame(id: id, seats: seats, letters: best ?? _force(random), first: first, movedAt: now);
   }
 
-  // Next to impossible: no draw made a word. Put an unused word's letters in.
-  List<String> _force(List<String?> hand, Set<String> used, Random random) {
-    final slots = [...hand];
-    final free = [
-      for (var i = 0; i < slots.length; i++)
-        if (slots[i] == null) i
-    ];
-    final fits = [
-      for (final list in words._bySignature.values)
-        for (final w in list)
-          if (!used.contains(w) && w.length <= free.length) w
-    ];
-    if (fits.isNotEmpty) {
-      final w = fits[random.nextInt(fits.length)];
-      for (var i = 0; i < w.length; i++) {
-        slots[free[i]] = w[i];
-      }
+  // Next to impossible: no draw made a word. Use a word's letters.
+  List<String> _force(Random random) {
+    final all = words.all.toList()..sort();
+    final w = all.isEmpty ? 'AT' : all[random.nextInt(all.length)];
+    return [...w.split(''), for (var i = w.length; i < kTugHand; i++) 'E'];
+  }
+
+  /// A new match against Mr. W: his round is played already, and shows on
+  /// the rope as a replay while you play.
+  TugGame dealWithMrW(String id, List<TugSeat> seats, Random random, {int now = 0}) {
+    final game = deal(id, seats, random, now: now);
+    return game.withRound(1, mrWRound(game.letters, seats[1].level, random));
+  }
+
+  /// Why [word] doesn't count in a round where [sofar] has been played, or null.
+  TugRefusal? refuse(List<String> letters, List<TugPlay> sofar, String word) {
+    final left = [...letters];
+    for (final l in word.split('')) {
+      if (!left.remove(l)) return TugRefusal.notInHand;
     }
-    return [for (final l in slots) l ?? 'E'];
+    if (word.length < 2 || !words.isWord(word)) return TugRefusal.notAWord;
+    if (sofar.any((p) => p.word == word)) return TugRefusal.alreadyPlayed;
+    return null;
   }
 
-  /// Plays [word] for whoever's turn it is: the new game, or why not. [tiles]
-  /// are the places in the hand the letters were taken from, if they matter.
-  ({TugGame? game, TugRefusal? refused}) play(TugGame g, String word, Random random, {List<int>? tiles}) {
-    if (g.done) return (game: null, refused: TugRefusal.done);
-    final hand = g.hands[g.turn];
-    final places = <int>[];
-    for (var i = 0; i < word.length; i++) {
-      final asked = tiles != null && i < tiles.length ? tiles[i] : -1;
-      var at = asked >= 0 && asked < hand.length && hand[asked] == word[i] && !places.contains(asked) ? asked : -1;
-      for (var j = 0; at < 0 && j < hand.length; j++) {
-        if (hand[j] == word[i] && !places.contains(j)) at = j;
-      }
-      if (at < 0) return (game: null, refused: TugRefusal.notInHand);
-      places.add(at);
-    }
-    if (word.length < 2 || !words.isWord(word)) return (game: null, refused: TugRefusal.notAWord);
-    if (g.played.contains(word)) return (game: null, refused: TugRefusal.alreadyPlayed);
-    final seat = g.turn;
-    final level = g.seats[seat].level;
-    final steps = stepsFor(level, word.length);
-    final left = <String?>[for (var i = 0; i < hand.length; i++) places.contains(i) ? null : hand[i]];
-    final next = fill(left, level, {...g.played, word}, random);
-    return (
-      game: g.copyWith(
-        hands: [if (seat == 0) next else g.hands[0], if (seat == 1) next else g.hands[1]],
-        marker: (g.marker + (seat == 0 ? steps : -steps)).clamp(-kTugGoal, kTugGoal),
-        turn: 1 - seat,
-        moves: [...g.moves, TugMove(seat, word, steps)],
-      ),
-      refused: null,
-    );
-  }
-
-  /// Swaps all seven letters; the turn passes without a pull. Null once done.
-  TugGame? newLetters(TugGame g, Random random) {
-    if (g.done) return null;
-    final seat = g.turn;
-    final next = fill(List<String?>.filled(kTugHand, null), g.seats[seat].level, g.played, random);
-    return g.copyWith(
-      hands: [if (seat == 0) next else g.hands[0], if (seat == 1) next else g.hands[1]],
-      turn: 1 - seat,
-      moves: [...g.moves, TugMove(seat)],
-    );
-  }
-
-  /// A hint for the seat to play, from its own letters only: a word at its
-  /// normal length (a shorter one if there is none, then any), preferring
-  /// everyday words whose meaning doesn't give the word away. The same hand
-  /// always gets the same word, so a second tap stays on it.
-  TugHint hint(TugGame g) {
-    final hand = g.hands[g.turn];
-    final can = playable(hand, g.played);
-    if (g.done || can.isEmpty) return const TugHint();
-    final normal = normalLengthFor(g.seats[g.turn].level);
+  /// A hint from your own letters: a word at your normal length (a shorter
+  /// one if there is none, then any), preferring everyday words whose meaning
+  /// doesn't give the word away. The same letters and words played always
+  /// get the same word, so a second tap stays on it.
+  TugHint hint(List<String> letters, Set<String> used, WordLevel level) {
+    final can = playable(letters, used);
+    if (can.isEmpty) return const TugHint();
+    final normal = normalLengthFor(level);
     var pool = [
       for (final w in can)
         if (w.length == normal) w
@@ -384,32 +353,46 @@ class TugRules {
         if (everyday.contains(w)) w
     ];
     final from = liked.isNotEmpty ? liked : (explained.isNotEmpty ? explained : pool);
-    final word = from[hand.join().codeUnits.fold<int>(0, (a, b) => a * 31 + b & 0x3fffffff) % from.length];
-    return TugHint(word: word, meaning: meaningOf(word), tile: hand.indexOf(word[0]));
+    final word = from[letters.join().codeUnits.fold<int>(0, (a, b) => a * 31 + b & 0x3fffffff) % from.length];
+    return TugHint(word: word, meaning: meaningOf(word), tile: letters.indexOf(word[0]));
   }
 
-  /// Mr. W's turn (or his help with a partner's): gentle. He pulls 1 step 3
-  /// times in 5 and 2 steps otherwise (Sprout and Explorer: 3 in 4 and 1 in
-  /// 4), never 3, with everyday words when he can. No such word: new letters.
-  TugGame mrWMove(TugGame g, Random random) {
-    if (g.done) return g;
-    final level = g.seats[g.turn].level;
+  /// Mr. W's round: gentle. About one word every 8 seconds (10 for Sprout and
+  /// Explorer), one pull 3 times in 5 and two otherwise (3 in 4 and 1 in 4
+  /// for the young), never three, with everyday words when he can. He is a
+  /// little slower than a keen player, so a child can win.
+  List<TugPlay> mrWRound(List<String> letters, WordLevel level, Random random) {
+    final total = tugSecondsFor(level);
     final young = level == WordLevel.sprout || level == WordLevel.explorer;
-    final two = random.nextInt(young ? 4 : 5) < (young ? 1 : 2);
-    final can = playable(g.hands[g.turn], g.played);
-    for (final steps in two ? const [2, 1] : const [1, 2]) {
-      final fits = [
-        for (final w in can)
-          if (stepsFor(level, w.length) == steps) w
-      ];
-      if (fits.isEmpty) continue;
-      final liked = [
-        for (final w in fits)
-          if (everyday.contains(w)) w
-      ];
-      final from = liked.isNotEmpty ? liked : fits;
-      return play(g, from[random.nextInt(from.length)], random).game!;
+    final gap = young ? 10 : 8;
+    final used = <String>{};
+    final out = <TugPlay>[];
+    var second = gap ~/ 2 + random.nextInt(3);
+    while (second < total) {
+      final one = random.nextInt(young ? 4 : 5) < 3;
+      final can = playable(letters, used);
+      String? pick;
+      var pulls = 0;
+      for (final steps in one ? const [1, 2] : const [2, 1]) {
+        final fits = [
+          for (final w in can)
+            if (stepsFor(level, w.length) == steps) w
+        ];
+        if (fits.isEmpty) continue;
+        final liked = [
+          for (final w in fits)
+            if (everyday.contains(w)) w
+        ];
+        final from = liked.isNotEmpty ? liked : fits;
+        pick = from[random.nextInt(from.length)];
+        pulls = steps;
+        break;
+      }
+      if (pick == null) break;
+      used.add(pick);
+      out.add(TugPlay(second, pick, pulls));
+      second += gap + random.nextInt(3) - 1;
     }
-    return newLetters(g, random)!;
+    return out;
   }
 }

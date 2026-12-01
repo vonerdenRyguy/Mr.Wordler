@@ -1,4 +1,4 @@
-// spec-25 commit 3: Tug of Words in the Letter Fair.
+// spec-25b: Tug of Words in the Letter Fair.
 
 import 'dart:convert';
 
@@ -18,13 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'tug_helpers.dart';
 import 'widget_test.dart' show loadAppFonts;
 
-TugGame _mine(String id, {List<TugMove> moves = const [], int marker = 0, int turn = 0}) => tugGame(
-      id,
-      seats: const [('p1', 'Me', WordLevel.wordsmith), ('', 'Mr. W', WordLevel.wordsmith)],
-      moves: moves,
-      marker: marker,
-      turn: turn,
-    );
+const _seats = [('p1', 'Me', WordLevel.wordsmith), ('', 'Mr. W', WordLevel.wordsmith)];
 
 void main() {
   setUpAll(loadAppFonts);
@@ -48,36 +42,33 @@ void main() {
     final container = await pump(tester, {});
     expect(find.text('Tug of Words'), findsOneWidget);
     expect(find.text('Word Bridge'), findsOneWidget);
+    expect(find.text('Race the clock: your words pull the rope.'), findsOneWidget);
     expect(container.read(fairWaitingProvider), 0);
     await tester.tap(find.byKey(const ValueKey('tug-start-mrw')));
     await tester.pumpAndSettle();
     expect(find.byType(TugScreen), findsOneWidget);
-    expect(find.text('You pull first'), findsOneWidget);
-    await tester.tap(find.byTooltip('Back'));
+    expect(find.text('Your round: 60 seconds'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('tug-back')));
     await tester.pumpAndSettle();
     expect(find.text('Your turn'), findsOneWidget);
-    expect(find.text('Tug with Mr. W · turn 1 of 12'), findsOneWidget);
+    expect(find.text('Tug with Mr. W · your round'), findsOneWidget);
     expect(find.byKey(const ValueKey('tug-start-mrw')), findsNothing, reason: 'one match with Mr. W at a time');
     expect(find.byKey(const ValueKey('fair-start-mrw')), findsOneWidget);
     expect(container.read(fairWaitingProvider), 0, reason: 'started, not played');
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('a match Mr. W has answered is waiting for you', (tester) async {
-    final container = await pump(tester, {
-      'fairData': jsonEncode(
-          FairData(mrWTugs: [_mine('tw1', moves: const [TugMove(0, 'AT', 1), TugMove(1, 'CAT', 1)])]).toJson()),
-    });
-    expect(container.read(fairWaitingProvider), 1);
-    expect(find.text('Tug with Mr. W · turn 3 of 12'), findsOneWidget);
+    // Open it again from the list.
     await tester.tap(find.text('Play'));
     await tester.pumpAndSettle();
-    expect(find.text('Mr. W played CAT: 1 step'), findsOneWidget);
+    expect(find.byKey(const ValueKey('tug-start')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('a finished match not yet collected opens its end and pays once', (tester) async {
-    final done = _mine('tw1', moves: const [TugMove(0, 'TRAIN', 2), TugMove(1, 'CAT', 2)], marker: 4);
+    final done = tugGame('tw1',
+        seats: _seats,
+        one: const [TugPlay(5, 'TRAIN', 2)],
+        two: const [TugPlay(6, 'AT', 1)],
+        done0: true,
+        done1: true);
     final container = await pump(tester, {
       'fairData': jsonEncode(FairData(mrWTugs: [done]).toJson()),
     });
@@ -97,7 +88,7 @@ void main() {
   testWidgets('six games in all: no more can be started', (tester) async {
     final bridge = FairBridge(id: 'w1', game: const BridgeGame(length: 4, hands: [['C'], ['A']]));
     await pump(tester, {
-      'fairData': jsonEncode(FairData(mrW: [bridge], mrWTugs: [_mine('tw1')]).toJson()),
+      'fairData': jsonEncode(FairData(mrW: [bridge], mrWTugs: [tugGame('tw1', seats: _seats, two: const [], done1: true)]).toJson()),
       'fairPhoneData': jsonEncode([
         for (var i = 2; i <= 5; i++)
           PhoneBridge(id: 'f$i', seats: ['p1', 'p$i'], game: const BridgeGame(length: 4, hands: [['C'], ['A']])).toJson(),
@@ -114,6 +105,35 @@ void main() {
     expect(find.text('Six games going. Finish one to start another.'), findsNWidgets(2));
     expect(find.byKey(const ValueKey('tug-start')), findsNothing);
     expect(find.byKey(const ValueKey('fair-start')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a turn-based match saved before is left out and the fair still opens', (tester) async {
+    await pump(tester, {
+      'fairData': jsonEncode({
+        'mrW': [],
+        'claimed': [],
+        'coinsDay': '',
+        'coinsCount': 0,
+        'bridgesBuilt': 1,
+        'mrWTugs': [
+          {
+            'id': 'tw0',
+            'seats': [
+              {'id': 'p1', 'name': 'Me', 'color': 0, 'level': 'wordsmith'},
+              {'id': '', 'name': 'Mr. W', 'color': 1, 'level': 'wordsmith'},
+            ],
+            'hands': ['TRAINES', 'CATOXSU'],
+            'marker': 0,
+            'turn': 0,
+            'moves': [],
+          },
+        ],
+      }),
+    });
+    expect(find.text('Letter Fair'), findsOneWidget);
+    expect(find.textContaining('Tug with'), findsNothing);
+    expect(find.byKey(const ValueKey('tug-start-mrw')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

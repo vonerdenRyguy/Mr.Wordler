@@ -90,8 +90,21 @@ class FairData {
         coinsDay: j['coinsDay'] as String? ?? '',
         coinsCount: j['coinsCount'] as int? ?? 0,
         bridgesBuilt: j['bridgesBuilt'] as int? ?? 0,
-        mrWTugs: [for (final g in (j['mrWTugs'] as List? ?? const [])) TugGame.fromJson(g as Map<String, dynamic>)],
+        // A match saved by the turn-based version can't be read: it is left
+        // out, and everything else in the fair's save stays.
+        mrWTugs: [
+          for (final g in (j['mrWTugs'] as List? ?? const []))
+            if (_readTug(g) case final t?) t,
+        ],
       );
+}
+
+TugGame? _readTug(Object? json) {
+  try {
+    return TugGame.fromJson(json as Map<String, dynamic>);
+  } catch (_) {
+    return null;
+  }
 }
 
 String utcDayKey(DateTime now) {
@@ -341,13 +354,22 @@ class PhoneTug {
 
   /// Waiting on [playerId]: their turn, or finished and not yet collected.
   bool waitingOn(String playerId) =>
-      has(playerId) && (game.done ? !paid.contains(playerId) : game.turnIsWaiting(game.seatOf(playerId)));
+      has(playerId) && (game.done ? !paid.contains(playerId) : game.waiting(game.seatOf(playerId)));
 
   Map<String, Object> toJson() => {'game': game.toJson(), 'paid': paid};
   factory PhoneTug.fromJson(Map<String, dynamic> j) => PhoneTug(
         game: TugGame.fromJson(j['game'] as Map<String, dynamic>),
         paid: [for (final p in (j['paid'] as List? ?? const [])) p as String],
       );
+
+  /// Null for a match saved by the turn-based version.
+  static PhoneTug? tryParse(Object? json) {
+    try {
+      return PhoneTug.fromJson(json as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
 }
 
 /// Matches between players of this phone, saved once for the phone under its
@@ -365,7 +387,10 @@ class FairPhoneTugController extends StateNotifier<List<PhoneTug>> {
     final raw = (await SharedPreferences.getInstance()).getString(prefsKey);
     if (raw == null || !mounted) return;
     try {
-      state = [for (final t in jsonDecode(raw) as List) PhoneTug.fromJson(t as Map<String, dynamic>)];
+      state = [
+        for (final t in jsonDecode(raw) as List)
+          if (PhoneTug.tryParse(t) case final p?) p,
+      ];
     } catch (_) {
       // Unreadable: start empty, as if new.
     }
@@ -442,7 +467,7 @@ final fairWaitingGamesProvider = Provider<List<FairWaiting>>((ref) {
   String? there(String id) => online.family?.member(id)?.name;
   return [
     for (final g in fair.mrWTugs)
-      if (g.done || g.turnIsWaiting(0)) (partner: 'Mr. W', finished: g.done),
+      if (g.done || g.waiting(0)) (partner: 'Mr. W', finished: g.done),
     for (final b in fair.mrW)
       if (!b.game.done && b.game.turn == 0 && b.game.planks.isNotEmpty) (partner: 'Mr. W', finished: false),
     for (final b in phone)
@@ -470,7 +495,7 @@ String playTogetherLine(List<FairWaiting> waiting) {
   final one = waiting.single;
   return one.finished || one.partner == null
       ? '1 game is waiting for you'
-      : '${one.partner} is waiting for your turn';
+      : '${one.partner} has played, your turn to race';
 }
 
 /// The bridge rules with the whole dictionary, loaded once (off the main

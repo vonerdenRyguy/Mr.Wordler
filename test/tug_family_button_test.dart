@@ -33,8 +33,8 @@ PhoneTug _fromSam(String id) => PhoneTug(
       game: tugGame(
         id,
         seats: const [('p2', 'Sam', WordLevel.wordsmith), ('p1', 'Ana', WordLevel.wordsmith)],
-        turn: 1,
-        moves: const [TugMove(0, 'CAT', 1)],
+        one: const [TugPlay(5, 'TRAIN', 2)],
+        done0: true,
       ),
     );
 
@@ -43,7 +43,7 @@ void main() {
 
   test('the line under the button', () {
     expect(playTogetherLine(const []), 'Word Bridge and Tug of Words');
-    expect(playTogetherLine(const [(partner: 'Sam', finished: false)]), 'Sam is waiting for your turn');
+    expect(playTogetherLine(const [(partner: 'Sam', finished: false)]), 'Sam has played, your turn to race');
     expect(playTogetherLine(const [(partner: 'Sam', finished: true)]), '1 game is waiting for you');
     expect(playTogetherLine(const [(partner: null, finished: false)]), '1 game is waiting for you');
     expect(playTogetherLine(const [(partner: 'Sam', finished: false), (partner: 'Mr. W', finished: true)]),
@@ -76,7 +76,7 @@ void main() {
         }, size);
         final card = find.byKey(const ValueKey('play-together'));
         expect(find.text('Play a game together'), findsOneWidget);
-        expect(find.text('Sam is waiting for your turn'), findsOneWidget);
+        expect(find.text('Sam has played, your turn to race'), findsOneWidget);
         expect(tester.getRect(card).top,
             greaterThanOrEqualTo(tester.getRect(find.byKey(const ValueKey('family-word-card'))).bottom));
         expect(tester.getRect(card).height, greaterThanOrEqualTo(48));
@@ -87,7 +87,7 @@ void main() {
         await tester.tap(card);
         await tester.pumpAndSettle();
         expect(find.byType(FairScreen), findsOneWidget);
-        expect(find.text('Tug with Sam · turn 2 of 12'), findsOneWidget);
+        expect(find.text('Tug with Sam · Sam has played'), findsOneWidget);
       });
     }
   }

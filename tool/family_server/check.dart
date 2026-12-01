@@ -199,23 +199,16 @@ OnlineBridge freshBridge(String id, Person a, Person b) => OnlineBridge(
       startB: 'WORDS',
     );
 
-OnlineTug freshTug(String id, Person a, Person b, {int turn = 0}) => OnlineTug(TugGame(
+OnlineTug freshTug(String id, Person a, Person b, {int first = 0}) => OnlineTug(TugGame(
       id: id,
       seats: [TugSeat(id: a.uid, level: WordLevel.sprout), TugSeat(id: b.uid, level: WordLevel.wordsmith)],
-      hands: ['TRAINES'.split(''), 'CATOXSU'.split('')],
-      turn: turn,
+      letters: 'TRAINES'.split(''),
+      first: first,
     ));
 
-/// The match after the turn's seat plays [word] for [steps] (null: new
-/// letters).
-OnlineTug pulled(OnlineTug t, String? word, int steps) {
-  final g = t.game;
-  return t.withGame(g.copyWith(
-    marker: (g.marker + (g.turn == 0 ? steps : -steps)).clamp(-kTugGoal, kTugGoal),
-    turn: 1 - g.turn,
-    moves: [...g.moves, TugMove(g.turn, word, steps)],
-  ));
-}
+/// The match after [seat]'s round, with their [words].
+OnlineTug played(OnlineTug t, int seat, [List<TugPlay> words = const [TugPlay(4, 'TRAIN', 2), TugPlay(11, 'AT', 1)]]) =>
+    t.withGame(t.game.withRound(seat, words));
 
 /// [p] writes match [t] straight to the server, past the app's own checks (a
 /// plain write: a refused one leaves nothing locked on the test server).
@@ -438,72 +431,70 @@ Future<void> run() async {
 
   // ---- Tug of Words ----
   late OnlineTug tug;
-  await check('a match between two, a few turns each', () async {
+  await check('a match between two: Ryan plays his round', () async {
     tug = await ryan.backend.startTug(fid, partner: sam.uid, from: 0, make: (id) => freshTug(id, ryan, sam));
-    await ryan.backend.changeTug(fid, tug.id, (t) => pulled(t, 'AT', 1));
-    await sam.backend.changeTug(fid, tug.id, (t) => pulled(t, null, 0));
-    await ryan.backend.changeTug(fid, tug.id, (t) => pulled(t, 'TRAIN', 2));
-    await seen(sam.backend.watchTugs(fid),
-        (t) => t.length == 1 && t.single.game.moves.length == 3 && t.single.game.marker == 3);
+    await ryan.backend.changeTug(fid, tug.id, (t) => played(t, 0));
+    await seen(sam.backend.watchTugs(fid), (t) => t.length == 1 && t.single.game.finished[0]);
   });
-  late OnlineTug before; // as it stands: Sam's turn
+  late OnlineTug before; // as it stands: Sam's round is next
   await check('read the match', () async {
-    before = (await seen(sam.backend.watchTugs(fid), (t) => t.length == 1 && t.single.game.moves.length == 3)).single;
+    before = (await seen(sam.backend.watchTugs(fid), (t) => t.length == 1 && t.single.game.finished[0])).single;
   });
-  await refused('a match played on the other\'s turn', () => putTug(ryan, fid, pulled(before, 'RAT', 1)));
-  await refused('a third person playing in a match', () => putTug(leo, fid, pulled(before, 'CAT', 1)));
-  await refused('pulling the marker your partner\'s way', () {
-    final next = pulled(before, 'CAT', 1);
-    return putTug(sam, fid, next.withGame(next.game.copyWith(marker: 4)));
+  await refused("Ryan playing Sam's round too soon", () => putTug(ryan, fid, played(before, 1)));
+  await refused('a third person playing in a match', () => putTug(leo, fid, played(before, 1)));
+  await refused('rewriting a played round', () {
+    final next = played(before, 1);
+    return putTug(sam, fid, next.withGame(next.game.withRound(0, const [TugPlay(1, 'IN', 1)])));
   });
-  await refused('pulling more than 3', () {
-    final next = pulled(before, 'CAT', 1);
-    return putTug(sam, fid, next.withGame(next.game.copyWith(marker: -2)));
+  await refused('changing the letters', () {
+    final next = played(before, 1);
+    return putTug(
+        sam,
+        fid,
+        OnlineTug(TugGame(
+            id: next.id, seats: next.game.seats, letters: 'ZZZZZZZ'.split(''), plays: next.game.plays, finished: next.game.finished)));
   });
-  await refused('rewriting a past turn', () {
-    final next = pulled(before, 'CAT', 1);
-    return putTug(sam, fid,
-        next.withGame(next.game.copyWith(moves: [const TugMove(0, 'OX', 1), ...next.game.moves.skip(1)])));
+  await refused('changing who plays first', () {
+    final next = played(before, 1);
+    return putTug(
+        sam,
+        fid,
+        OnlineTug(TugGame(
+            id: next.id, seats: next.game.seats, letters: next.game.letters, plays: next.game.plays, finished: next.game.finished, first: 1)));
   });
-  await refused('changing your partner\'s letters', () {
-    final next = pulled(before, 'CAT', 1);
-    return putTug(sam, fid, next.withGame(next.game.copyWith(hands: ['ZZZZZZZ'.split(''), next.game.hands[1]])));
-  });
-  await refused('two turns at once', () => putTug(sam, fid, pulled(pulled(before, 'CAT', 1), 'SUN', 1)));
   await refused('changing a level', () => sam.db.doc('families/$fid/tugs/${tug.id}').update({'levelB': 'sprout'}));
-  late OnlineTug won;
-  await check('the match ends at four', () async {
-    await sam.backend.changeTug(fid, tug.id, (t) => pulled(t, 'CAT', 1));
-    won = (await ryan.backend.changeTug(fid, tug.id, (t) => pulled(t, 'ANT', 2)))!;
-    expectThat(won.game.done && won.game.marker == 4, 'done at 4');
+  await refused('too many words in a round', () => putTug(sam, fid, played(before, 1, [for (var i = 0; i < 41; i++) TugPlay(i, 'AT', 1)])));
+  await refused('two rounds at once', () async {
+    final two = freshTug(onlineBridgeId(ryan.uid, sam.uid, 9), ryan, sam);
+    return putTug(ryan, fid, played(played(two, 0), 1));
   });
-  await refused('playing on in a finished match', () => putTug(sam, fid, pulled(won, 'SUN', 1)));
-  await check('play again: the partner pulls first, to twelve turns', () async {
+  await check('Sam plays his round: the match is over', () async {
+    final won = await sam.backend.changeTug(fid, tug.id, (t) => played(t, 1, const [TugPlay(2, 'RAT', 2), TugPlay(8, 'ART', 2), TugPlay(20, 'STAIN', 3)]));
+    expectThat(won!.game.done && won.game.winner == 1, 'done, and Sam pulled more');
+  });
+  await refused('playing on in a finished match', () => putTug(sam, fid, played(before, 1, const [])));
+  await check('play again: the partner plays first', () async {
     final again = await ryan.backend
-        .startTug(fid, partner: sam.uid, from: 1, make: (id) => freshTug(id, ryan, sam, turn: 1));
-    for (var i = 0; i < kTugTurns; i++) {
-      final p = i.isEven ? sam : ryan;
-      await p.backend.changeTug(fid, again.id, (t) => pulled(t, null, 0));
-    }
+        .startTug(fid, partner: sam.uid, from: 1, make: (id) => freshTug(id, ryan, sam, first: 1));
+    await sam.backend.changeTug(fid, again.id, (t) => played(t, 1));
+    await ryan.backend.changeTug(fid, again.id, (t) => played(t, 0, const []));
     await seen(sam.backend.watchTugs(fid), (t) => t.where((x) => x.game.done).length == 2);
     await sam.backend.deleteTug(fid, again.id);
     await ryan.backend.deleteTug(fid, tug.id);
   });
-  await refused('a match started in the other\'s name',
+  await refused("a match started in the other's name",
       () => putTug(leo, fid, freshTug(onlineBridgeId(leo.uid, sam.uid, 7), ryan, sam)));
-  await refused('a match that starts off-centre', () {
-    final t = freshTug(onlineBridgeId(leo.uid, sam.uid, 8), leo, sam);
-    return putTug(leo, fid, t.withGame(t.game.copyWith(marker: 2)));
-  });
+  await refused('a match that starts already played',
+      () => putTug(leo, fid, played(freshTug(onlineBridgeId(leo.uid, sam.uid, 8), leo, sam), 0)));
   // Left for later: one whose partner is removed, and one left for the
   // family's closing.
   late OnlineTug waiting;
   await check('two matches left waiting', () async {
     waiting = await ryan.backend
-        .startTug(fid, partner: f[6].uid, from: 0, make: (id) => freshTug(id, ryan, f[6], turn: 1));
+        .startTug(fid, partner: f[6].uid, from: 0, make: (id) => freshTug(id, ryan, f[6], first: 1));
     await leo.backend.startTug(fid, partner: f[4].uid, from: 0, make: (id) => freshTug(id, leo, f[4]));
   });
-  await refused('playing a partner\'s turn too soon', () => putTug(ryan, fid, pulled(waiting, 'CAT', 1)));
+  await refused("playing a partner's round too soon", () => putTug(ryan, fid, played(waiting, 1)));
 
   // ---- Grown-up jobs, leaving and removing ----
   await refused('a child changing the family code', () => leo.backend.newCode(fid));
@@ -529,7 +520,7 @@ Future<void> run() async {
     expectThat((await nana.backend.getSlots(fid)).length == 7, 'seven harbors');
   });
   await check('their turn is played for them once they are gone', () async {
-    expectThat(await ryan.backend.changeTug(fid, waiting.id, (t) => pulled(t, 'CAT', 1)) != null, 'played');
+    expectThat(await ryan.backend.changeTug(fid, waiting.id, (t) => played(t, 1)) != null, 'played');
   });
   await check('a child deletes their account', () async {
     await f[5].backend.deleteAccount(fid);

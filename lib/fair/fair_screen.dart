@@ -330,16 +330,16 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       for (final g in mrWTugs)
         _Row(
             partner: null,
-            line: _tugLine('Mr. W', g),
-            yourTurn: g.turn == 0,
+            line: _tugLine('Mr. W', g, 0, mrW: true),
+            yourTurn: g.roundOf == 0,
             open: () => _open(TugScreen(tugId: g.id)),
             // Left while it was his turn: looking in lets him play.
             canLook: true),
       for (final t in phoneTugs)
         _Row(
           partner: players.byId(t.partnerOf(me)),
-          line: _tugLine(players.byId(t.partnerOf(me))!.name, t.game),
-          yourTurn: t.game.turn == t.game.seatOf(me),
+          line: _tugLine(players.byId(t.partnerOf(me))!.name, t.game, t.game.seatOf(me)),
+          yourTurn: t.game.roundOf == t.game.seatOf(me),
           open: () => _open(TugScreen(tugId: t.id, kind: TugWith.phone)),
           canPass: true,
         ),
@@ -348,8 +348,8 @@ class _FairScreenState extends ConsumerState<FairScreen> {
           if (!t.game.done && t.has(uid))
             _Row(
               partner: _asPlayer(online.family?.member(t.partnerOf(uid))),
-              line: _tugLine(_asPlayer(online.family?.member(t.partnerOf(uid))).name, t.game),
-              yourTurn: t.game.turn == t.seatOf(uid),
+              line: _tugLine(_asPlayer(online.family?.member(t.partnerOf(uid))).name, t.game, t.seatOf(uid)),
+              yourTurn: t.game.roundOf == t.seatOf(uid),
               open: () => _open(TugScreen(tugId: t.id, kind: TugWith.online)),
               // The words so far, and Mr. W's help after a day.
               canLook: true,
@@ -439,7 +439,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
                             ),
                             _tent(
                               'Tug of Words',
-                              'Your words pull the rope, taking turns.',
+                              'Race the clock: your words pull the rope.',
                               full: full,
                               start: choosing && (anyTugOther || canStartTugMrW)
                                   ? ChunkyButton(
@@ -481,8 +481,15 @@ Player _asPlayer(OnlineMember? m) => m == null
 String _bridgeLine(String partner, BridgeGame g) =>
     'With $partner · ${[g.word, for (var i = g.planks.length; i < g.length; i++) '_'].join(' ').trim()}';
 
-/// "Tug with Sam · turn 5 of 12".
-String _tugLine(String partner, TugGame g) => 'Tug with $partner · turn ${g.turnsPlayed + 1} of $kTugTurns';
+/// "Tug with Sam · Sam has played", "· your round" or "· Sam's round".
+String _tugLine(String partner, TugGame g, int seat, {bool mrW = false}) {
+  final what = g.roundOf != seat
+      ? "$partner's round"
+      : g.finished[1 - seat] && !mrW
+          ? '$partner has played'
+          : 'your round';
+  return 'Tug with $partner · $what';
+}
 
 class _Row {
   _Row(

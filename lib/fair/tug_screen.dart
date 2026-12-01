@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -22,35 +23,35 @@ import '../ui/wordler_scaffold.dart';
 import 'fair_controller.dart';
 import 'tug_of_words.dart';
 
-// Tug of Words (spec-25 TW1-TW3): plain cards, letter tiles and nine squares
-// of rope. Your turn: spell a word and pull. Their turn: the words so far.
-// The end: who won, coins for both, every word. Your end of the rope is
-// always on the right.
+// Tug of Words (spec-25b, boards TW6-TW9): plain cards, letter tiles and nine
+// squares of rope. Tap Start and a countdown runs; spell as many words as you
+// can from the same 7 letters. Whoever plays second sees the first player's
+// pulls arrive on the rope as they happened. Your end of the rope is always
+// on the right.
 
 /// Who the match is with.
 enum TugWith { mrW, phone, online }
 
-/// Said when a turn can't be sent, or someone else moved first.
-const _noReach = "Couldn't reach the family just now. Your letters are back; try again.";
+/// Said when a round can't be sent.
+const _noReach = "Couldn't reach the family just now. Your words are kept; try again.";
 
 const _mrWName = 'Mr. W';
 
-/// Starts (or reopens) your match with Mr. W: its id. [theyStart] has him
-/// pull first.
+/// Starts (or reopens) your match with Mr. W: its id. His round is played
+/// already and shows on the rope as a replay while you play.
 Future<String> startTugWithMrW(WidgetRef ref, {bool theyStart = false}) async {
   final rules = await ref.read(tugRulesProvider.future);
   final level = ref.read(settingsProvider).wordLevel;
   final me = ref.read(playersProvider).current;
   final now = DateTime.now();
   final game = await ref.read(fairProvider.notifier).startTugWithMrW(
-        rules.deal(
+        rules.dealWithMrW(
           'tw${now.millisecondsSinceEpoch}',
           [
             TugSeat(id: me.id, name: me.name, colorIndex: me.colorIndex, level: level),
             TugSeat(id: '', name: _mrWName, level: level),
           ],
           Random(now.microsecondsSinceEpoch),
-          firstTurn: theyStart ? 1 : 0,
           now: now.millisecondsSinceEpoch,
         ),
       );
@@ -59,7 +60,7 @@ Future<String> startTugWithMrW(WidgetRef ref, {bool theyStart = false}) async {
 
 /// Starts (or reopens) your match with [partner], another player of this
 /// phone: its id. Each seat keeps the level it has now. [theyStart] has the
-/// partner pull first.
+/// partner play first.
 Future<String> startTugWithPlayer(WidgetRef ref, Player partner, {bool theyStart = false}) async {
   final rules = await ref.read(tugRulesProvider.future);
   final mine = ref.read(settingsProvider).wordLevel;
@@ -76,7 +77,7 @@ Future<String> startTugWithPlayer(WidgetRef ref, Player partner, {bool theyStart
             TugSeat(id: partner.id, name: partner.name, colorIndex: partner.colorIndex, level: theirs),
           ],
           Random(now.microsecondsSinceEpoch),
-          firstTurn: theyStart ? 1 : 0,
+          first: theyStart ? 1 : 0,
           now: now.millisecondsSinceEpoch,
         ),
       );
@@ -85,7 +86,7 @@ Future<String> startTugWithPlayer(WidgetRef ref, Player partner, {bool theyStart
 
 /// Starts (or reopens) your match with [partner], a member of your online
 /// family: its id, or null when the family can't be reached. [theyStart] has
-/// the partner pull first.
+/// the partner play first.
 Future<String?> startTugOnline(WidgetRef ref, OnlineMember partner, {bool theyStart = false}) async {
   final rules = await ref.read(tugRulesProvider.future);
   final mine = ref.read(settingsProvider).wordLevel;
@@ -97,7 +98,7 @@ Future<String?> startTugOnline(WidgetRef ref, OnlineMember partner, {bool theySt
           id,
           [TugSeat(id: uid, level: mine), TugSeat(id: partner.uid, level: partner.level)],
           Random(DateTime.now().microsecondsSinceEpoch),
-          firstTurn: theyStart ? 1 : 0,
+          first: theyStart ? 1 : 0,
         ),
       );
   return tug?.id;
@@ -106,15 +107,20 @@ Future<String?> startTugOnline(WidgetRef ref, OnlineMember partner, {bool theySt
 Future<void> openTug(BuildContext context, String id, [TugWith kind = TugWith.mrW]) => Navigator.of(context)
     .push(MaterialPageRoute<void>(builder: (_) => TugScreen(tugId: id, kind: kind)));
 
-/// "1 step", "2 steps".
-String _steps(int n) => n == 1 ? '1 step' : '$n steps';
+/// "1 pull", "2 pulls".
+String _pulls(int n) => n == 1 ? '1 pull' : '$n pulls';
 
-/// One line with your own pull table.
-String pullTableLine(WordLevel level) {
+/// "1:05".
+String _clock(int seconds) => '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+
+/// How long a word has to be to pull 1, 2 or 3.
+String pullTable(WordLevel level) {
   final n = normalLengthFor(level);
   final short = n - 1 == 2 ? '2 letters' : 'up to ${n - 1} letters';
-  return 'Your pull: $short 1 step · $n letters 2 · ${n + 1} or more 3';
+  return '$short 1 pull · $n letters 2 · ${n + 1} or more 3';
 }
+
+enum _Phase { ready, running, paused }
 
 class TugScreen extends ConsumerStatefulWidget {
   const TugScreen({super.key, required this.tugId, this.kind = TugWith.mrW, this.random});
@@ -129,17 +135,30 @@ class TugScreen extends ConsumerStatefulWidget {
   ConsumerState<TugScreen> createState() => _TugScreenState();
 }
 
-class _TugScreenState extends ConsumerState<TugScreen> {
+class _TugScreenState extends ConsumerState<TugScreen> with WidgetsBindingObserver {
   late final Random _random = widget.random ?? Random();
 
-  /// Places in your hand, in the order they were tapped.
+  /// Places in the letters, in the order they were tapped.
   final List<int> _picked = [];
+
+  /// The order the 7 tiles are shown in (Shuffle moves them).
+  final List<int> _order = List.generate(kTugHand, (i) => i);
   String? _note;
   int _hintStep = 0;
   int? _hintTile;
-  bool _mrWThinking = false;
+
+  // The round you are playing.
+  _Phase _phase = _Phase.ready;
+  Timer? _timer;
+  int _ms = 0;
+  final List<TugPlay> _plays = [];
+  int _theirSeen = 0;
+  String? _flash;
+  int _flashUntil = 0;
+
   bool _saving = false;
   bool _finished = false;
+  bool _justEnded = false;
 
   /// What the finished match paid you; null until it has.
   int? _coins;
@@ -149,9 +168,6 @@ class _TugScreenState extends ConsumerState<TugScreen> {
 
   /// Your seat, kept so a finished match that has left the save still shows.
   int _seat = 0;
-
-  /// The turns played when the screen last looked.
-  int? _turnsSeen;
 
   /// An online partner's name, kept if they leave the family.
   String? _onlineName;
@@ -168,105 +184,194 @@ class _TugScreenState extends ConsumerState<TugScreen> {
   @override
   void initState() {
     super.initState();
-    // If it was Mr. W's turn when the match was left, he plays now.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _mrWIfHisTurn());
+    WidgetsBinding.instance.addObserver(this);
   }
 
-  /// Saves the turn that led from [before] to [after]. False (with a note)
-  /// when it couldn't be saved.
-  Future<bool> _save(TugGame before, TugGame after) async {
-    switch (_kind) {
-      case TugWith.mrW:
-        await ref.read(fairProvider.notifier).updateMrWTug(after);
-      case TugWith.phone:
-        await ref.read(fairPhoneTugProvider.notifier).update(after);
-      case TugWith.online:
-        if (await ref.read(familyOnlineProvider.notifier).moveTug(widget.tugId, before, after) == null) {
-          if (mounted) setState(() => _note = _noReach);
-          return false;
-        }
-    }
-    return true;
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
+    super.dispose();
   }
 
-  /// Your turn is over: save it, then the end or Mr. W.
-  Future<void> _take(TugGame before, TugGame after) async {
+  // A phone call or another app: the clock stops until you are back.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && _phase == _Phase.running) setState(() => _phase = _Phase.paused);
+  }
+
+  // ---- The round ----
+
+  void _start(TugGame g) {
+    playSfx(context, Sfx.whoosh);
     setState(() {
+      _phase = _Phase.running;
+      _ms = 0;
+      _plays.clear();
       _picked.clear();
       _note = null;
       _hintStep = 0;
       _hintTile = null;
+      _theirSeen = 0;
+      _flash = null;
+    });
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(milliseconds: 100), (_) => _tick());
+  }
+
+  void _tick() {
+    if (!mounted || _phase != _Phase.running) return;
+    final g = _game;
+    if (g == null) return;
+    setState(() => _ms += 100);
+    // What your partner pulled by now, on the replay.
+    final theirs = g.pullsAt(1 - _seat, _ms ~/ 1000);
+    if (theirs > _theirSeen) {
+      _flash = '+${theirs - _theirSeen}';
+      _flashUntil = _ms + 2000;
+      _theirSeen = theirs;
+    } else if (_flash != null && _ms >= _flashUntil) {
+      _flash = null;
+    }
+    if (_ms >= g.clockFor(_seat) * 1000) _endRound(g);
+  }
+
+  void _togglePause() => setState(() => _phase = _phase == _Phase.running ? _Phase.paused : _Phase.running);
+
+  Future<void> _endRound(TugGame g) async {
+    _timer?.cancel();
+    final words = [..._plays];
+    setState(() {
+      _phase = _Phase.ready;
+      _picked.clear();
+      _justEnded = true;
       _saving = true;
     });
-    final saved = await _save(before, after);
+    playSfx(context, Sfx.reward);
+    final after = await _save(g, words);
     if (!mounted) return;
     setState(() => _saving = false);
-    if (!saved) return;
-    if (after.done) {
-      await _finish(after);
-    } else {
-      await _mrWIfHisTurn();
+    if (after != null && after.done) await _finish(after);
+  }
+
+  /// Saves your finished round. The match as it is now, or null (with a note)
+  /// when it can't be sent.
+  Future<TugGame?> _save(TugGame g, List<TugPlay> words) async {
+    switch (_kind) {
+      case TugWith.mrW:
+        final after = g.withRound(_seat, words);
+        await ref.read(fairProvider.notifier).updateMrWTug(after);
+        return after;
+      case TugWith.phone:
+        final after = g.withRound(_seat, words);
+        await ref.read(fairPhoneTugProvider.notifier).update(after);
+        return after;
+      case TugWith.online:
+        final saved = await ref.read(familyOnlineProvider.notifier).finishTugRound(widget.tugId, _seat, words);
+        if (saved == null && mounted) setState(() => _note = _noReach);
+        return saved?.game;
     }
   }
 
-  Future<void> _pull(TugRules rules, TugGame g) async {
-    final word = [for (final i in _picked) g.hands[_seat][i]].join();
-    final r = rules.play(g, word, _random, tiles: [..._picked]);
-    if (r.game == null) {
+  void _pull(TugRules rules, TugGame g) {
+    final letters = g.letters;
+    final word = [for (final i in _picked) letters[i]].join();
+    final why = rules.refuse(letters, _plays, word);
+    if (why != null) {
       setState(() {
         _picked.clear();
-        _note = r.refused == TugRefusal.alreadyPlayed
+        _note = why == TugRefusal.alreadyPlayed
             ? '$word was already played. Try another.'
             : "That isn't a word we know. Try other letters.";
       });
       return;
     }
+    final pulls = stepsFor(g.seats[_seat].level, word.length);
     playSfx(context, Sfx.clack);
-    await _take(g, r.game!);
+    setState(() {
+      _plays.add(TugPlay(_ms ~/ 1000, word, pulls));
+      _picked.clear();
+      _note = '$word: ${_pulls(pulls)}.';
+      _hintStep = 0;
+      _hintTile = null;
+    });
   }
 
-  Future<void> _newLetters(TugRules rules, TugGame g) async {
-    final next = rules.newLetters(g, _random);
-    if (next == null) return;
-    playSfx(context, Sfx.whoosh);
-    await _take(g, next);
+  void _hint(TugRules rules, TugGame g) {
+    final step = min(_hintStep + 1, 2);
+    final h = rules.hint(g.letters, {for (final p in _plays) p.word}, g.seats[_seat].level);
+    final word = h.word;
+    setState(() {
+      _hintStep = step;
+      if (word == null) {
+        _note = 'No more words in these letters.';
+        return;
+      }
+      final what = h.meaning != null
+          ? 'A word you can make: "${h.meaning}"'
+          : 'You can make a word of ${word.length} letters.';
+      _note = step == 1 ? what : '$what It starts with ${word[0]}.';
+      if (step == 2) {
+        _picked.clear();
+        _hintTile = h.tile;
+      }
+    });
   }
 
-  Future<void> _mrWIfHisTurn() async {
-    if (_kind != TugWith.mrW) return;
-    final rules = await ref.read(tugRulesProvider.future);
-    await ref.read(fairProvider.notifier).ready;
-    if (!mounted || _mrWThinking) return;
-    final g = _game;
-    if (g == null || g.done || g.turn != 1) return;
-    setState(() => _mrWThinking = true);
-    await Future<void>.delayed(Duration(milliseconds: ref.read(settingsProvider).reduceMotion ? 200 : 900));
+  void _shuffle() => setState(() {
+        _order.shuffle(_random);
+        _picked.clear();
+      });
+
+  Future<void> _confirmLeave() async {
+    final wasRunning = _phase == _Phase.running;
+    if (wasRunning) setState(() => _phase = _Phase.paused);
+    var leave = false;
+    await showWordlerDialog<void>(
+      context,
+      title: 'Leave this round?',
+      bodyText: "The clock stops and this round won't count. You can start it again.",
+      actions: [
+        WordlerDialogAction('Keep playing', () {}),
+        WordlerDialogAction('Leave', () => leave = true, kind: ChunkyKind.secondary),
+      ],
+    );
     if (!mounted) return;
-    final next = rules.mrWMove(g, _random);
-    setState(() => _mrWThinking = false);
-    playSfx(context, Sfx.clack);
-    await _save(g, next);
-    if (next.done) await _finish(next);
+    if (leave) {
+      _timer?.cancel();
+      setState(() => _phase = _Phase.ready);
+      // The round is off, so the page can be left without asking again.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.of(context).pop();
+      });
+    } else if (wasRunning) {
+      setState(() => _phase = _Phase.running);
+    }
   }
 
-  /// Online, partner away 20 hours (or gone): Mr. W plays their turn.
+  // ---- Everything else ----
+
+  /// Online, partner away 20 hours (or gone): Mr. W plays their round.
   Future<void> _askMrW(TugRules rules, TugGame g) async {
     if (_saving) return;
     final partner = _partnerName(g);
+    final seat = 1 - _seat;
     setState(() {
       _saving = true;
       _note = null;
     });
-    final next = rules.mrWMove(g, _random);
-    final saved = await _save(g, next);
+    final words = rules.mrWRound(g.letters, g.seats[seat].level, _random);
+    final saved = await ref.read(familyOnlineProvider.notifier).finishTugRound(widget.tugId, seat, words);
     if (!mounted) return;
     setState(() => _saving = false);
-    if (!saved) return;
+    if (saved == null) {
+      setState(() => _note = _noReach);
+      return;
+    }
     playSfx(context, Sfx.clack);
-    final word = next.moves.last.word;
-    setState(() =>
-        _note = word == null ? 'Mr. W took new letters for $partner.' : 'Mr. W played $word for $partner.');
-    if (next.done) await _finish(next);
+    final total = words.fold(0, (sum, p) => sum + p.pulls);
+    setState(() => _note = "Mr. W played $partner's round: ${_pulls(total)}.");
+    if (saved.game.done) await _finish(saved.game);
   }
 
   /// Pays for the finished match, once.
@@ -288,27 +393,6 @@ class _TugScreenState extends ConsumerState<TugScreen> {
     setState(() => _coins = coins);
   }
 
-  void _hint(TugRules rules, TugGame g) {
-    final step = min(_hintStep + 1, 2);
-    final h = rules.hint(g);
-    final word = h.word;
-    setState(() {
-      _hintStep = step;
-      if (word == null) {
-        _note = 'No word in these letters. Try New letters.';
-        return;
-      }
-      final what = h.meaning != null
-          ? 'A word you can make: "${h.meaning}"'
-          : 'You can make a word of ${word.length} letters.';
-      _note = step == 1 ? what : '$what It starts with ${word[0]}.';
-      if (step == 2) {
-        _picked.clear();
-        _hintTile = h.tile;
-      }
-    });
-  }
-
   Future<void> _meaning(String word) async {
     final meaning = await ref.read(definitionServiceProvider).getDefinition(word);
     if (!mounted) return;
@@ -320,7 +404,7 @@ class _TugScreenState extends ConsumerState<TugScreen> {
     );
   }
 
-  /// Play again: the same partner, and they pull first.
+  /// Play again: the same partner, and they play first.
   Future<void> _again() async {
     final g = _game ?? _doneGame;
     if (g == null) return;
@@ -351,6 +435,15 @@ class _TugScreenState extends ConsumerState<TugScreen> {
         .pushReplacement(MaterialPageRoute<void>(builder: (_) => TugScreen(tugId: id, kind: _kind)));
   }
 
+  String _partnerName(TugGame g) {
+    final seat = g.seats[1 - _seat];
+    return switch (_kind) {
+      TugWith.mrW => seat.name,
+      TugWith.phone => ref.read(playersProvider).byId(seat.id)?.name ?? seat.name,
+      TugWith.online => _onlineName ?? 'Your partner',
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.watch(fairProvider);
@@ -365,15 +458,6 @@ class _TugScreenState extends ConsumerState<TugScreen> {
       // Someone else holding the phone is not a seat of this match: keep the
       // view as it was.
       if (g.seatOf(me) >= 0) _seat = g.seatOf(me);
-      // A turn has passed (maybe from another phone): the letters picked and
-      // the hint belonged to the hand before it.
-      if (g.turnsPlayed != _turnsSeen) {
-        _turnsSeen = g.turnsPlayed;
-        _picked.clear();
-        if (_hintStep > 0) _note = null;
-        _hintStep = 0;
-        _hintTile = null;
-      }
       if (_kind == TugWith.online) {
         final member = online.family?.member(g.seats[1 - _seat].id);
         _partnerInFamily = member != null;
@@ -384,35 +468,43 @@ class _TugScreenState extends ConsumerState<TugScreen> {
         WidgetsBinding.instance.addPostFrameCallback((_) => _finish(g));
       }
     }
-    return WordlerScaffold(
-      title: 'Tug of Words',
-      plain: true,
-      body: rules == null || g == null
-          ? const Center(child: CircularProgressIndicator())
-          : SafeArea(
-              top: false,
-              child: SingleChildScrollView(
-                key: const ValueKey('tug-scroll'),
-                padding: const EdgeInsets.all(WSize.gamePadding),
-                child: _body(rules, g),
+    final roundOn = _phase != _Phase.ready;
+    // The back arrow and gesture ask first while a round is on.
+    return PopScope(
+      canPop: !roundOn,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _confirmLeave();
+      },
+      child: WordlerScaffold(
+        title: 'Tug of Words',
+        plain: true,
+        body: rules == null || g == null
+            ? const Center(child: CircularProgressIndicator())
+            : SafeArea(
+                top: false,
+                child: SingleChildScrollView(
+                  key: const ValueKey('tug-scroll'),
+                  padding: const EdgeInsets.all(WSize.gamePadding),
+                  child: _body(rules, g),
+                ),
               ),
-            ),
+      ),
     );
   }
 
   Widget _body(TugRules rules, TugGame g) {
     final seat = _seat;
     final partner = _partnerName(g);
-    final myTurn = !g.done && g.turn == seat && !_mrWThinking;
-    final children = <Widget>[
-      _RopeCard(game: g, seat: seat, partner: partner, headline: _headline(g, seat, partner)),
-      if (g.done)
-        ..._end(g, seat, partner)
-      else if (myTurn)
-        ..._yourTurn(rules, g)
-      else
-        ..._theirTurn(rules, g, partner),
-    ];
+    final List<Widget> children;
+    if (g.done) {
+      children = _end(g, seat, partner);
+    } else if (g.finished[seat] || g.roundOf != seat) {
+      children = _over(rules, g, partner);
+    } else if (_phase == _Phase.ready) {
+      children = _ready(g, partner);
+    } else {
+      children = _round(rules, g, partner);
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -421,79 +513,147 @@ class _TugScreenState extends ConsumerState<TugScreen> {
     );
   }
 
-  String _partnerName(TugGame g) {
-    final seat = g.seats[1 - _seat];
-    return switch (_kind) {
-      TugWith.mrW => seat.name,
-      TugWith.phone => ref.read(playersProvider).byId(seat.id)?.name ?? seat.name,
-      TugWith.online => _onlineName ?? 'Your partner',
-    };
-  }
+  // ---- 1. Ready ----
 
-  String _headline(TugGame g, int seat, String partner) {
-    if (g.done) {
-      if (g.winner == null) return 'Dead even! What a match.';
-      return g.winner == seat ? 'You won this one!' : '$partner won this one!';
-    }
-    if (g.moves.isEmpty) return g.turn == seat ? 'You pull first' : '$partner pulls first';
-    final last = g.moves.last;
-    final who = last.seat == seat ? 'You' : partner;
-    return last.word == null ? '$who took new letters' : '$who played ${last.word}: ${_steps(last.steps)}';
-  }
-
-  List<Widget> _yourTurn(TugRules rules, TugGame g) {
+  List<Widget> _ready(TugGame g, String partner) {
     final seat = _seat;
-    final hand = g.hands[seat];
     final level = g.seats[seat].level;
-    final steps = stepsFor(level, _picked.length);
+    final theyPlayed = g.finished[1 - seat];
+    final line = WText.body.copyWith(fontSize: 15, height: 1.25);
     return [
-      _PlainCard(label: 'YOUR WORD', children: [
-        _Tiles(
-          count: max(_picked.length, 1),
-          builder: (k) => k >= _picked.length
-              ? const _EmptySlot()
-              : _Tile(
-                  key: ValueKey('tug-picked-$k'),
-                  letter: hand[_picked[k]],
-                  onTap: () => setState(() => _picked.removeAt(k)),
-                ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          _note ?? (_picked.isEmpty ? 'Tap your letters to spell a word.' : 'Tap a letter to take it back.'),
-          key: const ValueKey('tug-note'),
-          style: WText.body.copyWith(fontSize: 15, height: 1.25),
-          textAlign: TextAlign.center,
-        ),
+      _PlainCard(center: false, children: [
+        Text('Your round: ${g.clockFor(seat)} seconds', style: WText.heading.copyWith(fontSize: 19)),
+        const SizedBox(height: 3),
+        Text('Spell as many words as you can from 7 letters. $partner gets the same letters.', style: line),
       ]),
-      _PlainCard(label: 'YOUR LETTERS', children: [
-        _Tiles(
-          count: hand.length,
-          builder: (i) => _picked.contains(i)
-              ? const _EmptySlot()
-              : _Tile(
-                  key: ValueKey('tug-hand-$i'),
-                  letter: hand[i],
-                  marked: _hintTile == i,
-                  onTap: _saving
-                      ? null
-                      : () {
-                          playSfx(context, Sfx.tap);
-                          setState(() {
-                            _picked.add(i);
-                            // A refusal is old news once you try again.
-                            if (_hintStep == 0) _note = null;
-                          });
-                        },
-                ),
+      _PlainCard(label: 'YOUR PULLS', center: false, children: [Text(pullTable(level), style: line)]),
+      _PlainCard(color: WColors.sunTint, center: false, children: [
+        Text(
+          _kind == TugWith.mrW
+              ? '$partner plays with you. You will see his pulls on the rope.'
+              : theyPlayed
+                  ? "$partner has played. You'll see $partner's pulls on the rope as you play."
+                  : "$partner hasn't played yet. You pull the rope alone.",
+          key: const ValueKey('tug-ready-note'),
+          style: line,
         ),
       ]),
       ChunkyButton(
-        key: const ValueKey('tug-pull'),
-        label: steps == 0 ? 'Pull!' : 'Pull ${_steps(steps)}!',
+        key: const ValueKey('tug-start'),
+        label: 'Start',
         size: ChunkySize.big,
         expand: true,
-        onPressed: steps == 0 || _saving ? null : () => _pull(rules, g),
+        onPressed: _saving ? null : () => _start(g),
+      ),
+      ChunkyButton(
+        key: const ValueKey('tug-back'),
+        label: 'Back to the fair',
+        kind: ChunkyKind.secondary,
+        expand: true,
+        onPressed: () => Navigator.of(context).pop(),
+      ),
+    ];
+  }
+
+  // ---- 2. Racing ----
+
+  List<Widget> _round(TugRules rules, TugGame g, String partner) {
+    final seat = _seat;
+    final level = g.seats[seat].level;
+    final total = g.clockFor(seat);
+    final left = max(0, total - (_ms + 999) ~/ 1000);
+    final mine = _plays.fold(0, (sum, p) => sum + p.pulls);
+    final theirs = g.pullsAt(1 - seat, _ms ~/ 1000);
+    final paused = _phase == _Phase.paused;
+    final pulls = stepsFor(level, _picked.length);
+    final letters = g.letters;
+    return [
+      _PlainCard(center: false, children: [
+        Row(children: [
+          Text(_clock(left), key: const ValueKey('tug-clock'), style: WText.title.copyWith(fontSize: 30)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: 1 - _ms / (total * 1000),
+                minHeight: 12,
+                color: WColors.grass,
+                backgroundColor: WColors.boardCell,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          ChunkyButton(
+            key: const ValueKey('tug-pause'),
+            label: paused ? 'Resume' : 'Pause',
+            size: ChunkySize.small,
+            kind: ChunkyKind.secondary,
+            onPressed: _togglePause,
+          ),
+        ]),
+      ]),
+      _RopeCard(
+        partner: partner,
+        mine: mine,
+        theirs: theirs,
+        flash: _flash,
+        showTheirs: g.finished[1 - seat],
+      ),
+      if (paused)
+        _PlainCard(center: false, children: [
+          Text('Paused', style: WText.heading.copyWith(fontSize: 19)),
+          Text('The clock is stopped. Tap Resume to carry on.', style: WText.body.copyWith(fontSize: 15)),
+        ])
+      else ...[
+        _PlainCard(label: 'YOUR WORD', children: [
+          _Tiles(
+            count: max(_picked.length, 1),
+            builder: (k) => k >= _picked.length
+                ? const _EmptySlot()
+                : _Tile(
+                    key: ValueKey('tug-picked-$k'),
+                    letter: letters[_picked[k]],
+                    onTap: () => setState(() => _picked.removeAt(k)),
+                  ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            _note ?? (_picked.isEmpty ? 'Tap your letters to spell a word.' : 'Tap a letter to take it back.'),
+            key: const ValueKey('tug-note'),
+            style: WText.body.copyWith(fontSize: 15, height: 1.25),
+            textAlign: TextAlign.center,
+          ),
+        ]),
+        _PlainCard(label: 'YOUR LETTERS', children: [
+          _Tiles(
+            count: letters.length,
+            builder: (pos) {
+              final i = _order[pos];
+              return _picked.contains(i)
+                  ? const _EmptySlot()
+                  : _Tile(
+                      key: ValueKey('tug-hand-$i'),
+                      letter: letters[i],
+                      marked: _hintTile == i,
+                      onTap: () {
+                        playSfx(context, Sfx.tap);
+                        setState(() {
+                          _picked.add(i);
+                          if (_hintStep == 0) _note = null;
+                        });
+                      },
+                    );
+            },
+          ),
+        ]),
+      ],
+      ChunkyButton(
+        key: const ValueKey('tug-pull'),
+        label: pulls == 0 ? 'Pull!' : 'Pull +$pulls',
+        size: ChunkySize.big,
+        expand: true,
+        onPressed: pulls == 0 || paused ? null : () => _pull(rules, g),
       ),
       Row(children: [
         Expanded(
@@ -503,41 +663,56 @@ class _TugScreenState extends ConsumerState<TugScreen> {
             kind: ChunkyKind.mode,
             modeColor: WColors.sun,
             expand: true,
-            onPressed: _saving ? null : () => _hint(rules, g),
+            onPressed: paused ? null : () => _hint(rules, g),
           ),
         ),
         const SizedBox(width: 10),
         Expanded(
           child: ChunkyButton(
-            key: const ValueKey('tug-new'),
-            label: 'New letters',
+            key: const ValueKey('tug-shuffle'),
+            label: 'Shuffle',
             kind: ChunkyKind.mode,
             modeColor: WColors.sun,
             expand: true,
-            onPressed: _saving ? null : () => _newLetters(rules, g),
+            onPressed: paused ? null : _shuffle,
           ),
         ),
       ]),
-      Text(pullTableLine(level), style: WText.label, textAlign: TextAlign.center),
     ];
   }
 
-  List<Widget> _theirTurn(TugRules rules, TugGame g, String partner) {
+  // ---- 3. Your round is over ----
+
+  List<Widget> _over(TugRules rules, TugGame g, String partner) {
+    final seat = _seat;
+    final mine = g.totalOf(seat);
     final tug = _kind == TugWith.online ? ref.read(familyOnlineProvider.notifier).tug(widget.tugId) : null;
     final uid = ref.read(familyOnlineProvider).account?.uid;
     final canAskMrW = tug != null &&
         uid != null &&
         tug.mrWCanHelp(uid, DateTime.now(), kMrWHelpsAfter, partnerInFamily: _partnerInFamily);
     final line = WText.body.copyWith(fontSize: 15, height: 1.25);
+    final count = g.plays[seat].length;
+    final played = g.finished[seat];
     return [
       _PlainCard(center: false, children: [
-        Text("$partner's turn now", style: WText.heading.copyWith(fontSize: 19)),
+        if (played) ...[
+          Text(_justEnded ? "Time's up! ${_pulls(mine)}" : 'Your round: ${_pulls(mine)}',
+              key: const ValueKey('tug-over'), style: WText.heading.copyWith(fontSize: 19)),
+          Text('You spelled $count ${count == 1 ? 'word' : 'words'}.', style: line),
+        ] else ...[
+          Text('$partner plays first', key: const ValueKey('tug-over'), style: WText.heading.copyWith(fontSize: 19)),
+          Text("Then it's your round, and you'll race $partner's pulls.", style: line),
+        ],
+      ]),
+      _PlainCard(center: false, children: [
+        Text(played ? '$partner is next' : 'Waiting for $partner', style: WText.heading.copyWith(fontSize: 17)),
         if (_note != null)
           Text(_note!, key: const ValueKey('tug-note'), style: line)
         else if (_kind == TugWith.online && !canAskMrW)
           Text("We'll show a red number on Games when $partner has played.", style: line),
       ]),
-      _WordsCard(label: 'WORDS SO FAR', game: g, seat: _seat, partner: partner, onWord: _meaning),
+      if (played) _WordsCard(label: 'YOUR WORDS', plays: g.plays[seat], onWord: _meaning, tapNote: true),
       if (canAskMrW)
         ChunkyButton(
           key: const ValueKey('tug-ask-mrw'),
@@ -582,9 +757,22 @@ class _TugScreenState extends ConsumerState<TugScreen> {
     ];
   }
 
+  // ---- 4. The end ----
+
   List<Widget> _end(TugGame g, int seat, String partner) {
     final coins = _coins;
     return [
+      _RopeCard(
+        partner: partner,
+        mine: g.totalOf(seat),
+        theirs: g.totalOf(1 - seat),
+        showTheirs: true,
+        headline: g.winner == null
+            ? 'Dead even! What a match.'
+            : g.winner == seat
+                ? 'You won this one!'
+                : '$partner won this one!',
+      ),
       _PlainCard(color: WColors.sunTint, center: false, children: [
         Text('A good match, both of you', style: WText.heading.copyWith(fontSize: 19)),
         if (coins != null)
@@ -597,7 +785,14 @@ class _TugScreenState extends ConsumerState<TugScreen> {
             style: WText.body.copyWith(fontSize: 15),
           ),
       ]),
-      _WordsCard(label: 'ALL THE WORDS', game: g, seat: seat, partner: partner, onWord: _meaning, tapNote: true),
+      _WordsCard(
+        label: 'ALL THE WORDS',
+        plays: g.plays[seat],
+        others: g.plays[1 - seat],
+        partner: partner,
+        onWord: _meaning,
+        tapNote: true,
+      ),
       ChunkyButton(key: const ValueKey('tug-again'), label: 'Play again', expand: true, onPressed: _again),
       ChunkyButton(
         key: const ValueKey('tug-back'),
@@ -637,25 +832,49 @@ class _PlainCard extends StatelessWidget {
       );
 }
 
-/// What just happened, the rope, whose end is whose, and the turn.
+/// The totals, the rope with its marker where the lead is, and whose end is
+/// whose. [showTheirs] is false when the partner hasn't played, so you pull
+/// the rope alone.
 class _RopeCard extends StatelessWidget {
-  const _RopeCard({required this.game, required this.seat, required this.partner, required this.headline});
+  const _RopeCard({
+    required this.partner,
+    required this.mine,
+    required this.theirs,
+    required this.showTheirs,
+    this.flash,
+    this.headline,
+  });
 
-  final TugGame game;
-  final int seat;
   final String partner;
-  final String headline;
+  final int mine;
+  final int theirs;
+  final bool showTheirs;
+  final String? flash;
+  final String? headline;
 
   @override
   Widget build(BuildContext context) {
-    final position = game.markerFor(seat);
+    final position = ropeSquares(mine - theirs);
     final where = position == 0
         ? 'The marker is in the middle'
-        : 'The marker is ${_steps(position.abs())} toward ${position > 0 ? 'you' : partner}';
+        : 'The marker is ${position.abs()} ${position.abs() == 1 ? 'square' : 'squares'} toward ${position > 0 ? 'you' : partner}';
     final end = WText.label.copyWith(color: WColors.ink);
+    final total = WText.heading.copyWith(fontSize: 16);
     return _PlainCard(center: false, children: [
-      Text(headline, key: const ValueKey('tug-headline'), style: WText.heading.copyWith(fontSize: 19)),
-      const SizedBox(height: 8),
+      if (headline != null) ...[
+        Text(headline!, key: const ValueKey('tug-headline'), style: WText.heading.copyWith(fontSize: 19)),
+        const SizedBox(height: 4),
+      ],
+      Row(children: [
+        Text('You $mine', key: const ValueKey('tug-mine'), style: total),
+        const Spacer(),
+        if (flash != null) ...[
+          Text('$partner $flash', key: const ValueKey('tug-flash'), style: WText.label.copyWith(color: WColors.ink)),
+          const SizedBox(width: 8),
+        ],
+        if (showTheirs) Text('$partner $theirs', key: const ValueKey('tug-theirs'), style: total),
+      ]),
+      const SizedBox(height: 6),
       Semantics(
         label: where,
         child: Row(children: [
@@ -663,7 +882,7 @@ class _RopeCard extends StatelessWidget {
             if (i > 0) const SizedBox(width: 4),
             Expanded(
               child: Container(
-                height: 40,
+                height: 34,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: i == 0
@@ -678,8 +897,8 @@ class _RopeCard extends StatelessWidget {
                     ? null
                     : Container(
                         key: ValueKey('tug-marker-$position'),
-                        width: 24,
-                        height: 24,
+                        width: 20,
+                        height: 20,
                         decoration: BoxDecoration(
                           color: WColors.brick,
                           shape: BoxShape.circle,
@@ -702,8 +921,6 @@ class _RopeCard extends StatelessWidget {
         const SizedBox(width: 2),
         const Icon(Icons.arrow_forward, size: 16, color: WColors.ink),
       ]),
-      if (!game.done)
-        Center(child: Text('Turn ${game.turnsPlayed + 1} of $kTugTurns', style: WText.label)),
     ]);
   }
 }
@@ -767,48 +984,48 @@ class _EmptySlot extends StatelessWidget {
       );
 }
 
-/// Both sides' words; tap one for its meaning.
+/// Your words (and, once it's over, your partner's); tap one for its meaning.
 class _WordsCard extends StatelessWidget {
   const _WordsCard({
     required this.label,
-    required this.game,
-    required this.seat,
-    required this.partner,
+    required this.plays,
     required this.onWord,
+    this.others,
+    this.partner,
     this.tapNote = false,
   });
 
   final String label;
-  final TugGame game;
-  final int seat;
-  final String partner;
+  final List<TugPlay> plays;
+  final List<TugPlay>? others;
+  final String? partner;
   final ValueChanged<String> onWord;
   final bool tapNote;
 
-  Widget _line(String who, List<String> words) {
+  Widget _line(String? who, List<TugPlay> words) {
     final style = WText.body.copyWith(fontSize: 15);
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 10,
       children: [
-        Text('$who:', style: style.copyWith(fontWeight: FontWeight.w700)),
+        if (who != null) Text('$who:', style: style.copyWith(fontWeight: FontWeight.w700)),
         if (words.isEmpty) SizedBox(height: 40, child: Center(widthFactor: 1, child: Text('none yet', style: style))),
-        for (final w in words)
+        for (final p in words)
           Semantics(
             button: true,
-            label: w,
+            label: p.word,
             excludeSemantics: true,
-            onTap: () => onWord(w),
+            onTap: () => onWord(p.word),
             child: GestureDetector(
-              key: ValueKey('tug-word-$w'),
+              key: ValueKey('tug-word-${p.word}-${who ?? ''}'),
               behavior: HitTestBehavior.opaque,
-              onTap: () => onWord(w),
+              onTap: () => onWord(p.word),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 40, minWidth: 40),
                 child: Center(
                   widthFactor: 1,
                   heightFactor: 1,
-                  child: Text(w, style: style.copyWith(decoration: TextDecoration.underline)),
+                  child: Text(p.word, style: style.copyWith(decoration: TextDecoration.underline)),
                 ),
               ),
             ),
@@ -819,8 +1036,8 @@ class _WordsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _PlainCard(label: label, center: false, children: [
-        _line('You', game.wordsOf(seat)),
-        _line(partner, game.wordsOf(1 - seat)),
+        _line(others == null ? null : 'You', plays),
+        if (others != null) _line(partner, others!),
         if (tapNote) const Text('Tap a word to see what it means.', style: WText.label),
       ]);
 }

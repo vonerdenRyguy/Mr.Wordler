@@ -30,8 +30,8 @@ rules_version = '2';
 //   families/{fid}/week/{monday}   spec-19: the week's goal: votes and each member's progress.
 //   families/{fid}/bridges/{id}    Word Bridge (spec-21): two members, their letters and the
 //                                  planks laid so far. Members only; nothing typed.
-//   families/{fid}/tugs/{id}       Tug of Words (spec-25): two members, their letters, the
-//                                  marker and the words played. Members only; nothing typed.
+//   families/{fid}/tugs/{id}       Tug of Words (spec-25b): two members, the 7 letters and the
+//                                  words each played in a timed round. Members only; nothing typed.
 //   families/{fid}/requests/{uid}  a child asking to join. The child and the family's grown-ups.
 //
 // Nothing about a child is readable by anyone outside the family, and a
@@ -238,56 +238,51 @@ service cloud.firestore {
                                            || !existsAfter(familyPath(fid)));
       }
 
-      // Tug of Words (spec-25): two members pull a marker with words, taking
-      // turns. Only letters and words are stored; names come from the member
-      // list. Both hands are here, but each phone shows only its own. The
-      // rules can't check the dictionary; inside a family that is fine.
+      // Tug of Words (spec-25b): two members race the clock with the same 7
+      // letters, one after the other. Only letters, words and seconds are
+      // stored (a word as "second:pulls:WORD"); names come from the member
+      // list. Each side is written once, by its owner, or by the other when
+      // its owner has been away 20 hours or has left (Mr. W helps). The rules
+      // can't check the dictionary or the clock; inside a family that is fine.
       match /tugs/{id} {
         function tugFields() {
           let d = request.resource.data;
-          return d.keys().hasOnly(['a', 'b', 'owners', 'levelA', 'levelB', 'handA', 'handB', 'marker', 'turn',
-                                   'turns', 'moves', 'done', 'movedAt'])
+          return d.keys().hasOnly(['a', 'b', 'owners', 'levelA', 'levelB', 'first', 'letters', 'doneA', 'doneB',
+                                   'movesA', 'movesB', 'done', 'movedAt'])
             && d.a is string && d.b is string && d.a != d.b
             && d.owners == [d.a, d.b]
             && d.levelA in ['sprout', 'explorer', 'builder', 'wordsmith']
             && d.levelB in ['sprout', 'explorer', 'builder', 'wordsmith']
-            && d.handA.matches('^[A-Z]{7}$') && d.handB.matches('^[A-Z]{7}$')
-            && d.marker is int && d.marker >= -4 && d.marker <= 4
-            && (d.turn == 0 || d.turn == 1)
-            && d.turns is int && d.turns >= 0 && d.turns <= 12
-            && d.moves is list && d.moves.size() == d.turns
-            && d.done == (d.marker == 4 || d.marker == -4 || d.turns == 12)
+            && (d.first == 0 || d.first == 1)
+            && d.letters.matches('^[A-Z]{7}$')
+            && d.doneA is bool && d.doneB is bool
+            && d.movesA is list && d.movesA.size() <= 40
+            && d.movesB is list && d.movesB.size() <= 40
+            && d.done == (d.doneA && d.doneB)
             && d.movedAt == request.time;
         }
         function mySeat() { return resource.data.a == me() ? 0 : 1; }
         function partner() { return resource.data.a == me() ? resource.data.b : resource.data.a; }
-        // Seat 0 pulls the marker up and never touches seat 1's letters;
-        // seat 1 the other way round. At most 3 steps, in your own name.
-        function pulled() {
-          let was = resource.data;
-          let d = request.resource.data;
-          return (was.turn == 0
-                  && d.marker >= was.marker && d.marker <= was.marker + 3
-                  && d.handB == was.handB
-                  && d.moves[was.turns].matches('^0:[0-3]:[A-Z]{0,7}$'))
-              || (was.turn == 1
-                  && d.marker <= was.marker && d.marker >= was.marker - 3
-                  && d.handA == was.handA
-                  && d.moves[was.turns].matches('^1:[0-3]:[A-Z]{0,7}$'));
+        // May [side] (0 or 1) be played now: it is yours, or its owner has
+        // been away 20 hours or has left the family.
+        function mayPlay(side) {
+          return side == mySeat()
+            || request.time > resource.data.movedAt + duration.value(20, 'h')
+            || !exists(memberPath(fid, partner()));
         }
 
         allow read: if isMember(fid);
-        // You start it, with another member, in the middle with nothing
-        // played. Either seat may pull first ("Play again": they start).
+        // You start it, with another member, with nothing played. Either seat
+        // may play first ("Play again": they start).
         allow create: if isMember(fid) && tugFields()
           && request.resource.data.a == me()
           && exists(memberPath(fid, request.resource.data.b))
-          && request.resource.data.marker == 0
-          && request.resource.data.turns == 0;
-        // One of the two, on their turn; or for the other one (Mr. W helps)
-        // when they've been away 20 hours or have left the family. Seats and
-        // levels never change, one turn at a time, and a finished match never
-        // changes.
+          && request.resource.data.doneA == false && request.resource.data.doneB == false
+          && request.resource.data.movesA.size() == 0 && request.resource.data.movesB.size() == 0;
+        // One round at a time: exactly one side goes from not played to
+        // played, with its words. Seats, levels, letters and who plays first
+        // never change, a played side never changes, and a finished match
+        // never changes.
         allow update: if isMember(fid) && tugFields()
           && (resource.data.a == me() || resource.data.b == me())
           && resource.data.done == false
@@ -295,14 +290,16 @@ service cloud.firestore {
           && request.resource.data.b == resource.data.b
           && request.resource.data.levelA == resource.data.levelA
           && request.resource.data.levelB == resource.data.levelB
-          && request.resource.data.turn == 1 - resource.data.turn
-          && request.resource.data.turns == resource.data.turns + 1
-          && (resource.data.turns == 0
-              || request.resource.data.moves[0:resource.data.turns] == resource.data.moves)
-          && pulled()
-          && (resource.data.turn == mySeat()
-              || request.time > resource.data.movedAt + duration.value(20, 'h')
-              || !exists(memberPath(fid, partner())));
+          && request.resource.data.first == resource.data.first
+          && request.resource.data.letters == resource.data.letters
+          && (resource.data.doneA == false || request.resource.data.doneA == true)
+          && (resource.data.doneB == false || request.resource.data.doneB == true)
+          && (request.resource.data.doneA != resource.data.doneA || request.resource.data.movesA == resource.data.movesA)
+          && (request.resource.data.doneB != resource.data.doneB || request.resource.data.movesB == resource.data.movesB)
+          && ((request.resource.data.doneA != resource.data.doneA && request.resource.data.doneB == resource.data.doneB
+               && mayPlay(0))
+              || (request.resource.data.doneB != resource.data.doneB && request.resource.data.doneA == resource.data.doneA
+                  && mayPlay(1)));
         // Either of the two; or anyone while the family is being closed.
         allow delete: if isMember(fid) && (resource.data.a == me() || resource.data.b == me()
                                            || !existsAfter(familyPath(fid)));

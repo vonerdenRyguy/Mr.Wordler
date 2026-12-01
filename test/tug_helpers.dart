@@ -1,4 +1,4 @@
-// Shared by the Tug of Words screen tests (spec-25).
+// Shared by the Tug of Words tests (spec-25b).
 
 import 'dart:math';
 
@@ -8,25 +8,34 @@ import 'package:namer_app/dictionary/definition_service.dart';
 import 'package:namer_app/fair/tug_of_words.dart';
 import 'package:namer_app/settings/word_level.dart';
 
-/// A small dictionary, so tests know what every hand can do.
+/// The letters every test match is dealt.
+const tugLetters = 'TRAINES';
+
+/// A small dictionary, so tests know what the letters can make.
 final tugRules = TugRules(
-  TugWords(['AT', 'CAT', 'OX', 'SUN', 'TRAIN', 'PLANET', 'GARDEN', 'RAT', 'TAN', 'ART', 'AN', 'IN', 'IT', 'ANT']),
-  everyday: const {'CAT', 'SUN', 'TRAIN'},
-  meanings: const {'cat': 'A furry pet that purrs.', 'train': 'It runs on rails.', 'at': 'In a place.'},
+  TugWords([
+    'AT', 'IN', 'IT', 'AN', 'ART', 'RAT', 'TAN', 'ANT', 'SEA', 'TEA', 'EAT', 'RAIN', 'TRAIN', 'STAIN', //
+    'TRAINS', 'RETAINS', 'CAT', 'SUN',
+  ]),
+  everyday: const {'TRAIN', 'RAIN', 'TEA'},
+  meanings: const {'train': 'It runs on rails.', 'rain': 'Water falling from clouds.', 'at': 'In a place.'},
 );
 
 final tugMeanings = DefinitionService(
-  localMeanings: () async => const {'cat': 'A furry pet that purrs.', 'train': 'It runs on rails.'},
+  localMeanings: () async => const {'train': 'It runs on rails.', 'rain': 'Water falling from clouds.'},
 );
 
+/// A match. [seats] are (id, name, level); [one] and [two] are the words
+/// each side played (and finished when [done0] / [done1]).
 TugGame tugGame(
   String id, {
   required List<(String id, String name, WordLevel level)> seats,
-  List<String> a = const ['T', 'R', 'A', 'I', 'N', 'E', 'S'],
-  List<String> b = const ['C', 'A', 'T', 'O', 'X', 'S', 'U'],
-  int marker = 0,
-  int turn = 0,
-  List<TugMove> moves = const [],
+  String letters = tugLetters,
+  List<TugPlay> one = const [],
+  List<TugPlay> two = const [],
+  bool done0 = false,
+  bool done1 = false,
+  int first = 0,
 }) =>
     TugGame(
       id: id,
@@ -34,13 +43,13 @@ TugGame tugGame(
         for (var i = 0; i < seats.length; i++)
           TugSeat(id: seats[i].$1, name: seats[i].$2, colorIndex: i, level: seats[i].$3),
       ],
-      hands: [a, b],
-      marker: marker,
-      turn: turn,
-      moves: moves,
+      letters: letters.split(''),
+      plays: [one, two],
+      finished: [done0, done1],
+      first: first,
     );
 
-/// A Random that always says the same, so Mr. W's choice is known.
+/// A Random that always says the same.
 class FixedRandom implements Random {
   FixedRandom(this.value);
   final int value;
@@ -62,18 +71,25 @@ void tugPhone(WidgetTester tester, [Size size = const Size(411, 891), double tex
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 }
 
-/// The tiles of [word] in your hand, tapped in order.
-Future<void> tapWord(WidgetTester tester, List<String> hand, String word) async {
+/// The tiles of [word] among the dealt letters, tapped in order.
+Future<void> tapWord(WidgetTester tester, String word, {String letters = tugLetters}) async {
   final used = <int>{};
   for (final letter in word.split('')) {
     var i = 0;
-    while (used.contains(i) || hand[i] != letter) {
+    while (used.contains(i) || letters[i] != letter) {
       i++;
     }
     used.add(i);
     await tester.tap(find.byKey(ValueKey('tug-hand-$i')));
     await tester.pump();
   }
+}
+
+/// Spells [word], pulls, and lets a moment pass.
+Future<void> pullWord(WidgetTester tester, String word) async {
+  await tapWord(tester, word);
+  await tester.tap(find.byKey(const ValueKey('tug-pull')));
+  await tester.pump(const Duration(milliseconds: 200));
 }
 
 /// Nothing on the match screen needs scrolling.
