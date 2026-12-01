@@ -19,14 +19,15 @@ import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
 import '../ui/tokens.dart';
 import 'family_online_screens.dart' show FamilyCodeScreen, FamilyOnlineScreen;
-import 'family_screens.dart' show FamilyWordScreen;
+import 'family_screens.dart' show FamilyScreen, FamilyWordScreen, VisitVillageScreen;
 import 'family_word_online_screens.dart' show PlotScreen;
 import 'helping_screens.dart' show FromFamilyScreen, sendLetter;
 import 'lantern_screens.dart' show GoalVoteScreen, LanternScreen;
 
 // spec-24: the plain Family tab. No pictures and no wallpaper: a title, today's
 // family word, one line for each person, then (online) this week's goal and the
-// card that grows toward the Lantern. The words come from family_page_lines.
+// card that grows toward the Lantern. A family on one phone gets the same page
+// without those last two. The words come from family_page_lines.
 
 class FamilyPageView extends ConsumerStatefulWidget {
   const FamilyPageView({super.key, required this.onOpen, required this.onPlay, required this.onGoToPane});
@@ -50,6 +51,29 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
   /// What the page showed when one person per line didn't fit it.
   String? _tooTall;
 
+  /// On one phone: each player's saves (they may not be the one holding it).
+  Map<String, PlayerSummary> _summaries = const {};
+
+  @override
+  void initState() {
+    super.initState();
+    _readPlayers();
+  }
+
+  Future<void> _readPlayers() async {
+    final out = <String, PlayerSummary>{};
+    for (final p in ref.read(playersProvider).players) {
+      out[p.id] = await PlayerSummary.load(p, DateTime.now());
+    }
+    if (mounted) setState(() => _summaries = out);
+  }
+
+  // Coming back, a village or a Daily may have changed.
+  Future<void> _openThenRead(Widget screen) async {
+    await widget.onOpen(screen);
+    if (mounted) await _readPlayers();
+  }
+
   @override
   void dispose() {
     _scroll.dispose();
@@ -59,14 +83,14 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
   @override
   Widget build(BuildContext context) {
     final online = ref.watch(familyOnlineProvider);
-    final family = online.family;
-    final me = online.account?.uid;
-    if (family == null || me == null) return const SizedBox.shrink();
     ref.watch(dailyChallengeProvider);
     final now = DateTime.now();
     final played = ref.read(dailyChallengeProvider.notifier).hasPlayedToday(now);
     final words = ref.watch(wordsOfTheDayProvider).valueOrNull;
     final entry = (words == null || words.isEmpty) ? null : familyWordFor(now, words);
+    final family = online.stage == OnlineStage.member ? online.family : null;
+    final me = online.account?.uid;
+    if (family == null || me == null) return _onePhone(context, now: now, played: played, word: entry?.word);
     final day = online.day ?? const FamilyDay();
     final regions = <String, Band?>{for (final land in online.lands.values) land.uid: landRegion(land)};
 
@@ -147,6 +171,55 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
     );
   }
 
+  /// A family sharing this phone.
+  Widget _onePhone(BuildContext context, {required DateTime now, required bool played, required String? word}) {
+    final players = ref.watch(playersProvider);
+    ref.watch(familyWordProvider);
+    final data = ref.read(familyWordProvider.notifier).today(now);
+    final me = players.currentId;
+    bool playedBy(String id) =>
+        data.found.containsKey(id) || (id == me ? played : (_summaries[id]?.playedToday ?? false));
+    final lines = [
+      for (final p in [players.current, ...players.players.where((p) => p.id != me)])
+        personLine(
+          uid: p.id,
+          isMe: p.id == me,
+          name: p.name,
+          region: _summaries[p.id]?.region,
+          played: playedBy(p.id),
+        ),
+    ];
+    Player playerOf(String id) => players.byId(id) ?? players.current;
+    // Your own line goes to The family; anyone else's, to look at their village.
+    void open(PersonLine line) => _openThenRead(
+        line.uid == me ? const FamilyScreen() : VisitVillageScreen(player: playerOf(line.uid)));
+    return _page(
+      context,
+      title: 'Our family',
+      streak: data.solved ? data.streak : 0,
+      word: word == null
+          ? null
+          : _Word(
+              word: word,
+              revealed: data.revealed,
+              solved: data.solved,
+              card: familyWordCard(
+                solved: data.solved,
+                played: playedBy(me),
+                found: data.found,
+                me: me,
+                nameOf: (id) => players.byId(id)?.name,
+                onePhone: true,
+              ),
+            ),
+      lines: lines,
+      playerOf: playerOf,
+      onPerson: open,
+      onSharedPerson: open,
+      onButton: (_) {},
+    );
+  }
+
   Widget _page(
     BuildContext context, {
     String? join,
@@ -199,7 +272,7 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
             if (word != null) ...[
               _WordCard(
                 word: word,
-                onTap: () => widget.onOpen(const FamilyWordScreen()),
+                onTap: () => _openThenRead(const FamilyWordScreen()),
                 onButton: switch (word.card.button) {
                   WordButton.none => null,
                   WordButton.play => widget.onPlay,

@@ -542,45 +542,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  // Pick who to cheer, then the stickers.
-  void _pickCheer(OnlineFamily family, String? myUid) {
-    final others = [for (final m in family.members) if (m.uid != myUid) m];
-    if (others.length == 1) {
-      _open(CheerScreen(uid: others.single.uid));
-      return;
-    }
-    showVillageSheet<void>(
-      context,
-      Builder(
-        builder: (sheetContext) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Cheer for who?', style: WText.heading.copyWith(fontSize: 24)),
-            const SizedBox(height: WSize.gap3),
-            for (final m in others)
-              Padding(
-                padding: const EdgeInsets.only(bottom: WSize.gap2),
-                child: ChunkyCard(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    _open(CheerScreen(uid: m.uid));
-                  },
-                  child: Row(children: [
-                    PlayerAvatar(player: Player(id: m.uid, name: m.name, colorIndex: m.colorIndex), size: 40),
-                    const SizedBox(width: WSize.gap3),
-                    Expanded(child: Text(m.name, style: WText.button.copyWith(color: WColors.ink))),
-                    const Icon(Icons.chevron_right, color: WColors.ink),
-                  ]),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     // The family's villages changing (spec-19).
@@ -625,7 +586,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final online = ref.watch(familyOnlineProvider);
     final onlineFamily = online.stage == OnlineStage.member ? online.family : null;
     final hasFamily = players.isFamily || onlineFamily != null;
-    final familyWord = (!hasFamily || words == null || words.isEmpty) ? null : familyWordFor(now, words);
     final familyWordData = onlineFamily != null ? familyWordDataOf(online.day ?? const FamilyDay()) : familyData;
 
     // Gifts, cheers and requests (spec-10); the tab counts the new ones.
@@ -692,31 +652,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           onDifferentPhones: () => _open(const FamilyOnlineScreen()),
         ),
         )
-      else if (onlineFamily != null)
+      else
         FamilyPageView(
           onOpen: _open,
           onPlay: () => _openDaily(playedToday),
           onGoToPane: (cell) => _open(InfiniteEstateScreen(focusCell: cell, planet: _planet)),
-        )
-      else
-        Wallpaper(
-          kind: WallpaperKind.pattern,
-          child: _FamilyPage(
-          players: players,
-          online: onlineFamily,
-          myUid: online.account?.uid,
-          streak: familyWordData.solved ? familyWordData.streak : 0,
-          familyWord: familyWord?.word,
-          familyWordData: familyWordData,
-          playedToday: playedToday,
-          helpItems: helpItems,
-          onFamilyWord: () => _open(const FamilyWordScreen()),
-          onFromFamily: () => _open(const FromFamilyScreen()),
-          onMap: () => _open(const FamilyMapScreen()),
-          onCheer: onlineFamily == null ? null : () => _pickCheer(onlineFamily, online.account?.uid),
-          onTheFamily: () => _open(const FamilyScreen()),
-          onPassPhone: () => ref.read(playerPickedProvider.notifier).state = false,
-        ),
         ),
     ];
 
@@ -1482,230 +1422,7 @@ class _RoundButtonState extends State<_RoundButton> {
   }
 }
 
-/// A big square button: a round picture and a word or two under it.
-class _Square extends StatelessWidget {
-  const _Square({required this.icon, required this.color, required this.label, required this.onTap});
-
-  final IconData icon;
-  final Color color;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: label,
-      excludeSemantics: true,
-      child: ChunkyCard(
-        onTap: onTap,
-        padding: const EdgeInsets.all(8),
-        child: Center(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: color,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: WColors.ink, width: WSize.outline),
-                ),
-                child: Icon(icon, size: 28, color: WColors.ink),
-              ),
-              const SizedBox(height: 6),
-              Text(label, style: WText.button.copyWith(color: WColors.ink)),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 // ---- Family -------------------------------------------------------------------
-
-class _FamilyPage extends StatelessWidget {
-  const _FamilyPage({
-    required this.players,
-    required this.online,
-    required this.myUid,
-    required this.streak,
-    required this.familyWord,
-    required this.familyWordData,
-    required this.playedToday,
-    required this.helpItems,
-    required this.onFamilyWord,
-    required this.onFromFamily,
-    required this.onMap,
-    required this.onCheer,
-    required this.onTheFamily,
-    required this.onPassPhone,
-  });
-
-  final PlayersState players;
-  final OnlineFamily? online;
-  final String? myUid;
-  final int streak;
-  final String? familyWord;
-  final FamilyWordData familyWordData;
-  final bool playedToday;
-  final List<HelpItem> helpItems;
-  final VoidCallback onFamilyWord;
-  final VoidCallback onFromFamily;
-  final VoidCallback onMap;
-  final VoidCallback? onCheer;
-  final VoidCallback onTheFamily;
-  final VoidCallback onPassPhone;
-
-  @override
-  Widget build(BuildContext context) {
-    final family = online;
-    final faces = family != null
-        ? [for (final m in family.members) Player(id: m.uid, name: m.name, colorIndex: m.colorIndex)]
-        : players.players;
-    final name = family?.name ?? 'Your family';
-    final word = familyWord;
-    final line = familyWordData.solved
-        ? 'Found together!'
-        : playedToday
-            ? (family != null ? 'Waiting for the family to play.' : 'Pass the phone on to find more letters.')
-            : 'Play the Daily to find your letters.';
-    return _PageBody(children: [
-      // The banner: the family's name, everyone's faces, the streak.
-      Container(
-        margin: const EdgeInsets.only(bottom: WSize.lipHero),
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFFFFE59A), WColors.sun],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-          border: Border.all(color: WColors.ink, width: WSize.outline),
-          borderRadius: BorderRadius.circular(WSize.radiusHero),
-          boxShadow: wLip(WSize.lipHero),
-        ),
-        child: Column(children: [
-          Semantics(
-            header: true,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(name, maxLines: 1, style: WText.title.copyWith(fontSize: 32)),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 6,
-            runSpacing: 6,
-            children: [for (final p in faces) PlayerAvatar(player: p, size: 40)],
-          ),
-          if (streak >= 2) ...[
-            const SizedBox(height: 4),
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.local_fire_department, color: WColors.brick, size: 22),
-              Text('$streak days in a row', style: WText.button.copyWith(fontSize: 17, color: WColors.ink)),
-            ]),
-          ],
-        ]),
-      ),
-      const SizedBox(height: 6),
-      if (word != null) ...[
-        _grow(
-          3,
-          110,
-          ChunkyCard(
-            color: WColors.card,
-            onTap: onFamilyWord,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(children: [
-                  const Expanded(child: Text('FAMILY WORD', maxLines: 1, style: WText.label)),
-                  _Chip(
-                    text: familyWordData.solved ? 'Found' : '+$kFamilyWordEarlyCoins coins each',
-                    color: familyWordData.solved ? WColors.leafTint : WColors.sun,
-                  ),
-                ]),
-                const SizedBox(height: 8),
-                Center(
-                  child: FamilyWordSlots(
-                    word: word,
-                    data: familyWordData,
-                    players: players,
-                    tileSize: 40,
-                    colorOf: family == null
-                        ? null
-                        : (uid) {
-                            final m = family.member(uid);
-                            return m == null ? null : memberColor(m);
-                          },
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(line, textAlign: TextAlign.center, style: WText.body.copyWith(fontSize: 15)),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-      ],
-      if (family != null) ...[
-        _grow(
-          3,
-          110,
-          ChunkyCard(
-            color: WColors.sunTint,
-            onTap: onFromFamily,
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(children: [
-                  Expanded(child: Text('FROM YOUR FAMILY', style: WText.label.copyWith(color: WColors.ink))),
-                  if (helpItems.length > 2)
-                    Text('+${helpItems.length - 2} more', style: WText.label.copyWith(color: WColors.ink)),
-                ]),
-                if (helpItems.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 8),
-                    child: Text('Nothing yet today. Letters and cheers from your family show up here.',
-                        style: WText.body),
-                  )
-                else
-                  for (final i in helpItems.take(2)) HelpItemRow(item: i, family: family),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-      ],
-      _grow(
-        2,
-        100,
-        Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (family != null) ...[
-            Expanded(child: _Square(icon: Icons.map, color: WColors.leaf, label: 'Family map', onTap: onMap)),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _Square(icon: Icons.celebration, color: WColors.coral, label: 'Cheer someone', onTap: onCheer ?? () {}),
-            ),
-          ] else ...[
-            Expanded(child: _Square(icon: Icons.groups, color: WColors.sky, label: 'The family', onTap: onTheFamily)),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _Square(icon: Icons.swap_horiz, color: WColors.lilac, label: 'Pass the phone', onTap: onPassPhone),
-            ),
-          ],
-        ]),
-      ),
-    ]);
-  }
-}
 
 class _NoFamilyPage extends StatelessWidget {
   const _NoFamilyPage({required this.onThisPhone, required this.onDifferentPhones});

@@ -12,19 +12,25 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:namer_app/daily/daily_puzzle.dart';
+import 'package:namer_app/daily/daily_seed.dart' show dailyDateKey;
 import 'package:namer_app/daily/word_of_the_day.dart';
 import 'package:namer_app/dictionary/definition_service.dart';
+import 'package:namer_app/explore/fog.dart';
 import 'package:namer_app/game/grid_providers.dart';
 import 'package:namer_app/game/tile_location.dart';
 import 'package:namer_app/game/word_landing.dart';
+import 'package:namer_app/letterra/planet.dart';
 import 'package:namer_app/main.dart';
 import 'package:namer_app/players/family_word.dart';
 import 'package:namer_app/players/players.dart';
 import 'package:namer_app/portfolio/portfolio_controller.dart';
+import 'package:namer_app/screens/family_page.dart';
+import 'package:namer_app/screens/family_screens.dart';
 import 'package:namer_app/settings/settings_controller.dart';
 import 'package:namer_app/settings/word_level.dart';
 import 'package:namer_app/ui/game_layout.dart';
 import 'package:namer_app/util/theme_notifier.dart';
+import 'package:namer_app/village/village_save.dart';
 
 import 'home_test_helpers.dart';
 
@@ -189,8 +195,8 @@ void main() {
     expect(await players.add(name: 'Seven', colorIndex: 0, level: WordLevel.explorer), isNull);
   });
 
-  Future<void> pumpApp(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(390, 844);
+  Future<void> pumpApp(WidgetTester tester, {Size size = const Size(390, 844)}) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -210,12 +216,12 @@ void main() {
     await pumpApp(tester);
     expect(tester.takeException(), isNull);
     expect(find.text("Who's playing?"), findsNothing);
-    expect(find.text('FAMILY WORD'), findsNothing);
+    expect(find.text("TODAY'S FAMILY WORD"), findsNothing);
     // The Family page only offers to start a family.
     await goToHomePage(tester, 'Family');
     await tester.pumpAndSettle();
     expect(find.text('Play with your family'), findsOneWidget);
-    expect(find.text('FAMILY WORD'), findsNothing);
+    expect(find.text("TODAY'S FAMILY WORD"), findsNothing);
   });
 
   testWidgets('with two players the app asks who is playing, and Home is theirs', (tester) async {
@@ -242,9 +248,11 @@ void main() {
     expect(find.text('9'), findsOneWidget);
     await goToHomePage(tester, 'Family');
     await tester.pumpAndSettle();
-    expect(find.text('FAMILY WORD'), findsOneWidget);
-    expect(find.text('The family'), findsOneWidget);
-    expect(find.text('Pass the phone'), findsOneWidget);
+    expect(find.text("TODAY'S FAMILY WORD"), findsOneWidget);
+    expect(find.text('Our family'), findsOneWidget);
+    // The two old squares are gone.
+    expect(find.text('The family'), findsNothing);
+    expect(find.text('Pass the phone'), findsNothing);
 
     // Switch, and pick the other player: their coins and level.
     await tester.tap(find.text('Switch'));
@@ -256,6 +264,108 @@ void main() {
     expect(find.text('5'), findsOneWidget);
     expect(find.text('9'), findsNothing);
   });
+
+  /// Players on one phone, 'p1' Nana first; [current] is holding it.
+  Map<String, Object> phone(int players, {String current = 'p1', bool played = false}) => {
+        PlayersController.prefsKey: _playersJson([
+          for (var i = 0; i < players; i++)
+            ['p${i + 1}', const ['Nana', 'Leo', 'Sam', 'Ada', 'Max', 'Ivy'][i], i],
+        ], current: current),
+        'showTips': false,
+        if (played)
+          '${current == 'p1' ? '' : '${current}_'}dailyChallengeData':
+              jsonEncode({'lastPlayedDateKey': dailyDateKey(DateTime.now()), 'streak': 1}),
+        // Leo's village has climbed into the Whisper Woods.
+        'p2_infiniteEstateVillageSave': jsonEncode(VillageSaveData(
+          boardCells: List<String?>.filled(kPlanetBoard * kPlanetBoard, null),
+          rackCells: List<String?>.filled(10, 'A'),
+          pool: const [],
+          dealtLetters: const [],
+          lastCashedOutScore: 0,
+          planetSlot: 0,
+          cleared: FogMap.empty()
+              .clearCells([(kLanternRow + Band.whisperWoods.outerEdge) * kPlanetBoard + kLanternCol]).toBase64(),
+        ).toJson()),
+      };
+
+  Future<void> openFamily(WidgetTester tester, String who) async {
+    await tester.tap(find.text(who));
+    await tester.pumpAndSettle();
+    await goToHomePage(tester, 'Family');
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('one phone: a line each with their region; yours opens The family', (tester) async {
+    SharedPreferences.setMockInitialValues(phone(3));
+    await pumpApp(tester);
+    await openFamily(tester, 'Nana');
+    expect(tester.takeException(), isNull);
+    expect(find.text('Play your puzzle to find your letters.'), findsOneWidget);
+    expect(find.text('Whisper Woods \u00b7 not played yet'), findsOneWidget);
+    expect(find.text('Not played yet'), findsNWidgets(2));
+    expect(tester.getRect(find.byKey(const ValueKey('person-p1'))).top,
+        lessThan(tester.getRect(find.byKey(const ValueKey('person-p2'))).top));
+    for (final online in ['THIS WEEK', 'TOWARD THE LANTERN', 'Invite your family']) {
+      expect(find.text(online), findsNothing);
+    }
+    await tester.tap(find.text('Leo'));
+    await tester.pumpAndSettle();
+    expect(find.byType(VisitVillageScreen), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('person-p1')));
+    await tester.pumpAndSettle();
+    expect(find.byType(FamilyScreen), findsOneWidget);
+  });
+
+  testWidgets('one phone: after playing, Pass goes to Who is playing', (tester) async {
+    SharedPreferences.setMockInitialValues(phone(2, current: 'p2', played: true));
+    await pumpApp(tester);
+    await openFamily(tester, 'Leo');
+    expect(find.text('Pass the phone on to find more letters.'), findsOneWidget);
+    expect(find.text('Whisper Woods \u00b7 played today'), findsOneWidget);
+    await tester.tap(find.text('Pass'));
+    await tester.pumpAndSettle();
+    expect(find.text("Who's playing?"), findsOneWidget);
+  });
+
+  testWidgets('one phone: the word found leaves no button, and shows the streak', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      ...phone(2),
+      FamilyWordController.prefsKey: jsonEncode(
+          FamilyWordData(dateKey: dailyDateKey(DateTime.now()), solved: true, streak: 3).toJson()),
+    });
+    await pumpApp(tester);
+    await openFamily(tester, 'Nana');
+    expect(find.text('Found together!'), findsOneWidget);
+    expect(find.text('3 days in a row'), findsOneWidget);
+    for (final button in ['Play', 'Pass']) {
+      expect(find.descendant(of: find.byKey(const ValueKey('family-word-card')), matching: find.text(button)),
+          findsNothing);
+    }
+  });
+
+  for (final screen in [(size: const Size(390, 844), text: 1.0), (size: const Size(411, 891), text: 1.15)]) {
+    for (final players in [2, 4, 6]) {
+      testWidgets('one phone: $players players fit one screen at ${screen.size.width.round()}', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = screen.text;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        SharedPreferences.setMockInitialValues(phone(players));
+        await pumpApp(tester, size: screen.size);
+        await openFamily(tester, 'Nana');
+        expect(tester.takeException(), isNull);
+        final scroll = tester.state<ScrollableState>(
+            find.descendant(of: find.byType(FamilyPageView), matching: find.byType(Scrollable)).first);
+        expect(scroll.position.maxScrollExtent, 0);
+        // Five or more share lines.
+        final first = tester.getRect(find.byKey(const ValueKey('person-p1'))).top;
+        final second = tester.getRect(find.byKey(const ValueKey('person-p2'))).top;
+        expect(first == second, players >= 5);
+      });
+    }
+  }
 
   testWidgets('finishing a Daily finds family letters; a right guess pays everyone', (tester) async {
     SharedPreferences.setMockInitialValues({
@@ -270,12 +380,12 @@ void main() {
     await tester.pumpAndSettle();
     await goToHomePage(tester, 'Family');
     await tester.pumpAndSettle();
-    final container = ProviderScope.containerOf(tester.element(find.text('FAMILY WORD')));
+    final container = ProviderScope.containerOf(tester.element(find.text("TODAY'S FAMILY WORD")));
     final now = DateTime.now();
     final familyWord = familyWordFor(now, _words).word;
 
     // Leo plays his Sprout puzzle from the family word screen.
-    await tester.tap(find.text('FAMILY WORD'));
+    await tester.tap(find.text("TODAY'S FAMILY WORD"));
     await tester.pumpAndSettle();
     expect(find.text("Today's family word"), findsOneWidget);
     expect(find.text('Pass to Nana'), findsOneWidget);
@@ -301,7 +411,7 @@ void main() {
     final coinsBefore = container.read(portfolioProvider).currency;
 
     // Guess it from the family word screen.
-    await tester.tap(find.text('FAMILY WORD'));
+    await tester.tap(find.text("TODAY'S FAMILY WORD"));
     await tester.pumpAndSettle();
     await tester.tap(find.text('We know it! Guess'));
     await tester.pumpAndSettle();
