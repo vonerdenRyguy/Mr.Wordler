@@ -49,6 +49,7 @@ import '../letterra/planet_data.dart';
 import '../letterra/something_to_find.dart';
 import 'daily_challenge_screen.dart';
 import 'family_online_screens.dart';
+import 'family_page.dart';
 import '../fair/fair_controller.dart';
 import '../fair/fair_screen.dart';
 import 'family_screens.dart';
@@ -692,12 +693,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
         )
       else if (onlineFamily != null)
-        FamilyPlanetPage(
-          streak: familyWordData.solved ? familyWordData.streak : 0,
-          familyWordAlert: !playedToday && !familyWordData.solved,
-          helpCount: helpItems.length,
-          onFamilyWord: () => _open(const FamilyWordScreen()),
-          onFromFamily: () => _open(const FromFamilyScreen()),
+        FamilyPageView(
+          onOpen: _open,
+          onPlay: () => _openDaily(playedToday),
           onGoToPane: (cell) => _open(InfiniteEstateScreen(focusCell: cell, planet: _planet)),
         )
       else
@@ -758,6 +756,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 pages: _pages,
                 page: _page,
                 top: true,
+                plainFamily: hasFamily,
                 child: _ReportSize(
                   onSize: (s) => _setChrome(top: s.height),
                   child: SafeArea(
@@ -791,6 +790,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       pages: _pages,
                       page: _page,
                       top: false,
+                      plainFamily: hasFamily,
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                         if (shownTip != null)
                           Padding(
@@ -859,12 +859,15 @@ class _PageBody extends StatelessWidget {
 /// text never shows through; clear over Play's village. Fades with the
 /// swipe.
 class _ChromeBackdrop extends StatelessWidget {
-  const _ChromeBackdrop({required this.pages, required this.page, required this.top, required this.child});
+  const _ChromeBackdrop(
+      {required this.pages, required this.page, required this.top, required this.plainFamily, required this.child});
 
   final PageController pages;
   final int page;
   // At the top of the screen (else the bottom).
   final bool top;
+  // A family's page is plain paper (spec-24).
+  final bool plainFamily;
   final Widget child;
 
   @override
@@ -880,7 +883,9 @@ class _ChromeBackdrop extends StatelessWidget {
             Positioned.fill(
               child: Opacity(
                 opacity: cover,
-                child: WallpaperSlice(kind: kind, top: top, child: const SizedBox.expand()),
+                child: plainFamily && kind == WallpaperKind.pattern
+                    ? const ColoredBox(color: WColors.paper)
+                    : WallpaperSlice(kind: kind, top: top, child: const SizedBox.expand()),
               ),
             ),
           child!,
