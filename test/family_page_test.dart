@@ -26,7 +26,9 @@ import 'package:namer_app/screens/helping_screens.dart';
 import 'package:namer_app/screens/lantern_screens.dart';
 import 'package:namer_app/screens/square_art.dart';
 import 'package:namer_app/settings/word_level.dart';
+import 'package:namer_app/ui/chunky_button.dart';
 import 'package:namer_app/ui/home_nav.dart';
+import 'package:namer_app/ui/tokens.dart';
 import 'package:namer_app/ui/wallpaper.dart';
 import 'package:namer_app/util/theme_notifier.dart';
 import 'package:provider/provider.dart';
@@ -215,6 +217,10 @@ void main() {
           await pumpHome(tester, size: screen.size, text: screen.text);
           await collect(tester);
           expect(find.text('Pip wants to join'), people == 2 ? findsOneWidget : findsNothing);
+          // Every button on the page is big enough to tap.
+          for (final button in inPage(find.byType(ChunkyButton)).evaluate()) {
+            expect(tester.getSize(find.byWidget(button.widget)).height, greaterThanOrEqualTo(WSize.tapTarget));
+          }
           final last = find.byKey(const ValueKey('toward-the-lantern'));
           expect(last, findsOneWidget);
           fitsOneScreen(tester, last, '$people people');

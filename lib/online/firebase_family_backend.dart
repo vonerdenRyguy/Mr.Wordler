@@ -89,6 +89,17 @@ class FirebaseFamilyBackend implements FamilyBackend {
     return OnlineAccount(uid: u.uid, method: method, email: u.email);
   }
 
+  /// Member documents in the order they joined (the server lists them by uid).
+  /// One whose join time hasn't come back yet is the newest.
+  static List<T> _asJoined<T extends DocumentSnapshot<Map<String, dynamic>>>(List<T> docs) {
+    int joined(T d) {
+      final at = d.data()?['joinedAt'];
+      return at is Timestamp ? at.millisecondsSinceEpoch : 1 << 52;
+    }
+
+    return [...docs]..sort((a, b) => joined(a).compareTo(joined(b)));
+  }
+
   @override
   OnlineAccount? get account => _toAccount(_auth.currentUser);
 
@@ -297,7 +308,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
       final m = members;
       if (f == null || m == null) return;
       final data = f.data();
-      final list = [for (final d in m.docs) _toMember(d)];
+      final list = [for (final d in _asJoined(m.docs)) _toMember(d)];
       final me = list.where((x) => x.uid == uid).firstOrNull;
       if (data == null || me == null) {
         out.add(null);
@@ -486,12 +497,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
   Future<int?> claimSlot(String familyId) async {
     final uid = _uid;
     final members = await _family(familyId).collection('members').get();
-    int joined(DocumentSnapshot<Map<String, dynamic>> d) {
-      final at = d.data()?['joinedAt'];
-      return at is Timestamp ? at.millisecondsSinceEpoch : 1 << 52;
-    }
-
-    final order = [...members.docs]..sort((a, b) => joined(a).compareTo(joined(b)));
+    final order = _asJoined(members.docs);
     return _inOneStep((tx) async {
       final slots = slotsFromData((await tx.get(_slots(familyId))).data());
       final slot = slotToClaim(slots, uid: uid, joinOrder: [for (final d in order) d.id]);

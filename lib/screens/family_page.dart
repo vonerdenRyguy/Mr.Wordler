@@ -328,7 +328,7 @@ class _JoinCard extends StatelessWidget {
         child: Row(children: [
           Expanded(child: Text(line, style: _cardTitle)),
           const SizedBox(width: WSize.gap2),
-          ChunkyButton(label: 'Look', size: ChunkySize.small, onPressed: onLook),
+          ChunkyButton(label: 'Look', onPressed: onLook),
         ]),
       );
 }
@@ -522,7 +522,6 @@ class _PersonRow extends StatelessWidget {
             else
               ChunkyButton(
                 label: line.button == PersonButton.open ? 'Open' : 'Send',
-                size: ChunkySize.small,
                 kind: ChunkyKind.mode,
                 modeColor: WColors.sun,
                 onPressed: onButton,
