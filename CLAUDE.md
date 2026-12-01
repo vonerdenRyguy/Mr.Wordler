@@ -646,6 +646,57 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     (`lib/dictionary/local_meanings.dart`), then the cached website, then
     dictionaryapi.dev.
 
+- **spec-19 Letterra together** (branch
+  `claude/spec-19-letterra-together-98ba23`; merged 2026-11-30 on Ryan's OK
+  after looks at both phones. The first road, the clouds opening, the Lantern
+  and the weekly goal were checked by tests only). Spec:
+  `specs\spec-19-letterra-together.md`. Online families only; a one-phone
+  family stays as before.
+  - **Harbors:** family members are neighbours (`kSlotOrder` is now
+    [0,1,7,2,6,3,5,4], replacing spec-18's), taken by join order in a
+    transaction (`families/{fid}/planet/slots`,
+    `lib/online/planet_slots.dart`); at most 8 people (`FamilyFull`).
+  - **Save v10** (`claimedRoads`, `wallSeen`, `lanternSeen`, `landSlots`,
+    `familyCleared`, `held`): a village slides to its own harbor as one piece,
+    never turned (`moveToHarbor`, `lib/letterra/slide.dart`;
+    `FamilyPlanet.moveIn`, `lib/online/family_planet.dart`), with a copy kept
+    in `infiniteEstateVillageSave_beforeSlide`. Changes to the saved village
+    made outside the village screen take turns (`_inTurn`). A village that was
+    never built in (old empty save) starts like a new one: clear patch and
+    gold star.
+  - **Shared land:** each member writes only `land/{uid}` (settled letters,
+    fog, buildings, villager names, Farm and Well), at most once a minute
+    (`lib/online/land_sync.dart`). Family letters show in Words and on the
+    planet, can't be moved, and can be spelled through; cleared fog is shared;
+    nothing a family member does can break your word (`held`,
+    `lib/village/village_words.dart`, `settle(fixed:, held:)`). Family letters
+    count only once your village stands on your own harbor.
+  - **Roads** (`roads.dart`): a word that touches a member's letter joins the
+    two villages once: +30 coins each, a visiting villager, and their Farm or
+    Well works for you.
+  - **Cloud Cap:** in a shared family it refuses tiles until everyone who
+    played in the last 7 days is joined by roads (+50). On your own, your
+    first word to reach it opens it. BELL, KITE, BALLOON and WINDMILL build
+    there (they borrow older pictures until an art pass).
+  - **Great Lantern** (`lantern.dart`): a pane for each person; a light word
+    on your pane lights it (others may light one for someone away 3+ days);
+    all lit gives +100 coins and a badge.
+  - **Family page** (`FamilyPlanetPage`, `lib/screens/lantern_screens.dart`)
+    with a **weekly goal** vote (fog, buildings or words; +20 coins). The Town
+    Square is retired (`square/state`; its screens are removed).
+  - `--dart-define=CLOUDS_TEST=open`: clouds and panes are open on that phone
+    only; letters and buildings placed there are real.
+  - **Found by testing after the build, all fixed:** the server refused writes
+    made at the same instant (every transaction now retries, `_inOneStep`); a
+    shared phone could send the first player's village before "Who's
+    playing?" (`loadPlayers` in `main`); the rules allowed 20 building kinds
+    for 29.
+  - **Rules** published 2026-11-30 (by Claude Code, when Ryan asked).
+  - `tool/family_server/` (see its README) plays eight members through the
+    real server code and rules on local test servers; run it after changing
+    the rules or the Firebase backend. `test/family_playthrough_test.dart`
+    plays whole families on the fake server.
+
 ## Product direction (set by Ryan, 2026-11-14)
 
 Mr. Wordler is becoming a **cooperative word game for families**, aimed
@@ -885,13 +936,15 @@ spec-04, kept), `isDarkMode`, `textSizeStep`, `reduceMotion`, `wordOfDayData` (s
 spec-10 adds `claimedGifts` inside it), `homeIntroSeen`, `showTips`,
 `hiddenTips` (spec-11, per phone), `musicOn`, `musicVolume`, `soundsOn`, `soundsVolume` (spec-12, per phone),
 `definitionCache_*` (website meanings; since spec-23 only used for a word
-with no meaning shipped in the app).
+with no meaning shipped in the app),
+`infiniteEstateVillageSave_beforeSlide` (per player, spec-19: the village
+as it was before it moved harbor).
 
 ## Testing
 
 - `flutter analyze` — clean except the pre-existing `bananagramsTiles.dart`
   filename-casing lint.
-- `flutter test` — 514 tests as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
+- `flutter test` — 566 tests as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
   `test/family_word_online_test.dart` and `test/helping_test.dart` play
   out the family word, map and helping on the fake server.
   `test/family_online_test.dart` plays out families on the fake server. `widget_test.dart` loads the
@@ -901,6 +954,12 @@ with no meaning shipped in the app).
 
 ## Known open items / next steps
 
+1. **spec-19, still to see on a phone:** the first road (neighbouring harbors
+   are about 160 squares apart), the clouds opening, the Lantern, the weekly
+   goal, and how roads, visiting villagers and pane marks look.
+1. **One account on two phones** shows the family whichever village was sent
+   last (the Samsung's "Me" is Ryan's own account with an older village).
+   Needs Ryan's decision.
 1. **Still to see on a phone:** spec-09 steps 2-4 (Child 1 finishes the
    family word on the Samsung; +10 coins each; Child 1's +20 for an
    early guess) and step 8 (the shared list when someone asks to join);
