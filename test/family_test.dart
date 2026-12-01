@@ -271,7 +271,6 @@ void main() {
           for (var i = 0; i < players; i++)
             ['p${i + 1}', const ['Nana', 'Leo', 'Sam', 'Ada', 'Max', 'Ivy'][i], i],
         ], current: current),
-        'showTips': false,
         if (played)
           '${current == 'p1' ? '' : '${current}_'}dailyChallengeData':
               jsonEncode({'lastPlayedDateKey': dailyDateKey(DateTime.now()), 'streak': 1}),

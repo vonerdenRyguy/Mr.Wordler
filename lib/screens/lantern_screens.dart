@@ -377,7 +377,7 @@ Future<void> celebrateSquare(WidgetRef ref, BuildContext context) async {
       title: 'We built it!',
       ribbon: 'Town Square',
       message: '${family?.name ?? 'Your family'} built a $name. +$kSquareCoins coins each! '
-          'The Town Square buildings now stand around the Great Lantern.',
+          'You can see the Town Square buildings in your Journal.',
       coins: coins,
       buttonLabel: 'Hooray!',
       sound: Sfx.building,

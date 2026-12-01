@@ -61,6 +61,8 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
   }
 
   Future<void> _readPlayers() async {
+    // An online family's lines come from the server instead.
+    if (ref.read(familyOnlineProvider).stage == OnlineStage.member) return;
     final out = <String, PlayerSummary>{};
     for (final p in ref.read(playersProvider).players) {
       out[p.id] = await PlayerSummary.load(p, DateTime.now());

@@ -99,7 +99,6 @@ void main() {
       // My own village, standing on harbor 0.
       'infiniteEstateVillageSave': jsonEncode(villageSpelling('CAT').toJson()),
       'wordLevel': 'wordsmith',
-      'showTips': false,
       if (played) 'dailyChallengeData': jsonEncode({'lastPlayedDateKey': today, 'streak': 1}),
     });
     await skipHomeIntro();
@@ -195,6 +194,7 @@ void main() {
     expect(find.bySemanticsLabel('The Great Lantern'), findsNothing);
     expect(find.byType(SquareBuildingArt), findsNothing);
     expect(find.byWidgetPredicate((w) => w is Wallpaper || w is WallpaperSlice), findsNothing);
+    expect(find.byType(TipBar), findsNothing);
     fitsOneScreen(tester, find.text('+20 coins each when done'), 'day one');
     await shot(tester, 'family_day_one');
   });

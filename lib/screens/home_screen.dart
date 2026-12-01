@@ -21,7 +21,6 @@ import '../online/family_online_models.dart';
 import '../online/helping.dart' show HelpItem;
 import '../portfolio/level_info.dart';
 import '../players/family_widgets.dart';
-import '../players/family_word.dart';
 import '../players/player_summary.dart';
 import '../players/players.dart';
 import '../portfolio/portfolio_controller.dart';
@@ -53,7 +52,6 @@ import 'family_page.dart';
 import '../fair/fair_controller.dart';
 import '../fair/fair_screen.dart';
 import 'family_screens.dart';
-import 'family_word_online_screens.dart';
 import 'helping_screens.dart';
 import 'lantern_screens.dart';
 import 'home_tips.dart';
@@ -572,9 +570,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.watch(wordOfDayProvider);
     final wordClaimed = ref.read(wordOfDayProvider.notifier).claimedToday(now);
     final players = ref.watch(playersProvider);
-    ref.watch(familyWordProvider);
-    final familyData = ref.read(familyWordProvider.notifier).today(now);
-    // In an online family, the family word is the online family's (spec-09).
     // This week's goal done (spec-19): coins and a card.
     ref.listen(familyOnlineProvider.select((s) => s.week?.done), (_, done) {
       if (done == true) _joinFamilyPlanet();
@@ -586,30 +581,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final online = ref.watch(familyOnlineProvider);
     final onlineFamily = online.stage == OnlineStage.member ? online.family : null;
     final hasFamily = players.isFamily || onlineFamily != null;
-    final familyWordData = onlineFamily != null ? familyWordDataOf(online.day ?? const FamilyDay()) : familyData;
 
     // Gifts, cheers and requests (spec-10); the tab counts the new ones.
     final helpItems = onlineFamily == null ? const <HelpItem>[] : myHelpItems(online);
     if (_page == HomePage.family.index) _familySeen = helpItems.length;
     if (helpItems.length < _familySeen) _familySeen = helpItems.length;
     final unseen = helpItems.length - _familySeen;
-    HelpItem? request;
-    for (final i in helpItems) {
-      if (i.asker != null) {
-        request = i;
-        break;
-      }
-    }
-
     final facts = TipFacts(
       playedToday: playedToday,
       buildings: _village?.buildings,
       waitingFromFamily: unseen,
-      hasFamily: hasFamily,
-      familyWordSolved: familyWordData.solved,
       wordOfDayClaimed: wordClaimed || wordOfDay == null,
-      askerName: request?.asker?.name,
-      askedLetter: request?.letter,
     );
     final hidden = ref.watch(hiddenTipsProvider);
     final tip = settings.showTips ? homeTipFor(HomePage.values[_page], facts) : null;
