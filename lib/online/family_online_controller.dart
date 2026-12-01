@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' show max;
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -60,6 +61,7 @@ class FamilyOnlineState {
     this.roads = const [],
     this.planet,
     this.week,
+    this.seenNotes = const {},
   });
 
   final OnlineStage stage;
@@ -89,6 +91,9 @@ class FamilyOnlineState {
 
   /// This week's family goal (spec-19), once it has loaded.
   final FamilyWeek? week;
+
+  /// Gifts and cheers this player has looked at (spec-24), by note id.
+  final Set<String> seenNotes;
 
   /// Word Bridges this account is on (spec-21).
   final List<OnlineBridge> bridges;
@@ -161,6 +166,7 @@ class FamilyOnlineState {
     List<Road>? roads,
     PlanetState? planet,
     FamilyWeek? week,
+    Set<String>? seenNotes,
     bool clearFamily = false,
     bool clearWaiting = false,
     bool clearAccount = false,
@@ -185,6 +191,7 @@ class FamilyOnlineState {
         roads: clearFamily ? const [] : (roads ?? this.roads),
         planet: clearFamily ? null : (planet ?? this.planet),
         week: clearFamily ? null : (week ?? this.week),
+        seenNotes: seenNotes ?? this.seenNotes,
       );
 }
 
@@ -299,6 +306,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
       account: account,
       birthYear: saved['birthYear'] as int?,
       group: ageGroupFromName(saved['group'] as String?),
+      seenNotes: {for (final id in (saved['seenNotes'] as List? ?? const [])) id as String},
     );
     final familyId = saved['familyId'] as String?;
     if (familyId != null) {
@@ -331,6 +339,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
         if (s.account != null) 'uid': s.account!.uid,
         if (_paidDays.isNotEmpty) 'paidWordDays': _paidDays,
         if (_claimedGifts.isNotEmpty) 'claimedGifts': _claimedGifts,
+        if (s.seenNotes.isNotEmpty) 'seenNotes': s.seenNotes.toList(),
         if (_squareSeen != null) 'squareSeen': {'familyId': _squareSeen!.familyId, 'count': _squareSeen!.count},
         if (_neighboursSeen != null) 'neighboursSeen': _neighboursSeen,
         if (_villageSlid) 'villageSlid': true,
@@ -1005,6 +1014,23 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
   String? get myOpenRequest {
     final me = state.me;
     return me == null ? null : openRequest(me, state.notes, _today);
+  }
+
+  /// From your family was opened: the gifts and cheers there stop being new
+  /// (spec-24). Only notes that still exist are remembered.
+  Future<void> markNotesSeen() async {
+    await _ready;
+    if (!mounted) return;
+    final me = state.account?.uid;
+    // Before they have loaded there is nothing to see, or to forget.
+    if (me == null || state.notes.isEmpty) return;
+    final mine = {
+      for (final n in state.notes)
+        if (n.to == me) n.id,
+    };
+    if (setEquals(mine, state.seenNotes)) return;
+    state = state.copyWith(seenNotes: mine);
+    await _save();
   }
 
   /// Gifts sent to this player that aren't in their rack yet.

@@ -37,6 +37,11 @@ const kThankYouSticker = 'thanks';
 
 Sticker? stickerById(String? id) => kStickers.where((s) => s.id == id).firstOrNull;
 
+/// "an R", "a B": a letter with its article, kept together on one line.
+String withArticle(String letter) => '${articleFor(letter)}\u00a0$letter';
+
+String articleFor(String letter) => 'AEFHILMNORSX'.contains(letter) ? 'an' : 'a';
+
 /// How many gifts [uid] can still send on [dayKey].
 int giftsLeft(List<FamilyNote> notes, String uid, String dayKey) {
   final sent = notes.where((n) => n.kind == NoteKind.gift && n.from == uid && n.day == dayKey).length;

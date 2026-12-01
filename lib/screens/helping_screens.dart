@@ -78,11 +78,11 @@ class PlotHelp extends ConsumerWidget {
             Row(children: [
               SizedBox(width: 44, height: 50, child: LetterTile(letter: wants)),
               const SizedBox(width: WSize.gap3),
-              Expanded(child: Text('${member.name} asked the family for ${_article(wants)} $wants.', style: WText.body)),
+              Expanded(child: Text('${member.name} asked the family for ${articleFor(wants)} $wants.', style: WText.body)),
             ]),
             const SizedBox(height: WSize.gap3),
             ChunkyButton(
-              label: left > 0 ? 'Send ${member.name} ${_article(wants)} $wants' : 'No letters left today',
+              label: left > 0 ? 'Send ${member.name} ${articleFor(wants)} $wants' : 'No letters left today',
               expand: true,
               onPressed: left > 0 ? () => sendLetter(context, ref, member, wants) : null,
             ),
@@ -122,14 +122,12 @@ class PlotHelp extends ConsumerWidget {
   }
 }
 
-String _article(String letter) => 'AEFHILMNORSX'.contains(letter) ? 'an' : 'a';
-
 /// Sends [letter] to [to] and says how it went.
 Future<void> sendLetter(BuildContext context, WidgetRef ref, OnlineMember to, String letter) async {
   final ok = await ref.read(familyOnlineProvider.notifier).giveLetter(to.uid, letter);
   if (!context.mounted) return;
   if (ok) HapticFeedback.lightImpact();
-  _say(context, ok ? 'Sent ${to.name} ${_article(letter)} $letter!' : "Couldn't send it. Check the internet and try again.");
+  _say(context, ok ? 'Sent ${to.name} ${articleFor(letter)} $letter!' : "Couldn't send it. Check the internet and try again.");
 }
 
 /// A big A-Z grid to pick one letter.
@@ -259,7 +257,7 @@ class _AskLetterScreenState extends ConsumerState<AskLetterScreen> {
             color: WColors.sunTint,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(
-                letter == null ? 'Pick the letter you need.' : '"I\'m looking for ${_article(letter)} $letter"',
+                letter == null ? 'Pick the letter you need.' : '"I\'m looking for ${articleFor(letter)} $letter"',
                 style: WText.heading.copyWith(fontSize: 20),
               ),
               const SizedBox(height: WSize.gap1),
@@ -280,7 +278,7 @@ class _AskLetterScreenState extends ConsumerState<AskLetterScreen> {
                     setState(() => _sending = true);
                     final ok = await ref.read(familyOnlineProvider.notifier).askFor(letter);
                     if (!context.mounted) return;
-                    _say(context, ok ? 'Asked the family for ${_article(letter)} $letter.' : "Couldn't ask. Check the internet and try again.");
+                    _say(context, ok ? 'Asked the family for ${articleFor(letter)} $letter.' : "Couldn't ask. Check the internet and try again.");
                     Navigator.of(context).pop();
                   },
           ),
@@ -439,7 +437,7 @@ class HelpItemRow extends ConsumerWidget {
       text = Text.rich(TextSpan(style: WText.body, children: [
         TextSpan(text: name, style: WText.bodyBold),
         // A no-break space keeps "an R" together on one line.
-        TextSpan(text: ' is looking for ${_article(letter)} '),
+        TextSpan(text: ' is looking for ${articleFor(letter)} '),
         TextSpan(text: letter, style: WText.bodyBold),
       ]));
       final left = ref.read(familyOnlineProvider.notifier).giftsLeftToday;
@@ -451,7 +449,7 @@ class HelpItemRow extends ConsumerWidget {
     } else if (note.kind == NoteKind.gift) {
       text = Text.rich(TextSpan(style: WText.body, children: [
         TextSpan(text: name, style: WText.bodyBold),
-        TextSpan(text: ' sent you ${_article(note.letter!)} '),
+        TextSpan(text: ' sent you ${articleFor(note.letter!)} '),
         TextSpan(text: note.letter, style: WText.bodyBold),
       ]));
       trailing = SizedBox(width: 40, height: 46, child: LetterTile(letter: note.letter!));
@@ -518,11 +516,27 @@ class FromFamilyCard extends ConsumerWidget {
   }
 }
 
-class FromFamilyScreen extends ConsumerWidget {
+class FromFamilyScreen extends ConsumerStatefulWidget {
   const FromFamilyScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<FromFamilyScreen> createState() => _FromFamilyScreenState();
+}
+
+class _FromFamilyScreenState extends ConsumerState<FromFamilyScreen> {
+  // Looking at them is what stops gifts and cheers being new (spec-24).
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(familyOnlineProvider.notifier).markNotesSeen();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(familyOnlineProvider.select((s) => s.notes),
+        (_, __) => ref.read(familyOnlineProvider.notifier).markNotesSeen());
     final online = ref.watch(familyOnlineProvider);
     final family = online.family;
     final items = myHelpItems(online);
@@ -600,7 +614,7 @@ Future<void> showGiftsArrived(BuildContext context, WidgetRef ref, List<FamilyNo
   String nameOf(String uid) => family.member(uid)?.name ?? 'Someone';
   final one = gifts.length == 1;
   final title = one
-      ? '${nameOf(gifts.first.from)} sent you ${_article(gifts.first.letter!)} ${gifts.first.letter}!'
+      ? '${nameOf(gifts.first.from)} sent you ${articleFor(gifts.first.letter!)} ${gifts.first.letter}!'
       : senders.length == 1
           ? '${nameOf(senders.first)} sent you ${gifts.length} letters!'
           : 'Your family sent you ${gifts.length} letters!';
