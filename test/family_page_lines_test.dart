@@ -247,6 +247,100 @@ void main() {
     });
   });
 
+  group('Toward the Lantern', () {
+    final now = DateTime.utc(2026, 11, 30, 12);
+    OnlineMember person(String uid, String name, {String? seen = '2026-11-30'}) => OnlineMember(
+        uid: uid, name: name, colorIndex: 0, level: WordLevel.wordsmith, adult: true, seenOn: seen);
+    final me = person('me', 'Ryan'), nana = person('n', 'Nana'), sam = person('s', 'Sam');
+    Road road(String a, String b) => Road.made(by: a, other: b, word: 'OPEN');
+    const hills = {'me': Band.meadow, 'n': Band.ruinHills};
+    const mountains = {'n': Band.echoMountains};
+
+    LanternCard? card({
+      List<OnlineMember>? members,
+      List<Road> roads = const [],
+      PlanetState planet = const PlanetState(),
+      Map<String, Band?> regions = const {},
+    }) =>
+        lanternCard(
+            me: 'me',
+            members: members ?? [me, nana, sam],
+            roads: roads,
+            planet: planet,
+            regions: regions,
+            now: now);
+    List<String?> words(LanternCard? c) => [c?.title, c?.line];
+    final open = const PlanetState().opened(at: 1);
+    PlanetState lit(List<String> who) =>
+        open.copyWith(panes: {for (final uid in who) uid: LitPane(word: 'SUN', by: uid)});
+
+    test('hidden before the Hills, and with nobody to join', () {
+      expect(card(), isNull);
+      expect(card(regions: const {'n': Band.ribbonRiver}), isNull);
+      expect(card(members: [me], regions: const {'me': Band.echoMountains}), isNull);
+      expect(card(members: [me], planet: open)!.title, 'Great Lantern: 0 of 1 lit');
+    });
+
+    test('shows early with a road, the clouds open or a pane lit', () {
+      expect(card(roads: [road('me', 'n')]), isNotNull);
+      expect(card(planet: open), isNotNull);
+      expect(card(planet: const PlanetState(panes: {'n': LitPane(word: 'SUN', by: 'n')})), isNotNull);
+      // A road to someone who has left doesn't count.
+      expect(card(roads: [road('me', 'gone')]), isNull);
+    });
+
+    test('the Hills: no roads, your road, other people\'s road', () {
+      var c = card(regions: hills)!;
+      expect(words(c), ['No roads yet', "Spell a word that touches a family member's letters."]);
+      expect(c.opensLantern, isFalse);
+      c = card(regions: hills, roads: [road('me', 'n')])!;
+      expect(words(c), ['Me and Nana have a road', "Sam doesn't have one yet."]);
+      c = card(regions: hills, roads: [road('n', 's')])!;
+      expect(words(c), ['Nana and Sam have a road', "You don't have one yet."]);
+    });
+
+    test('three joined of four; two roads that do not meet', () {
+      final leo = person('l', 'Leo');
+      var c = card(members: [me, nana, sam, leo], roads: [road('me', 'n'), road('n', 's')], regions: hills);
+      expect(words(c), ['Me, Nana and Sam have roads', "Leo doesn't have one yet."]);
+      c = card(members: [me, nana, sam, leo], roads: [road('me', 'n'), road('s', 'l')], regions: hills);
+      expect(words(c), ['Me and Nana have a road', 'Still to join: Sam, Leo.']);
+    });
+
+    test('the Mountains: who is still to join, but not anyone away for 8 days', () {
+      var c = card(regions: mountains, roads: [road('me', 'n')])!;
+      expect(c.stage, LanternStage.clouds);
+      expect(words(c), ['The clouds open when everyone is joined', 'Still to join: Sam.']);
+      final leo = person('l', 'Leo', seen: '2026-11-22');
+      c = card(members: [me, nana, sam, leo], regions: mountains, roads: [road('me', 'n')])!;
+      expect(c.line, 'Still to join: Sam.');
+      c = card(regions: mountains)!;
+      expect(c.line, 'Still to join: you, Nana, Sam.');
+    });
+
+    test('five or more: counted, and more than three still to join is a number', () {
+      final five = [me, nana, sam, person('l', 'Lee'), person('b', 'Bo')];
+      var c = card(members: five, regions: hills, roads: [road('me', 'n'), road('n', 's')])!;
+      expect(words(c), ['3 of 5 are joined', 'Still to join: Lee, Bo.']);
+      c = card(members: [...five, person('a', 'Ada'), person('i', 'Ivy')], regions: hills, roads: [road('me', 'n')])!;
+      expect(words(c), ['2 of 7 are joined', '5 still to join.']);
+    });
+
+    test('clouds open: panes lit, and whose is dark', () {
+      var c = card(planet: lit(['me', 'n']))!;
+      expect(words(c), ['Great Lantern: 2 of 3 lit', "Sam's pane is still dark."]);
+      expect(c.opensLantern, isTrue);
+      expect(card(planet: lit(['n', 's']))!.line, 'Your pane is still dark.');
+      expect(card(planet: lit(['n']))!.line, '2 panes are still dark.');
+    });
+
+    test('all lit', () {
+      final c = card(planet: lit(['me', 'n', 's']).copyWith(lanternLit: true))!;
+      expect(words(c), ['The Lantern shines!', 'More of Letterra is coming.']);
+      expect(c.opensLantern, isTrue);
+    });
+  });
+
   test('someone asking to join', () {
     expect(joinLine(const []), isNull);
     expect(joinLine(const ['Pip']), 'Pip wants to join');

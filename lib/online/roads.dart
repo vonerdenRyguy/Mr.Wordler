@@ -1,5 +1,6 @@
 import '../game/word_runs.dart' show WordRun;
 import '../letterra/planet.dart' show kPlanetBoard;
+import 'family_online_models.dart' show OnlineMember;
 import 'land_sync.dart';
 
 // spec-19: roads. When a word of yours uses or touches a family member's
@@ -87,6 +88,12 @@ int? daysSince(String? day, DateTime now) {
   final utc = now.toUtc();
   return DateTime.utc(utc.year, utc.month, utc.day).difference(then).inDays;
 }
+
+/// The members who have played in the last week: the ones waited for.
+Set<String> activeMembers(Iterable<OnlineMember> members, DateTime now) => {
+      for (final m in members)
+        if ([daysSince(m.seenOn, now), daysSince(m.playedDay, now)].any((d) => d != null && d < kAwayDays)) m.uid,
+    };
 
 /// Whether the family is one: everyone in [active] reachable from each other
 /// along [roads] (any way round, through anyone), with at least one road

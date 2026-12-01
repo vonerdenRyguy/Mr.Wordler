@@ -13,6 +13,7 @@ import '../ui/min_height_box.dart';
 import '../ui/reward_moment.dart';
 import '../online/family_online_controller.dart';
 import '../online/family_online_models.dart';
+import '../online/family_page_lines.dart' show joinedWith;
 import '../online/family_villages.dart';
 import '../settings/settings_controller.dart' show settingsProvider;
 import '../ui/chunky_button.dart';
@@ -270,23 +271,6 @@ class LanternPainter extends CustomPainter {
 }
 
 // ---- The Family page ------------------------------------------------------
-
-/// The members reachable from [uid] along [roads], [uid] included.
-Set<String> joinedWith(String uid, Iterable<Road> roads) {
-  final out = {uid};
-  var grew = true;
-  while (grew) {
-    grew = false;
-    for (final road in roads) {
-      if (out.contains(road.a) == out.contains(road.b)) continue;
-      out
-        ..add(road.a)
-        ..add(road.b);
-      grew = true;
-    }
-  }
-  return out;
-}
 
 /// About how many squares lie between the nearest letters of two villages; null
 /// when either has none.

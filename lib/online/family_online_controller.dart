@@ -545,11 +545,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     final planet = state.planet;
     if (!mounted || !_inFamily || family == null || planet == null || planet.wallOpen || _opening) return;
     final now = _clock();
-    final active = {
-      for (final m in family.members)
-        if ([daysSince(m.seenOn, now), daysSince(m.playedDay, now)].any((d) => d != null && d < kAwayDays)) m.uid,
-    };
-    if (!everyoneJoined(_memberUids, state.roads, active)) return;
+    if (!everyoneJoined(_memberUids, state.roads, activeMembers(family.members, now))) return;
     _opening = true;
     final last = [...state.roads]..sort((a, b) => a.at.compareTo(b.at));
     try {

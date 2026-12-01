@@ -218,3 +218,138 @@ String? joinLine(List<String> names) => switch (names.length) {
       1 => '${names.single} wants to join',
       final n => '$n people want to join',
     };
+
+// ---- Toward the Lantern -----------------------------------------------------
+
+/// The members reachable from [uid] along [roads], [uid] included.
+Set<String> joinedWith(String uid, Iterable<Road> roads) {
+  final out = {uid};
+  var grew = true;
+  while (grew) {
+    grew = false;
+    for (final road in roads) {
+      if (out.contains(road.a) == out.contains(road.b)) continue;
+      out
+        ..add(road.a)
+        ..add(road.b);
+      grew = true;
+    }
+  }
+  return out;
+}
+
+/// With this many people the roads are counted rather than named.
+const int kBigFamily = 5;
+
+enum LanternStage { roads, clouds, open, shines }
+
+class LanternCard {
+  const LanternCard(this.stage, this.title, this.line);
+
+  final LanternStage stage;
+  final String title;
+  final String line;
+
+  /// Tapping it opens the Great Lantern, once the clouds are open.
+  bool get opensLantern => stage == LanternStage.open || stage == LanternStage.shines;
+}
+
+/// "Sam", "Nana and Sam", "Nana, Sam and Leo".
+String _and(List<String> names) =>
+    names.length < 2 ? names.join() : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
+
+/// The card at the bottom of the Family page, which grows with the family's
+/// furthest region; null while there is nothing to show yet. [regions] is how
+/// far each member has climbed.
+LanternCard? lanternCard({
+  required String me,
+  required List<OnlineMember> members,
+  required Iterable<Road> roads,
+  required PlanetState planet,
+  required Map<String, Band?> regions,
+  required DateTime now,
+}) {
+  final ids = [for (final m in members) m.uid];
+  final nameOf = {for (final m in members) m.uid: m.uid == me ? 'Me' : m.name};
+  final ours = [
+    for (final road in roads)
+      if (nameOf.containsKey(road.a) && nameOf.containsKey(road.b)) road,
+  ];
+  final lit = [
+    for (final uid in ids)
+      if (planet.panes.containsKey(uid)) uid,
+  ];
+  bool anyoneAt(Band band) => ids.any((uid) => hasReached(regions[uid], band));
+
+  if (!planet.wallOpen && !planet.lanternLit) {
+    if (ids.length < 2) return null;
+    if (ours.isEmpty && lit.isEmpty && !anyoneAt(Band.ruinHills)) return null;
+  }
+  if (planet.lanternLit) {
+    return const LanternCard(LanternStage.shines, 'The Lantern shines!', 'More of Letterra is coming.');
+  }
+  if (planet.wallOpen) {
+    final dark = [
+      for (final uid in ids)
+        if (!planet.panes.containsKey(uid)) uid,
+    ];
+    final line = switch (dark) {
+      [] => 'Every pane is lit.',
+      [final one] => one == me ? 'Your pane is still dark.' : "${nameOf[one]}'s pane is still dark.",
+      _ => '${dark.length} panes are still dark.',
+    };
+    return LanternCard(LanternStage.open, 'Great Lantern: ${lit.length} of ${ids.length} lit', line);
+  }
+
+  // The biggest group joined by roads (yours when two are as big).
+  var group = <String>{};
+  for (final uid in [me, ...ids]) {
+    if (!nameOf.containsKey(uid)) continue;
+    final joined = joinedWith(uid, ours);
+    if (joined.length > 1 && joined.length > group.length) group = joined;
+  }
+  // Who the clouds are still waiting for: not anyone away for a week.
+  final active = activeMembers(members, now);
+  final waiting = [
+    if (active.contains(me) && !group.contains(me)) 'you',
+    for (final uid in ids)
+      if (uid != me && active.contains(uid) && !group.contains(uid)) nameOf[uid]!,
+  ];
+  final stillToJoin = waiting.isEmpty
+      ? 'Everyone is joined.'
+      : waiting.length > 3
+          ? '${waiting.length} still to join.'
+          : 'Still to join: ${waiting.join(', ')}.';
+
+  if (anyoneAt(Band.echoMountains)) {
+    return LanternCard(LanternStage.clouds, 'The clouds open when everyone is joined', stillToJoin);
+  }
+  if (ours.isEmpty) {
+    return const LanternCard(
+        LanternStage.roads, 'No roads yet', "Spell a word that touches a family member's letters.");
+  }
+  if (ids.length >= kBigFamily) {
+    return LanternCard(LanternStage.roads, '${group.length} of ${ids.length} are joined', stillToJoin);
+  }
+
+  final mine = joinedWith(me, ours);
+  final shown = mine.length > 1 ? mine : joinedWith(ours.first.a, ours);
+  final names = [
+    if (shown.contains(me)) 'Me',
+    for (final uid in ids)
+      if (uid != me && shown.contains(uid)) nameOf[uid]!,
+  ];
+  final title = '${_and(names)} ${names.length == 2 ? 'have a road' : 'have roads'}';
+  if (mine.length < 2) return LanternCard(LanternStage.roads, title, "You don't have one yet.");
+  final without = [
+    for (final uid in ids)
+      if (!ours.any((r) => r.has(uid))) nameOf[uid]!,
+  ];
+  final line = without.isNotEmpty
+      ? "${_and(without)} ${without.length == 1 ? "doesn't" : "don't"} have one yet."
+      : mine.length < ids.length
+          // Two roads that don't meet yet.
+          ? stillToJoin
+          : 'Everyone has a road.';
+  return LanternCard(LanternStage.roads, title, line);
+}
