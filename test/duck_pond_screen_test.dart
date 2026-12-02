@@ -93,7 +93,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('pond-clear')));
     await tester.pump();
 
+    expect(find.textContaining('words are hiding'), findsOneWidget);
     await keep(tester, 'STORE');
+    expect(find.text('STORE kept. 2 to go.'), findsOneWidget);
+    expect(find.text('★★'), findsOneWidget, reason: 'a 5-letter word is 2 stars for a Wordsmith');
     await spell(tester, 'STORE');
     await tester.tap(find.byKey(const ValueKey('pond-keep')));
     await tester.pump();

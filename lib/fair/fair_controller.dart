@@ -812,9 +812,89 @@ class PondCrowd {
   final int expected;
 }
 
+/// Today's kept words of the players of this phone, saved once for the phone
+/// under its own key (`fairPhonePonds`): `{day, picks: {playerId: {words,
+/// level}}}`. Only today's are kept.
+class PhonePonds {
+  const PhonePonds({this.day = -1, this.picks = const {}});
+  final int day;
+  final Map<String, ({List<String> words, WordLevel level})> picks;
+
+  Map<String, Object> toJson() => {
+        'day': day,
+        'picks': {
+          for (final e in picks.entries) e.key: {'words': e.value.words, 'level': e.value.level.index},
+        },
+      };
+
+  static PhonePonds fromJson(Object? j) {
+    if (j is! Map || j['day'] is! int) return const PhonePonds();
+    final raw = j['picks'];
+    return PhonePonds(day: j['day'] as int, picks: {
+      if (raw is Map)
+        for (final e in raw.entries)
+          if (e.value is Map && (e.value as Map)['words'] is List && (e.value as Map)['level'] is int)
+            e.key as String: (
+              words: [for (final w in (e.value as Map)['words'] as List) w as String],
+              level: WordLevel.values[((e.value as Map)['level'] as int).clamp(0, WordLevel.values.length - 1)],
+            ),
+    });
+  }
+}
+
+class FairPhonePondController extends StateNotifier<PhonePonds> {
+  FairPhonePondController() : super(const PhonePonds()) {
+    _ready = _load();
+  }
+
+  static const prefsKey = 'fairPhonePonds';
+  late final Future<void> _ready;
+  Future<void> get ready => _ready;
+
+  Future<void> _load() async {
+    final raw = (await SharedPreferences.getInstance()).getString(prefsKey);
+    if (raw == null || !mounted) return;
+    try {
+      state = PhonePonds.fromJson(jsonDecode(raw));
+    } catch (_) {
+      // Unreadable: start empty, as if new.
+    }
+  }
+
+  /// [playerId] is done with [words]; a new day starts the list afresh.
+  Future<void> record(int day, String playerId, List<String> words, WordLevel level) async {
+    await _ready;
+    final base = state.day == day ? state.picks : const <String, ({List<String> words, WordLevel level})>{};
+    state = PhonePonds(day: day, picks: {...base, playerId: (words: words, level: level)});
+    await (await SharedPreferences.getInstance()).setString(prefsKey, jsonEncode(state.toJson()));
+  }
+}
+
+final fairPhonePondProvider =
+    StateNotifierProvider<FairPhonePondController, PhonePonds>((ref) => FairPhonePondController());
+
 /// The family's picks for today's pond. Alone it is empty; the one-phone
-/// and online families fill it in.
-final pondCrowdProvider = Provider<PondCrowd>((ref) => const PondCrowd());
+/// family reads the phone's list, an online family the server's.
+final pondCrowdProvider = Provider<PondCrowd>((ref) {
+  final players = ref.watch(playersProvider);
+  final me = ref.watch(currentPlayerIdProvider);
+  final online = ref.watch(familyOnlineProvider);
+  if (online.stage != OnlineStage.member && players.isFamily) {
+    final phone = ref.watch(fairPhonePondProvider);
+    final today = pondDayNumber(DateTime.now());
+    return PondCrowd(
+      others: [
+        if (phone.day == today)
+          for (final p in players.players)
+            if (p.id != me && phone.picks[p.id] != null)
+              PondPick(player: p.id, level: phone.picks[p.id]!.level, words: phone.picks[p.id]!.words),
+      ],
+      names: {for (final p in players.players) p.id: p.name},
+      expected: players.players.length,
+    );
+  }
+  return const PondCrowd();
+});
 
 /// Duck Pond waiting: today's pond until you are done, then 1 again when
 /// someone new has picked since you last looked.
