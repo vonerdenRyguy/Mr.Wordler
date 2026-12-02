@@ -10,6 +10,9 @@ import '../dictionary/local_meanings.dart';
 import '../dictionary/word_list.dart' show kWordListAsset;
 import '../online/family_online_controller.dart';
 import '../players/players.dart';
+import '../settings/word_level.dart';
+import 'bottle_save.dart';
+import 'bottle_words.dart';
 import 'tug_of_words.dart';
 import 'word_bridge.dart';
 
@@ -44,7 +47,18 @@ class FairData {
     this.coinsCount = 0,
     this.bridgesBuilt = 0,
     this.mrWTugs = const [],
+    this.bottle,
+    this.bottlesOpened = 0,
+    this.bottleSentDay = '',
+    this.fromFamily = const [],
   });
+
+  /// Bottle Words (spec-26): today's own bottle, how many were opened, the
+  /// day you last sent one, and bottles from family.
+  final BottleSave? bottle;
+  final int bottlesOpened;
+  final String bottleSentDay;
+  final List<FamilyBottle> fromFamily;
 
   final List<FairBridge> mrW;
 
@@ -65,8 +79,16 @@ class FairData {
           String? coinsDay,
           int? coinsCount,
           int? bridgesBuilt,
-          List<TugGame>? mrWTugs}) =>
+          List<TugGame>? mrWTugs,
+          BottleSave? bottle,
+          int? bottlesOpened,
+          String? bottleSentDay,
+          List<FamilyBottle>? fromFamily}) =>
       FairData(
+        bottle: bottle ?? this.bottle,
+        bottlesOpened: bottlesOpened ?? this.bottlesOpened,
+        bottleSentDay: bottleSentDay ?? this.bottleSentDay,
+        fromFamily: fromFamily ?? this.fromFamily,
         mrWTugs: mrWTugs ?? this.mrWTugs,
         mrW: mrW ?? this.mrW,
         claimed: claimed ?? this.claimed,
@@ -82,6 +104,10 @@ class FairData {
         'coinsCount': coinsCount,
         'bridgesBuilt': bridgesBuilt,
         'mrWTugs': [for (final g in mrWTugs) g.toJson()],
+        if (bottle != null) 'bottle': bottle!.toJson(),
+        'bottlesOpened': bottlesOpened,
+        'bottleSentDay': bottleSentDay,
+        'fromFamily': [for (final b in fromFamily) b.toJson()],
       };
 
   factory FairData.fromJson(Map<String, dynamic> j) => FairData(
@@ -90,6 +116,12 @@ class FairData {
         coinsDay: j['coinsDay'] as String? ?? '',
         coinsCount: j['coinsCount'] as int? ?? 0,
         bridgesBuilt: j['bridgesBuilt'] as int? ?? 0,
+        bottle: j['bottle'] is Map<String, dynamic> ? BottleSave.fromJson(j['bottle'] as Map<String, dynamic>) : null,
+        bottlesOpened: j['bottlesOpened'] as int? ?? 0,
+        bottleSentDay: j['bottleSentDay'] as String? ?? '',
+        fromFamily: [
+          for (final b in (j['fromFamily'] as List? ?? const [])) FamilyBottle.fromJson(b as Map<String, dynamic>),
+        ],
         // A match saved by the turn-based version can't be read: it is left
         // out, and everything else in the fair's save stays.
         mrWTugs: [
@@ -182,6 +214,92 @@ class FairController extends StateNotifier<FairData> {
     await _save();
   }
 
+  /// Today's own bottle (null when none was started today).
+  BottleSave? bottleOn(DateTime now) => state.bottle?.day == utcDayKey(now) ? state.bottle : null;
+
+  /// Starts (or returns) today's own bottle of [letters] letters.
+  Future<BottleSave> startBottle(int letters, DateTime now) async {
+    await _ready;
+    final today = bottleOn(now);
+    if (today != null) return today;
+    final fresh = BottleSave(day: utcDayKey(now), letters: letters);
+    state = state.copyWith(bottle: fresh);
+    await _save();
+    return fresh;
+  }
+
+  /// Keeps today's guesses (so leaving halfway keeps them).
+  Future<void> saveBottle(BottleGame game) async {
+    final b = state.bottle;
+    if (b == null) return;
+    state = state.copyWith(bottle: b.copyWith(guesses: game.guesses, done: game.done, found: game.found));
+    await _save();
+  }
+
+  /// Pays today's opened bottle once, outside the fair's 3 a day: 10 coins,
+  /// 5 if it opened itself. Counts it in "Bottles opened".
+  Future<int> claimBottle() async {
+    await _ready;
+    final b = state.bottle;
+    if (b == null || !b.done || b.paid) return 0;
+    state = state.copyWith(bottle: b.copyWith(paid: true), bottlesOpened: state.bottlesOpened + 1);
+    await _save();
+    return b.found ? kBottleCoins : kBottleCoinsSelf;
+  }
+
+  FamilyBottle? familyBottle(String id) {
+    for (final b in state.fromFamily) {
+      if (b.id == id) return b;
+    }
+    return null;
+  }
+
+  /// Keeps a bottle from family; one with the same id is kept once.
+  Future<void> receiveBottle(FamilyBottle bottle) async {
+    await _ready;
+    if (state.fromFamily.any((b) => b.id == bottle.id) || state.claimed.contains(bottleClaimKey(bottle.id))) return;
+    state = state.copyWith(fromFamily: [...state.fromFamily, bottle]);
+    await _save();
+  }
+
+  Future<void> saveFamilyBottle(String id, BottleGame game) async {
+    state = state.copyWith(fromFamily: [
+      for (final b in state.fromFamily)
+        b.id == id ? b.copyWith(guesses: game.guesses, done: game.done, found: game.found) : b,
+    ]);
+    await _save();
+  }
+
+  /// Pays an opened bottle from family once, like a fair game (it counts in
+  /// the 3 a day), then lets it go.
+  Future<int> claimFamilyBottle(String id, DateTime now) async {
+    await _ready;
+    final key = bottleClaimKey(id);
+    final b = familyBottle(id);
+    if (b == null || !b.done || state.claimed.contains(key)) return 0;
+    final day = utcDayKey(now);
+    final count = state.coinsDay == day ? state.coinsCount : 0;
+    final coins = count >= kPaidBridgesPerDay ? 0 : kBridgeCoins;
+    final claimed = [...state.claimed, key];
+    state = state.copyWith(
+      claimed: claimed.length > 60 ? claimed.sublist(claimed.length - 60) : claimed,
+      coinsDay: day,
+      coinsCount: count + 1,
+      bottlesOpened: state.bottlesOpened + 1,
+      fromFamily: [
+        for (final x in state.fromFamily)
+          if (x.id != id) x
+      ],
+    );
+    await _save();
+    return coins;
+  }
+
+  Future<void> markBottleSent(DateTime now) async {
+    state = state.copyWith(bottleSentDay: utcDayKey(now));
+    await _save();
+  }
+
   /// Pays for finished game [id] once: the coins (0 once today's three are
   /// paid, or if it was paid before). A bridge with a person also adds a
   /// footbridge; a [tug] never does.
@@ -212,9 +330,73 @@ class FairController extends StateNotifier<FairData> {
   }
 }
 
+/// Coins for opening today's bottle, and when it opened itself.
+const int kBottleCoins = 10;
+const int kBottleCoinsSelf = 5;
+
+/// How a bottle from family is remembered as paid.
+String bottleClaimKey(String id) => 'bottle:$id';
+
 /// How a finished tug is remembered as paid. Online tugs and bridges are
 /// named the same way, so a tug says it is one.
 String tugClaimKey(String id) => 'tug:$id';
+
+/// How [player]'s Bottle Words went today, read from their own save (they
+/// must have opened it); null if they haven't. The word is worked out from
+/// the day, so another length's word can be shown.
+Future<BottleResult?> bottleResultOf(Player player, BottleWords words, DateTime now) async {
+  final raw = (await SharedPreferences.getInstance()).getString('${player.prefix}fairData');
+  if (raw == null) return null;
+  try {
+    final b = FairData.fromJson(jsonDecode(raw) as Map<String, dynamic>).bottle;
+    if (b == null || !b.done || b.day != utcDayKey(now) || !words.answers.containsKey(b.letters)) return null;
+    return BottleResult(
+      day: b.day,
+      letters: b.letters,
+      tries: b.guesses.length,
+      found: b.found,
+      word: bottleWordFor(now, b.letters, words).word,
+    );
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Puts a bottle in another player's own save (they open it the next time
+/// they open the fair). [BottleSend.full] when they already have
+/// [kBottlesWaiting] waiting.
+Future<BottleSend> sendPhoneBottle({
+  required Player from,
+  required Player to,
+  required String word,
+  required DateTime now,
+}) async {
+  final prefs = await SharedPreferences.getInstance();
+  final key = '${to.prefix}fairData';
+  var data = const FairData();
+  final raw = prefs.getString(key);
+  if (raw != null) {
+    try {
+      data = FairData.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return BottleSend.failed;
+    }
+  }
+  if (data.fromFamily.where((b) => !b.done).length >= kBottlesWaiting) return BottleSend.full;
+  final bottle = FamilyBottle(
+    id: 'b${now.millisecondsSinceEpoch}_${from.id}',
+    from: from.id,
+    fromName: from.name,
+    word: word.toUpperCase(),
+  );
+  data = data.copyWith(fromFamily: [...data.fromFamily, bottle]);
+  await prefs.setString(key, jsonEncode(data.toJson()));
+  return BottleSend.sent;
+}
+
+/// A level saved for [player] on this phone (null if never chosen).
+Future<WordLevel?> savedWordLevelOf(Player player) async =>
+    wordLevelFromName((await SharedPreferences.getInstance()).getString('${player.prefix}wordLevel'));
 
 /// Footbridges another player of this phone has built (read from their own
 /// save; for their village on the planet).
@@ -485,8 +667,63 @@ final fairWaitingGamesProvider = Provider<List<FairWaiting>>((ref) {
   ];
 });
 
+/// Bottle Words waiting: today's unopened bottle, and each bottle from
+/// family not yet opened.
+final bottleWaitingProvider = Provider<int>((ref) {
+  final fair = ref.watch(fairProvider);
+  final online = ref.watch(familyOnlineProvider);
+  final uid = online.account?.uid;
+  final today = fair.bottle?.day == utcDayKey(DateTime.now()) ? fair.bottle : null;
+  // Sent online and not yet copied into the fair's save.
+  final fresh = uid == null
+      ? 0
+      : online.bottles
+          .where((n) =>
+              n.to == uid && !fair.fromFamily.any((b) => b.id == n.id) && !fair.claimed.contains(bottleClaimKey(n.id)))
+          .length;
+  return (today != null && today.done ? 0 : 1) + fair.fromFamily.where((b) => !b.done).length + fresh;
+});
+
+/// Copies bottles sent to you online into the fair's save (each once).
+Future<void> receiveOnlineBottles(WidgetRef ref) async {
+  final online = ref.read(familyOnlineProvider);
+  final uid = online.account?.uid;
+  if (uid == null) return;
+  final fair = ref.read(fairProvider.notifier);
+  for (final n in online.bottles) {
+    if (n.to != uid || n.word == null) continue;
+    await fair.receiveBottle(FamilyBottle(
+      id: n.id,
+      from: n.from,
+      fromName: online.family?.member(n.from)?.name ?? 'Someone',
+      word: n.word!,
+    ));
+  }
+}
+
 /// The Games badge's red number.
-final fairWaitingProvider = Provider<int>((ref) => ref.watch(fairWaitingGamesProvider).length);
+final fairWaitingProvider =
+    Provider<int>((ref) => ref.watch(fairWaitingGamesProvider).length + ref.watch(bottleWaitingProvider));
+
+/// Bottle Words' answers and every word a guess may be (4 and 5 letters),
+/// loaded once off the main thread. Tests override it.
+final bottleWordsProvider = FutureProvider<BottleWords>((ref) async {
+  final text = await rootBundle.loadString(kWordListAsset);
+  final guesses = await compute(_bottleGuessWords, text);
+  final json = jsonDecode(await rootBundle.loadString('assets/words/bottle_words.json')) as Map<String, dynamic>;
+  return BottleWords(
+    answers: {
+      for (final e in json.entries)
+        int.parse(e.key): [for (final w in e.value as List) BottleEntry(w['word'] as String, w['meaning'] as String)],
+    },
+    guesses: guesses,
+  );
+});
+
+List<String> _bottleGuessWords(String text) => [
+      for (final w in const LineSplitter().convert(text))
+        if (w.trim().length == 4 || w.trim().length == 5) w.trim(),
+    ];
 
 /// The line under the Family page's "Play a game together".
 String playTogetherLine(List<FairWaiting> waiting) {

@@ -17,7 +17,8 @@ rules_version = '2';
 //   families/{fid}/days/{day}      the family word that day: who uncovered which letter
 //                                  positions, and whether it was found. Members only.
 //   families/{fid}/notes/{id}      gifts (one letter) and cheers (a sticker) between members.
-//                                  Members only; nothing typed.
+//                                  Members only; nothing typed. Since spec-26 also bottles
+//                                  (kind 'bottle', a 4-5 letter word) for Bottle Words.
 //   families/{fid}/square/state    the old Town Square (spec-13): what's finished. Retired by
 //                                  spec-19, after which it never changes. Members only.
 //   families/{fid}/planet/slots    spec-19: each member's harbor (uid -> 0..7).
@@ -54,7 +55,8 @@ service cloud.firestore {
     function familyAfter(fid) { return getAfter(familyPath(fid)).data; }
     function memberFields() {
       return request.resource.data.keys().hasOnly(['name', 'colorIndex', 'level', 'adult', 'playedDay', 'joinCode', 'joinedAt',
-                                                   'buildings', 'newBuildings', 'newOn', 'wants', 'wantsOn', 'seenOn'])
+                                                   'buildings', 'newBuildings', 'newOn', 'wants', 'wantsOn', 'seenOn', 'bottle'])
+        && (!('bottle' in request.resource.data) || bottleResult(request.resource.data.bottle))
         && (!('wants' in request.resource.data) || request.resource.data.wants.matches('^[A-Z]$'))
         && (!('seenOn' in request.resource.data) || (request.resource.data.seenOn is string
                                                      && request.resource.data.seenOn.size() <= 10))
@@ -65,6 +67,16 @@ service cloud.firestore {
                                                         && request.resource.data.buildings.size() <= 40))
         && (!('newBuildings' in request.resource.data) || (request.resource.data.newBuildings is list
                                                            && request.resource.data.newBuildings.size() <= 40));
+    }
+    // Bottle Words (spec-26): how today's bottle went, written by its owner.
+    function bottleResult(b) {
+      return b is map
+        && b.keys().hasOnly(['day', 'letters', 'tries', 'found', 'word'])
+        && b.day is string && b.day.size() <= 10
+        && b.letters is int && b.letters >= 4 && b.letters <= 5
+        && b.tries is int && b.tries >= 1 && b.tries <= 7
+        && b.found is bool
+        && b.word is string && b.word.matches('^[A-Z]{4,5}$');
     }
     function dayFields() {
       return request.resource.data.keys().hasOnly(['found', 'solved', 'solvedEarly', 'solvedBy', 'streak'])
@@ -150,13 +162,17 @@ service cloud.firestore {
       match /notes/{id} {
         allow read: if isMember(fid);
         allow create: if isMember(fid)
-          && request.resource.data.keys().hasOnly(['kind', 'from', 'to', 'day', 'letter', 'sticker', 'about', 'at'])
+          && request.resource.data.keys().hasOnly(['kind', 'from', 'to', 'day', 'letter', 'sticker', 'about', 'word', 'at'])
           && request.resource.data.from == me()
           && request.resource.data.to is string && request.resource.data.to != me()
           && exists(memberPath(fid, request.resource.data.to))
           && request.resource.data.day is string && request.resource.data.day.size() <= 10
           && ((request.resource.data.kind == 'gift' && request.resource.data.letter.matches('^[A-Z]$'))
-              || (request.resource.data.kind == 'cheer' && request.resource.data.sticker.matches('^[a-z]{1,12}$')))
+              || (request.resource.data.kind == 'cheer' && request.resource.data.sticker.matches('^[a-z]{1,12}$'))
+              // A bottle (spec-26): a 4 or 5 letter word. One a day per sender is the app's rule.
+              || (request.resource.data.kind == 'bottle' && request.resource.data.word is string
+                  && request.resource.data.word.matches('^[A-Z]{4,5}$')))
+          && (request.resource.data.kind == 'bottle' || !('word' in request.resource.data))
           && (!('about' in request.resource.data) || (request.resource.data.about is string
                                                       && request.resource.data.about.size() <= 24));
         allow update: if false;

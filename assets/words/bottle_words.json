@@ -1,0 +1,3894 @@
+{
+"4": [
+{
+"word": "ROLE",
+"meaning": "The part someone plays in a play or movie."
+},
+{
+"word": "PLUS",
+"meaning": "Added to; the sign that means adding numbers together."
+},
+{
+"word": "ITEM",
+"meaning": "A single thing in a list or collection."
+},
+{
+"word": "CASH",
+"meaning": "Paper money and coins used to buy things."
+},
+{
+"word": "MYTH",
+"meaning": "An old story that explains beliefs or natural events."
+},
+{
+"word": "PUMP",
+"meaning": "A machine that pushes water or air from one place to another."
+},
+{
+"word": "BOWL",
+"meaning": "A round dish used for holding food or soup."
+},
+{
+"word": "JOKE",
+"meaning": "Something said to make people laugh."
+},
+{
+"word": "CELL",
+"meaning": "A tiny room, or the smallest living part of a plant or animal."
+},
+{
+"word": "EXAM",
+"meaning": "A test to see what you have learned."
+},
+{
+"word": "TRAP",
+"meaning": "A device used for catching animals or things."
+},
+{
+"word": "FILL",
+"meaning": "Make something full, or put things into an empty space."
+},
+{
+"word": "BUSY",
+"meaning": "Having lots of things to do."
+},
+{
+"word": "MEET",
+"meaning": "Come together with someone, or see someone for the first time."
+},
+{
+"word": "FILM",
+"meaning": "A movie, or a thin layer of something covering a surface."
+},
+{
+"word": "EDGE",
+"meaning": "The outer border or side of something."
+},
+{
+"word": "WIFE",
+"meaning": "A woman who is married to a man."
+},
+{
+"word": "JAZZ",
+"meaning": "A lively style of music with improvised tunes."
+},
+{
+"word": "DEAL",
+"meaning": "An agreement between people; or to hand out cards."
+},
+{
+"word": "CITY",
+"meaning": "A large town with many houses, shops, and roads."
+},
+{
+"word": "AUNT",
+"meaning": "The sister of your mom or dad, or an uncle's wife."
+},
+{
+"word": "KEEP",
+"meaning": "To hold onto something, or to stay in a state."
+},
+{
+"word": "BOSS",
+"meaning": "The person in charge of workers or a group."
+},
+{
+"word": "TUBE",
+"meaning": "A long, hollow pipe used to carry liquid or air."
+},
+{
+"word": "DEER",
+"meaning": "A wild animal with long legs and antlers on its head."
+},
+{
+"word": "MIND",
+"meaning": "The part of you that thinks, learns, and remembers things."
+},
+{
+"word": "SIZE",
+"meaning": "How big or small something is."
+},
+{
+"word": "RISE",
+"meaning": "To move upward or go up to a higher place."
+},
+{
+"word": "ROLL",
+"meaning": "Move by turning over and over, like a ball."
+},
+{
+"word": "POOL",
+"meaning": "A place filled with water for swimming, or a small pond."
+},
+{
+"word": "MOON",
+"meaning": "The bright round object that circles our Earth at night."
+},
+{
+"word": "NEAR",
+"meaning": "Not far away; close to something."
+},
+{
+"word": "FILE",
+"meaning": "A folder for papers, or a tool for smoothing rough edges."
+},
+{
+"word": "DRAG",
+"meaning": "Pull something along the ground, often with great effort."
+},
+{
+"word": "RENT",
+"meaning": "Money paid to live in or use a place someone owns."
+},
+{
+"word": "WARM",
+"meaning": "Having a little heat; not cold or chilly."
+},
+{
+"word": "SAFE",
+"meaning": "Not in danger; protected from harm."
+},
+{
+"word": "TEEN",
+"meaning": "A person between thirteen and nineteen years old."
+},
+{
+"word": "GIFT",
+"meaning": "Something you give to someone to show you care about them."
+},
+{
+"word": "FEAR",
+"meaning": "A feeling that something bad might happen."
+},
+{
+"word": "PALE",
+"meaning": "Light in color, not bright or rosy."
+},
+{
+"word": "HEAR",
+"meaning": "To notice sounds with your ears."
+},
+{
+"word": "FOOL",
+"meaning": "A person who acts silly, or to trick someone."
+},
+{
+"word": "LOCK",
+"meaning": "A device that keeps a door or box closed until opened with a key."
+},
+{
+"word": "LOUD",
+"meaning": "Making a lot of noise; easy to hear."
+},
+{
+"word": "CAPE",
+"meaning": "A loose cloak tied at the neck, worn over the shoulders."
+},
+{
+"word": "TERM",
+"meaning": "A word or phrase used for a certain thing."
+},
+{
+"word": "TEAM",
+"meaning": "A group of people who work or play together."
+},
+{
+"word": "JUMP",
+"meaning": "To push yourself up off the ground with your legs."
+},
+{
+"word": "LESS",
+"meaning": "A smaller amount of something."
+},
+{
+"word": "HOUR",
+"meaning": "A period of sixty minutes."
+},
+{
+"word": "GIVE",
+"meaning": "Hand something over to someone so they can have it."
+},
+{
+"word": "COPY",
+"meaning": "Something made to look exactly like another thing."
+},
+{
+"word": "FELL",
+"meaning": "Caused to drop to the ground; the past of fall."
+},
+{
+"word": "GREW",
+"meaning": "Got bigger over time; the past of a verb meaning to get bigger."
+},
+{
+"word": "TWIN",
+"meaning": "One of two children born at the same time."
+},
+{
+"word": "WIDE",
+"meaning": "Measuring a lot from one side to the other."
+},
+{
+"word": "DARK",
+"meaning": "With little or no light; not bright."
+},
+{
+"word": "GROW",
+"meaning": "Get bigger or taller over time."
+},
+{
+"word": "SITE",
+"meaning": "A place where something is, is built, or happens."
+},
+{
+"word": "RUIN",
+"meaning": "Badly damage or destroy something."
+},
+{
+"word": "FOUL",
+"meaning": "Very bad or unpleasant, such as a bad smell or taste."
+},
+{
+"word": "REAR",
+"meaning": "The back part of something, or raising a child."
+},
+{
+"word": "BODY",
+"meaning": "The whole physical form of a person or animal."
+},
+{
+"word": "PIPE",
+"meaning": "A tube that carries water, gas, or sound."
+},
+{
+"word": "BONE",
+"meaning": "One of the hard white parts inside an animal's body that hold it up."
+},
+{
+"word": "RING",
+"meaning": "A small circle of metal worn on a finger."
+},
+{
+"word": "LINE",
+"meaning": "A long thin mark, or a row of people or things."
+},
+{
+"word": "BIRD",
+"meaning": "An animal with feathers and wings that usually flies."
+},
+{
+"word": "FELT",
+"meaning": "A soft cloth made by pressing wool together, or touched."
+},
+{
+"word": "RANK",
+"meaning": "A position or level in a group, like an army."
+},
+{
+"word": "LEAK",
+"meaning": "A small hole where water or air escapes."
+},
+{
+"word": "TEXT",
+"meaning": "Written words in a book, message, or screen."
+},
+{
+"word": "BORN",
+"meaning": "Brought into the world as a new baby."
+},
+{
+"word": "AXIS",
+"meaning": "An imaginary line that something turns around."
+},
+{
+"word": "SALE",
+"meaning": "A time when things are sold at lower prices."
+},
+{
+"word": "FIRE",
+"meaning": "Hot, bright flames that give off heat and light."
+},
+{
+"word": "PACK",
+"meaning": "Put things neatly into a bag or box."
+},
+{
+"word": "BARE",
+"meaning": "Not covered by clothes or anything else."
+},
+{
+"word": "GULF",
+"meaning": "A large part of the sea partly surrounded by land."
+},
+{
+"word": "PILL",
+"meaning": "A small, hard tablet of medicine to swallow."
+},
+{
+"word": "KING",
+"meaning": "A man who rules a country."
+},
+{
+"word": "PICK",
+"meaning": "Choose something from a group, or a tool with a pointed head."
+},
+{
+"word": "TIME",
+"meaning": "How long something lasts, measured in hours, days, and years."
+},
+{
+"word": "CAVE",
+"meaning": "A large hole in the side of a hill or under the ground."
+},
+{
+"word": "COOL",
+"meaning": "Somewhat cold, but not freezing; or really nice."
+},
+{
+"word": "POEM",
+"meaning": "Words arranged in lines, often with rhyme and rhythm."
+},
+{
+"word": "TILL",
+"meaning": "Until a certain time; or to dig and prepare soil."
+},
+{
+"word": "MEAL",
+"meaning": "Food eaten at one time, like breakfast or dinner."
+},
+{
+"word": "HUNG",
+"meaning": "Attached something up high, or past of hang."
+},
+{
+"word": "PULL",
+"meaning": "To move something toward you by holding it and tugging."
+},
+{
+"word": "CLUE",
+"meaning": "A hint that helps you solve a puzzle or mystery."
+},
+{
+"word": "SANG",
+"meaning": "Made music with your voice; the past of sing."
+},
+{
+"word": "STEP",
+"meaning": "A movement of one foot to walk; or one stair."
+},
+{
+"word": "DIRT",
+"meaning": "Soil found on the ground, or dust that makes things unclean."
+},
+{
+"word": "DIVE",
+"meaning": "To jump into water headfirst."
+},
+{
+"word": "SLOT",
+"meaning": "A narrow opening for putting something into."
+},
+{
+"word": "LANE",
+"meaning": "A narrow road, or a narrow path for walking."
+},
+{
+"word": "HIGH",
+"meaning": "Far up above the ground."
+},
+{
+"word": "LIVE",
+"meaning": "To be alive and have a home somewhere."
+},
+{
+"word": "KNEE",
+"meaning": "The joint in the middle of your leg."
+},
+{
+"word": "SAKE",
+"meaning": "A reason or purpose; a good for someone's benefit."
+},
+{
+"word": "HEAT",
+"meaning": "Warmth, or a high temperature that makes things hot."
+},
+{
+"word": "BULL",
+"meaning": "A male cow; a large, strong farm animal."
+},
+{
+"word": "HALF",
+"meaning": "One of two equal parts of something."
+},
+{
+"word": "LOVE",
+"meaning": "A strong feeling of caring deeply for someone."
+},
+{
+"word": "PATH",
+"meaning": "A narrow track people walk along."
+},
+{
+"word": "ACID",
+"meaning": "A sour, sharp liquid used in science experiments."
+},
+{
+"word": "PEAK",
+"meaning": "The pointed top of a mountain or the highest point."
+},
+{
+"word": "KIND",
+"meaning": "Gentle and caring toward others; also a sort or type."
+},
+{
+"word": "FLED",
+"meaning": "Ran away quickly; the past of flee."
+},
+{
+"word": "WOLF",
+"meaning": "A wild animal that looks like a big dog and howls."
+},
+{
+"word": "HUGE",
+"meaning": "Very, very big in size."
+},
+{
+"word": "WILD",
+"meaning": "Living free in nature, not tamed by people."
+},
+{
+"word": "BULK",
+"meaning": "The large size or amount of something."
+},
+{
+"word": "RUDE",
+"meaning": "Not polite or kind to other people."
+},
+{
+"word": "ARCH",
+"meaning": "A curved top over a doorway or bridge."
+},
+{
+"word": "SEAT",
+"meaning": "A thing made for sitting on, like a chair."
+},
+{
+"word": "COAL",
+"meaning": "A black rock that burns to give heat."
+},
+{
+"word": "VARY",
+"meaning": "Change from time to time or be different."
+},
+{
+"word": "DATE",
+"meaning": "A day shown on a calendar; or a sweet brown fruit."
+},
+{
+"word": "COST",
+"meaning": "The amount of money needed to buy something."
+},
+{
+"word": "TENT",
+"meaning": "A shelter made of cloth, held up by poles."
+},
+{
+"word": "FLEW",
+"meaning": "Moved through the air; the past of fly."
+},
+{
+"word": "MINE",
+"meaning": "A deep hole dug in the ground to get coal or gold."
+},
+{
+"word": "SLIP",
+"meaning": "To slide by accident and lose your footing."
+},
+{
+"word": "WORD",
+"meaning": "A sound or group of letters that means something."
+},
+{
+"word": "HOLE",
+"meaning": "An opening or gap in something solid."
+},
+{
+"word": "WASH",
+"meaning": "Clean something with water and soap."
+},
+{
+"word": "BOOM",
+"meaning": "A loud, deep sound, or a quick rise in growth."
+},
+{
+"word": "GREY",
+"meaning": "The color between black and white, like a cloudy sky."
+},
+{
+"word": "WISH",
+"meaning": "To want something very much, or a hope for something."
+},
+{
+"word": "TAXI",
+"meaning": "A car you pay to ride in with a driver."
+},
+{
+"word": "EASY",
+"meaning": "Not hard to do or understand."
+},
+{
+"word": "HALL",
+"meaning": "A large room used for meetings or parties."
+},
+{
+"word": "PACE",
+"meaning": "The speed at which someone walks or runs."
+},
+{
+"word": "GAVE",
+"meaning": "Handed something to someone; the past of give."
+},
+{
+"word": "JOIN",
+"meaning": "To come together with others, or to connect things."
+},
+{
+"word": "TASK",
+"meaning": "A job or piece of work that must be done."
+},
+{
+"word": "TOLL",
+"meaning": "Money paid to use a road or bridge, or a bell's ring."
+},
+{
+"word": "CARD",
+"meaning": "A stiff piece of paper, often with pictures or words."
+},
+{
+"word": "PASS",
+"meaning": "To move past something, or to hand something to someone."
+},
+{
+"word": "RICH",
+"meaning": "Having a lot of money or valuable things."
+},
+{
+"word": "FAST",
+"meaning": "Moving quickly; or going without food for a while."
+},
+{
+"word": "MODE",
+"meaning": "A way or style of doing something."
+},
+{
+"word": "EARN",
+"meaning": "To get money by working or doing a job."
+},
+{
+"word": "MASK",
+"meaning": "A covering worn over the face for fun or protection."
+},
+{
+"word": "HOLD",
+"meaning": "Keep something in your hands or arms."
+},
+{
+"word": "BURN",
+"meaning": "To be hurt by fire or heat, or to give off light."
+},
+{
+"word": "WEAK",
+"meaning": "Not strong, having little power or energy."
+},
+{
+"word": "EDIT",
+"meaning": "Change words to make writing better or correct."
+},
+{
+"word": "FLAT",
+"meaning": "Smooth and level, without bumps or slopes."
+},
+{
+"word": "CENT",
+"meaning": "A small coin worth one hundredth of a dollar."
+},
+{
+"word": "CLIP",
+"meaning": "A small device that holds things together."
+},
+{
+"word": "GIRL",
+"meaning": "A young female child."
+},
+{
+"word": "BACK",
+"meaning": "The rear part of something, opposite its front."
+},
+{
+"word": "SOLE",
+"meaning": "The bottom part of a shoe or foot."
+},
+{
+"word": "LOSE",
+"meaning": "To no longer have something, or fail to win."
+},
+{
+"word": "MATE",
+"meaning": "A friend, or a partner in an animal pair."
+},
+{
+"word": "FOOD",
+"meaning": "Things you eat to stay healthy and strong."
+},
+{
+"word": "MILE",
+"meaning": "A measure of distance equal to about 1,760 yards."
+},
+{
+"word": "CLUB",
+"meaning": "A group of people who share an interest; or a stick."
+},
+{
+"word": "SHOT",
+"meaning": "A hit or kick aimed at a goal or target."
+},
+{
+"word": "PART",
+"meaning": "A piece of something that makes up the whole."
+},
+{
+"word": "CALM",
+"meaning": "Quiet and peaceful, without much movement."
+},
+{
+"word": "GEAR",
+"meaning": "Wheels with teeth that fit together, or equipment for a task."
+},
+{
+"word": "SLAM",
+"meaning": "Shut something loudly and with force, like a door."
+},
+{
+"word": "VIEW",
+"meaning": "What you can see from a certain place."
+},
+{
+"word": "WIRE",
+"meaning": "A thin strand of metal, often used to carry electricity."
+},
+{
+"word": "COME",
+"meaning": "Move toward the place where you are right now."
+},
+{
+"word": "SKIN",
+"meaning": "The outer covering of a person, animal, or fruit."
+},
+{
+"word": "EAST",
+"meaning": "The direction where the sun rises."
+},
+{
+"word": "GRID",
+"meaning": "A pattern of crossing lines, like a tic-tac-toe board."
+},
+{
+"word": "JACK",
+"meaning": "A small tool for lifting heavy things; also a playing card."
+},
+{
+"word": "FORT",
+"meaning": "A strong building or place built to keep enemies out."
+},
+{
+"word": "TONE",
+"meaning": "The sound or feeling carried by a voice."
+},
+{
+"word": "PAID",
+"meaning": "Gave money for something, or was given money for work."
+},
+{
+"word": "FALL",
+"meaning": "To drop down from a higher place."
+},
+{
+"word": "RARE",
+"meaning": "Not happening often or easy to find."
+},
+{
+"word": "DASH",
+"meaning": "To run quickly; or a short line used in writing."
+},
+{
+"word": "FIVE",
+"meaning": "The number after four, written as 5."
+},
+{
+"word": "GATE",
+"meaning": "A door in a fence or wall that opens to let people through."
+},
+{
+"word": "SNAP",
+"meaning": "Break suddenly with a sharp sound."
+},
+{
+"word": "WOOD",
+"meaning": "The hard material inside trees, used for building things."
+},
+{
+"word": "TOOL",
+"meaning": "A handheld object used to help do a job."
+},
+{
+"word": "LINK",
+"meaning": "A connection between two things, or one ring of a chain."
+},
+{
+"word": "SILK",
+"meaning": "A smooth, shiny cloth made from threads spun by worms."
+},
+{
+"word": "BOOK",
+"meaning": "Pages bound together with words and pictures to read."
+},
+{
+"word": "MILL",
+"meaning": "A building where grain is ground into flour."
+},
+{
+"word": "LENS",
+"meaning": "A curved glass that bends light, used in cameras or glasses."
+},
+{
+"word": "KNOW",
+"meaning": "To have facts or ideas in your mind."
+},
+{
+"word": "DECK",
+"meaning": "The flat floor of a ship, or a set of playing cards."
+},
+{
+"word": "SOLO",
+"meaning": "Done by one person alone, without others helping."
+},
+{
+"word": "LOST",
+"meaning": "Unable to find your way; no longer had or found."
+},
+{
+"word": "FAIR",
+"meaning": "Treating everyone equally, or light-colored hair or skin."
+},
+{
+"word": "FUEL",
+"meaning": "Something burned to give heat or power, like gas or wood."
+},
+{
+"word": "KEEN",
+"meaning": "Very eager, or sharp enough to cut well."
+},
+{
+"word": "HAND",
+"meaning": "The part of your body at the end of your arm."
+},
+{
+"word": "VAST",
+"meaning": "Very large in size or amount."
+},
+{
+"word": "PLAN",
+"meaning": "An idea for what you will do, or a drawing of something."
+},
+{
+"word": "PORK",
+"meaning": "Meat from a pig."
+},
+{
+"word": "DREW",
+"meaning": "Made a picture with a pencil; the past of draw."
+},
+{
+"word": "MEAN",
+"meaning": "Unkind, or having a low average amount."
+},
+{
+"word": "BUZZ",
+"meaning": "A low humming sound, like a bee makes."
+},
+{
+"word": "SALT",
+"meaning": "A white powder that makes food taste salty."
+},
+{
+"word": "LOSS",
+"meaning": "Something you no longer have, or a sad feeling."
+},
+{
+"word": "FAKE",
+"meaning": "Not real, but made to look like something real."
+},
+{
+"word": "SWIM",
+"meaning": "To move through water using your arms and legs."
+},
+{
+"word": "FACT",
+"meaning": "Something that is true and can be proven."
+},
+{
+"word": "MILD",
+"meaning": "Gentle, not strong, harsh, or spicy."
+},
+{
+"word": "DATA",
+"meaning": "Facts or numbers collected for study or use."
+},
+{
+"word": "UNIT",
+"meaning": "A single whole thing, or a standard amount for measuring."
+},
+{
+"word": "GONE",
+"meaning": "No longer here; having left or disappeared."
+},
+{
+"word": "SIDE",
+"meaning": "One of the edges or surfaces of something."
+},
+{
+"word": "WISE",
+"meaning": "Having good judgment and knowing what is right to do."
+},
+{
+"word": "GOAT",
+"meaning": "A farm animal with horns that eats grass and leaves."
+},
+{
+"word": "POOR",
+"meaning": "Having little money or few possessions."
+},
+{
+"word": "GLAD",
+"meaning": "Happy and pleased about something that happened."
+},
+{
+"word": "DESK",
+"meaning": "A table where you read, write, or work sitting down."
+},
+{
+"word": "OPEN",
+"meaning": "Not shut, so things can pass through or be seen."
+},
+{
+"word": "BEAR",
+"meaning": "A large, furry animal that lives in forests."
+},
+{
+"word": "LIST",
+"meaning": "A written set of names, items, or things to do."
+},
+{
+"word": "HERO",
+"meaning": "A brave person admired for doing great deeds."
+},
+{
+"word": "TYPE",
+"meaning": "A kind or sort of something, or printed letters."
+},
+{
+"word": "HANG",
+"meaning": "Attach something so it dangles from a hook or rope."
+},
+{
+"word": "FOLK",
+"meaning": "People, especially a group of people together."
+},
+{
+"word": "POET",
+"meaning": "A person who writes poems."
+},
+{
+"word": "HAIR",
+"meaning": "Thin threads that grow from your head."
+},
+{
+"word": "TOUR",
+"meaning": "A trip to visit and see interesting places."
+},
+{
+"word": "TANK",
+"meaning": "A large container for holding liquid or gas."
+},
+{
+"word": "ABLE",
+"meaning": "Having the skill or power to do something."
+},
+{
+"word": "HOOK",
+"meaning": "A curved piece used for hanging or catching things."
+},
+{
+"word": "PARK",
+"meaning": "A green outdoor area where people play and relax."
+},
+{
+"word": "ROCK",
+"meaning": "A hard piece of stone."
+},
+{
+"word": "LADY",
+"meaning": "A polite word for a grown woman."
+},
+{
+"word": "NAME",
+"meaning": "The word people use to call a person or thing."
+},
+{
+"word": "HOME",
+"meaning": "The place where you live with your family."
+},
+{
+"word": "SIGN",
+"meaning": "A mark or board that shows information to people."
+},
+{
+"word": "COLD",
+"meaning": "Having a low temperature; not warm at all."
+},
+{
+"word": "PINE",
+"meaning": "A tall evergreen tree with needle-shaped leaves."
+},
+{
+"word": "MOVE",
+"meaning": "To change position or go from one place to another."
+},
+{
+"word": "HARD",
+"meaning": "Firm and not soft, or difficult to do."
+},
+{
+"word": "CORE",
+"meaning": "The hard center part of fruit, like an apple."
+},
+{
+"word": "GRAB",
+"meaning": "To take hold of something quickly."
+},
+{
+"word": "LAST",
+"meaning": "Coming after all others, or continuing until the end."
+},
+{
+"word": "MAIN",
+"meaning": "The most important or biggest part of something."
+},
+{
+"word": "MAIL",
+"meaning": "Letters and parcels sent from one person to another."
+},
+{
+"word": "SAIL",
+"meaning": "A large piece of cloth that catches wind to move a boat."
+},
+{
+"word": "DROP",
+"meaning": "A small bit of liquid, or to let something fall."
+},
+{
+"word": "GRAY",
+"meaning": "The color between black and white, like a cloudy sky."
+},
+{
+"word": "FARM",
+"meaning": "Land where crops are grown and animals are raised."
+},
+{
+"word": "SPAN",
+"meaning": "The length from one end to the other end."
+},
+{
+"word": "FLAG",
+"meaning": "A piece of cloth with a design that stands for a country."
+},
+{
+"word": "TEND",
+"meaning": "Take care of someone or something; be likely to do."
+},
+{
+"word": "LEAD",
+"meaning": "Guide the way for others to follow, or a metal."
+},
+{
+"word": "SLIM",
+"meaning": "Thin and narrow in shape."
+},
+{
+"word": "FOLD",
+"meaning": "To bend something over so one part covers another."
+},
+{
+"word": "DEEP",
+"meaning": "Going far down from the top or surface."
+},
+{
+"word": "FORM",
+"meaning": "The shape or way something looks."
+},
+{
+"word": "TELL",
+"meaning": "Say something so others know it; share a story or fact."
+},
+{
+"word": "WORE",
+"meaning": "Had clothes or shoes on your body; the past of wear."
+},
+{
+"word": "HILL",
+"meaning": "A raised area of land, smaller than a mountain."
+},
+{
+"word": "FEET",
+"meaning": "More than one of the parts at the end of your legs."
+},
+{
+"word": "BILL",
+"meaning": "A written list of money owed, or a bird's beak."
+},
+{
+"word": "LAKE",
+"meaning": "A large body of water surrounded by land."
+},
+{
+"word": "RAGE",
+"meaning": "Very strong anger that bursts out suddenly."
+},
+{
+"word": "FIND",
+"meaning": "Discover something you were looking for."
+},
+{
+"word": "FATE",
+"meaning": "The events believed to happen to you in life."
+},
+{
+"word": "GAME",
+"meaning": "An activity played for fun with rules and a winner."
+},
+{
+"word": "LEFT",
+"meaning": "The side opposite your right hand."
+},
+{
+"word": "INCH",
+"meaning": "A unit of length, about 2.5 centimeters."
+},
+{
+"word": "MENU",
+"meaning": "A list of food choices at a restaurant."
+},
+{
+"word": "DISH",
+"meaning": "A plate or bowl used for holding food."
+},
+{
+"word": "MASS",
+"meaning": "A large amount of something; a church service."
+},
+{
+"word": "FEEL",
+"meaning": "To touch something to learn how it is."
+},
+{
+"word": "FOOT",
+"meaning": "The part of your body at the end of your leg."
+},
+{
+"word": "BABY",
+"meaning": "A very young child, not yet able to walk or talk."
+},
+{
+"word": "STAR",
+"meaning": "A bright dot you see in the night sky."
+},
+{
+"word": "EPIC",
+"meaning": "A very long story about brave heroes and big adventures."
+},
+{
+"word": "CURE",
+"meaning": "Make a sick person healthy again."
+},
+{
+"word": "GOAL",
+"meaning": "The place you try to send the ball to score points."
+},
+{
+"word": "PLAY",
+"meaning": "To have fun doing games or activities for enjoyment."
+},
+{
+"word": "HOOD",
+"meaning": "The covering attached to the top of a coat."
+},
+{
+"word": "CAST",
+"meaning": "To throw something, or a plaster covering for a broken bone."
+},
+{
+"word": "TINY",
+"meaning": "Very small in size."
+},
+{
+"word": "LAZY",
+"meaning": "Not wanting to work or try hard."
+},
+{
+"word": "HEAD",
+"meaning": "The top or front part of something."
+},
+{
+"word": "BITE",
+"meaning": "To cut into something with your teeth."
+},
+{
+"word": "TAKE",
+"meaning": "Grab or hold something in your hands."
+},
+{
+"word": "NAIL",
+"meaning": "A small pointed metal piece hammered into wood."
+},
+{
+"word": "MICE",
+"meaning": "More than one small animal with a long tail."
+},
+{
+"word": "CROP",
+"meaning": "Plants grown on a farm for food."
+},
+{
+"word": "MAKE",
+"meaning": "To create or build something new."
+},
+{
+"word": "BEAT",
+"meaning": "To hit again and again; also the steady rhythm in music."
+},
+{
+"word": "SEEK",
+"meaning": "To look for something or someone."
+},
+{
+"word": "MATH",
+"meaning": "The study of numbers, shapes, and counting."
+},
+{
+"word": "RISK",
+"meaning": "A chance that something bad might happen."
+},
+{
+"word": "WAKE",
+"meaning": "Stop sleeping, or stir someone out of sleep."
+},
+{
+"word": "DUAL",
+"meaning": "Having two parts or two of something."
+},
+{
+"word": "DUMP",
+"meaning": "A place where trash is left, or to drop something heavily."
+},
+{
+"word": "POSE",
+"meaning": "To stand or sit in a certain way for a picture."
+},
+{
+"word": "SKIP",
+"meaning": "Move forward by hopping lightly from one foot to the other."
+},
+{
+"word": "YEAR",
+"meaning": "A period of twelve months, or 365 days."
+},
+{
+"word": "LOOP",
+"meaning": "A shape of a line that curves back around to itself."
+},
+{
+"word": "TEST",
+"meaning": "A set of questions or tasks to show what you know."
+},
+{
+"word": "SELF",
+"meaning": "The one person you are, as a whole."
+},
+{
+"word": "LIFE",
+"meaning": "The state of being alive and growing, like plants and animals."
+},
+{
+"word": "SOAP",
+"meaning": "Something used with water to clean things."
+},
+{
+"word": "RUSH",
+"meaning": "Move or act very quickly."
+},
+{
+"word": "ICON",
+"meaning": "A small picture or symbol that stands for something on a screen."
+},
+{
+"word": "OVEN",
+"meaning": "A box in a kitchen used for cooking or baking food."
+},
+{
+"word": "FIRM",
+"meaning": "Solid and hard to change; also a business company."
+},
+{
+"word": "VOID",
+"meaning": "An empty space, or having no legal effect."
+},
+{
+"word": "PUSH",
+"meaning": "To press against something to move it away from you."
+},
+{
+"word": "GAIN",
+"meaning": "To get more of something, like money or skill."
+},
+{
+"word": "TRUE",
+"meaning": "Matching the facts; not false or made up."
+},
+{
+"word": "HELP",
+"meaning": "Make a task easier for someone by doing part of it."
+},
+{
+"word": "VICE",
+"meaning": "A bad habit or behavior that people often do wrong."
+},
+{
+"word": "BANK",
+"meaning": "A place where people keep money safe, or the side of a river."
+},
+{
+"word": "ROOT",
+"meaning": "The part of a plant that grows down into the soil."
+},
+{
+"word": "STAY",
+"meaning": "To remain in one place instead of leaving."
+},
+{
+"word": "BOLT",
+"meaning": "A metal bar that slides to lock a door, or a flash of lightning."
+},
+{
+"word": "LOAD",
+"meaning": "Something carried or put into a vehicle or box."
+},
+{
+"word": "SEEM",
+"meaning": "To appear to be something."
+},
+{
+"word": "FREE",
+"meaning": "Able to do what you want; not costing any money."
+},
+{
+"word": "TALL",
+"meaning": "Having greater height than most others around."
+},
+{
+"word": "HIDE",
+"meaning": "Put something where no one can see it."
+},
+{
+"word": "HATE",
+"meaning": "To strongly dislike something."
+},
+{
+"word": "LIFT",
+"meaning": "To raise something up to a higher place."
+},
+{
+"word": "SLOW",
+"meaning": "Not fast; taking more time than usual to move."
+},
+{
+"word": "COIN",
+"meaning": "A small round piece of metal used as money."
+},
+{
+"word": "EVEN",
+"meaning": "Flat, level, or the same amount on both sides."
+},
+{
+"word": "FORK",
+"meaning": "A tool with prongs used for eating food."
+},
+{
+"word": "EXIT",
+"meaning": "A door or way out of a place."
+},
+{
+"word": "IRON",
+"meaning": "A strong, hard metal used to make many things."
+},
+{
+"word": "YARD",
+"meaning": "The grassy area around a house, or a unit of length."
+},
+{
+"word": "CARE",
+"meaning": "Looking after someone or something with kindness."
+},
+{
+"word": "CALL",
+"meaning": "Speak loudly to get someone's attention, or phone."
+},
+{
+"word": "WAIT",
+"meaning": "Stay where you are until something happens."
+},
+{
+"word": "HELD",
+"meaning": "Grasped or kept something; the past of hold."
+},
+{
+"word": "SORT",
+"meaning": "A group of things that are alike in some way."
+},
+{
+"word": "PALM",
+"meaning": "The flat inside part of your hand."
+},
+{
+"word": "PINK",
+"meaning": "A light red color, like a rose."
+},
+{
+"word": "FUND",
+"meaning": "Money saved or collected for a special purpose."
+},
+{
+"word": "LEAN",
+"meaning": "Tilt your body to one side, or be thin."
+},
+{
+"word": "SCAN",
+"meaning": "To look over something quickly, or take a picture of it."
+},
+{
+"word": "BANG",
+"meaning": "A loud, sudden noise, or to hit something hard."
+},
+{
+"word": "ZERO",
+"meaning": "The number that means none, or nothing at all."
+},
+{
+"word": "TAPE",
+"meaning": "A strip of sticky or plastic material for holding things together."
+},
+{
+"word": "POUR",
+"meaning": "To let a liquid flow out of a container."
+},
+{
+"word": "BAND",
+"meaning": "A group of musicians who play together."
+},
+{
+"word": "ROPE",
+"meaning": "A thick, strong string made by twisting cords together."
+},
+{
+"word": "NOON",
+"meaning": "Twelve o'clock in the middle of the day."
+},
+{
+"word": "BOND",
+"meaning": "A strong connection between people, or a tie that holds things together."
+},
+{
+"word": "SPOT",
+"meaning": "A small mark or dot on something."
+},
+{
+"word": "CUTE",
+"meaning": "Pleasing to look at, often small and sweet."
+},
+{
+"word": "RATE",
+"meaning": "How fast or how often something happens."
+},
+{
+"word": "BOLD",
+"meaning": "Brave and daring, not afraid to try new things."
+},
+{
+"word": "CREW",
+"meaning": "A group of people working together on a job."
+},
+{
+"word": "REAL",
+"meaning": "Actually existing, not made up or pretend."
+},
+{
+"word": "FLIP",
+"meaning": "To turn over quickly, or make a quick turn in the air."
+},
+{
+"word": "SOFT",
+"meaning": "Gentle to touch, not hard or rough."
+},
+{
+"word": "STOP",
+"meaning": "To end movement or to no longer keep going."
+},
+{
+"word": "BALL",
+"meaning": "A round object used in games like soccer."
+},
+{
+"word": "RACE",
+"meaning": "A contest to see who can go fastest."
+},
+{
+"word": "RIDE",
+"meaning": "To sit on and move along on a bike or horse."
+},
+{
+"word": "NOSE",
+"meaning": "The part of your face used for smelling and breathing."
+},
+{
+"word": "DEAR",
+"meaning": "Loved and special to someone; or expensive."
+},
+{
+"word": "WARD",
+"meaning": "A room in a hospital, or a child under a guardian's care."
+},
+{
+"word": "BEAM",
+"meaning": "A long, strong piece of wood or metal; also a ray of light."
+},
+{
+"word": "LAMB",
+"meaning": "A baby sheep."
+},
+{
+"word": "PURE",
+"meaning": "Clean, with nothing mixed in."
+},
+{
+"word": "PAGE",
+"meaning": "One side of a sheet in a book."
+},
+{
+"word": "CASE",
+"meaning": "A box or cover that holds something safely."
+},
+{
+"word": "LOOK",
+"meaning": "To use your eyes to see something."
+},
+{
+"word": "ARMY",
+"meaning": "A large group of soldiers trained to fight for a country."
+},
+{
+"word": "MESS",
+"meaning": "A dirty or untidy state of things."
+},
+{
+"word": "COOK",
+"meaning": "To make food ready to eat by heating it."
+},
+{
+"word": "SOLD",
+"meaning": "Gave something to someone in exchange for money."
+},
+{
+"word": "BATH",
+"meaning": "A tub of water for washing your body."
+},
+{
+"word": "REED",
+"meaning": "A tall grass that grows in wet places."
+},
+{
+"word": "TURN",
+"meaning": "Move around in a circle, or change direction."
+},
+{
+"word": "NEED",
+"meaning": "To have to have something; something you must have."
+},
+{
+"word": "LACK",
+"meaning": "Not having enough of something."
+},
+{
+"word": "LONG",
+"meaning": "Measuring a great distance from end to end."
+},
+{
+"word": "GOLD",
+"meaning": "A shiny yellow metal that is very valuable."
+},
+{
+"word": "IDEA",
+"meaning": "A thought or plan that comes into your mind."
+},
+{
+"word": "RAIL",
+"meaning": "A long bar of wood or metal used as a fence or track."
+},
+{
+"word": "WIPE",
+"meaning": "To rub something gently to clean or dry it."
+},
+{
+"word": "NICE",
+"meaning": "Kind, pleasant, or good in a friendly way."
+},
+{
+"word": "SAME",
+"meaning": "Exactly like another one, not different."
+},
+{
+"word": "GOLF",
+"meaning": "A game where you hit a ball into holes with clubs."
+},
+{
+"word": "FINE",
+"meaning": "Good, healthy, or well; also a small penalty of money."
+},
+{
+"word": "POST",
+"meaning": "A long piece of wood or metal standing upright in the ground."
+},
+{
+"word": "CLAY",
+"meaning": "Soft, sticky earth that can be shaped and baked."
+},
+{
+"word": "BOUT",
+"meaning": "A contest, such as a boxing match or game."
+},
+{
+"word": "FACE",
+"meaning": "The front part of your head with eyes and nose."
+},
+{
+"word": "PORT",
+"meaning": "A harbor where ships load and unload cargo."
+},
+{
+"word": "CAGE",
+"meaning": "A box with bars that holds animals or birds."
+},
+{
+"word": "GOOD",
+"meaning": "Kind, helpful, or pleasant; the opposite of bad."
+},
+{
+"word": "BEEF",
+"meaning": "Meat from a cow."
+},
+{
+"word": "SPIN",
+"meaning": "To turn around and around quickly."
+},
+{
+"word": "MISS",
+"meaning": "Fail to hit, catch, or reach something."
+},
+{
+"word": "KICK",
+"meaning": "To hit something with your foot, or move your legs fast."
+},
+{
+"word": "READ",
+"meaning": "Look at words and understand what they say."
+},
+{
+"word": "HOPE",
+"meaning": "A wish for something good to happen."
+},
+{
+"word": "BIAS",
+"meaning": "A strong feeling that favors one side unfairly."
+},
+{
+"word": "SHOW",
+"meaning": "To let others see something, or a performance for people."
+},
+{
+"word": "TEAR",
+"meaning": "A drop of water that comes from your eye when you cry."
+},
+{
+"word": "CAMP",
+"meaning": "A place outdoors where people stay in tents or cabins."
+},
+{
+"word": "GANG",
+"meaning": "A group of people who work or play together."
+},
+{
+"word": "TIRE",
+"meaning": "To become weak or sleepy, or the rubber ring on a wheel."
+},
+{
+"word": "BUSH",
+"meaning": "A low, leafy plant with many branches."
+},
+{
+"word": "SHOP",
+"meaning": "A store where people buy things."
+},
+{
+"word": "URGE",
+"meaning": "A strong wish to do something."
+},
+{
+"word": "HACK",
+"meaning": "To chop roughly; also to break into a computer."
+},
+{
+"word": "DUTY",
+"meaning": "A job or task that you feel you must do."
+},
+{
+"word": "HINT",
+"meaning": "A small clue that helps you guess something."
+},
+{
+"word": "BIKE",
+"meaning": "A vehicle with two wheels that you pedal."
+},
+{
+"word": "THIN",
+"meaning": "Not wide or fat; having little width."
+},
+{
+"word": "SEND",
+"meaning": "To cause something to go to someone else."
+},
+{
+"word": "RELY",
+"meaning": "Depend on someone or something you trust."
+},
+{
+"word": "MARK",
+"meaning": "A spot or sign left on something."
+},
+{
+"word": "MALL",
+"meaning": "A big building with many shops inside."
+},
+{
+"word": "CHEF",
+"meaning": "A cook who works in a restaurant kitchen."
+},
+{
+"word": "BOOT",
+"meaning": "A tall shoe that covers the foot and ankle."
+},
+{
+"word": "CAKE",
+"meaning": "A sweet, baked treat often served at parties."
+},
+{
+"word": "BLUE",
+"meaning": "The color of the clear sky or deep sea."
+},
+{
+"word": "COPE",
+"meaning": "To deal with something hard and get through it."
+},
+{
+"word": "LOGO",
+"meaning": "A picture or design that stands for a company or group."
+},
+{
+"word": "NINE",
+"meaning": "The number that comes right after eight."
+},
+{
+"word": "WHIP",
+"meaning": "A long, thin strap used to make animals move faster."
+},
+{
+"word": "HARM",
+"meaning": "Hurt or damage done to someone or something."
+},
+{
+"word": "WINE",
+"meaning": "A drink made from grapes."
+},
+{
+"word": "DOLL",
+"meaning": "A toy shaped like a small person or baby."
+},
+{
+"word": "FAME",
+"meaning": "Being known by many people for something good."
+},
+{
+"word": "BLEW",
+"meaning": "Pushed air out of the mouth; past tense of blow."
+},
+{
+"word": "DOSE",
+"meaning": "An amount of medicine you take at one time."
+},
+{
+"word": "WALK",
+"meaning": "Move on your feet at a slow, steady pace."
+},
+{
+"word": "SURE",
+"meaning": "Certain that something is true or will happen."
+},
+{
+"word": "WRAP",
+"meaning": "Cover something by winding material around it."
+},
+{
+"word": "HOST",
+"meaning": "A person who welcomes and entertains guests at home or a party."
+},
+{
+"word": "WAGE",
+"meaning": "Money paid to someone for the work they do."
+},
+{
+"word": "TAIL",
+"meaning": "The back part of an animal that sticks out from its body."
+},
+{
+"word": "FULL",
+"meaning": "Holding as much as it can hold, with no more space."
+},
+{
+"word": "SODA",
+"meaning": "A fizzy, sweet drink."
+},
+{
+"word": "FOUR",
+"meaning": "The number after three, written as 4."
+},
+{
+"word": "MEAT",
+"meaning": "Food from animals, like beef or chicken."
+},
+{
+"word": "PLOT",
+"meaning": "The main story line of a book, movie, or play."
+},
+{
+"word": "WORN",
+"meaning": "Old and used, or damaged from use."
+},
+{
+"word": "KISS",
+"meaning": "Touching someone gently with your lips to show affection."
+},
+{
+"word": "AREA",
+"meaning": "A part of a place or a flat space of land."
+},
+{
+"word": "PILE",
+"meaning": "A heap of things stacked on top of each other."
+},
+{
+"word": "BETA",
+"meaning": "The second letter of the Greek alphabet."
+},
+{
+"word": "LION",
+"meaning": "A large wild cat with a mane, found in Africa."
+},
+{
+"word": "CHAT",
+"meaning": "To talk with someone in a friendly, relaxed way."
+},
+{
+"word": "LUCK",
+"meaning": "Good things that happen by chance, not by planning."
+},
+{
+"word": "WORK",
+"meaning": "Effort you put into a job or task to get something done."
+},
+{
+"word": "WARN",
+"meaning": "Tell someone about danger so they can be careful."
+},
+{
+"word": "FLOW",
+"meaning": "To move smoothly, like water in a stream."
+},
+{
+"word": "ROOM",
+"meaning": "A space inside a building with walls around it."
+},
+{
+"word": "TOWN",
+"meaning": "A place where people live, smaller than a city."
+},
+{
+"word": "BASS",
+"meaning": "A low, deep voice or sound, or a kind of fish."
+},
+{
+"word": "MOOD",
+"meaning": "How you feel at a certain time."
+},
+{
+"word": "SOUL",
+"meaning": "The part of a person that is inside and feels deeply."
+},
+{
+"word": "WEEK",
+"meaning": "Seven days, from Sunday to Saturday."
+},
+{
+"word": "GRIP",
+"meaning": "To hold something tightly in your hand."
+},
+{
+"word": "HEAL",
+"meaning": "To make someone well again after an injury."
+},
+{
+"word": "WOKE",
+"meaning": "Stopped sleeping; the past of wake."
+},
+{
+"word": "STEM",
+"meaning": "The stalk that holds up a flower or leaf."
+},
+{
+"word": "LATE",
+"meaning": "Happening after the usual or expected time."
+},
+{
+"word": "NAVY",
+"meaning": "A country's group of warships and sailors; a dark blue color."
+},
+{
+"word": "DUST",
+"meaning": "Tiny dry bits of dirt that settle on things."
+},
+{
+"word": "CHIP",
+"meaning": "A small broken piece of something hard."
+},
+{
+"word": "CODE",
+"meaning": "A set of secret signs or words used to send messages."
+},
+{
+"word": "EASE",
+"meaning": "Freedom from trouble, pain, or hard work."
+},
+{
+"word": "TALE",
+"meaning": "A story someone tells, often one that is made up."
+},
+{
+"word": "POLE",
+"meaning": "A long thin stick or post standing upright."
+},
+{
+"word": "BASE",
+"meaning": "The bottom part that something stands on."
+},
+{
+"word": "TALK",
+"meaning": "Speak words to share thoughts with other people."
+},
+{
+"word": "QUIT",
+"meaning": "Stopped doing something you were doing before."
+},
+{
+"word": "SHUT",
+"meaning": "Closed, so that something cannot be opened."
+},
+{
+"word": "YOGA",
+"meaning": "Gentle exercises and breathing to calm the body and mind."
+},
+{
+"word": "SUIT",
+"meaning": "A set of matching clothes worn together, like a jacket and pants."
+},
+{
+"word": "REST",
+"meaning": "Relax and not work, or sleep for a while."
+},
+{
+"word": "HIRE",
+"meaning": "Pay someone to do a job for you."
+},
+{
+"word": "ZONE",
+"meaning": "An area or part of a place set apart for a special purpose."
+},
+{
+"word": "FAIL",
+"meaning": "To not succeed at something you tried to do."
+},
+{
+"word": "WELL",
+"meaning": "Healthy and fine, or a deep hole dug to get water."
+},
+{
+"word": "HULL",
+"meaning": "The main body or outer shell of a boat or ship."
+},
+{
+"word": "PAST",
+"meaning": "The time that has already gone by before now."
+},
+{
+"word": "DARE",
+"meaning": "To be brave enough to do something."
+},
+{
+"word": "LIKE",
+"meaning": "To enjoy something, or to be similar to something."
+},
+{
+"word": "PAIR",
+"meaning": "Two things that go together or match."
+},
+{
+"word": "PRAY",
+"meaning": "Talk quietly to God or a higher power."
+},
+{
+"word": "ROAD",
+"meaning": "A wide path for cars and other vehicles to travel on."
+},
+{
+"word": "BEND",
+"meaning": "To curve something, or to bow your body down."
+},
+{
+"word": "LAND",
+"meaning": "The solid ground on Earth where people live."
+},
+{
+"word": "SAVE",
+"meaning": "To keep safe, or to put money aside for later."
+},
+{
+"word": "WEAR",
+"meaning": "To have clothes on your body, or to become worn out."
+},
+{
+"word": "SELL",
+"meaning": "To give something to someone in exchange for money."
+},
+{
+"word": "CHIN",
+"meaning": "The part of your face below your mouth."
+},
+{
+"word": "BLOW",
+"meaning": "Push air out of your mouth, or hit something hard."
+},
+{
+"word": "MALE",
+"meaning": "A boy or a man, or an animal of that kind."
+},
+{
+"word": "NECK",
+"meaning": "The part that joins your head to the rest of your body."
+},
+{
+"word": "HUNT",
+"meaning": "To look for and chase animals to catch them."
+},
+{
+"word": "DRAW",
+"meaning": "Make a picture using a pencil, pen, or crayon."
+},
+{
+"word": "PLUG",
+"meaning": "A piece that fits into a hole to block it."
+},
+{
+"word": "DOWN",
+"meaning": "Toward the ground or a lower place."
+},
+{
+"word": "TRIP",
+"meaning": "A journey somewhere, or a quick stumble."
+},
+{
+"word": "RULE",
+"meaning": "An instruction that says what you should or should not do."
+}
+],
+"5": [
+{
+"word": "HEART",
+"meaning": "The center of your feelings and love."
+},
+{
+"word": "SHARP",
+"meaning": "Having a very thin edge that can cut easily."
+},
+{
+"word": "SERVE",
+"meaning": "To help others or bring them food and goods."
+},
+{
+"word": "POUND",
+"meaning": "A unit of weight; also to hit again and again."
+},
+{
+"word": "BREAD",
+"meaning": "Food made from flour and water, then baked."
+},
+{
+"word": "CRUSH",
+"meaning": "To press something hard until it breaks or flattens."
+},
+{
+"word": "SMOKE",
+"meaning": "The gray cloud that rises from a fire."
+},
+{
+"word": "QUOTE",
+"meaning": "To repeat words exactly as someone else said them."
+},
+{
+"word": "MOUTH",
+"meaning": "The opening in your face used for eating and talking."
+},
+{
+"word": "BIRTH",
+"meaning": "The moment a baby comes out into the world."
+},
+{
+"word": "DRILL",
+"meaning": "A tool that makes holes, or practice of a skill."
+},
+{
+"word": "SOLAR",
+"meaning": "Having to do with the sun."
+},
+{
+"word": "TRUNK",
+"meaning": "The main stem of a tree, or a large storage box."
+},
+{
+"word": "WATER",
+"meaning": "Clear liquid that falls as rain and fills lakes and seas."
+},
+{
+"word": "SPEND",
+"meaning": "To use money to buy things."
+},
+{
+"word": "READY",
+"meaning": "Prepared and set up to do something now."
+},
+{
+"word": "REACT",
+"meaning": "Do or say something back after something happens."
+},
+{
+"word": "EMPTY",
+"meaning": "Having nothing inside."
+},
+{
+"word": "BRICK",
+"meaning": "A hard block of baked clay used to build walls."
+},
+{
+"word": "MARRY",
+"meaning": "To become husband and wife with someone."
+},
+{
+"word": "CANAL",
+"meaning": "A man-made waterway for boats or water to flow through."
+},
+{
+"word": "DAIRY",
+"meaning": "Milk and foods made from milk, like cheese."
+},
+{
+"word": "LOOSE",
+"meaning": "Not tight or fixed firmly in place."
+},
+{
+"word": "BLAME",
+"meaning": "To say that someone caused something bad to happen."
+},
+{
+"word": "NOISE",
+"meaning": "A loud or unpleasant sound."
+},
+{
+"word": "TOOTH",
+"meaning": "One of the hard white pieces in your mouth for chewing."
+},
+{
+"word": "ALARM",
+"meaning": "A sound or signal that warns of danger."
+},
+{
+"word": "BLACK",
+"meaning": "The darkest color, like night without any light."
+},
+{
+"word": "DRONE",
+"meaning": "A buzzing bee, or a low humming sound."
+},
+{
+"word": "FLUID",
+"meaning": "A liquid, like water or milk, that can flow."
+},
+{
+"word": "CLOUD",
+"meaning": "A white or gray mass floating high in the sky."
+},
+{
+"word": "GRADE",
+"meaning": "A level or mark showing how well work was done."
+},
+{
+"word": "WHITE",
+"meaning": "The color of fresh snow or milk."
+},
+{
+"word": "STAFF",
+"meaning": "The group of people who work at a place."
+},
+{
+"word": "CURVE",
+"meaning": "A bent line with no sharp corners."
+},
+{
+"word": "COAST",
+"meaning": "Land along the edge of the sea."
+},
+{
+"word": "HARSH",
+"meaning": "Rough, unkind, or unpleasant to the senses."
+},
+{
+"word": "PHONE",
+"meaning": "A device used to talk to people far away."
+},
+{
+"word": "MOUNT",
+"meaning": "To climb up onto something, like a horse or a stage."
+},
+{
+"word": "STUFF",
+"meaning": "Things you own or need, or to push things into a space."
+},
+{
+"word": "METAL",
+"meaning": "A hard, shiny material like iron or gold."
+},
+{
+"word": "TABLE",
+"meaning": "A piece of furniture with a flat top and legs."
+},
+{
+"word": "BRING",
+"meaning": "To carry something to a place."
+},
+{
+"word": "SHARE",
+"meaning": "Give some of what you have so others can use it."
+},
+{
+"word": "LOGIC",
+"meaning": "Clear, sensible thinking that follows from good reasons."
+},
+{
+"word": "BASIC",
+"meaning": "Simple and important, forming the main part of something."
+},
+{
+"word": "PIECE",
+"meaning": "A part cut or broken from a whole thing."
+},
+{
+"word": "TRUCK",
+"meaning": "A large vehicle that carries heavy loads on roads."
+},
+{
+"word": "AWARD",
+"meaning": "A prize given to honor someone for good work."
+},
+{
+"word": "EAGLE",
+"meaning": "A large bird with a hooked beak and sharp eyes."
+},
+{
+"word": "ROUGH",
+"meaning": "Not smooth, with bumps or uneven parts."
+},
+{
+"word": "SHAKE",
+"meaning": "Move quickly up and down or side to side."
+},
+{
+"word": "POWER",
+"meaning": "Strength or ability to make things move or happen."
+},
+{
+"word": "SWEET",
+"meaning": "Tasting like sugar or honey."
+},
+{
+"word": "RIGHT",
+"meaning": "Correct and true; also the side opposite your left hand."
+},
+{
+"word": "GLOBE",
+"meaning": "A ball with a map of the world on it."
+},
+{
+"word": "PRIDE",
+"meaning": "A happy, proud feeling; also a group of lions."
+},
+{
+"word": "ALBUM",
+"meaning": "A book for keeping photos, or a collection of songs."
+},
+{
+"word": "FINAL",
+"meaning": "Coming at the end, or the last one in a series."
+},
+{
+"word": "BELLY",
+"meaning": "The front part of your body between your chest and legs."
+},
+{
+"word": "SHINE",
+"meaning": "To give off bright light or make something gleam."
+},
+{
+"word": "STAGE",
+"meaning": "A raised platform where actors perform for an audience."
+},
+{
+"word": "FOCUS",
+"meaning": "To look at or think about one thing closely."
+},
+{
+"word": "CLEAR",
+"meaning": "Easy to see through, or easy to understand."
+},
+{
+"word": "BRIEF",
+"meaning": "Short in time or length."
+},
+{
+"word": "WORRY",
+"meaning": "To feel nervous or unsure about something that might happen."
+},
+{
+"word": "VIDEO",
+"meaning": "Moving pictures recorded or shown on a screen."
+},
+{
+"word": "SIGHT",
+"meaning": "The ability to see things with your eyes."
+},
+{
+"word": "SUNNY",
+"meaning": "Full of bright light; cheerful and happy."
+},
+{
+"word": "SILLY",
+"meaning": "Funny and goofy in a way that makes people laugh."
+},
+{
+"word": "FAVOR",
+"meaning": "Kind help, or a nice thing done for someone."
+},
+{
+"word": "CHILL",
+"meaning": "A feeling of being cold, or to make cold."
+},
+{
+"word": "TRAIN",
+"meaning": "A long line of connected cars that runs on tracks."
+},
+{
+"word": "SORRY",
+"meaning": "Feeling bad about something you did or said."
+},
+{
+"word": "TEETH",
+"meaning": "More than one hard white part used for biting and chewing."
+},
+{
+"word": "TOUGH",
+"meaning": "Strong, hard to break, or difficult to do."
+},
+{
+"word": "CLOSE",
+"meaning": "Shut something, or near in distance or time."
+},
+{
+"word": "BLAST",
+"meaning": "A strong rush of wind, or a loud sudden sound."
+},
+{
+"word": "EIGHT",
+"meaning": "The number after seven and before nine."
+},
+{
+"word": "OLIVE",
+"meaning": "A small green or black fruit that is often salty."
+},
+{
+"word": "ADULT",
+"meaning": "A grown-up person, not a child anymore."
+},
+{
+"word": "SUITE",
+"meaning": "A group of connected rooms, or a matching set of furniture."
+},
+{
+"word": "HUMAN",
+"meaning": "A person, a boy, girl, man, or woman."
+},
+{
+"word": "BLANK",
+"meaning": "Empty, with nothing written or printed on it."
+},
+{
+"word": "AGENT",
+"meaning": "A person who acts or works for someone else."
+},
+{
+"word": "CANDY",
+"meaning": "A sweet treat made with sugar, like gumdrops or mints."
+},
+{
+"word": "CLICK",
+"meaning": "A short, sharp sound, or to press a computer mouse button."
+},
+{
+"word": "RAISE",
+"meaning": "Lift something up higher."
+},
+{
+"word": "PARTY",
+"meaning": "A fun gathering of friends with food and games."
+},
+{
+"word": "SHORE",
+"meaning": "The land along the edge of a sea or lake."
+},
+{
+"word": "RIVAL",
+"meaning": "A person or team you try to beat in a contest."
+},
+{
+"word": "TODAY",
+"meaning": "This present day we are living in."
+},
+{
+"word": "CLOCK",
+"meaning": "A device that shows the time of day."
+},
+{
+"word": "STARK",
+"meaning": "Very plain, bare, or harsh to look at."
+},
+{
+"word": "CHART",
+"meaning": "A drawing that shows information in a clear way."
+},
+{
+"word": "COUNT",
+"meaning": "Say numbers in order, one, two, three."
+},
+{
+"word": "PULSE",
+"meaning": "The steady beat you can feel in your wrist or neck."
+},
+{
+"word": "TREAT",
+"meaning": "Something nice you give or enjoy, like a sweet snack."
+},
+{
+"word": "GLASS",
+"meaning": "A hard, clear material used for windows and cups."
+},
+{
+"word": "SLEEP",
+"meaning": "Rest with your eyes closed, dreaming in bed."
+},
+{
+"word": "GIVEN",
+"meaning": "Handed over to someone so they can have it."
+},
+{
+"word": "ROUTE",
+"meaning": "The path you take to get somewhere."
+},
+{
+"word": "QUICK",
+"meaning": "Moving or happening in a short amount of time."
+},
+{
+"word": "DRIVE",
+"meaning": "Steer a car, or a trip in a car."
+},
+{
+"word": "CHEAP",
+"meaning": "Costing very little money to buy or use."
+},
+{
+"word": "LAUGH",
+"meaning": "Make happy sounds when something is funny."
+},
+{
+"word": "VINYL",
+"meaning": "A strong plastic used for floors and records."
+},
+{
+"word": "POINT",
+"meaning": "The sharp end of something, or a small dot."
+},
+{
+"word": "EARTH",
+"meaning": "The planet we live on; also the ground beneath our feet."
+},
+{
+"word": "SHADE",
+"meaning": "A place out of the sun where it feels cool."
+},
+{
+"word": "COACH",
+"meaning": "A person who trains a team or teaches a skill."
+},
+{
+"word": "REACH",
+"meaning": "Stretch out your arm to get or touch something."
+},
+{
+"word": "GIANT",
+"meaning": "Something very, very big, like a huge person in a story."
+},
+{
+"word": "GUEST",
+"meaning": "A person invited to visit or stay at someone's home."
+},
+{
+"word": "WATCH",
+"meaning": "Look at something carefully; also a small clock worn on the wrist."
+},
+{
+"word": "NIGHT",
+"meaning": "The dark time of day when the sun is down."
+},
+{
+"word": "BEAST",
+"meaning": "A large wild animal, like a lion or a bear."
+},
+{
+"word": "FUNNY",
+"meaning": "Making you laugh, or strange and hard to understand."
+},
+{
+"word": "PUNCH",
+"meaning": "To hit someone quickly with your closed hand, or a sweet drink."
+},
+{
+"word": "BRAVE",
+"meaning": "Willing to face danger without feeling afraid."
+},
+{
+"word": "SHEET",
+"meaning": "A large piece of cloth for a bed."
+},
+{
+"word": "LUCKY",
+"meaning": "Having good things happen by chance."
+},
+{
+"word": "ENJOY",
+"meaning": "Feels happy and pleased while doing or having something."
+},
+{
+"word": "PLATE",
+"meaning": "A flat dish that food is served on."
+},
+{
+"word": "BLOCK",
+"meaning": "A solid piece of wood or stone, or a city square."
+},
+{
+"word": "GROSS",
+"meaning": "Very disgusting or unpleasant to see or smell."
+},
+{
+"word": "RAPID",
+"meaning": "Very fast or quick."
+},
+{
+"word": "SLICE",
+"meaning": "A thin piece cut from something bigger."
+},
+{
+"word": "CYCLE",
+"meaning": "A set of events that repeats over and over."
+},
+{
+"word": "BROAD",
+"meaning": "Wide from one side to the other."
+},
+{
+"word": "CABIN",
+"meaning": "A small, simple house made of wood."
+},
+{
+"word": "FENCE",
+"meaning": "A barrier of wood or wire around a yard or field."
+},
+{
+"word": "ALIEN",
+"meaning": "A creature from another world, or someone from another country."
+},
+{
+"word": "ORDER",
+"meaning": "The way things are arranged, or a command to do something."
+},
+{
+"word": "LIGHT",
+"meaning": "The brightness that lets you see things, or not heavy."
+},
+{
+"word": "PRIME",
+"meaning": "Best or top quality; the time when something is at its best."
+},
+{
+"word": "MOVIE",
+"meaning": "A story shown on a screen that people watch for fun."
+},
+{
+"word": "SPITE",
+"meaning": "A wish to hurt or annoy someone who you dislike."
+},
+{
+"word": "THINK",
+"meaning": "Use your brain to picture ideas or work out answers."
+},
+{
+"word": "BRAND",
+"meaning": "A company's name or symbol for its products."
+},
+{
+"word": "MONEY",
+"meaning": "Coins and paper bills used to buy things."
+},
+{
+"word": "EXTRA",
+"meaning": "More than what is usual or needed."
+},
+{
+"word": "TWIST",
+"meaning": "To turn something around in a curving way."
+},
+{
+"word": "SKILL",
+"meaning": "An ability you get better at with practice."
+},
+{
+"word": "CATCH",
+"meaning": "To grab something that is thrown or moving."
+},
+{
+"word": "TRACK",
+"meaning": "A path, or marks left by feet or wheels."
+},
+{
+"word": "CROWN",
+"meaning": "A decorated headpiece worn by a king or queen."
+},
+{
+"word": "FLOUR",
+"meaning": "A fine white powder used for baking bread and cakes."
+},
+{
+"word": "RELAX",
+"meaning": "Rest and feel calm and free from worry."
+},
+{
+"word": "MEDIA",
+"meaning": "Ways of sharing news, like television or newspapers."
+},
+{
+"word": "DRAMA",
+"meaning": "A play acted out on a stage or on television."
+},
+{
+"word": "GUARD",
+"meaning": "A person who watches over or protects something."
+},
+{
+"word": "CLASS",
+"meaning": "A group of students learning together with a teacher."
+},
+{
+"word": "FANCY",
+"meaning": "Decorated or elaborate; also wanting or liking something."
+},
+{
+"word": "THANK",
+"meaning": "Say you are glad someone gave you something or helped you."
+},
+{
+"word": "SCENE",
+"meaning": "A place where something happens, or a view."
+},
+{
+"word": "PANEL",
+"meaning": "A flat board or group of people chosen to discuss something."
+},
+{
+"word": "PITCH",
+"meaning": "To throw a ball to someone; or how high a sound is."
+},
+{
+"word": "BEGIN",
+"meaning": "To start doing something."
+},
+{
+"word": "PLANT",
+"meaning": "A living thing that grows in soil, like a flower or tree."
+},
+{
+"word": "MEDAL",
+"meaning": "A metal disk given as a prize for winning."
+},
+{
+"word": "QUEEN",
+"meaning": "A woman who rules a country as its leader."
+},
+{
+"word": "CLIMB",
+"meaning": "Go up something by using your hands and feet."
+},
+{
+"word": "SHIRT",
+"meaning": "A piece of clothing for the top half of your body."
+},
+{
+"word": "DOZEN",
+"meaning": "A group of twelve things."
+},
+{
+"word": "FREAK",
+"meaning": "A strange or unusual person or thing."
+},
+{
+"word": "HEAVY",
+"meaning": "Weighing a lot; hard to lift or carry."
+},
+{
+"word": "SCARY",
+"meaning": "Making you feel afraid."
+},
+{
+"word": "GUIDE",
+"meaning": "A person who shows others the way, or a book with facts."
+},
+{
+"word": "LEARN",
+"meaning": "Get to know something new by studying or practicing."
+},
+{
+"word": "ORGAN",
+"meaning": "A large musical instrument with keys and pipes."
+},
+{
+"word": "BOOST",
+"meaning": "To lift up or help something grow higher."
+},
+{
+"word": "MOTOR",
+"meaning": "A machine that makes something move or run."
+},
+{
+"word": "NORTH",
+"meaning": "The direction that is toward the top of a map."
+},
+{
+"word": "SWEAT",
+"meaning": "Salty water that comes out of your skin when hot."
+},
+{
+"word": "DIARY",
+"meaning": "A book where someone writes about their days."
+},
+{
+"word": "SHOCK",
+"meaning": "A sudden surprise that upsets you."
+},
+{
+"word": "CLEAN",
+"meaning": "Free from dirt, mess, or spots."
+},
+{
+"word": "KNOCK",
+"meaning": "Tap on a door to get someone's attention."
+},
+{
+"word": "GRAVE",
+"meaning": "Very serious and important."
+},
+{
+"word": "WIDTH",
+"meaning": "How far something measures from one side to the other."
+},
+{
+"word": "GRANT",
+"meaning": "To give what someone asked for; or money given to help."
+},
+{
+"word": "SCARE",
+"meaning": "A sudden feeling of fear."
+},
+{
+"word": "GRAIN",
+"meaning": "A small hard seed, like wheat, rice, or oats."
+},
+{
+"word": "CLOTH",
+"meaning": "Material made by weaving threads together."
+},
+{
+"word": "THICK",
+"meaning": "Having a large distance between two opposite sides."
+},
+{
+"word": "APPLE",
+"meaning": "A round fruit that is red, green, or yellow."
+},
+{
+"word": "WITCH",
+"meaning": "A make-believe person in stories who casts magic spells."
+},
+{
+"word": "FLAME",
+"meaning": "The bright, hot, moving light of a fire."
+},
+{
+"word": "PENNY",
+"meaning": "A small copper coin worth one cent."
+},
+{
+"word": "HAPPY",
+"meaning": "Feeling glad, pleased, and cheerful."
+},
+{
+"word": "TRADE",
+"meaning": "To swap one thing for another thing."
+},
+{
+"word": "ACTOR",
+"meaning": "A person who performs in plays, movies, or shows."
+},
+{
+"word": "AWAKE",
+"meaning": "Not asleep; to stop sleeping."
+},
+{
+"word": "DRINK",
+"meaning": "Swallow a liquid, or a cup of something to sip."
+},
+{
+"word": "MERIT",
+"meaning": "Good qualities that deserve praise or reward."
+},
+{
+"word": "PANIC",
+"meaning": "A sudden feeling of fear that makes you act quickly."
+},
+{
+"word": "SHELL",
+"meaning": "A hard outer cover of an egg or nut."
+},
+{
+"word": "STACK",
+"meaning": "A neat pile of things, one on top of another."
+},
+{
+"word": "ROBOT",
+"meaning": "A machine that can do tasks on its own."
+},
+{
+"word": "PRICE",
+"meaning": "The amount of money something costs."
+},
+{
+"word": "HONEY",
+"meaning": "A sweet, sticky food made by bees."
+},
+{
+"word": "CHASE",
+"meaning": "To run after someone to catch them."
+},
+{
+"word": "GREEN",
+"meaning": "The color of grass and leaves."
+},
+{
+"word": "KNIFE",
+"meaning": "A sharp tool used for cutting food."
+},
+{
+"word": "ALERT",
+"meaning": "Awake, watchful, and ready to notice things around you."
+},
+{
+"word": "FLOOD",
+"meaning": "A large amount of water covering land."
+},
+{
+"word": "SNAKE",
+"meaning": "A long, thin animal with no legs."
+},
+{
+"word": "CRASH",
+"meaning": "A sudden, loud smash when things hit each other."
+},
+{
+"word": "GRIEF",
+"meaning": "A deep feeling of sadness after losing someone."
+},
+{
+"word": "DRESS",
+"meaning": "A piece of clothing for a girl or woman that covers the body."
+},
+{
+"word": "STORE",
+"meaning": "A shop where people buy things."
+},
+{
+"word": "FAULT",
+"meaning": "Something wrong; or a mistake someone made."
+},
+{
+"word": "SMELL",
+"meaning": "To notice something with your nose."
+},
+{
+"word": "PIANO",
+"meaning": "A large musical instrument with black and white keys."
+},
+{
+"word": "CARRY",
+"meaning": "To hold something and move it from one place to another."
+},
+{
+"word": "FLASH",
+"meaning": "A sudden bright burst of light."
+},
+{
+"word": "BONUS",
+"meaning": "An extra reward, such as money or a gift, on top of pay."
+},
+{
+"word": "CHAIR",
+"meaning": "A seat with a back, for one person to sit on."
+},
+{
+"word": "JUDGE",
+"meaning": "A person who decides winners in a contest or court."
+},
+{
+"word": "FLEET",
+"meaning": "A group of ships or vehicles traveling together."
+},
+{
+"word": "ANGEL",
+"meaning": "A kind spirit that helps and watches over people."
+},
+{
+"word": "NERVE",
+"meaning": "Courage to do something hard or frightening."
+},
+{
+"word": "TRICK",
+"meaning": "A clever act done to fool or amaze people."
+},
+{
+"word": "VALVE",
+"meaning": "A small part that opens and closes to control flow."
+},
+{
+"word": "BUNCH",
+"meaning": "A group of things growing or held together, like flowers."
+},
+{
+"word": "TITLE",
+"meaning": "The name of a book, movie, or song."
+},
+{
+"word": "RANGE",
+"meaning": "A row of mountains, or a wide area of choices."
+},
+{
+"word": "THROW",
+"meaning": "To send something through the air with your hand."
+},
+{
+"word": "START",
+"meaning": "To begin doing something; the first part of something."
+},
+{
+"word": "LEAVE",
+"meaning": "Go away from a place or person."
+},
+{
+"word": "FERRY",
+"meaning": "A boat that carries people and cars across water."
+},
+{
+"word": "OCEAN",
+"meaning": "The huge body of salt water covering most of Earth."
+},
+{
+"word": "ROBIN",
+"meaning": "A small bird with an orange-red chest."
+},
+{
+"word": "QUEST",
+"meaning": "A long search for something important."
+},
+{
+"word": "MONTH",
+"meaning": "One of the twelve parts that make up a year."
+},
+{
+"word": "CABLE",
+"meaning": "A thick strong rope or wire used to carry things."
+},
+{
+"word": "HUMOR",
+"meaning": "Funny things people say or do that make you laugh."
+},
+{
+"word": "SOUTH",
+"meaning": "The direction opposite north, toward the bottom of a map."
+},
+{
+"word": "HELLO",
+"meaning": "A friendly greeting you say when meeting someone."
+},
+{
+"word": "WORLD",
+"meaning": "The planet Earth and everything and everyone on it."
+},
+{
+"word": "SHEEP",
+"meaning": "A farm animal with thick woolly fur."
+},
+{
+"word": "DRAIN",
+"meaning": "A pipe or channel that carries away water."
+},
+{
+"word": "GROUP",
+"meaning": "A number of people or things together."
+},
+{
+"word": "WASTE",
+"meaning": "Things thrown away that are no longer needed."
+},
+{
+"word": "VILLA",
+"meaning": "A large house, often in the countryside or by the sea."
+},
+{
+"word": "CROSS",
+"meaning": "A shape made of two lines crossing each other."
+},
+{
+"word": "EAGER",
+"meaning": "Wanting very much to do or have something."
+},
+{
+"word": "GLORY",
+"meaning": "Great praise, honor, or beauty."
+},
+{
+"word": "SPELL",
+"meaning": "To write or say the letters of a word in order."
+},
+{
+"word": "CRAFT",
+"meaning": "Skill in making things with your hands."
+},
+{
+"word": "TRUST",
+"meaning": "Belief that someone is good and will not let you down."
+},
+{
+"word": "SLIDE",
+"meaning": "Moving smoothly over a surface, or a playground ride."
+},
+{
+"word": "STAND",
+"meaning": "To be on your feet, or a place to sell things."
+},
+{
+"word": "ENTER",
+"meaning": "Go into a place, or sign up to take part in something."
+},
+{
+"word": "STRIP",
+"meaning": "A long, narrow piece of something."
+},
+{
+"word": "DADDY",
+"meaning": "A father, a name often used by young children."
+},
+{
+"word": "CHEST",
+"meaning": "A big strong box with a lid for storing things."
+},
+{
+"word": "GRAND",
+"meaning": "Very large, impressive, or fancy-looking."
+},
+{
+"word": "THREE",
+"meaning": "The number after two, written as 3."
+},
+{
+"word": "LEMON",
+"meaning": "A sour yellow fruit."
+},
+{
+"word": "BRIDE",
+"meaning": "A woman on her wedding day or just after."
+},
+{
+"word": "ORBIT",
+"meaning": "The curved path one thing travels around another."
+},
+{
+"word": "HOTEL",
+"meaning": "A building where people pay to stay for a short time."
+},
+{
+"word": "AWARE",
+"meaning": "Knowing about something or noticing it."
+},
+{
+"word": "WOMEN",
+"meaning": "More than one adult female person."
+},
+{
+"word": "URBAN",
+"meaning": "Relating to cities and busy town life."
+},
+{
+"word": "CHEER",
+"meaning": "Shout happily to show support or happiness."
+},
+{
+"word": "APPLY",
+"meaning": "Ask for a job, or put something on a surface."
+},
+{
+"word": "SPACE",
+"meaning": "The area outside Earth where stars and planets are."
+},
+{
+"word": "RANCH",
+"meaning": "A large farm where cattle and horses are raised."
+},
+{
+"word": "SHAPE",
+"meaning": "The outside form or outline of something."
+},
+{
+"word": "CRAZY",
+"meaning": "Very silly, wild, or not making sense."
+},
+{
+"word": "CREAM",
+"meaning": "A thick, soft, yellowish-white food from milk."
+},
+{
+"word": "SCORE",
+"meaning": "The number of points won in a game."
+},
+{
+"word": "STAKE",
+"meaning": "A pointed wooden stick pushed into the ground, or a bet."
+},
+{
+"word": "SWORD",
+"meaning": "A long, sharp blade with a handle, used in old stories."
+},
+{
+"word": "PLANE",
+"meaning": "A flying machine with wings, or a flat surface."
+},
+{
+"word": "THUMB",
+"meaning": "The short, thick finger on your hand."
+},
+{
+"word": "SPEAK",
+"meaning": "To say words out loud to talk with someone."
+},
+{
+"word": "PAUSE",
+"meaning": "A short stop before continuing with something."
+},
+{
+"word": "STEAL",
+"meaning": "To take something that belongs to someone without asking."
+},
+{
+"word": "SOLID",
+"meaning": "Firm and hard, not liquid or gas."
+},
+{
+"word": "MAGIC",
+"meaning": "Special powers that make amazing things seem to happen."
+},
+{
+"word": "RADIO",
+"meaning": "A machine that plays sounds or music sent through the air."
+},
+{
+"word": "FAIRY",
+"meaning": "A tiny magical being with wings in stories."
+},
+{
+"word": "SWING",
+"meaning": "To move back and forth, like a playground seat."
+},
+{
+"word": "SHAME",
+"meaning": "A bad feeling after doing something wrong."
+},
+{
+"word": "FRUIT",
+"meaning": "The sweet part of a plant that holds seeds."
+},
+{
+"word": "TRASH",
+"meaning": "Things you throw away; garbage."
+},
+{
+"word": "JEANS",
+"meaning": "Strong blue cloth pants."
+},
+{
+"word": "TRUTH",
+"meaning": "What is real and actually happened, not made up."
+},
+{
+"word": "ALONE",
+"meaning": "Without anyone else being with you nearby."
+},
+{
+"word": "SQUAD",
+"meaning": "A small group of people working or playing together."
+},
+{
+"word": "STUDY",
+"meaning": "Spend time reading and learning about a subject."
+},
+{
+"word": "BEACH",
+"meaning": "A sandy or pebbly shore by the sea or a lake."
+},
+{
+"word": "PILOT",
+"meaning": "A person who flies an airplane or steers a ship."
+},
+{
+"word": "SPARE",
+"meaning": "Extra, kept ready in case it is needed."
+},
+{
+"word": "FRAME",
+"meaning": "The edge around a picture, window, or door."
+},
+{
+"word": "JUICE",
+"meaning": "The liquid squeezed out of fruits or vegetables."
+},
+{
+"word": "HORSE",
+"meaning": "A large animal people ride or use for work."
+},
+{
+"word": "PEACE",
+"meaning": "Calm time without fighting or war."
+},
+{
+"word": "CAROL",
+"meaning": "A happy song, often sung at Christmas."
+},
+{
+"word": "DAILY",
+"meaning": "Happening or done every day."
+},
+{
+"word": "FLOOR",
+"meaning": "The flat surface you walk on inside a room."
+},
+{
+"word": "DANCE",
+"meaning": "Move your body to music, often with steps."
+},
+{
+"word": "MATCH",
+"meaning": "A small stick that makes fire; or a game between two teams."
+},
+{
+"word": "WRONG",
+"meaning": "Not correct or true."
+},
+{
+"word": "BREAK",
+"meaning": "To split or crack something into pieces."
+},
+{
+"word": "BRAIN",
+"meaning": "The soft organ inside your head that thinks."
+},
+{
+"word": "VERSE",
+"meaning": "A group of lines in a poem or song."
+},
+{
+"word": "HURRY",
+"meaning": "Move or do something very quickly."
+},
+{
+"word": "STOCK",
+"meaning": "Goods kept in a shop, or animals kept on a farm."
+},
+{
+"word": "FRONT",
+"meaning": "The side or part that faces forward."
+},
+{
+"word": "PAINT",
+"meaning": "Colored liquid put on walls, pictures, or objects."
+},
+{
+"word": "SOUND",
+"meaning": "Something you hear, like a noise or a voice."
+},
+{
+"word": "ALLOW",
+"meaning": "To let someone do something, or permit it to happen."
+},
+{
+"word": "STONE",
+"meaning": "A small hard piece of rock."
+},
+{
+"word": "TASTE",
+"meaning": "The flavor you notice with your tongue, or to try food."
+},
+{
+"word": "ALIVE",
+"meaning": "Living and breathing, not dead."
+},
+{
+"word": "SMART",
+"meaning": "Clever and quick at learning or thinking."
+},
+{
+"word": "SAUCE",
+"meaning": "A thick liquid served with food for extra flavor."
+},
+{
+"word": "BEARD",
+"meaning": "The hair that grows on a grown man's chin and cheeks."
+},
+{
+"word": "STORY",
+"meaning": "A tale told to entertain or teach people."
+},
+{
+"word": "CHICK",
+"meaning": "A baby bird, especially a baby chicken."
+},
+{
+"word": "TIGER",
+"meaning": "A big striped wild cat."
+},
+{
+"word": "BASIN",
+"meaning": "A bowl for water, or a low area holding water."
+},
+{
+"word": "CHECK",
+"meaning": "Look at something to see if it is right or okay."
+},
+{
+"word": "SHIFT",
+"meaning": "To move or change position a little."
+},
+{
+"word": "FIELD",
+"meaning": "A wide area of grass or crops, often used for sports or farming."
+},
+{
+"word": "STEEL",
+"meaning": "A strong metal made from iron and carbon."
+},
+{
+"word": "SUGAR",
+"meaning": "A sweet white substance used to flavor food."
+},
+{
+"word": "ALIKE",
+"meaning": "Looking or being the same as something else."
+},
+{
+"word": "YIELD",
+"meaning": "Give way, or produce a crop or result."
+},
+{
+"word": "SCALE",
+"meaning": "A tool for weighing things, or the flat plates on fish."
+},
+{
+"word": "CLIFF",
+"meaning": "A very steep rock face, often by the sea."
+},
+{
+"word": "SPORT",
+"meaning": "A game you play with rules, like soccer or tennis."
+},
+{
+"word": "APART",
+"meaning": "Not together; separated by some distance."
+},
+{
+"word": "NOVEL",
+"meaning": "A long story in a book; or something new and different."
+},
+{
+"word": "SCREW",
+"meaning": "A metal pin with a twisting ridge that fastens things."
+},
+{
+"word": "BREED",
+"meaning": "A particular type of dog, cat, or other animal."
+},
+{
+"word": "PLAIN",
+"meaning": "Simple and easy to see, without decoration or fuss."
+},
+{
+"word": "AHEAD",
+"meaning": "In front of you, or in the future."
+},
+{
+"word": "RALLY",
+"meaning": "A large gathering where people come together to support something."
+},
+{
+"word": "CHAIN",
+"meaning": "A row of linked metal rings used to hold or pull things."
+},
+{
+"word": "STICK",
+"meaning": "A thin piece of wood; or to attach something."
+},
+{
+"word": "ANGRY",
+"meaning": "Feeling cross or upset about something unfair."
+},
+{
+"word": "TRIBE",
+"meaning": "A group of families who share a home and customs."
+},
+{
+"word": "RUGBY",
+"meaning": "A sport played with an oval ball and teams."
+},
+{
+"word": "NOBLE",
+"meaning": "Having high character, kindness, and honor."
+},
+{
+"word": "PLACE",
+"meaning": "A spot, area, or location where something is or happens."
+},
+{
+"word": "GRAPH",
+"meaning": "A drawing that shows numbers using lines, bars, or dots."
+},
+{
+"word": "MARCH",
+"meaning": "Walk with steady, even steps, often in a group."
+},
+{
+"word": "WHEEL",
+"meaning": "A round object that turns, used on cars and bikes."
+},
+{
+"word": "RURAL",
+"meaning": "Having to do with the countryside, away from big cities."
+},
+{
+"word": "GRASS",
+"meaning": "Short green plant that covers lawns and fields."
+},
+{
+"word": "EVERY",
+"meaning": "All of the people or things in a group, one by one."
+},
+{
+"word": "SMASH",
+"meaning": "Break something into pieces with a hard, strong hit."
+},
+{
+"word": "BURST",
+"meaning": "To break open suddenly with a loud pop."
+},
+{
+"word": "BLADE",
+"meaning": "The flat, sharp part of a knife, or a fan's wing."
+},
+{
+"word": "DELAY",
+"meaning": "To make something happen later than planned."
+},
+{
+"word": "SMALL",
+"meaning": "Not big in size or amount."
+},
+{
+"word": "BOOTH",
+"meaning": "A small enclosed space for privacy or selling things."
+},
+{
+"word": "GREAT",
+"meaning": "Very large, or very good in quality."
+},
+{
+"word": "ARENA",
+"meaning": "A big open space where sports or shows happen."
+},
+{
+"word": "STORM",
+"meaning": "Strong wind with heavy rain, snow, or lightning."
+},
+{
+"word": "REIGN",
+"meaning": "The time a king or queen rules over a country."
+},
+{
+"word": "MOUSE",
+"meaning": "A tiny furry animal with a long tail and small ears."
+},
+{
+"word": "SPEED",
+"meaning": "How fast something moves."
+},
+{
+"word": "LOBBY",
+"meaning": "An entrance hall in a building where people wait."
+},
+{
+"word": "AUDIO",
+"meaning": "Sound that is recorded or played back."
+},
+{
+"word": "STEAM",
+"meaning": "Hot mist that rises from boiling water."
+},
+{
+"word": "BRASS",
+"meaning": "A shiny yellow metal made from copper and zinc."
+},
+{
+"word": "GHOST",
+"meaning": "A spooky figure some people believe is a spirit of someone who died."
+},
+{
+"word": "TOUCH",
+"meaning": "To put your hand or finger gently on something."
+},
+{
+"word": "BOARD",
+"meaning": "A flat piece of wood used for building or games."
+},
+{
+"word": "TRULY",
+"meaning": "In a real and honest way; really."
+},
+{
+"word": "HABIT",
+"meaning": "Something you do often, almost without thinking."
+},
+{
+"word": "CRIME",
+"meaning": "An act that breaks the law and is wrong."
+},
+{
+"word": "LARGE",
+"meaning": "Big in size, amount, or number."
+},
+{
+"word": "AVOID",
+"meaning": "To stay away from something or keep clear of it."
+},
+{
+"word": "TIGHT",
+"meaning": "Held firmly in place; not loose."
+},
+{
+"word": "SPLIT",
+"meaning": "To break or divide something into two parts."
+},
+{
+"word": "PROUD",
+"meaning": "Feeling happy about something good you did."
+},
+{
+"word": "PRIZE",
+"meaning": "A reward given to a winner of a contest or game."
+},
+{
+"word": "BRUSH",
+"meaning": "A tool with bristles for cleaning or painting."
+},
+{
+"word": "BENCH",
+"meaning": "A long seat for more than one person to sit on."
+},
+{
+"word": "BOUND",
+"meaning": "Tied up tightly, or heading toward a place."
+},
+{
+"word": "BADGE",
+"meaning": "A small shape with words or a picture, worn on clothes."
+},
+{
+"word": "CHARM",
+"meaning": "A pleasing quality that makes people like you; or a small lucky object."
+},
+{
+"word": "PIZZA",
+"meaning": "A flat round bread topped with cheese and tomato sauce."
+},
+{
+"word": "SALAD",
+"meaning": "A cold dish of mixed vegetables, often green leaves."
+},
+{
+"word": "VOICE",
+"meaning": "The sound you make when you speak or sing."
+},
+{
+"word": "HONOR",
+"meaning": "Respect, or pride in doing what is right."
+},
+{
+"word": "WEIRD",
+"meaning": "Strange and odd, not like normal things."
+},
+{
+"word": "COLOR",
+"meaning": "The shade you see in things, like red, blue, or green."
+},
+{
+"word": "DREAM",
+"meaning": "Pictures and stories your mind makes while you are sleeping."
+},
+{
+"word": "AWFUL",
+"meaning": "Very bad or very unpleasant."
+},
+{
+"word": "COMIC",
+"meaning": "A funny story told in pictures, like in a magazine."
+},
+{
+"word": "UPSET",
+"meaning": "Sad, worried, or unhappy about something."
+},
+{
+"word": "WRITE",
+"meaning": "Put words on paper or a screen."
+},
+{
+"word": "LODGE",
+"meaning": "A small house in the woods, or to stay somewhere for a time."
+},
+{
+"word": "UNCLE",
+"meaning": "A brother of your mother or father."
+},
+{
+"word": "FRESH",
+"meaning": "New, clean, or not old, stale, or spoiled."
+},
+{
+"word": "FORCE",
+"meaning": "Strength or power used to move something."
+},
+{
+"word": "RADAR",
+"meaning": "A system that uses signals to find distant objects."
+},
+{
+"word": "SHORT",
+"meaning": "Not long in length, distance, or time."
+},
+{
+"word": "WRIST",
+"meaning": "The joint that connects your hand to your arm."
+},
+{
+"word": "MUSIC",
+"meaning": "Sounds made with voices or instruments, arranged to please."
+},
+{
+"word": "AGREE",
+"meaning": "Think or feel the same way as someone else."
+},
+{
+"word": "SHELF",
+"meaning": "A flat board on a wall for holding things."
+},
+{
+"word": "ARROW",
+"meaning": "A thin stick with a pointed tip, shot from a bow."
+},
+{
+"word": "PHOTO",
+"meaning": "A picture made with a camera."
+},
+{
+"word": "BROKE",
+"meaning": "Split into pieces; the past of break."
+},
+{
+"word": "PRESS",
+"meaning": "To push firmly against something."
+},
+{
+"word": "WORTH",
+"meaning": "How much something is valued or costs."
+},
+{
+"word": "FIGHT",
+"meaning": "Struggle with someone using fists, or argue hard about something."
+},
+{
+"word": "STATE",
+"meaning": "A region of a country with its own government, or how things are."
+},
+{
+"word": "TRAIL",
+"meaning": "A path through nature, or marks someone left behind."
+},
+{
+"word": "ANGLE",
+"meaning": "The space between two lines that meet at a point."
+},
+{
+"word": "RIDGE",
+"meaning": "A long, narrow raised line along the top of something."
+},
+{
+"word": "VISIT",
+"meaning": "To go see a person or place for a while."
+},
+{
+"word": "GUESS",
+"meaning": "To give an answer without knowing it for sure."
+},
+{
+"word": "HOUSE",
+"meaning": "A building where people live."
+},
+{
+"word": "WOMAN",
+"meaning": "An adult female person."
+},
+{
+"word": "OPERA",
+"meaning": "A play where the actors sing most of the words."
+},
+{
+"word": "ROUND",
+"meaning": "Shaped like a circle or a ball."
+},
+{
+"word": "CREEK",
+"meaning": "A small stream of flowing water."
+},
+{
+"word": "BUILD",
+"meaning": "Make something by putting parts together, such as a house."
+},
+{
+"word": "CARGO",
+"meaning": "Goods carried by a ship, plane, or truck."
+},
+{
+"word": "CROWD",
+"meaning": "A large group of people gathered together in one place."
+},
+{
+"word": "SKULL",
+"meaning": "The hard bone frame that protects your brain."
+},
+{
+"word": "ANGER",
+"meaning": "A strong feeling when something seems unfair or wrong."
+},
+{
+"word": "SOLVE",
+"meaning": "Find the answer to a problem or puzzle."
+},
+{
+"word": "TEACH",
+"meaning": "To help someone learn something new."
+},
+{
+"word": "YOUNG",
+"meaning": "Not old, or in the early part of life."
+},
+{
+"word": "UPPER",
+"meaning": "Higher in place, or the top part of something."
+},
+{
+"word": "SPRAY",
+"meaning": "Tiny drops of liquid sent through the air."
+},
+{
+"word": "LASER",
+"meaning": "A narrow beam of very strong light."
+},
+{
+"word": "YOUTH",
+"meaning": "The time of being young, or a young person."
+},
+{
+"word": "DIRTY",
+"meaning": "Covered in dirt or mess and not clean."
+},
+{
+"word": "LOYAL",
+"meaning": "Staying true and faithful to a friend or cause."
+},
+{
+"word": "SHARK",
+"meaning": "A big fish with sharp teeth that lives in the sea."
+},
+{
+"word": "CHILD",
+"meaning": "A young person who is not yet grown up."
+},
+{
+"word": "PEARL",
+"meaning": "A round, shiny gem that grows inside some oysters."
+},
+{
+"word": "SEVEN",
+"meaning": "The number after six; 7."
+},
+{
+"word": "SMILE",
+"meaning": "A happy look with your mouth curving up."
+},
+{
+"word": "STAMP",
+"meaning": "A small sticker for mail, or to press with your foot."
+},
+{
+"word": "ARGUE",
+"meaning": "Speak up to say you disagree with someone."
+},
+{
+"word": "NURSE",
+"meaning": "A person who helps care for sick people."
+},
+{
+"word": "STYLE",
+"meaning": "The way something is done or looks, like clothes or art."
+},
+{
+"word": "SWIFT",
+"meaning": "Moving very fast."
+},
+{
+"word": "BUDDY",
+"meaning": "A close friend."
+},
+{
+"word": "BACON",
+"meaning": "Salty, thin strips of meat from a pig, cooked for breakfast."
+},
+{
+"word": "PRINT",
+"meaning": "Words or pictures put on paper, or to make copies of them."
+},
+{
+"word": "ROYAL",
+"meaning": "Having to do with a king or queen."
+},
+{
+"word": "LUNCH",
+"meaning": "The meal you eat in the middle of the day."
+},
+{
+"word": "COURT",
+"meaning": "A place where judges decide things, or an area for games."
+},
+{
+"word": "SHOUT",
+"meaning": "To say something very loudly."
+},
+{
+"word": "COUCH",
+"meaning": "A long, soft seat for sitting or lying."
+},
+{
+"word": "STILL",
+"meaning": "Not moving; also, even now or yet."
+}
+]
+}

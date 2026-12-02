@@ -14,6 +14,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:namer_app/explore/fog.dart';
+import 'package:namer_app/fair/bottle_words.dart';
 import 'package:namer_app/fair/tug_of_words.dart';
 import 'package:namer_app/fair/word_bridge.dart';
 import 'package:namer_app/game/word_runs.dart' show WordRun;
@@ -495,6 +496,44 @@ Future<void> run() async {
     await leo.backend.startTug(fid, partner: f[4].uid, from: 0, make: (id) => freshTug(id, leo, f[4]));
   });
   await refused("playing a partner's round too soon", () => putTug(ryan, fid, played(waiting, 1)));
+
+  // ---- Bottle Words (spec-26) ----
+  Map<String, Object> bottleData({String day = '2026-12-01', int letters = 5, int tries = 3, bool found = true, String word = 'SHORE'}) =>
+      {'day': day, 'letters': letters, 'tries': tries, 'found': found, 'word': word};
+  Future<Object?> putBottle(Person who, String uid, Map<String, Object> data) =>
+      who.db.doc('families/$fid/members/$uid').update({'bottle': data});
+  Future<Object?> addNote(Person who, Map<String, Object> data) => who.db.collection('families/$fid/notes').add(data);
+  Map<String, Object> bottleNote(Person from, Person to, {String word = 'BOAT'}) =>
+      {'kind': 'bottle', 'from': from.uid, 'to': to.uid, 'day': _today, 'word': word, 'at': 1};
+  await check('Ryan shares how his bottle went; Sam sees it', () async {
+    await ryan.backend.setBottleResult(
+        fid, const BottleResult(day: '2026-12-01', letters: 5, tries: 3, found: true, word: 'SHORE'));
+    await seen<OnlineFamily?>(sam.backend.watchFamily(fid), (x) => x?.member(ryan.uid)?.bottle?.tries == 3);
+  });
+  await refused("writing someone else's bottle result", () => putBottle(sam, ryan.uid, bottleData()));
+  await refused('a result with 6 letters', () => putBottle(ryan, ryan.uid, bottleData(letters: 6)));
+  await refused('a result with 9 tries', () => putBottle(ryan, ryan.uid, bottleData(tries: 9)));
+  await refused('a result with a lower-case word', () => putBottle(ryan, ryan.uid, bottleData(word: 'shore')));
+  await refused('a result with a word of 7 letters', () => putBottle(ryan, ryan.uid, bottleData(word: 'SEASHORE')));
+  await refused('a result with an extra field', () => putBottle(ryan, ryan.uid, {...bottleData(), 'note': 'hi'}));
+  late String bottleId;
+  await check('Ryan sends Sam a bottle; it waits as its own kind of note', () async {
+    final sent = await ryan.backend.sendNote(
+        fid, FamilyNote(kind: NoteKind.bottle, from: ryan.uid, to: sam.uid, day: _today, word: 'BOAT', at: 5));
+    bottleId = sent.id;
+    await seen(sam.backend.watchBottles(fid), (b) => b.any((n) => n.id == bottleId && n.word == 'BOAT'));
+  });
+  await refused('a bottle in the name of someone else', () => addNote(leo, bottleNote(ryan, sam)));
+  await refused('a bottle to yourself', () => addNote(ryan, bottleNote(ryan, ryan)));
+  await refused('a bottle with a lower-case word', () => addNote(ryan, bottleNote(ryan, sam, word: 'boat')));
+  await refused('a bottle with a 6-letter word', () => addNote(ryan, bottleNote(ryan, sam, word: 'BOATER')));
+  await refused('a bottle with no word', () => addNote(ryan, {...bottleNote(ryan, sam)}..remove('word')));
+  await refused('a gift carrying a word', () => addNote(ryan, {'kind': 'gift', 'from': ryan.uid, 'to': sam.uid, 'day': _today, 'letter': 'Q', 'word': 'BOAT', 'at': 1}));
+  await refused('a third person deleting the bottle', () => leo.backend.deleteNote(fid, bottleId));
+  await check('Sam opens it, and deletes it', () async {
+    await sam.backend.deleteNote(fid, bottleId);
+    await seen(ryan.backend.watchBottles(fid), (b) => !b.any((n) => n.id == bottleId));
+  });
 
   // ---- Grown-up jobs, leaving and removing ----
   await refused('a child changing the family code', () => leo.backend.newCode(fid));

@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../fair/bottle_words.dart' show BottleResult;
 import '../players/players.dart';
 import '../settings/word_level.dart';
 import 'family_online_models.dart';
@@ -277,6 +278,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
       wants: data['wants'] as String?,
       wantsOn: data['wantsOn'] as String?,
       seenOn: data['seenOn'] as String?,
+      bottle: BottleResult.fromData(data['bottle']),
     );
   }
 
@@ -419,6 +421,10 @@ class FirebaseFamilyBackend implements FamilyBackend {
       });
 
   @override
+  Future<void> setBottleResult(String familyId, BottleResult result) =>
+      _member(familyId, _uid).update({'bottle': result.toData()});
+
+  @override
   Future<void> updateBuildings(
     String familyId, {
     required Map<String, int> buildings,
@@ -439,8 +445,18 @@ class FirebaseFamilyBackend implements FamilyBackend {
   Stream<List<FamilyNote>> watchNotes(String familyId, List<String> days) =>
       _notes(familyId).where('day', whereIn: days).snapshots().map((s) => [
             for (final d in s.docs)
+              if (FamilyNote.fromData(d.id, d.data()) case final note? when note.kind != NoteKind.bottle) note,
+          ]);
+
+  @override
+  Stream<List<FamilyNote>> watchBottles(String familyId) =>
+      _notes(familyId).where('kind', isEqualTo: 'bottle').snapshots().map((s) => [
+            for (final d in s.docs)
               if (FamilyNote.fromData(d.id, d.data()) case final note?) note,
           ]);
+
+  @override
+  Future<void> deleteNote(String familyId, String id) => _notes(familyId).doc(id).delete();
 
   @override
   Future<FamilyNote> sendNote(String familyId, FamilyNote note) async {
@@ -455,7 +471,8 @@ class FirebaseFamilyBackend implements FamilyBackend {
     final batch = _db.batch();
     var n = 0;
     for (final d in old.docs) {
-      if (keepDays.contains(d.data()['day']) || n >= 400) continue;
+      // Unopened bottles wait for as long as it takes.
+      if (keepDays.contains(d.data()['day']) || d.data()['kind'] == 'bottle' || n >= 400) continue;
       batch.delete(d.reference);
       n++;
     }

@@ -43,7 +43,7 @@ void main() {
     expect(find.text('Tug of Words'), findsOneWidget);
     expect(find.text('Word Bridge'), findsOneWidget);
     expect(find.text('Race the clock: your words pull the rope.'), findsOneWidget);
-    expect(container.read(fairWaitingProvider), 0);
+    expect(container.read(fairWaitingGamesProvider).length, 0);
     await tester.tap(find.byKey(const ValueKey('tug-start-mrw')));
     await tester.pumpAndSettle();
     expect(find.byType(TugScreen), findsOneWidget);
@@ -54,7 +54,7 @@ void main() {
     expect(find.text('Tug with Mr. W · your round'), findsOneWidget);
     expect(find.byKey(const ValueKey('tug-start-mrw')), findsNothing, reason: 'one match with Mr. W at a time');
     expect(find.byKey(const ValueKey('fair-start-mrw')), findsOneWidget);
-    expect(container.read(fairWaitingProvider), 0, reason: 'started, not played');
+    expect(container.read(fairWaitingGamesProvider).length, 0, reason: 'started, not played');
     // Open it again from the list.
     await tester.tap(find.text('Play'));
     await tester.pumpAndSettle();
@@ -81,7 +81,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(TugScreen), findsNothing);
     expect(container.read(portfolioProvider).currency, coins);
-    expect(container.read(fairWaitingProvider), 0);
+    expect(container.read(fairWaitingGamesProvider).length, 0);
     expect(tester.takeException(), isNull);
   });
 
