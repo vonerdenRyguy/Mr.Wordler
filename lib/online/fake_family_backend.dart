@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import '../fair/bottle_words.dart' show BottleResult;
 import 'family_online_models.dart';
 
 // An in-memory family server for tests: several FakeFamilyBackends (one
@@ -345,6 +346,16 @@ class FakeFamilyBackend implements FamilyBackend {
       a != null && a.length == b.length && [for (int i = 0; i < b.length; i++) a[i] == b[i]].every((x) => x);
 
   @override
+  Future<void> setBottleResult(String familyId, BottleResult result) async {
+    server._check();
+    final f = _family(familyId);
+    final m = f.members[_uid];
+    if (m == null) return;
+    f.members[_uid] = m.copyWith(bottle: result);
+    server._changed();
+  }
+
+  @override
   Future<void> updateBuildings(
     String familyId, {
     required Map<String, int> buildings,
@@ -369,7 +380,7 @@ class FakeFamilyBackend implements FamilyBackend {
       if (f == null || !f.members.containsKey(uid)) return null;
       return [
         for (final n in f.notes.values)
-          if (days.contains(n.day)) n
+          if (days.contains(n.day) && n.kind != NoteKind.bottle) n
       ];
     }
 
@@ -392,6 +403,9 @@ class FakeFamilyBackend implements FamilyBackend {
     if (note.from != _uid) throw StateError('only as yourself');
     if (note.to == _uid || !f.members.containsKey(note.to)) throw StateError('only to someone in the family');
     if (note.kind == NoteKind.gift && !RegExp(r'^[A-Z]$').hasMatch(note.letter ?? '')) throw StateError('one letter');
+    if (note.kind == NoteKind.bottle && !RegExp(r'^[A-Z]{4,5}$').hasMatch(note.word ?? '')) {
+      throw StateError('a 4 or 5 letter word');
+    }
     final saved = note.withId(server.newId('n'));
     f.notes[saved.id] = saved;
     server._changed();
@@ -403,7 +417,40 @@ class FakeFamilyBackend implements FamilyBackend {
     server._check();
     final f = _family(familyId);
     final uid = _uid;
-    f.notes.removeWhere((_, n) => n.to == uid && !keepDays.contains(n.day));
+    f.notes.removeWhere((_, n) => n.to == uid && n.kind != NoteKind.bottle && !keepDays.contains(n.day));
+    server._changed();
+  }
+
+  @override
+  Stream<List<FamilyNote>> watchBottles(String familyId) async* {
+    final uid = _uid;
+    List<FamilyNote>? read() {
+      final f = server._families[familyId];
+      if (f == null || !f.members.containsKey(uid)) return null;
+      return [
+        for (final n in f.notes.values)
+          if (n.kind == NoteKind.bottle) n
+      ];
+    }
+
+    final first = read();
+    if (first == null) return;
+    yield first;
+    await for (final _ in server._changes.stream) {
+      final n = read();
+      if (n == null) return;
+      yield n;
+    }
+  }
+
+  @override
+  Future<void> deleteNote(String familyId, String id) async {
+    server._check();
+    final f = _family(familyId);
+    final n = f.notes[id];
+    if (n == null) return;
+    if (n.to != _uid && n.from != _uid) throw StateError('only the sender or receiver');
+    f.notes.remove(id);
     server._changed();
   }
 

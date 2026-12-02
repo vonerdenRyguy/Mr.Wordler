@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../fair/bottle_words.dart';
 import '../settings/word_level.dart';
 import 'bridges_online.dart';
 import 'land_sync.dart';
@@ -98,6 +99,7 @@ class OnlineMember {
     this.wants,
     this.wantsOn,
     this.seenOn,
+    this.bottle,
   });
 
   final String uid;
@@ -127,6 +129,9 @@ class OnlineMember {
   /// (spec-19): it says who counts as active.
   final String? seenOn;
 
+  /// How this member's Bottle Words went (spec-26), set when it opens.
+  final BottleResult? bottle;
+
   bool playedOn(String dayKey) => playedDay == dayKey;
 
   /// Their request, if it's from [dayKey] (requests last one day).
@@ -143,6 +148,7 @@ class OnlineMember {
     String? wants,
     String? wantsOn,
     String? seenOn,
+    BottleResult? bottle,
     bool clearWants = false,
   }) =>
       OnlineMember(
@@ -158,6 +164,7 @@ class OnlineMember {
         wants: clearWants ? null : (wants ?? this.wants),
         wantsOn: clearWants ? null : (wantsOn ?? this.wantsOn),
         seenOn: seenOn ?? this.seenOn,
+        bottle: bottle ?? this.bottle,
       );
 
   int get buildingCount => buildings.values.fold(0, (a, b) => a + b);
@@ -397,6 +404,9 @@ abstract class FamilyBackend {
     required FamilyDay Function(FamilyDay today, FamilyDay yesterday) change,
   });
 
+  /// Shares how this account's Bottle Words went (spec-26).
+  Future<void> setBottleResult(String familyId, BottleResult result);
+
   /// Shares this account's buildings with the family.
   Future<void> updateBuildings(
     String familyId, {
@@ -417,6 +427,13 @@ abstract class FamilyBackend {
   /// Deletes gifts and cheers sent to this account that aren't from
   /// [keepDays], so old ones don't pile up.
   Future<void> cleanUpNotes(String familyId, List<String> keepDays);
+
+  /// Every bottle note in the family (any day: bottles wait until opened),
+  /// as they change (spec-26).
+  Stream<List<FamilyNote>> watchBottles(String familyId);
+
+  /// Deletes one note you sent or received (an opened bottle).
+  Future<void> deleteNote(String familyId, String id);
 
   /// Asks the family for [letter] today, or takes the request back (null).
   Future<void> setWants(String familyId, String? letter, String dayKey);
@@ -520,7 +537,7 @@ abstract class FamilyBackend {
   Future<void> deleteTug(String familyId, String id);
 }
 
-enum NoteKind { gift, cheer }
+enum NoteKind { gift, cheer, bottle }
 
 /// A gift (a letter for someone's village rack) or a cheer (a sticker)
 /// from one family member to another (spec-10). Nothing is ever typed.
@@ -534,6 +551,7 @@ class FamilyNote {
     this.letter,
     this.sticker,
     this.about,
+    this.word,
     this.at = 0,
   });
 
@@ -554,6 +572,9 @@ class FamilyNote {
   /// What a cheer is for: a building's word, or "family word". Optional.
   final String? about;
 
+  /// A bottle's word (spec-26), 4 or 5 capital letters.
+  final String? word;
+
   /// When it was sent, in milliseconds since 1970 (for newest first).
   final int at;
 
@@ -565,6 +586,7 @@ class FamilyNote {
         if (letter != null) 'letter': letter,
         if (sticker != null) 'sticker': sticker,
         if (about != null) 'about': about,
+        if (word != null) 'word': word,
         'at': at,
       };
 
@@ -581,12 +603,13 @@ class FamilyNote {
       letter: d['letter'] as String?,
       sticker: d['sticker'] as String?,
       about: d['about'] as String?,
+      word: d['word'] as String?,
       at: (d['at'] as num?)?.toInt() ?? 0,
     );
   }
 
   FamilyNote withId(String id) => FamilyNote(
-      id: id, kind: kind, from: from, to: to, day: day, letter: letter, sticker: sticker, about: about, at: at);
+      id: id, kind: kind, from: from, to: to, day: day, letter: letter, sticker: sticker, about: about, word: word, at: at);
 }
 
 // ---- Family codes ----------------------------------------------------------

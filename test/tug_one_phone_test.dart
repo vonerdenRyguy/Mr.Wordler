@@ -125,7 +125,7 @@ void main() {
     expect(find.byKey(const ValueKey('tug-hand-0')), findsNothing, reason: "Leo's round isn't Ana's to see");
     expect(find.text('Later'), findsOneWidget);
     fitsOneScreen(tester, 'round over on one phone');
-    expect(container.read(fairWaitingProvider), 0);
+    expect(container.read(fairWaitingGamesProvider).length, 0);
 
     // Pass the phone to Leo: he lands back on the fair, with his round.
     await tester.tap(find.byKey(const ValueKey('tug-pass')));
@@ -133,7 +133,7 @@ void main() {
     await tester.tap(find.text("I'm Leo"));
     await tester.pumpAndSettle();
     expect(container.read(currentPlayerIdProvider), 'p2');
-    expect(container.read(fairWaitingProvider), 1);
+    expect(container.read(fairWaitingGamesProvider).length, 1);
     expect(find.text('Tug with Ana · Ana has played'), findsOneWidget);
     final leoBefore = await _coins(container);
 
@@ -159,13 +159,13 @@ void main() {
     fitsOneScreen(tester, 'the end on one phone');
     await tester.tap(find.byKey(const ValueKey('tug-back')));
     await tester.pumpAndSettle();
-    expect(container.read(fairWaitingProvider), 0);
+    expect(container.read(fairWaitingGamesProvider).length, 0);
 
     // Ana takes the phone back and opens the fair: the end and her coins.
     await container.read(playersProvider.notifier).select('p1');
     await tester.pumpAndSettle();
     final anaBefore = await _coins(container);
-    expect(container.read(fairWaitingProvider), 1);
+    expect(container.read(fairWaitingGamesProvider).length, 1);
     Navigator.of(tester.element(find.byType(FairScreen).first))
         .push(MaterialPageRoute<void>(builder: (_) => const FairScreen()));
     await tester.pumpAndSettle();

@@ -11,6 +11,7 @@ import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
 import '../ui/reward_moment.dart';
 import '../ui/tokens.dart';
+import 'bottle_screen.dart';
 import 'fair_controller.dart';
 import 'tug_of_words.dart';
 import 'tug_screen.dart';
@@ -37,7 +38,11 @@ class _FairScreenState extends ConsumerState<FairScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _collect());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await ref.read(fairProvider.notifier).ready;
+      if (mounted) await receiveOnlineBottles(ref);
+      if (mounted) await _collect();
+    });
   }
 
   /// A bridge your partner finished (on this phone, or on theirs online):
@@ -262,6 +267,30 @@ class _FairScreenState extends ConsumerState<FairScreen> {
         ),
       );
 
+  /// The Bottle Words card: Open it, or how today's went.
+  Widget _bottleTent(FairData fair) {
+    final today = fair.bottle?.day == utcDayKey(DateTime.now()) ? fair.bottle : null;
+    final done = today != null && today.done;
+    final line = !done
+        ? "Gulp brought today's bottle."
+        : today.found
+            ? 'Opened in ${today.guesses.length}. Next one tomorrow.'
+            : 'The bottle opened itself. Next one tomorrow.';
+    return _tent(
+      'Bottle Words',
+      line,
+      full: false,
+      start: ChunkyButton(
+        key: const ValueKey('bottle-open'),
+        label: done ? 'Look again' : (today != null && today.guesses.isNotEmpty ? 'Keep going' : 'Open it'),
+        kind: done ? ChunkyKind.secondary : ChunkyKind.primary,
+        expand: true,
+        onPressed: () => _open(const BottleScreen()),
+      ),
+      foot: [if (fair.bottlesOpened > 0) 'Bottles opened: ${fair.bottlesOpened}', 'More tents are opening later.'].join(' · '),
+    );
+  }
+
   Future<void> _open(Widget screen) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
     if (mounted) await _collect();
@@ -276,6 +305,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
     final uid = online.account?.uid;
     // A bridge finished on someone else's phone while the fair is open.
     ref.listen(familyOnlineProvider, (_, next) {
+      receiveOnlineBottles(ref);
       final u = next.account?.uid;
       if (u == null || !_onTop) return;
       final claimed = ref.read(fairProvider).claimed;
@@ -414,6 +444,24 @@ class _FairScreenState extends ConsumerState<FairScreen> {
                                           MaterialPageRoute<void>(builder: (_) => PassPhoneScreen(player: r.partner!))),
                                 ),
                               ),
+                            for (final b in fair.fromFamily)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: WSize.gap2),
+                                child: ChunkyCard(
+                                  key: ValueKey('bottle-from-${b.id}'),
+                                  color: WColors.sunTint,
+                                  child: Row(children: [
+                                    Expanded(
+                                      child: Text('A bottle from ${b.fromName}', style: WText.bodyBold),
+                                    ),
+                                    ChunkyButton(
+                                      label: 'Open',
+                                      size: ChunkySize.small,
+                                      onPressed: () => _open(BottleScreen(familyId: b.id)),
+                                    ),
+                                  ]),
+                                ),
+                              ),
                             _tent(
                               'Word Bridge',
                               'Build one word across the river, taking turns.',
@@ -456,8 +504,8 @@ class _FairScreenState extends ConsumerState<FairScreen> {
                                           onPressed: _startTugWithMrW,
                                         )
                                       : null,
-                              foot: 'More tents are opening later.',
                             ),
+                            _bottleTent(fair),
                           ],
                         ),
                       ),

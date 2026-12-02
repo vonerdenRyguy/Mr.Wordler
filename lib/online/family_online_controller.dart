@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../daily/daily_seed.dart' show dailyDateKey;
+import '../fair/bottle_words.dart' show BottleResult, BottleSend, kBottlesWaiting;
 import '../players/family_word.dart' show familyRevealOrder, kFamilyWordCoins, kFamilyWordEarlyCoins;
 import '../players/players.dart';
 import '../fair/tug_of_words.dart' show TugGame, TugPlay;
@@ -58,6 +59,7 @@ class FamilyOnlineState {
     this.square,
     this.bridges = const [],
     this.tugs = const [],
+    this.bottles = const [],
     this.slots,
     this.lands = const {},
     this.roads = const [],
@@ -102,6 +104,9 @@ class FamilyOnlineState {
 
   /// Tug of Words matches this account is on (spec-25).
   final List<OnlineTug> tugs;
+
+  /// Bottle Words bottles in the family (spec-26): sent, not yet opened.
+  final List<FamilyNote> bottles;
 
   /// Everyone's harbor (spec-19), once it has loaded.
   final Map<String, int>? slots;
@@ -167,6 +172,7 @@ class FamilyOnlineState {
     TownSquare? square,
     List<OnlineBridge>? bridges,
     List<OnlineTug>? tugs,
+    List<FamilyNote>? bottles,
     Map<String, int>? slots,
     Map<String, FamilyLand>? lands,
     List<Road>? roads,
@@ -193,6 +199,7 @@ class FamilyOnlineState {
         square: clearFamily ? null : (square ?? this.square),
         bridges: clearFamily ? const [] : (bridges ?? this.bridges),
         tugs: clearFamily ? const [] : (tugs ?? this.tugs),
+        bottles: clearFamily ? const [] : (bottles ?? this.bottles),
         slots: clearFamily ? null : (slots ?? this.slots),
         lands: clearFamily ? const {} : (lands ?? this.lands),
         roads: clearFamily ? const [] : (roads ?? this.roads),
@@ -221,6 +228,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
   StreamSubscription<TownSquare>? _squareSub;
   StreamSubscription<List<OnlineBridge>>? _bridgesSub;
   StreamSubscription<List<OnlineTug>>? _tugsSub;
+  StreamSubscription<List<FamilyNote>>? _bottlesSub;
   StreamSubscription<Map<String, int>>? _slotsSub;
   StreamSubscription<Map<String, FamilyLand>>? _landsSub;
   StreamSubscription<List<Road>>? _roadsSub;
@@ -417,6 +425,8 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _bridgesSub = null;
     unawaited(_tugsSub?.cancel());
     _tugsSub = null;
+    unawaited(_bottlesSub?.cancel());
+    _bottlesSub = null;
     unawaited(_daySub?.cancel());
     _daySub = null;
     unawaited(_notesSub?.cancel());
@@ -458,6 +468,9 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
       if (mounted && _dayKey == key) state = state.copyWith(notes: notes);
     }, onError: (Object _) {});
     unawaited(_backend!.cleanUpNotes(fid, days).catchError((Object _) {}));
+    _bottlesSub = _backend!.watchBottles(fid).listen((bottles) {
+      if (mounted && _dayKey == key) state = state.copyWith(bottles: bottles);
+    }, onError: (Object _) {});
   }
 
   // ---- One planet (spec-19) ----
@@ -1414,6 +1427,60 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     }
   }
 
+  /// Sends a bottle (spec-26) with [word] to [toUid]. The app's rule: a
+  /// receiver has at most [kBottlesWaiting] waiting.
+  Future<BottleSend> sendBottle(String toUid, String word) async {
+    await _ready;
+    if (!_inFamily) return BottleSend.failed;
+    final waiting = state.bottles.where((b) => b.to == toUid).length;
+    if (waiting >= kBottlesWaiting) return BottleSend.full;
+    final note = FamilyNote(
+      kind: NoteKind.bottle,
+      from: state.account!.uid,
+      to: toUid,
+      day: _today,
+      word: word.toUpperCase(),
+      at: _clock().millisecondsSinceEpoch,
+    );
+    try {
+      final sent = await _backend!.sendNote(state.familyId!, note);
+      if (mounted && !state.bottles.any((n) => n.id == sent.id)) {
+        state = state.copyWith(bottles: [...state.bottles, sent]);
+      }
+      return BottleSend.sent;
+    } catch (_) {
+      return BottleSend.failed;
+    }
+  }
+
+  /// A bottle you opened is deleted from the server.
+  Future<void> deleteBottle(String id) async {
+    await _ready;
+    final fid = state.familyId;
+    if (!_inFamily || fid == null) return;
+    state = state.copyWith(bottles: [
+      for (final b in state.bottles)
+        if (b.id != id) b
+    ]);
+    try {
+      await _backend!.deleteNote(fid, id);
+    } catch (_) {
+      // Offline: the server's copy stays; an opened bottle is remembered, so never shown twice.
+    }
+  }
+
+  /// An opened Bottle Words: the family sees how it went (spec-26).
+  Future<void> shareBottle(BottleResult result) async {
+    await _ready;
+    final fid = state.familyId;
+    if (state.stage != OnlineStage.member || fid == null) return;
+    try {
+      await _backend!.setBottleResult(fid, result);
+    } catch (_) {
+      // Offline: the family just won't see it today.
+    }
+  }
+
   Future<void> leave() async {
     final fid = state.familyId;
     if (fid == null) return;
@@ -1464,6 +1531,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _squareSub?.cancel();
     _bridgesSub?.cancel();
     _tugsSub?.cancel();
+    _bottlesSub?.cancel();
     _slotsSub?.cancel();
     _landsSub?.cancel();
     _roadsSub?.cancel();

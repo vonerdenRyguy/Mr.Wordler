@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../settings/word_level.dart';
 
 // Bottle Words (spec-26): the daily word guess. Pure rules: no screens, no
@@ -65,6 +67,31 @@ int bottleDayNumber(DateTime day) {
 BottleEntry bottleWordFor(DateTime day, int letters, BottleWords list) {
   final all = list.answers[letters]!;
   return all[bottleDayNumber(day) % all.length];
+}
+
+/// Bottles a person may have waiting at once.
+const kBottlesWaiting = 3;
+
+/// How sending a bottle went.
+enum BottleSend { sent, full, failed }
+
+/// Three words to choose from when sending a bottle to someone whose bottle
+/// is [letters] long: the same three on the same day for the same [seed]
+/// (the receiver's id), never [avoid] (today's word).
+List<BottleEntry> bottleChoices(BottleWords list, int letters, DateTime day, String seed, {String? avoid}) {
+  final all = [
+    for (final e in list.answers[letters] ?? const <BottleEntry>[])
+      if (e.word != avoid) e
+  ];
+  if (all.length <= 3) return all;
+  final n = seed.codeUnits.fold<int>(bottleDayNumber(day) * 7919, (a, c) => (a * 31 + c) & 0x7fffffff);
+  final random = Random(n);
+  final picked = <BottleEntry>[];
+  while (picked.length < 3) {
+    final e = all[random.nextInt(all.length)];
+    if (!picked.contains(e)) picked.add(e);
+  }
+  return picked;
 }
 
 /// Marks [guess] against [answer] the usual way: right spots first, then a
@@ -148,4 +175,44 @@ class BottleGame {
         level: level,
         guesses: [for (final g in (j['guesses'] as List? ?? const [])) g as String],
       );
+}
+
+/// How one person's bottle went on [day]: shared with the family only once
+/// it is open (spec-26). [word] is the day's word, so someone with the other
+/// length can see what it was.
+class BottleResult {
+  const BottleResult({required this.day, required this.letters, required this.tries, required this.found, required this.word});
+  final String day;
+  final int letters;
+  final int tries;
+  final bool found;
+  final String word;
+
+  Map<String, Object> toData() => {'day': day, 'letters': letters, 'tries': tries, 'found': found, 'word': word};
+
+  static BottleResult? fromData(Object? data) {
+    if (data is! Map) return null;
+    try {
+      return BottleResult(
+        day: data['day'] as String,
+        letters: (data['letters'] as num).toInt(),
+        tries: (data['tries'] as num).toInt(),
+        found: data['found'] as bool,
+        word: data['word'] as String,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+/// One line of "Your family" on the opened page: "Nana: 3 tries", "Leo:
+/// opened itself", "Sam: BOAT, 4 letters, in 5" (a different length shows
+/// their word).
+String bottleResultLine(String name, BottleResult r, {required int myLetters}) {
+  if (r.letters == myLetters) {
+    return r.found ? '$name: ${r.tries} ${r.tries == 1 ? 'try' : 'tries'}' : '$name: opened itself';
+  }
+  final how = r.found ? 'in ${r.tries}' : 'opened itself';
+  return '$name: ${r.word}, ${r.letters} letters, $how';
 }

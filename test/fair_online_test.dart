@@ -197,7 +197,7 @@ void main() {
       await tester.runAsync(_settle);
       await tester.pumpAndSettle();
     }
-    expect(container.read(fairWaitingProvider), 1);
+    expect(container.read(fairWaitingGamesProvider).length, 1);
     expect(find.text('With Nana · CA _ _'), findsOneWidget);
     await container.read(portfolioProvider.notifier).ready;
     final before = container.read(portfolioProvider).currency;
@@ -223,7 +223,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('You built it together!'), findsNothing, reason: 'paid once');
     expect(container.read(portfolioProvider).currency, before + kBridgeCoins);
-    expect(container.read(fairWaitingProvider), 0);
+    expect(container.read(fairWaitingGamesProvider).length, 0);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

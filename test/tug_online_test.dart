@@ -239,7 +239,7 @@ void main() {
       await nana.changeTug(fid, t.id, (x) => x.withGame(x.game.withRound(0, const [TugPlay(5, 'AT', 1)])));
     });
     final container = await pumpFair(tester, samB, fid);
-    expect(container.read(fairWaitingProvider), 1);
+    expect(container.read(fairWaitingGamesProvider).length, 1);
     expect(find.text('Tug with Nana · Nana has played'), findsOneWidget);
     await container.read(portfolioProvider.notifier).ready;
     final before = container.read(portfolioProvider).currency;
@@ -269,7 +269,7 @@ void main() {
     await pumps(tester);
     expect(find.byType(TugScreen), findsNothing, reason: 'collected already');
     expect(container.read(portfolioProvider).currency, before + kBridgeCoins);
-    expect(container.read(fairWaitingProvider), 0);
+    expect(container.read(fairWaitingGamesProvider).length, 0);
     expect(container.read(fairProvider).bridgesBuilt, 0);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
@@ -284,7 +284,7 @@ void main() {
       await sam.changeTug(fid, t.id, (x) => x.withGame(x.game.withRound(0, const [TugPlay(5, 'AT', 1)])));
     }, ago: const Duration(hours: 21));
     final container = await pumpFair(tester, samB, fid);
-    expect(container.read(fairWaitingProvider), 0);
+    expect(container.read(fairWaitingGamesProvider).length, 0);
     expect(find.text("Tug with Nana · Nana's round"), findsOneWidget);
     await tester.tap(find.text('Look'));
     await tester.pumpAndSettle();
