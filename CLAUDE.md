@@ -726,6 +726,34 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   - **For the family minigames:** their one full-width button goes directly
     under Today's family word.
 
+- **spec-25 / 25b Tug of Words** (branch `spec-25-tug-of-words`; merged
+  2026-12-01 on Ryan's OK, **without a phone check** (installed on both
+  Pixel profiles only; Samsung not installed)). Specs:
+  `specs\spec-25-tug-of-words.md` (first, turn-based, replaced) and
+  `specs\spec-25b-tug-race.md` (what is built). A Letter Fair game.
+  - **Countdown race, not turns:** both seats get the same 7 letters and play
+    one timed round each (Sprout/Explorer 90 s, Builder/Wordsmith 60 s). Each
+    word pulls the rope 1-3 (`stepsFor`, by word level and length). The
+    second player sees the first's pulls replayed at the same seconds
+    (names, no words). Most pulls wins; tie is "Dead even!". Hint is free,
+    Shuffle, Pause; leaving asks first. Rope: 9 squares (`ropeSquares`).
+  - `lib/fair/tug_of_words.dart` (pure rules: `TugGame`, `TugRules`,
+    `TugWords`), `tug_screen.dart` (ready/round/over/end),
+    `fair_controller.dart` (`mrWTugs` in `fairData`, `fairPhoneTugs` key,
+    `kMaxOpenFairGames` 6, `playTogetherLine`). Coins 10 (5 with Mr. W) share
+    Word Bridge's cap of 3 finished fair games a UTC day (`'tug:<id>'`).
+    Mr. W's round is made at deal time and also plays an away partner's round
+    online after 20 h or if they left. Old turn-based saves are skipped, not
+    errors.
+  - **Online:** `families/{fid}/tugs/{id}` (`lib/online/tugs_online.dart`);
+    each side is written once by its owner. Rules **published 2026-12-01**;
+    `tool/family_server` checks it (91 pass).
+  - **Family page:** a "Play a game together" button directly under the
+    family word opens the Fair; further games go in the Fair, not on the
+    page.
+  - Known: Word Bridge's online / Mr. W bridges on the partner's turn have no
+    way to be opened from the Fair (older bug).
+
 ## Product direction (set by Ryan, 2026-11-14)
 
 Mr. Wordler is becoming a **cooperative word game for families**, aimed
@@ -975,7 +1003,7 @@ as it was before it moved harbor).
 
 - `flutter analyze` — clean except the pre-existing `bananagramsTiles.dart`
   filename-casing lint.
-- `flutter test` — 623 tests as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
+- `flutter test` — 665 tests as of spec-25, 623 as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
   `test/family_word_online_test.dart` and `test/helping_test.dart` play
   out the family word, map and helping on the fake server.
   `test/family_online_test.dart` plays out families on the fake server. `widget_test.dart` loads the
