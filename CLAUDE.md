@@ -48,7 +48,7 @@ design, architecture, tricky bugs) or Sonnet (building from a spec, tests,
 installs, small fixes). If I'm on the wrong one, tell me to switch with
 `/model`.
 
-## Current state (as of 2026-11-30)
+## Current state (as of 2026-12-02)
 
 Built from specs 01-15, **all merged to master**. Specs 04 and 05 were
 merged together on 2026-11-14 after Ryan checked them on the phone
@@ -754,6 +754,37 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   - Known: Word Bridge's online / Mr. W bridges on the partner's turn have no
     way to be opened from the Fair (older bug).
 
+- **spec-26 Bottle Words** (branch `spec-26-bottle-words`; merged 2026-12-02
+  on Ryan's OK, **without a manual phone check** (installed on both Pixel
+  profiles only; Samsung not installed)). Spec:
+  `specs\spec-26-bottle-words.md`. The daily word guess, a Letter Fair game.
+  - **Rules** (`lib/fair/bottle_words.dart`, pure): `bottleLevelFor`
+    (Sprout 4 letters / 7 tries / first letter shown; Explorer 5 / 7;
+    Builder and Wordsmith 5 / 6), `bottleWordFor(day, letters, list)` (day 0
+    is 2026-12-01 UTC, same word for everyone), `markGuess`, `BottleGame`
+    (a refused guess costs no try), `BottleResult`, `bottleChoices`.
+    Guesses are any 4-5 letter word of `words.txt`; answers are
+    `assets/words/bottle_words.json` (511 four, 461 five letters, hand-picked
+    from `tool/dictionary/make_bottle_words.py` candidates; the hand list is
+    `bottle_keep.txt`, so re-running never changes the words).
+  - **Save:** `fairData` gains `bottle` (`BottleSave`, `lib/fair/bottle_save.dart`),
+    `bottlesOpened`, `bottleSentDay`, `fromFamily` (`FamilyBottle`). Coins:
+    +10, +5 if it opened itself, outside the fair's 3 a day
+    (`claimBottle`); a bottle from family pays like a fair game
+    (`claimFamilyBottle`, counts in the 3).
+  - **Screen** `lib/fair/bottle_screen.dart` (`BottleScreen`, `familyId`
+    for a received bottle): tap-letter keyboard, A-Z best marks, opened page
+    with meaning, Hear the word (4-letter), "Your family" lines, Send a bottle.
+    The Games badge counts `bottleWaitingProvider` too; the Family page's
+    "games waiting" line still uses games only (`fairWaitingGamesProvider`).
+  - **Family:** one phone reads each player's `fairData` (`bottleResultOf`,
+    `sendPhoneBottle`); online a member's `bottle` field and `bottle` notes
+    (`watchBottles`, `deleteNote`, `FamilyOnlineController.sendBottle` /
+    `shareBottle`; unopened bottles are skipped by the two-day clean-up; at
+    most 3 waiting). Rules **published 2026-12-01**; `tool/family_server`
+    checks it (107 pass).
+  - Not done: a splashing Gulp (the picture only bobs), a share card.
+
 ## Product direction (set by Ryan, 2026-11-14)
 
 Mr. Wordler is becoming a **cooperative word game for families**, aimed
@@ -1003,7 +1034,7 @@ as it was before it moved harbor).
 
 - `flutter analyze` — clean except the pre-existing `bananagramsTiles.dart`
   filename-casing lint.
-- `flutter test` — 665 tests as of spec-25, 623 as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
+- `flutter test` — 703 tests as of spec-26, 665 as of spec-25, 623 as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
   `test/family_word_online_test.dart` and `test/helping_test.dart` play
   out the family word, map and helping on the fake server.
   `test/family_online_test.dart` plays out families on the fake server. `widget_test.dart` loads the
