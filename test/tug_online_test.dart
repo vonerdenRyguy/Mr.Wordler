@@ -244,7 +244,7 @@ void main() {
     await container.read(portfolioProvider.notifier).ready;
     final before = container.read(portfolioProvider).currency;
 
-    await tester.tap(find.text('Play'));
+    await tester.tap(find.text('Play').first);
     await tester.pumpAndSettle();
     expect(find.text('Your round: 90 seconds'), findsOneWidget);
     expect(find.text("Nana has played. You'll see Nana's pulls on the rope as you play."), findsOneWidget);

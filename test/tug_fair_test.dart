@@ -56,7 +56,7 @@ void main() {
     expect(find.byKey(const ValueKey('fair-start-mrw')), findsOneWidget);
     expect(container.read(fairWaitingGamesProvider).length, 0, reason: 'started, not played');
     // Open it again from the list.
-    await tester.tap(find.text('Play'));
+    await tester.tap(find.text('Play').first);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('tug-start')), findsOneWidget);
     expect(tester.takeException(), isNull);

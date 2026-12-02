@@ -227,16 +227,23 @@ enum PondRefusal { tooShort, notAWord, alreadyKept, full }
 
 /// Today's pond for one player: the word being built, the kept words, done.
 class PondSave {
-  const PondSave({required this.day, this.word = '', this.kept = const [], this.done = false});
+  const PondSave({required this.day, this.word = '', this.kept = const [], this.done = false, this.paid = false});
   final int day;
   final String word;
   final List<String> kept;
   final bool done;
 
-  PondSave copyWith({String? word, List<String>? kept, bool? done}) =>
-      PondSave(day: day, word: word ?? this.word, kept: kept ?? this.kept, done: done ?? this.done);
+  /// The coins for this pond were paid.
+  final bool paid;
 
-  Map<String, dynamic> toJson() => {'day': day, 'word': word, 'kept': kept, 'done': done};
+  PondSave copyWith({String? word, List<String>? kept, bool? done, bool? paid}) => PondSave(
+      day: day,
+      word: word ?? this.word,
+      kept: kept ?? this.kept,
+      done: done ?? this.done,
+      paid: paid ?? this.paid);
+
+  Map<String, dynamic> toJson() => {'day': day, 'word': word, 'kept': kept, 'done': done, if (paid) 'paid': true};
 
   static PondSave? fromJson(Object? j) {
     if (j is! Map) return null;
@@ -248,6 +255,7 @@ class PondSave {
       word: j['word'] is String ? j['word'] as String : '',
       kept: kept is List ? [for (final w in kept) if (w is String) w] : const [],
       done: j['done'] == true,
+      paid: j['paid'] == true,
     );
   }
 }
@@ -265,4 +273,28 @@ class PondSave {
   if (!canSpell(w, pond.letters) || !isWord(w.toLowerCase())) return (PondRefusal.notAWord, save);
   if (save.kept.contains(w)) return (PondRefusal.alreadyKept, save);
   return (null, save.copyWith(word: '', kept: [...save.kept, w]));
+}
+
+/// "Another pond with Mr. W": a pond other than today's, in progress. [save]
+/// uses `day` as the pond's index in the list.
+class ExtraPond {
+  const ExtraPond({required this.id, required this.save, required this.mrW});
+  final String id;
+  final PondSave save;
+
+  /// Mr. W's three words, chosen when the pond is dealt.
+  final List<String> mrW;
+
+  ExtraPond copyWith({PondSave? save}) => ExtraPond(id: id, save: save ?? this.save, mrW: mrW);
+
+  Map<String, dynamic> toJson() => {'id': id, 'save': save.toJson(), 'mrW': mrW};
+
+  static ExtraPond? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final save = PondSave.fromJson(j['save']);
+    final id = j['id'];
+    final mrW = j['mrW'];
+    if (save == null || id is! String || mrW is! List) return null;
+    return ExtraPond(id: id, save: save, mrW: [for (final w in mrW) if (w is String) w]);
+  }
 }

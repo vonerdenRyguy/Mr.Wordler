@@ -202,7 +202,7 @@ void main() {
     await container.read(portfolioProvider.notifier).ready;
     final before = container.read(portfolioProvider).currency;
 
-    await tester.tap(find.text('Play'));
+    await tester.tap(find.text('Play').first);
     await tester.pumpAndSettle();
     expect(find.byType(WordBridgeScreen), findsOneWidget);
     expect(find.text('Nana has'), findsOneWidget);

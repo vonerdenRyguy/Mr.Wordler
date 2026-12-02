@@ -12,6 +12,8 @@ import '../ui/chunky_card.dart';
 import '../ui/reward_moment.dart';
 import '../ui/tokens.dart';
 import 'bottle_screen.dart';
+import 'duck_pond.dart';
+import 'duck_pond_screen.dart';
 import 'fair_controller.dart';
 import 'tug_of_words.dart';
 import 'tug_screen.dart';
@@ -267,6 +269,31 @@ class _FairScreenState extends ConsumerState<FairScreen> {
         ),
       );
 
+  /// The Duck Pond card: today's pond, or who has picked.
+  Widget _pondTent(FairData fair) {
+    final today = fair.pond?.day == pondDayNumber(DateTime.now()) ? fair.pond : null;
+    final done = today != null && today.done;
+    final crowd = ref.watch(pondCrowdProvider);
+    final names = [for (final p in crowd.others) crowd.names[p.player] ?? 'Someone'];
+    final line = !done
+        ? "Today's pond is ready."
+        : names.isEmpty
+            ? 'You picked your three. Nobody else yet.'
+            : '${pickedLine(names)}. See the pond.';
+    return _tent(
+      'Duck Pond',
+      line,
+      full: false,
+      start: ChunkyButton(
+        key: const ValueKey('pond-open'),
+        label: done ? 'See the pond' : (today != null && today.kept.isNotEmpty ? 'Keep going' : 'Play'),
+        kind: done ? ChunkyKind.secondary : ChunkyKind.primary,
+        expand: true,
+        onPressed: () => _open(const DuckPondScreen()),
+      ),
+    );
+  }
+
   /// The Bottle Words card: Open it, or how today's went.
   Widget _bottleTent(FairData fair) {
     final today = fair.bottle?.day == utcDayKey(DateTime.now()) ? fair.bottle : null;
@@ -505,6 +532,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
                                         )
                                       : null,
                             ),
+                            _pondTent(fair),
                             _bottleTent(fair),
                           ],
                         ),
