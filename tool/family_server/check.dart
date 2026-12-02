@@ -535,6 +535,47 @@ Future<void> run() async {
     await seen(ryan.backend.watchBottles(fid), (b) => !b.any((n) => n.id == bottleId));
   });
 
+  // ---- Duck Pond (spec-27) ----
+  const pondDay = 7;
+  DocumentReference<Map<String, dynamic>> pondDoc(Person who, int day) => who.db.doc('families/$fid/ponds/$day');
+  Map<String, Object> pickData({List<String> words = const ['STORE', 'SNAP', 'ROPE'], Object level = 3, Object? at}) =>
+      {'words': words, 'level': level, 'at': at ?? FieldValue.serverTimestamp()};
+  await check('Ryan sends his three; Sam sees them', () async {
+    await ryan.backend.submitPond(fid, pondDay, const ['STORE', 'SNAP', 'ROPE'], WordLevel.wordsmith);
+    await seen(sam.backend.watchPond(fid, pondDay), (m) => m[ryan.uid]?.words.length == 3);
+  });
+  await check('Sam sends his; both see two', () async {
+    await sam.backend.submitPond(fid, pondDay, const ['STORE', 'NOTE', 'POST'], WordLevel.sprout);
+    await seen(ryan.backend.watchPond(fid, pondDay),
+        (m) => m.length == 2 && m[sam.uid]?.level == WordLevel.sprout && m[ryan.uid]?.level == WordLevel.wordsmith);
+  });
+  await check('a second send changes nothing', () async {
+    await ryan.backend.submitPond(fid, pondDay, const ['AAA', 'BBB', 'CCC'], WordLevel.sprout);
+    final m = await ryan.backend.watchPond(fid, pondDay).first;
+    expectThat(m[ryan.uid]!.words.first == 'STORE', "Ryan's first words");
+  });
+  await refused("changing your own pick afterwards", () => pondDoc(ryan, pondDay).update({'picks.${ryan.uid}': pickData(words: const ['AAA', 'BBB', 'CCC'])}));
+  await refused("writing someone else's pick", () => pondDoc(leo, pondDay).update({'picks.${sam.uid}': pickData()}));
+  await refused('a pick with two words', () => pondDoc(leo, pondDay).update({'picks.${leo.uid}': pickData(words: const ['STORE', 'SNAP'])}));
+  await refused('a pick with a lower-case word', () => pondDoc(leo, pondDay).update({'picks.${leo.uid}': pickData(words: const ['STORE', 'snap', 'ROPE'])}));
+  await refused('a pick with a 9-letter word', () => pondDoc(leo, pondDay).update({'picks.${leo.uid}': pickData(words: const ['STORE', 'SNAP', 'SEASHORES'])}));
+  await refused('a pick with level 5', () => pondDoc(leo, pondDay).update({'picks.${leo.uid}': pickData(level: 5)}));
+  await refused('a pick with a made-up time', () => pondDoc(leo, pondDay).update({'picks.${leo.uid}': pickData(at: Timestamp.fromMillisecondsSinceEpoch(5))}));
+  await refused('a pick with an extra field', () => pondDoc(leo, pondDay).update({'picks.${leo.uid}': {...pickData(), 'note': 'hi'}}));
+  await refused('a pond with an extra field', () => pondDoc(leo, pondDay).update({'note': 'hi'}));
+  await refused('a pond day that is not a number', () => pondDoc(leo, 0).parent.doc('abc').set({'picks': {leo.uid: pickData()}}));
+  await check('Leo sends his; three see three', () async {
+    await leo.backend.submitPond(fid, pondDay, const ['TAPERS', 'PEAR', 'PAST'], WordLevel.builder);
+    await seen(ryan.backend.watchPond(fid, pondDay), (m) => m.length == 3);
+  });
+  await check('ponds over a week old are cleared, newer ones stay', () async {
+    await ryan.backend.submitPond(fid, 1, const ['STORE', 'SNAP', 'ROPE'], WordLevel.wordsmith);
+    await ryan.backend.cleanUpPonds(fid, pondDay + 2);
+    final old = await pondDoc(ryan, 1).get();
+    final fresh = await pondDoc(ryan, pondDay).get();
+    expectThat(!old.exists && fresh.exists, 'day 1 gone and day $pondDay kept');
+  });
+
   // ---- Grown-up jobs, leaving and removing ----
   await refused('a child changing the family code', () => leo.backend.newCode(fid));
   late String code2;

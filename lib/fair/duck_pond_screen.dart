@@ -256,7 +256,10 @@ class _DuckPondScreenState extends ConsumerState<DuckPondScreen>
     if (_extraPond == null) {
       // The family sees what you picked (one phone: through the phone's list).
       final players = ref.read(playersProvider);
-      if (ref.read(pondCrowdProvider).expected > 0 &&
+      final online = ref.read(familyOnlineProvider);
+      if (online.stage == OnlineStage.member && online.family != null) {
+        await ref.read(familyOnlineProvider.notifier).submitPond(_save.kept, _level);
+      } else if (ref.read(pondCrowdProvider).expected > 0 &&
           players.isFamily &&
           ref.read(familyOnlineProvider).stage != OnlineStage.member) {
         await ref

@@ -879,7 +879,21 @@ final pondCrowdProvider = Provider<PondCrowd>((ref) {
   final players = ref.watch(playersProvider);
   final me = ref.watch(currentPlayerIdProvider);
   final online = ref.watch(familyOnlineProvider);
-  if (online.stage != OnlineStage.member && players.isFamily) {
+  final family = online.family;
+  final uid = online.account?.uid;
+  if (online.stage == OnlineStage.member && family != null && uid != null) {
+    // A family of one is alone: Mr. W picks with them.
+    if (family.members.length < 2) return const PondCrowd();
+    return PondCrowd(
+      others: [
+        for (final e in online.pond.entries)
+          if (e.key != uid) PondPick(player: e.key, level: e.value.level, words: e.value.words, doneAt: e.value.at),
+      ]..sort((a, b) => a.doneAt.compareTo(b.doneAt)),
+      names: {for (final m in family.members) m.uid: m.name},
+      expected: family.members.length,
+    );
+  }
+  if (players.isFamily) {
     final phone = ref.watch(fairPhonePondProvider);
     final today = pondDayNumber(DateTime.now());
     return PondCrowd(

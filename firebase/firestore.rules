@@ -33,6 +33,7 @@ rules_version = '2';
 //                                  planks laid so far. Members only; nothing typed.
 //   families/{fid}/tugs/{id}       Tug of Words (spec-25b): two members, the 7 letters and the
 //                                  words each played in a timed round. Members only; nothing typed.
+//   families/{fid}/ponds/{day}     Duck Pond (spec-27): each member's three words for a day. Members only.
 //   families/{fid}/requests/{uid}  a child asking to join. The child and the family's grown-ups.
 //
 // Nothing about a child is readable by anyone outside the family, and a
@@ -319,6 +320,39 @@ service cloud.firestore {
         // Either of the two; or anyone while the family is being closed.
         allow delete: if isMember(fid) && (resource.data.a == me() || resource.data.b == me()
                                            || !existsAfter(familyPath(fid)));
+      }
+
+      // ---- Duck Pond (spec-27) ----
+
+      // One document a day (its id is the day number), holding every member's
+      // three words in `picks`. You add only your own entry, once; it never
+      // changes after. The rules can't check the dictionary or the ducks; fine
+      // inside a family. Any member may delete a pond (the clean-up of old days
+      // and the closing of the family).
+      match /ponds/{day} {
+        function pickOk(p) {
+          return p.keys().hasOnly(['words', 'level', 'at'])
+            && p.words is list && p.words.size() == 3
+            && p.words[0].matches('^[A-Z]{3,8}$')
+            && p.words[1].matches('^[A-Z]{3,8}$')
+            && p.words[2].matches('^[A-Z]{3,8}$')
+            && p.level is int && p.level >= 0 && p.level <= 3
+            && p.at == request.time;
+        }
+
+        allow read: if isMember(fid);
+        allow create: if isMember(fid) && day.matches('^[0-9]{1,5}$')
+          && request.resource.data.keys().hasOnly(['picks'])
+          && request.resource.data.picks.keys().hasOnly([me()])
+          && me() in request.resource.data.picks
+          && pickOk(request.resource.data.picks[me()]);
+        allow update: if isMember(fid)
+          && request.resource.data.keys().hasOnly(['picks'])
+          && !(me() in resource.data.picks)
+          && request.resource.data.picks.diff(resource.data.picks).affectedKeys().hasOnly([me()])
+          && me() in request.resource.data.picks
+          && pickOk(request.resource.data.picks[me()]);
+        allow delete: if isMember(fid);
       }
 
       // ---- One planet (spec-19) ----
