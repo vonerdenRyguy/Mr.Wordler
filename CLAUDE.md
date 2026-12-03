@@ -831,6 +831,39 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     refused (`steps[0:0]`), so the first step was denied until it was guarded.
   - Not done: no sliding animation (picture only).
 
+- **spec-29 Big Balloon** (merged 2026-12-02 on Ryan's OK after a Pixel check
+  of the alone flow; the two-person online lift-off was covered by tests and
+  `tool/family_server` only; Samsung not installed). Spec:
+  `specs\spec-29-big-balloon.md` (Ryan approved its 12 guesses). A Letter Fair
+  game: the family's week-long word chain (Mon-Sun UTC, `weekKeyOf`).
+  - **Rules** (`lib/fair/big_balloon.dart`, pure): each link is 3-8 letters
+    starting with the last letter of the one before; one link a day per person
+    (`addedToday` also looks at the `prev` balloon); the week's theme (the
+    villagers' 8 topics in turn, animals from 2026-11-30) weighs 2 sandbags,
+    other words 1; goal `goalFor(people)` = max(8, 4 x people)
+    (`--dart-define=BALLOON_TEST_GOAL=n` for a test build). An unfinished
+    balloon carries into the next week (`rollWeek`, `carried`). Hands of 8
+    letters seeded with a theme word (`dealFor`), Hint (meaning, then the next
+    letter glows), New letters free. Words: `assets/words/balloon_words.json`
+    from `tool/dictionary/make_balloon_words.py`.
+  - **Coins:** +15 to everyone who added a link to the balloon when it lifts
+    off (`liftOffPayees`, `claimBalloon`, key `balloon:<id>`), outside the
+    fair's 3-a-day cap. A finished balloon stays as `prev` of the next so
+    everyone still sees their lift-off moment; family modes start the next
+    balloon next Monday, alone it starts right after Hooray.
+  - **Modes** (`BalloonMode`): alone with Mr. W (adds one after yours, only
+    when alone; `fairData.mrWBalloon`), one phone (`fairPhoneBalloon`, Pass to
+    X), online (`families/{fid}/balloon/current`, `watchBalloon` /
+    `changeBalloon` transaction; the doc also holds derived `bags` and `days`
+    because rules can't add up a list). Rules **published 2026-12-02**;
+    `tool/family_server` checks it (171 pass).
+  - **Screen** `lib/fair/balloon_screen.dart`, picture `assets/fair/balloon.jpg`
+    with painted sandbags. Payoff after a link: letters pop in, "+N sandbags!",
+    balloon and bar rise (`_payoff`; instant with Reduce motion). The fair card
+    shows what someone else just added (`balloonFeedLine`). Games badge counts
+    `balloonWaitingProvider`.
+  - Not done: no real rising animation beyond a small lift, no share card.
+
 ## Product direction (set by Ryan, 2026-11-14)
 
 Mr. Wordler is becoming a **cooperative word game for families**, aimed
@@ -1080,7 +1113,7 @@ as it was before it moved harbor).
 
 - `flutter analyze` — clean except the pre-existing `bananagramsTiles.dart`
   filename-casing lint.
-- `flutter test` — 774 tests as of spec-28, 740 as of spec-27, 703 as of spec-26, 665 as of spec-25, 623 as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
+- `flutter test` — 806 tests as of spec-29, 774 as of spec-28, 740 as of spec-27, 703 as of spec-26, 665 as of spec-25, 623 as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
   `test/family_word_online_test.dart` and `test/helping_test.dart` play
   out the family word, map and helping on the fake server.
   `test/family_online_test.dart` plays out families on the fake server. `widget_test.dart` loads the
