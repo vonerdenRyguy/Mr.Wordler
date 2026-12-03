@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../daily/daily_seed.dart' show dailyDateKey;
 import '../fair/bottle_words.dart' show BottleResult, BottleSend, kBottlesWaiting;
 import '../fair/duck_pond.dart' show pondDayNumber;
+import '../fair/big_balloon.dart' show Balloon;
 import '../fair/helter_skelter.dart' show Slide, SlideStep;
 import '../players/family_word.dart' show familyRevealOrder, kFamilyWordCoins, kFamilyWordEarlyCoins;
 import '../players/players.dart';
@@ -65,6 +66,7 @@ class FamilyOnlineState {
     this.bottles = const [],
     this.pond = const {},
     this.slides = const [],
+    this.balloon,
     this.slots,
     this.lands = const {},
     this.roads = const [],
@@ -118,6 +120,9 @@ class FamilyOnlineState {
 
   /// The family's Helter Skelter slides (spec-28), oldest first; the last is in play.
   final List<Slide> slides;
+
+  /// The family's Big Balloon (spec-29), or null until one is started.
+  final Balloon? balloon;
 
   /// Everyone's harbor (spec-19), once it has loaded.
   final Map<String, int>? slots;
@@ -186,6 +191,7 @@ class FamilyOnlineState {
     List<FamilyNote>? bottles,
     Map<String, OnlinePondPick>? pond,
     List<Slide>? slides,
+    Balloon? balloon,
     Map<String, int>? slots,
     Map<String, FamilyLand>? lands,
     List<Road>? roads,
@@ -215,6 +221,7 @@ class FamilyOnlineState {
         bottles: clearFamily ? const [] : (bottles ?? this.bottles),
         pond: clearFamily ? const {} : (pond ?? this.pond),
         slides: clearFamily ? const [] : (slides ?? this.slides),
+        balloon: clearFamily ? null : (balloon ?? this.balloon),
         slots: clearFamily ? null : (slots ?? this.slots),
         lands: clearFamily ? const {} : (lands ?? this.lands),
         roads: clearFamily ? const [] : (roads ?? this.roads),
@@ -245,6 +252,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
   StreamSubscription<List<OnlineTug>>? _tugsSub;
   StreamSubscription<Map<String, OnlinePondPick>>? _pondSub;
   StreamSubscription<List<Slide>>? _slidesSub;
+  StreamSubscription<Balloon?>? _balloonSub;
   StreamSubscription<List<FamilyNote>>? _bottlesSub;
   StreamSubscription<Map<String, int>>? _slotsSub;
   StreamSubscription<Map<String, FamilyLand>>? _landsSub;
@@ -448,6 +456,8 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _pondSub = null;
     unawaited(_slidesSub?.cancel());
     _slidesSub = null;
+    unawaited(_balloonSub?.cancel());
+    _balloonSub = null;
     unawaited(_daySub?.cancel());
     _daySub = null;
     unawaited(_notesSub?.cancel());
@@ -505,6 +515,10 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
       if (mounted && _dayKey == key) state = state.copyWith(slides: slides);
     }, onError: (Object _) {});
     unawaited(_backend!.cleanUpSlides(fid, _clock().millisecondsSinceEpoch).catchError((Object _) {}));
+    // Big Balloon (spec-29): the family's one balloon.
+    _balloonSub = _backend!.watchBalloon(fid).listen((balloon) {
+      if (mounted && _dayKey == key && balloon != null) state = state.copyWith(balloon: balloon);
+    }, onError: (Object _) {});
   }
 
   // ---- One planet (spec-19) ----
@@ -1547,6 +1561,20 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     }
   }
 
+  /// Changes the family's balloon in one step (spec-29): [change] is worked
+  /// out from what is on the server now. False: nothing was written (nothing
+  /// to do, somebody else got there first, or you are offline).
+  Future<bool> changeBalloon(Balloon? Function(Balloon? current) change) async {
+    await _ready;
+    final fid = state.familyId;
+    if (!_inFamily || fid == null) return false;
+    try {
+      return await _backend!.changeBalloon(fid, change);
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// An opened Bottle Words: the family sees how it went (spec-26).
   Future<void> shareBottle(BottleResult result) async {
     await _ready;
@@ -1612,6 +1640,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _bottlesSub?.cancel();
     _pondSub?.cancel();
     _slidesSub?.cancel();
+    _balloonSub?.cancel();
     _slotsSub?.cancel();
     _landsSub?.cancel();
     _roadsSub?.cancel();

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import '../fair/bottle_words.dart' show BottleResult;
+import '../fair/big_balloon.dart' show Balloon, BalloonLink;
 import '../fair/helter_skelter.dart' show Slide, SlideStep;
 import '../settings/word_level.dart' show WordLevel;
 import 'family_online_models.dart';
@@ -26,6 +27,7 @@ class _FakeFamily {
   final Map<String, OnlineTug> tugs = {};
   final Map<int, Map<String, OnlinePondPick>> ponds = {};
   final Map<String, Slide> slides = {};
+  Balloon? balloon;
   final Map<String, int> slots = {};
   final Map<String, FamilyLand> lands = {};
   final Map<String, Road> roads = {};
@@ -531,6 +533,99 @@ class FakeFamilyBackend implements FamilyBackend {
     final week = const Duration(days: 7).inMilliseconds;
     f.slides.removeWhere((_, s) => s.done && s.steps.last.at < nowMs - week);
     server._changed();
+  }
+
+  // ---- Big Balloon (spec-29), following firebase/firestore.rules ----
+
+  static final _balloonWord = RegExp(r'^[A-Z]{3,8}$');
+  static final _balloonDay = RegExp(r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+
+  @override
+  Stream<Balloon?> watchBalloon(String familyId) async* {
+    final uid = _uid;
+    (bool, Balloon?) read() {
+      final f = server._families[familyId];
+      if (f == null || !f.members.containsKey(uid)) return (false, null);
+      return (true, f.balloon);
+    }
+
+    final first = read();
+    if (!first.$1) return;
+    yield first.$2;
+    await for (final _ in server._changes.stream) {
+      final r = read();
+      if (!r.$1) return;
+      yield r.$2;
+    }
+  }
+
+  static String _linksJson(Balloon b) => _linkText(b.links);
+  static String _linkText(List<BalloonLink> links) => links.map((l) => '${l.word}|${l.by}|${l.day}|${l.bags}').join(',');
+  static bool _sameLinks(List<BalloonLink> a, List<BalloonLink> b) => _linkText(a) == _linkText(b);
+
+  bool _balloonAllowed(Balloon? old, Balloon next) {
+    final firstLink = next.links.isNotEmpty ? next.links.first : null;
+    bool gameStart() =>
+        next.links.length == 1 &&
+        firstLink!.by == 'game' &&
+        firstLink.bags == 0 &&
+        _balloonWord.hasMatch(firstLink.word) &&
+        !next.done &&
+        next.carried == 0;
+    if (old == null) return gameStart() && next.prev == null;
+    final n = old.links.length;
+    if (!old.done &&
+        next.links.length == n + 1 &&
+        _sameLinks(next.links.sublist(0, n), old.links) &&
+        next.weekKey == old.weekKey &&
+        next.theme == old.theme &&
+        next.goal == old.goal &&
+        next.number == old.number &&
+        next.carried == old.carried &&
+        next.prev == null) {
+      final l = next.links[n];
+      final last = old.links.last.word;
+      final days = {for (final k in old.links) if (k.by != 'game' && k.by != 'mrw') k.by: k.day};
+      return l.by == _uid &&
+          _balloonWord.hasMatch(l.word) &&
+          l.word[0] == last[last.length - 1] &&
+          (l.bags == 1 || l.bags == 2) &&
+          _balloonDay.hasMatch(l.day) &&
+          !old.links.any((k) => k.by == _uid && k.day == l.day) &&
+          days[_uid] != l.day &&
+          next.done == (next.bags >= old.goal);
+    }
+    if (!old.done &&
+        _linksJson(next) == _linksJson(old) &&
+        next.weekKey.compareTo(old.weekKey) > 0 &&
+        next.carried == old.carried + 1 &&
+        next.number == old.number &&
+        !next.done) {
+      return true;
+    }
+    if (old.done &&
+        next.weekKey.compareTo(old.weekKey) > 0 &&
+        next.number == old.number + 1 &&
+        gameStart() &&
+        next.prev != null &&
+        next.prev!.done &&
+        _linksJson(next.prev!) == _linksJson(old)) {
+      return true;
+    }
+    return false;
+  }
+
+  @override
+  Future<bool> changeBalloon(String familyId, Balloon? Function(Balloon? current) change) async {
+    server._check();
+    final f = _family(familyId);
+    if (!f.members.containsKey(_uid)) throw StateError('not a member');
+    final next = change(f.balloon);
+    if (next == null) return false;
+    if (!_balloonAllowed(f.balloon, next)) throw StateError('not an allowed balloon change');
+    f.balloon = next;
+    server._changed();
+    return true;
   }
 
   @override

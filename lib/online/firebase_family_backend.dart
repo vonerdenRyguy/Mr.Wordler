@@ -7,6 +7,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../fair/bottle_words.dart' show BottleResult;
+import '../fair/big_balloon.dart' show Balloon, kBalloonGame, kBalloonMrW;
 import '../fair/helter_skelter.dart' show Slide, SlideStep;
 import '../players/players.dart';
 import '../settings/word_level.dart';
@@ -592,6 +593,53 @@ class FirebaseFamilyBackend implements FamilyBackend {
         return true;
       });
 
+  // ---- Big Balloon (spec-29): families/{fid}/balloon/current ----
+
+  DocumentReference<Map<String, dynamic>> _balloon(String fid) => _family(fid).collection('balloon').doc('current');
+
+  /// The balloon as stored: its own fields plus `bags` (the sum) and `days`
+  /// (each person's latest link day), which the rules use because they can't
+  /// add up or loop over a list.
+  static Map<String, dynamic> _balloonData(Balloon b) {
+    final days = <String, String>{};
+    for (final l in b.links) {
+      if (l.by == kBalloonGame || l.by == kBalloonMrW) continue;
+      if (days[l.by] == null || days[l.by]!.compareTo(l.day) < 0) days[l.by] = l.day;
+    }
+    return {...b.toJson(), 'bags': b.bags, 'days': days};
+  }
+
+  @override
+  Stream<Balloon?> watchBalloon(String familyId) => _balloon(familyId).snapshots().map((snap) {
+        final data = snap.data();
+        if (data == null) return null;
+        try {
+          return Balloon.fromJson(data);
+        } catch (_) {
+          return null;
+        }
+      });
+
+  @override
+  Future<bool> changeBalloon(String familyId, Balloon? Function(Balloon? current) change) =>
+      _inOneStep((tx) async {
+        final ref = _balloon(familyId);
+        final snap = await tx.get(ref);
+        Balloon? current;
+        final data = snap.data();
+        if (data != null) {
+          try {
+            current = Balloon.fromJson(data);
+          } catch (_) {
+            current = null;
+          }
+        }
+        final next = change(current);
+        if (next == null) return false;
+        tx.set(ref, _balloonData(next));
+        return true;
+      });
+
   @override
   Future<void> cleanUpSlides(String familyId, int nowMs) async {
     final all = await _slides(familyId).get();
@@ -906,6 +954,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
       final tugs = await _tugs(familyId).get();
       final ponds = await _family(familyId).collection('ponds').get();
       final slides = await _slides(familyId).get();
+      final balloon = await _balloon(familyId).get();
       final roads = await _roads(familyId).get();
       final weeks = await _family(familyId).collection('week').get();
       for (final d in [
@@ -914,6 +963,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
         ...tugs.docs,
         ...ponds.docs,
         ...slides.docs,
+        if (balloon.exists) balloon,
         ...roads.docs,
         ...weeks.docs,
         ...days.docs,

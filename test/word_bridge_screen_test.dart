@@ -115,6 +115,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.text('Letter Fair'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('fair-start-mrw')));
     await tester.tap(find.byKey(const ValueKey('fair-start-mrw')));
     await tester.pumpAndSettle();
     expect(find.byType(WordBridgeScreen), findsOneWidget);

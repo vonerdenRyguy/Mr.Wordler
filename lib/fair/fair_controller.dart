@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' show Random;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -12,6 +13,7 @@ import '../online/family_online_controller.dart';
 import '../players/players.dart';
 import '../settings/word_level.dart';
 import 'bottle_save.dart';
+import 'big_balloon.dart';
 import 'bottle_words.dart';
 import 'duck_pond.dart';
 import 'helter_skelter.dart';
@@ -59,7 +61,16 @@ class FairData {
     this.mrWSlide,
     this.slidesSeen = const [],
     this.mrWSlidePairs = const [],
+    this.mrWBalloon,
+    this.balloonSeen = const [],
+    this.balloonHand,
   });
+
+  /// Big Balloon (spec-29): your own balloon with Mr. W, the lift-offs you
+  /// have seen (last 30 ids) and today's dealt letters.
+  final Balloon? mrWBalloon;
+  final List<String> balloonSeen;
+  final BalloonHandSave? balloonHand;
 
   /// Helter Skelter (spec-28): your own slide with Mr. W, the finished slides
   /// you have looked at (last 60) and the pairs used with him (last 100).
@@ -109,8 +120,14 @@ class FairData {
           List<ExtraPond>? mrWPonds,
           Slide? mrWSlide,
           List<String>? slidesSeen,
-          List<String>? mrWSlidePairs}) =>
+          List<String>? mrWSlidePairs,
+          Balloon? mrWBalloon,
+          List<String>? balloonSeen,
+          BalloonHandSave? balloonHand}) =>
       FairData(
+        mrWBalloon: mrWBalloon ?? this.mrWBalloon,
+        balloonSeen: balloonSeen ?? this.balloonSeen,
+        balloonHand: balloonHand ?? this.balloonHand,
         mrWSlide: mrWSlide ?? this.mrWSlide,
         slidesSeen: slidesSeen ?? this.slidesSeen,
         mrWSlidePairs: mrWSlidePairs ?? this.mrWSlidePairs,
@@ -146,6 +163,9 @@ class FairData {
         if (mrWSlide != null) 'mrWSlide': mrWSlide!.toJson(),
         'slidesSeen': slidesSeen,
         'mrWSlidePairs': mrWSlidePairs,
+        if (mrWBalloon != null) 'mrWBalloon': mrWBalloon!.toJson(),
+        'balloonSeen': balloonSeen,
+        if (balloonHand != null) 'balloonHand': balloonHand!.toJson(),
       };
 
   factory FairData.fromJson(Map<String, dynamic> j) => FairData(
@@ -165,6 +185,9 @@ class FairData {
         mrWSlide: j['mrWSlide'] is Map ? _readSlide(j['mrWSlide']) : null,
         slidesSeen: [for (final c in (j['slidesSeen'] as List? ?? const [])) c as String],
         mrWSlidePairs: [for (final c in (j['mrWSlidePairs'] as List? ?? const [])) c as String],
+        mrWBalloon: j['mrWBalloon'] is Map ? _readBalloon(j['mrWBalloon']) : null,
+        balloonSeen: [for (final c in (j['balloonSeen'] as List? ?? const [])) c as String],
+        balloonHand: BalloonHandSave.fromJson(j['balloonHand']),
         mrWPonds: [
           for (final e in (j['mrWPonds'] as List? ?? const []))
             if (ExtraPond.fromJson(e) case final x?) x,
@@ -176,6 +199,35 @@ class FairData {
             if (_readTug(g) case final t?) t,
         ],
       );
+}
+
+Balloon? _readBalloon(Object? json) {
+  try {
+    return Balloon.fromJson(Map<String, dynamic>.from(json as Map));
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Today's dealt letters for Big Balloon: kept so a restart shows the same
+/// hand. It belongs to [day] and to the word it was dealt for.
+class BalloonHandSave {
+  const BalloonHandSave({required this.day, required this.after, required this.letters});
+
+  final String day;
+
+  /// `<balloon id>:<last word>` the hand was dealt for.
+  final String after;
+  final String letters;
+
+  Map<String, Object> toJson() => {'day': day, 'after': after, 'letters': letters};
+
+  static BalloonHandSave? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final day = j['day'], after = j['after'], letters = j['letters'];
+    if (day is! String || after is! String || letters is! String) return null;
+    return BalloonHandSave(day: day, after: after, letters: letters);
+  }
 }
 
 Slide? _readSlide(Object? json) {
@@ -470,6 +522,45 @@ class FairController extends StateNotifier<FairData> {
     return coins;
   }
 
+  // --- Big Balloon (spec-29) ---
+
+  Balloon? get mrWBalloon => state.mrWBalloon;
+
+  /// Keeps your own balloon with Mr. W.
+  Future<void> saveMrWBalloon(Balloon balloon) async {
+    await _ready;
+    state = state.copyWith(mrWBalloon: balloon);
+    await _save();
+  }
+
+  /// Notes that you saw the lift-off of balloon [id] (so its red number clears).
+  Future<void> markBalloonSeen(String id) async {
+    await _ready;
+    if (state.balloonSeen.contains(id)) return;
+    final seen = [...state.balloonSeen, id];
+    state = state.copyWith(balloonSeen: seen.length > 30 ? seen.sublist(seen.length - 30) : seen);
+    await _save();
+  }
+
+  /// Pays lift-off [id] once: [kBalloonCoins] each, on top of (never part of)
+  /// the fair's 3 paid games a day.
+  Future<int> claimBalloon(String id) async {
+    await _ready;
+    final key = balloonClaimKey(id);
+    if (state.claimed.contains(key)) return 0;
+    final claimed = [...state.claimed, key];
+    state = state.copyWith(claimed: claimed.length > 60 ? claimed.sublist(claimed.length - 60) : claimed);
+    await _save();
+    return kBalloonCoins;
+  }
+
+  /// Keeps today's hand so a restart shows the same letters.
+  Future<void> saveBalloonHand(BalloonHandSave hand) async {
+    await _ready;
+    state = state.copyWith(balloonHand: hand);
+    await _save();
+  }
+
   Future<void> markBottleSent(DateTime now) async {
     state = state.copyWith(bottleSentDay: utcDayKey(now));
     await _save();
@@ -510,6 +601,9 @@ const int kPondCoins = 10;
 
 /// How a finished slide is remembered as paid.
 String slideClaimKey(String id) => 'slide:$id';
+
+/// How a balloon's lift-off is remembered as paid.
+String balloonClaimKey(String id) => 'balloon:$id';
 
 /// How an extra pond with Mr. W is remembered as paid.
 String pondClaimKey(String id) => 'pond:$id';
@@ -1017,7 +1111,8 @@ final fairWaitingProvider = Provider<int>((ref) {
   final bottles = ref.watch(bottleWaitingProvider);
   final ponds = ref.watch(pondWaitingProvider);
   final slides = ref.watch(slideWaitingProvider);
-  return games + bottles + ponds + slides;
+  final balloons = ref.watch(balloonWaitingProvider);
+  return games + bottles + ponds + slides + balloons;
 });
 
 // --- Helter Skelter (spec-28): where the slide comes from ---
@@ -1267,6 +1362,293 @@ final slideWaitingProvider = Provider<int>((ref) {
   if (s == null) return 1;
   if (s.done) return fair.slidesSeen.contains(s.id) ? 0 : 1;
   return s.canStep(table.me, DateTime.now()) ? 1 : 0;
+});
+
+// --- Big Balloon (spec-29): where the balloon comes from ---
+
+/// Who a balloon is shared with. Alone, you and Mr. W take turns.
+enum BalloonMode { mrW, phone, online }
+
+/// The everyday words a balloon deals from, and the dictionary a link is
+/// checked against. Tests override [balloonDataProvider].
+class BalloonData {
+  BalloonData({required this.words, required this.isWord});
+  final BalloonWords words;
+  final bool Function(String word) isWord;
+}
+
+final balloonDataProvider = FutureProvider<BalloonData>((ref) async {
+  final list = await loadWordList();
+  final json = jsonDecode(await rootBundle.loadString('assets/words/balloon_words.json')) as Map<String, dynamic>;
+  return BalloonData(
+    words: BalloonWords([for (final v in json.values) ...(v as List).cast<String>()]),
+    isWord: (w) => list.contains(w.toLowerCase()),
+  );
+});
+
+/// The balloon in play as you see it.
+class BalloonTable {
+  const BalloonTable({
+    required this.mode,
+    required this.balloon,
+    required this.me,
+    this.names = const {},
+    this.people = 1,
+  });
+  final BalloonMode mode;
+  final Balloon? balloon;
+
+  /// Your seat (a player id; a uid online).
+  final String me;
+  final Map<String, String> names;
+
+  /// How many people share it (sets the goal when a week starts).
+  final int people;
+
+  bool get withMrW => mode == BalloonMode.mrW;
+  String nameOf(String who) => who == kBalloonMrW ? 'Mr. W' : (names[who] ?? 'Someone');
+}
+
+/// What someone else just did to the balloon, for the fair card: the last link
+/// when it is not yours and not the game's own first word. Null when there is
+/// nothing to say (or the balloon has lifted off).
+String? balloonFeedLine(BalloonTable table) {
+  final b = table.balloon;
+  if (b == null || b.done || b.links.isEmpty) return null;
+  final last = b.links.last;
+  if (last.by == kBalloonGame || last.by == table.me) return null;
+  final n = last.bags;
+  return '${table.nameOf(last.by)} added ${last.word}, +$n ${n == 1 ? 'sandbag' : 'sandbags'}.';
+}
+
+/// The one balloon shared by the players of this phone, saved once for the
+/// phone (`fairPhoneBalloon`).
+class PhoneBalloon {
+  const PhoneBalloon({this.balloon});
+  final Balloon? balloon;
+
+  Map<String, dynamic> toJson() => {if (balloon != null) 'balloon': balloon!.toJson()};
+
+  static PhoneBalloon fromJson(Object? j) {
+    if (j is! Map) return const PhoneBalloon();
+    return PhoneBalloon(balloon: j['balloon'] is Map ? _readBalloon(j['balloon']) : null);
+  }
+}
+
+class FairPhoneBalloonController extends StateNotifier<PhoneBalloon> {
+  FairPhoneBalloonController() : super(const PhoneBalloon()) {
+    _ready = _load();
+  }
+
+  static const prefsKey = 'fairPhoneBalloon';
+  late final Future<void> _ready;
+  Future<void> get ready => _ready;
+
+  Future<void> _load() async {
+    final raw = (await SharedPreferences.getInstance()).getString(prefsKey);
+    if (raw == null || !mounted) return;
+    try {
+      state = PhoneBalloon.fromJson(jsonDecode(raw));
+    } catch (_) {
+      // Unreadable: start empty, as if new.
+    }
+  }
+
+  Balloon? get balloon => state.balloon;
+
+  /// Keeps [next] (after a link, a new week or a new balloon).
+  Future<void> save(Balloon next) async {
+    await _ready;
+    state = PhoneBalloon(balloon: next);
+    await (await SharedPreferences.getInstance()).setString(prefsKey, jsonEncode(state.toJson()));
+  }
+}
+
+final fairPhoneBalloonProvider =
+    StateNotifierProvider<FairPhoneBalloonController, PhoneBalloon>((ref) => FairPhoneBalloonController());
+
+final balloonTableProvider = Provider<BalloonTable>((ref) {
+  final fair = ref.watch(fairProvider);
+  final players = ref.watch(playersProvider);
+  final online = ref.watch(familyOnlineProvider);
+  if (_onlineFamily(online)) {
+    return BalloonTable(
+      mode: BalloonMode.online,
+      balloon: online.balloon,
+      me: online.account?.uid ?? '',
+      names: {for (final m in online.family!.members) m.uid: m.name},
+      people: online.family!.members.length,
+    );
+  }
+  if (_phoneFamily(players, online)) {
+    final phone = ref.watch(fairPhoneBalloonProvider);
+    return BalloonTable(
+      mode: BalloonMode.phone,
+      balloon: phone.balloon,
+      me: players.currentId,
+      names: {for (final p in players.players) p.id: p.name},
+      people: players.players.length,
+    );
+  }
+  return BalloonTable(
+    mode: BalloonMode.mrW,
+    balloon: fair.mrWBalloon,
+    me: players.currentId,
+    names: {players.currentId: players.current.name},
+  );
+});
+
+/// Saves a link, rolls the week, or starts the next balloon, in whichever
+/// place the balloon lives.
+abstract class BalloonActions {
+  /// The balloon to show. Starts the first one, carries an unfinished one into
+  /// a new week, and starts the next after a lift-off ([afterLiftOff] is true
+  /// when this seat may start it now).
+  Future<void> refresh({
+    required DateTime now,
+    required BalloonData data,
+    required int people,
+    required Random rng,
+    required bool afterLiftOff,
+  });
+
+  /// Saves [next] (the balloon with your new link). False: somebody else added
+  /// first, so nothing changed.
+  Future<bool> add(Balloon next);
+}
+
+/// What [BalloonActions.refresh] does to [b] on [now]: null when nothing changes.
+Balloon? refreshedBalloon(
+  Balloon? b, {
+  required DateTime now,
+  required BalloonData data,
+  required int people,
+  required Random rng,
+  required bool afterLiftOff,
+  required int nextNumber,
+}) {
+  final week = weekKeyOf(now);
+  if (b == null) {
+    return newBalloon(number: nextNumber, weekKey: week, people: people, rng: rng, words: data.words);
+  }
+  if (b.done) {
+    if (afterLiftOff || b.weekKey != week) {
+      return newBalloon(number: nextNumber, weekKey: week, people: people, rng: rng, words: data.words, prev: b);
+    }
+    return null;
+  }
+  return b.weekKey == week ? null : rollWeek(b, week, people: people);
+}
+
+class _MrWBalloonActions implements BalloonActions {
+  _MrWBalloonActions(this._fair);
+  final FairController _fair;
+
+  @override
+  Future<void> refresh({
+    required DateTime now,
+    required BalloonData data,
+    required int people,
+    required Random rng,
+    required bool afterLiftOff,
+  }) async {
+    await _fair.ready;
+    final b = _fair.mrWBalloon;
+    final next = refreshedBalloon(b,
+        now: now, data: data, people: people, rng: rng, afterLiftOff: afterLiftOff, nextNumber: (b?.number ?? 0) + 1);
+    if (next != null) await _fair.saveMrWBalloon(next);
+  }
+
+  @override
+  Future<bool> add(Balloon next) async {
+    await _fair.saveMrWBalloon(next);
+    return true;
+  }
+}
+
+class _PhoneBalloonActions implements BalloonActions {
+  _PhoneBalloonActions(this._phone);
+  final FairPhoneBalloonController _phone;
+
+  @override
+  Future<void> refresh({
+    required DateTime now,
+    required BalloonData data,
+    required int people,
+    required Random rng,
+    required bool afterLiftOff,
+  }) async {
+    await _phone.ready;
+    final b = _phone.balloon;
+    // A phone family waits for Monday after a lift-off, so everyone sees it go.
+    final next = refreshedBalloon(b,
+        now: now, data: data, people: people, rng: rng, afterLiftOff: false, nextNumber: (b?.number ?? 0) + 1);
+    if (next != null) await _phone.save(next);
+  }
+
+  @override
+  Future<bool> add(Balloon next) async {
+    await _phone.save(next);
+    return true;
+  }
+}
+
+class _OnlineBalloonActions implements BalloonActions {
+  _OnlineBalloonActions(this._ref);
+  final Ref _ref;
+
+  @override
+  Future<void> refresh({
+    required DateTime now,
+    required BalloonData data,
+    required int people,
+    required Random rng,
+    required bool afterLiftOff,
+  }) async {
+    // Worked out from the server's balloon, so two phones never start two.
+    await _ref.read(familyOnlineProvider.notifier).changeBalloon((current) => refreshedBalloon(current,
+        now: now,
+        data: data,
+        people: people,
+        rng: rng,
+        afterLiftOff: false,
+        nextNumber: (current?.number ?? 0) + 1));
+  }
+
+  @override
+  Future<bool> add(Balloon next) => _ref.read(familyOnlineProvider.notifier).changeBalloon((current) {
+        if (current == null || current.id != next.id || current.links.length != next.links.length - 1) return null;
+        return next;
+      });
+}
+
+final balloonActionsProvider = Provider<BalloonActions>((ref) {
+  final table = ref.watch(balloonTableProvider);
+  if (table.mode == BalloonMode.online) return _OnlineBalloonActions(ref);
+  if (table.mode == BalloonMode.phone) return _PhoneBalloonActions(ref.read(fairPhoneBalloonProvider.notifier));
+  return _MrWBalloonActions(ref.read(fairProvider.notifier));
+});
+
+/// The lift-off this seat has not seen yet: the balloon itself when it is done,
+/// else the one before it. Null when there is none (or you added no link to it).
+Balloon? unseenLiftOff(Balloon? b, String me, List<String> seen) {
+  if (b == null) return null;
+  for (final c in [b, b.prev]) {
+    if (c != null && c.done && !seen.contains(c.id) && c.people.contains(me)) return c;
+  }
+  return null;
+}
+
+/// Big Balloon waiting: you can add today's link, or a lift-off is waiting.
+/// With no balloon yet, one is waiting to be started.
+final balloonWaitingProvider = Provider<int>((ref) {
+  final table = ref.watch(balloonTableProvider);
+  final fair = ref.watch(fairProvider);
+  final b = table.balloon;
+  if (b == null) return 1;
+  var n = unseenLiftOff(b, table.me, fair.balloonSeen) == null ? 0 : 1;
+  if (!b.done && !addedToday(b, table.me, utcDayKey(DateTime.now()))) n++;
+  return n > 0 ? 1 : 0;
 });
 
 /// Bottle Words' answers and every word a guess may be (4 and 5 letters),

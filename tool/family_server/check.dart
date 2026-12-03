@@ -14,6 +14,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:namer_app/explore/fog.dart';
+import 'package:namer_app/fair/big_balloon.dart';
 import 'package:namer_app/fair/bottle_words.dart';
 import 'package:namer_app/fair/helter_skelter.dart';
 import 'package:namer_app/fair/tug_of_words.dart';
@@ -628,6 +629,131 @@ Future<void> run() async {
     final old = await slideDoc(ryan, 's1').get();
     final open = await slideDoc(ryan, 's2').get();
     expectThat(!old.exists && open.exists, 's1 gone, s2 kept');
+  });
+
+  // ---- Big Balloon (spec-29) ----
+  DocumentReference<Map<String, dynamic>> balloonDoc(Person who) => who.db.doc('families/$fid/balloon/current');
+  BalloonLink bl(String word, String by, {String day = '2026-12-02', int bags = 1}) =>
+      BalloonLink(word: word, by: by, day: day, bags: bags);
+  Balloon bb({int number = 1, String week = '2026-11-30', int goal = 3, List<BalloonLink>? links, bool done = false, int carried = 0, Balloon? prev}) =>
+      Balloon(
+        id: 'b$number',
+        number: number,
+        weekKey: week,
+        theme: 'animals',
+        goal: goal,
+        links: links ?? [bl('BOAT', 'game', day: week, bags: 0)],
+        carried: carried,
+        done: done,
+        prev: prev,
+      );
+  Map<String, Object?> bData(Balloon b, {int? bags, Map<String, String>? days}) {
+    final d = <String, String>{};
+    for (final l in b.links) {
+      if (l.by != 'game' && l.by != 'mrw') d[l.by] = l.day;
+    }
+    return {...b.toJson(), 'bags': bags ?? b.bags, 'days': days ?? d};
+  }
+
+  await check('Ryan starts the balloon; Sam sees it; Sam adds a link; Ryan sees it', () async {
+    final started = await ryan.backend.changeBalloon(fid, (c) => c == null ? bb() : null);
+    expectThat(started, 'the balloon starts');
+    final again = await sam.backend.changeBalloon(fid, (c) => c == null ? bb() : null);
+    expectThat(!again, 'a second start finds one and writes nothing');
+    await seen(sam.backend.watchBalloon(fid), (b) => b != null && b.links.length == 1 && b.goal == 3);
+    final ok = await sam.backend.changeBalloon(fid, (c) => c!.copyWith(links: [...c.links, bl('TOAD', sam.uid, bags: 2)]));
+    expectThat(ok, 'Sam adds TOAD');
+    await seen(ryan.backend.watchBalloon(fid), (b) => b != null && b.links.length == 2 && b.bags == 2 && !b.done);
+  });
+  final b1 = bb(links: [bl('BOAT', 'game', day: '2026-11-30', bags: 0), bl('TOAD', sam.uid, bags: 2)]);
+  Map<String, Object?> plus(Person who, String word,
+      {int bags = 1, String day = '2026-12-02', bool? done, int? sum, Map<String, Object?> extra = const {}}) {
+    final links = [
+      ...b1.links.map((l) => l.toJson()),
+      {'word': word, 'by': who.uid, 'day': day, 'bags': bags, ...extra},
+    ];
+    return {
+      'links': links,
+      'bags': sum ?? (b1.bags + bags),
+      'done': done ?? (b1.bags + bags >= 3),
+      'days': {sam.uid: '2026-12-02', who.uid: day},
+    };
+  }
+
+  await refused('a link by someone else', () => balloonDoc(leo).update({
+        ...plus(leo, 'DOGS'),
+        'links': [
+          ...b1.links.map((l) => l.toJson()),
+          {'word': 'DOGS', 'by': sam.uid, 'day': '2026-12-02', 'bags': 1},
+        ],
+      }));
+  await refused('a link that does not start with the last letter', () => balloonDoc(leo).update(plus(leo, 'CATS')));
+  await refused('a second link by Sam on the same day', () => balloonDoc(sam).update(plus(sam, 'DOGS')));
+  await refused('3 bags for one word', () => balloonDoc(leo).update(plus(leo, 'DOGS', bags: 3)));
+  await refused('0 bags for one word', () => balloonDoc(leo).update(plus(leo, 'DOGS', bags: 0)));
+  await refused('a lie about the bags so far', () => balloonDoc(leo).update(plus(leo, 'DOGS', sum: 1)));
+  await refused('not done although the goal is reached', () => balloonDoc(leo).update(plus(leo, 'DOGS', done: false)));
+  await refused('done with the goal not yet reached', () => balloonDoc(leo).update({...plus(leo, 'DOGS', bags: 1), 'done': true, 'goal': 9}));
+  await refused('a lower-case link', () => balloonDoc(leo).update(plus(leo, 'dogs')));
+  await refused('a 2-letter link', () => balloonDoc(leo).update(plus(leo, 'DO')));
+  await refused('a 9-letter link', () => balloonDoc(leo).update(plus(leo, 'DOGHOUSES')));
+  await refused('a link with an extra field', () => balloonDoc(leo).update(plus(leo, 'DOGS', extra: {'note': 'hi'})));
+  await refused('two links at once', () => balloonDoc(leo).update({
+        'links': [
+          ...b1.links.map((l) => l.toJson()),
+          {'word': 'DOGS', 'by': leo.uid, 'day': '2026-12-02', 'bags': 1},
+          {'word': 'SEAL', 'by': leo.uid, 'day': '2026-12-02', 'bags': 1},
+        ],
+        'bags': 4,
+        'done': true,
+      }));
+  await refused('a link that changes an earlier one', () => balloonDoc(leo).update({
+        'links': [
+          {'word': 'BOAT', 'by': 'game', 'day': '2026-11-30', 'bags': 0},
+          {'word': 'TOAD', 'by': sam.uid, 'day': '2026-12-02', 'bags': 1},
+          {'word': 'DOGS', 'by': leo.uid, 'day': '2026-12-02', 'bags': 1},
+        ],
+        'bags': 2,
+        'done': false,
+        'days': {sam.uid: '2026-12-02', leo.uid: '2026-12-02'},
+      }));
+  await refused('a link that also changes the goal', () => balloonDoc(leo).update({...plus(leo, 'DOGS'), 'goal': 1}));
+  await refused('a balloon replaced by hand', () => balloonDoc(leo).set(bData(bb(links: [bl('BOAT', 'game', day: '2026-11-30', bags: 0)]), bags: 0)));
+
+  await check('Leo adds the last sandbag: it is done', () async {
+    final ok = await leo.backend.changeBalloon(fid, (c) => c!.copyWith(links: [...c.links, bl('DOGS', leo.uid)], done: true));
+    expectThat(ok, 'Leo adds DOGS');
+    await seen(sam.backend.watchBalloon(fid), (b) => b != null && b.done && b.bags == 3 && b.links.length == 3);
+  });
+  await refused('a link on a finished balloon', () => balloonDoc(ryan).update({
+        'links': [
+          {'word': 'BOAT', 'by': 'game', 'day': '2026-11-30', 'bags': 0},
+          {'word': 'TOAD', 'by': sam.uid, 'day': '2026-12-02', 'bags': 2},
+          {'word': 'DOGS', 'by': leo.uid, 'day': '2026-12-02', 'bags': 1},
+          {'word': 'SEAL', 'by': ryan.uid, 'day': '2026-12-02', 'bags': 1},
+        ],
+        'bags': 4,
+        'days': {sam.uid: '2026-12-02', leo.uid: '2026-12-02', ryan.uid: '2026-12-02'},
+      }));
+  final done1 = bb(links: [bl('BOAT', 'game', day: '2026-11-30', bags: 0), bl('TOAD', sam.uid, bags: 2), bl('DOGS', leo.uid)], done: true);
+  await refused('the next balloon in the same week', () => balloonDoc(ryan).set(bData(bb(number: 2, week: '2026-11-30', prev: done1), bags: 0, days: {})));
+  await refused('the next balloon without the finished chain', () => balloonDoc(ryan).set(bData(bb(number: 2, week: '2026-12-07'), bags: 0, days: {})));
+  await refused('the next balloon skipping a number', () => balloonDoc(ryan).set(bData(bb(number: 3, week: '2026-12-07', prev: done1), bags: 0, days: {})));
+  await refused('the next balloon already holding bags', () => balloonDoc(ryan).set(bData(
+      bb(number: 2, week: '2026-12-07', prev: done1, links: [bl('BOAT', 'game', day: '2026-12-07', bags: 0), bl('TOAD', ryan.uid, day: '2026-12-07', bags: 2)]),
+      bags: 2,
+      days: {ryan.uid: '2026-12-07'})));
+  await check('after the lift-off the next balloon starts in a later week and keeps the old chain', () async {
+    final ok = await ryan.backend.changeBalloon(fid, (c) => c != null && c.done ? bb(number: 2, week: '2026-12-07', prev: c) : null);
+    expectThat(ok, 'balloon 2 starts');
+    await seen(leo.backend.watchBalloon(fid), (b) => b != null && b.number == 2 && b.bags == 0 && b.prev != null && b.prev!.links.length == 3);
+  });
+  await refused('rolling back to an earlier week', () => balloonDoc(ryan).update({'weekKey': '2026-11-30', 'carried': 1}));
+  await refused('rolling that does not count the week carried', () => balloonDoc(ryan).update({'weekKey': '2026-12-14', 'carried': 0}));
+  await check('an unfinished balloon carries into a later week with its links', () async {
+    final ok = await sam.backend.changeBalloon(fid, (c) => c != null && !c.done && c.weekKey != '2026-12-14' ? rollWeek(c, '2026-12-14', people: 3) : null);
+    expectThat(ok, 'the week rolls');
+    await seen(ryan.backend.watchBalloon(fid), (b) => b != null && b.weekKey == '2026-12-14' && b.carried == 1 && b.links.length == 1);
   });
 
   // ---- Grown-up jobs, leaving and removing ----
