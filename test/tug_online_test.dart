@@ -244,6 +244,8 @@ void main() {
     await container.read(portfolioProvider.notifier).ready;
     final before = container.read(portfolioProvider).currency;
 
+    await tester.ensureVisible(find.text('Play').first);
+
     await tester.tap(find.text('Play').first);
     await tester.pumpAndSettle();
     expect(find.text('Your round: 90 seconds'), findsOneWidget);
@@ -286,6 +288,7 @@ void main() {
     final container = await pumpFair(tester, samB, fid);
     expect(container.read(fairWaitingGamesProvider).length, 0);
     expect(find.text("Tug with Nana · Nana's round"), findsOneWidget);
+    await tester.ensureVisible(find.text('Look'));
     await tester.tap(find.text('Look'));
     await tester.pumpAndSettle();
     expect(find.text('Nana is next'), findsOneWidget);
@@ -309,6 +312,7 @@ void main() {
       await sam.changeTug(fid, t.id, (x) => x.withGame(x.game.withRound(0, const [TugPlay(5, 'AT', 1)])));
     });
     await pumpFair(tester, samB, fid);
+    await tester.ensureVisible(find.text('Look'));
     await tester.tap(find.text('Look'));
     await tester.pumpAndSettle();
     expect(find.text("We'll show a red number on Games when Nana has played."), findsOneWidget);

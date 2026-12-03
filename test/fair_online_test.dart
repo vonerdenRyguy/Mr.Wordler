@@ -202,6 +202,8 @@ void main() {
     await container.read(portfolioProvider.notifier).ready;
     final before = container.read(portfolioProvider).currency;
 
+    await tester.ensureVisible(find.text('Play').first);
+
     await tester.tap(find.text('Play').first);
     await tester.pumpAndSettle();
     expect(find.byType(WordBridgeScreen), findsOneWidget);

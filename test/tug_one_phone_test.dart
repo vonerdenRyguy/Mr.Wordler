@@ -111,6 +111,7 @@ void main() {
   testWidgets('Ana plays, passes to Leo, Leo races her pulls and wins; both get 10 coins once', (tester) async {
     final game = tugGame('tf1', seats: _seats);
     final container = await pump(tester, tugs: [PhoneTug(game: game)]);
+    await tester.ensureVisible(find.text('Play').first);
     await tester.tap(find.text('Play').first);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('tug-start')));
@@ -136,6 +137,8 @@ void main() {
     expect(container.read(fairWaitingGamesProvider).length, 1);
     expect(find.text('Tug with Ana · Ana has played'), findsOneWidget);
     final leoBefore = await _coins(container);
+
+    await tester.ensureVisible(find.text('Play').first);
 
     await tester.tap(find.text('Play').first);
     await tester.pumpAndSettle();

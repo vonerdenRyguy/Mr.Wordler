@@ -159,6 +159,7 @@ void main() {
       expect(container.read(bottleWaitingProvider), 2, reason: 'today\'s own and the one from Ana');
       await container.read(portfolioProvider.notifier).ready;
       final before = container.read(portfolioProvider).currency;
+      await tester.ensureVisible(find.text('Open'));
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
       expect(find.text('A bottle from Ana'), findsOneWidget);
@@ -258,6 +259,7 @@ void main() {
       expect(container.read(bottleWaitingProvider), 2);
       await container.read(portfolioProvider.notifier).ready;
       final before = container.read(portfolioProvider).currency;
+      await tester.ensureVisible(find.text('Open'));
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
       for (final c in 'OAT'.split('')) {
