@@ -785,6 +785,24 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     checks it (107 pass).
   - Not done: a splashing Gulp (the picture only bobs), a share card.
 
+- **spec-27 Duck Pond** (merged 2026-12-02 after Ryan's phone check on the
+  Pixel; Samsung not installed). Spec: `specs\spec-27-duck-pond.md`. A Letter
+  Fair game: 8 ducks carry letters, keep exactly 3 words (3+ letters), "I'm
+  done" sends them; a word only one player picked is gold (doubles stars). No
+  winner, the family's stars are added up.
+  - `lib/fair/duck_pond.dart` (pure rules: `pondFor`, `starsFor`, `revealOf`,
+    `PondSave`), `duck_pond_screen.dart`; 400 ponds in
+    `assets/words/duck_ponds.json` made by `tool/dictionary/make_ponds.py`
+    (day 0 = 2026-12-01 UTC, day n uses pond n mod 400).
+  - Coins: +10 once a day for today's pond (`claimPond`, outside the fair's
+    cap); "Another pond with Mr. W" +5 inside the 3-a-day cap
+    (`claimExtraPond`). Mr. W plays when you are alone.
+  - One phone: `fairPhonePonds` key (`FairPhonePondController`). Online:
+    `families/{fid}/ponds/{day}` with `picks` per member, written once each;
+    rules **published 2026-12-02**; `tool/family_server` checks it (122 pass).
+    Cleaned up after 7 days. The Games badge counts `pondWaitingProvider`.
+  - Not done: the ducks don't swim or splash yet (picture only).
+
 ## Product direction (set by Ryan, 2026-11-14)
 
 Mr. Wordler is becoming a **cooperative word game for families**, aimed
@@ -1034,7 +1052,7 @@ as it was before it moved harbor).
 
 - `flutter analyze` — clean except the pre-existing `bananagramsTiles.dart`
   filename-casing lint.
-- `flutter test` — 703 tests as of spec-26, 665 as of spec-25, 623 as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
+- `flutter test` — 740 tests as of spec-27, 703 as of spec-26, 665 as of spec-25, 623 as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
   `test/family_word_online_test.dart` and `test/helping_test.dart` play
   out the family word, map and helping on the fake server.
   `test/family_online_test.dart` plays out families on the fake server. `widget_test.dart` loads the
