@@ -242,6 +242,10 @@ class Balloon {
   }
 }
 
+/// Whether [who] already added a link today: to this balloon, or to the one
+/// that just lifted off (a new balloon doesn't give a second link the same day).
+bool addedToday(Balloon b, String who, String day) => b.hasAddedOn(who, day) || (b.prev?.hasAddedOn(who, day) ?? false);
+
 enum BalloonRefusal {
   notAWord,
   wrongLength,
@@ -281,7 +285,7 @@ BalloonAdd addLink(Balloon b, String word, String who, String day,
   if (b.usedWords.contains(w)) {
     return const BalloonAdd.refused(BalloonRefusal.usedThisBalloon);
   }
-  if (b.hasAddedOn(who, day)) {
+  if (addedToday(b, who, day)) {
     return const BalloonAdd.refused(BalloonRefusal.addedToday);
   }
   if (!isWord(w)) return const BalloonAdd.refused(BalloonRefusal.notAWord);

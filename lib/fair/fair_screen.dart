@@ -15,6 +15,8 @@ import 'bottle_screen.dart';
 import 'duck_pond.dart';
 import 'duck_pond_screen.dart';
 import 'fair_controller.dart';
+import 'balloon_screen.dart';
+import 'big_balloon.dart';
 import 'skelter_screen.dart';
 import 'tug_of_words.dart';
 import 'tug_screen.dart';
@@ -335,6 +337,45 @@ class _FairScreenState extends ConsumerState<FairScreen> {
     );
   }
 
+  /// The Big Balloon card: sandbags so far, or a lift-off to see.
+  Widget _balloonTent(FairData fair) {
+    final table = ref.watch(balloonTableProvider);
+    final b = table.balloon;
+    final String line;
+    final String button;
+    var kind = ChunkyKind.primary;
+    if (b == null) {
+      line = 'A balloon is ready for its first link.';
+      button = 'Play';
+    } else if (unseenLiftOff(b, table.me, fair.balloonSeen) != null) {
+      line = 'Up, up and away! See it go.';
+      button = 'See it go';
+    } else if (b.done) {
+      line = 'Lifted off! A new balloon starts on Monday.';
+      button = 'Look';
+      kind = ChunkyKind.secondary;
+    } else if (addedToday(b, table.me, utcDayKey(DateTime.now()))) {
+      line = "You've added today's link. Back tomorrow.";
+      button = 'Look';
+      kind = ChunkyKind.secondary;
+    } else {
+      line = '${b.bags} of ${b.goal} sandbags. Your word starts with ${b.startLetter}.';
+      button = 'Add a link';
+    }
+    return _tent(
+      'Big Balloon',
+      line,
+      full: false,
+      start: ChunkyButton(
+        key: const ValueKey('balloon-open'),
+        label: button,
+        kind: kind,
+        expand: true,
+        onPressed: () => _open(const BalloonScreen()),
+      ),
+    );
+  }
+
   /// The Bottle Words card: Open it, or how today's went.
   Widget _bottleTent(FairData fair) {
     final today = fair.bottle?.day == utcDayKey(DateTime.now()) ? fair.bottle : null;
@@ -575,6 +616,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
                             ),
                             _pondTent(fair),
                             _slideTent(fair),
+                            _balloonTent(fair),
                             _bottleTent(fair),
                           ],
                         ),

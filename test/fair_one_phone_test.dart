@@ -179,9 +179,11 @@ void main() {
     final container = ProviderScope.containerOf(tester.element(find.byType(FairScreen)));
     await container.read(playersProvider.notifier).ready;
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('fair-start')));
     await tester.tap(find.byKey(const ValueKey('fair-start')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('fair-start-mrw')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('fair-start-p2')));
     await tester.tap(find.byKey(const ValueKey('fair-start-p2')));
     await tester.pumpAndSettle();
     expect(find.byType(WordBridgeScreen), findsOneWidget);
@@ -193,6 +195,7 @@ void main() {
     await tester.pumpAndSettle();
     // The open bridge is listed; Leo is no longer offered.
     expect(find.text('With Leo · _ _ _ _'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('fair-start')));
     await tester.tap(find.byKey(const ValueKey('fair-start')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('fair-start-p2')), findsNothing);
