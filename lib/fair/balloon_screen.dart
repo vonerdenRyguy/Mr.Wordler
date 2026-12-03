@@ -583,16 +583,19 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
                         onTap: _typed.contains(i) ? null : () => _tapHand(i)),
                 ],
               ),
-              SizedBox(
-                height: 40,
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 40),
                 child: Center(
-                  child: Text(
-                    msg ?? (enough ? 'Add $working: $bags ${bags == 1 ? 'sandbag' : 'sandbags'}.' : 'Tap your letters to make a word.'),
-                    key: const ValueKey('balloon-message'),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: WText.label.copyWith(color: msg != null && !_good ? WColors.brick : WColors.ink),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Text(
+                      msg ?? (enough ? 'Add $working: $bags ${bags == 1 ? 'sandbag' : 'sandbags'}.' : 'Tap your letters to make a word.'),
+                      key: const ValueKey('balloon-message'),
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: WText.label.copyWith(color: msg != null && !_good ? WColors.brick : WColors.ink),
+                    ),
                   ),
                 ),
               ),
@@ -792,7 +795,8 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
         const SizedBox(height: WSize.gap1),
         Text('Up, up and away!',
             key: const ValueKey('balloon-lifted'), textAlign: TextAlign.center, style: WText.heading.copyWith(fontSize: 28)),
-        const SizedBox(height: WSize.gap1),
+        // Room for the balloon to rise without touching the title.
+        const SizedBox(height: WSize.gap1 + 22),
         Center(child: _picture(lifted, width: 120, rising: true)),
         const SizedBox(height: WSize.gap1),
         ChunkyCard(
