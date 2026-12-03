@@ -803,6 +803,34 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     Cleaned up after 7 days. The Games badge counts `pondWaitingProvider`.
   - Not done: the ducks don't swim or splash yet (picture only).
 
+- **spec-28 Helter Skelter** (merged 2026-12-02 on Ryan's OK after the Pixel
+  check of both profiles; Samsung not installed). Spec:
+  `specs\spec-28-helter-skelter.md` (Ryan approved its 12 guesses). A Letter
+  Fair game: a word slide from a top word to a bottom word, one letter changed
+  per step, every step a real word not already on the slide; the family builds
+  it together, 3 or 4 letters.
+  - **Rules** (`lib/fair/helter_skelter.dart`, pure): `SkelterGraph`
+    (neighbours, `stepsTo`, `everydayStepsTo`), `Slide`/`SlideStep`,
+    `addStep` (refusals: not a word, not one letter, already on slide, two in
+    a row until 12 h, finished), `starsFor` (par: 3, par+2: 2, more: 1),
+    `hint` (the letter, then a closer word), `mrWStep` (closer 4 in 5),
+    `newSlide`, recent pairs kept to 100. Sizes by the phone's lowest levels:
+    any Sprout 3 letters par 3, Explorers 4/par 4, Builders and Wordsmiths
+    4/par 5. Words: `assets/words/skelter_words.json` from
+    `tool/dictionary/make_skelter_words.py` (+ `skelter_drop.txt`).
+  - **Coins** +10 (+5 with Mr. W) inside the fair's 3-a-day cap (`slide:<id>`);
+    `FairData` gained `mrWSlide`, `slidesSeen`, `mrWSlidePairs`.
+  - **Modes** (`SkelterMode`): Mr. W (alone), phone (`fairPhoneSlide` key,
+    Pass to X), online (`families/{fid}/slides/{id}`, ids `s1`, `s2`...,
+    steps array of word/by/at; the client writes `at`; recent pairs are
+    derived from the family's slides). Rules **published 2026-12-02**;
+    `tool/family_server` checks it (144 pass). Finished slides cleared after
+    7 days. The Games badge counts `slideWaitingProvider`.
+  - Screen `lib/fair/skelter_screen.dart`, picture `assets/fair/skelter.jpg`.
+  - Found by the server check: the rules' slice of an empty steps list was
+    refused (`steps[0:0]`), so the first step was denied until it was guarded.
+  - Not done: no sliding animation (picture only).
+
 ## Product direction (set by Ryan, 2026-11-14)
 
 Mr. Wordler is becoming a **cooperative word game for families**, aimed
@@ -1052,7 +1080,7 @@ as it was before it moved harbor).
 
 - `flutter analyze` — clean except the pre-existing `bananagramsTiles.dart`
   filename-casing lint.
-- `flutter test` — 740 tests as of spec-27, 703 as of spec-26, 665 as of spec-25, 623 as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
+- `flutter test` — 774 tests as of spec-28, 740 as of spec-27, 703 as of spec-26, 665 as of spec-25, 623 as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
   `test/family_word_online_test.dart` and `test/helping_test.dart` play
   out the family word, map and helping on the fake server.
   `test/family_online_test.dart` plays out families on the fake server. `widget_test.dart` loads the
