@@ -54,6 +54,8 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
   int _coins = 0;
   bool _paid = false;
   String? _payingFor;
+  // The link you just added: its word, its sandbags and the count before it.
+  ({String word, int bags, int before})? _just;
   final Random _rng = Random();
 
   @override
@@ -189,13 +191,16 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
       return;
     }
     playSfx(context, next.done ? Sfx.reward : Sfx.word);
+    HapticFeedback.heavyImpact();
+    final gained = next.links.last.bags;
     setState(() {
+      _just = (word: word, bags: gained, before: b.bags);
       _typed.clear();
       _added = true;
       _good = true;
       _hintStage = 0;
       _hintWord = null;
-      _message = next.done ? null : 'Your link is on. You can add another tomorrow.';
+      _message = next.done ? null : '${next.bags} of ${next.goal} sandbags. Back tomorrow for the next link.';
     });
     if (!next.done) _maybeMrW();
   }
@@ -266,6 +271,7 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
       _payingFor = null;
       _coins = 0;
       _added = false;
+      _just = null;
     });
     // Alone, the next balloon starts as soon as you have seen this one go.
     if (table.withMrW) await _refresh(afterLiftOff: true);
@@ -393,7 +399,7 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
 
   // --- the balloon and its sandbags ---
 
-  Widget _picture(Balloon b, {double width = 84, bool rising = false}) {
+  Widget _picture(Balloon b, {double width = 84, bool rising = false, int? bags, double lift = 0}) {
     final h = width * 693 / 560;
     final reduce = ref.watch(settingsProvider).reduceMotion;
     final pic = Container(
@@ -406,9 +412,10 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
       clipBehavior: Clip.antiAlias,
       child: Stack(fit: StackFit.expand, children: [
         Image.asset(kBalloonPicture, fit: BoxFit.cover, excludeFromSemantics: true),
-        CustomPaint(painter: _SandbagPainter(rising ? b.goal : b.bags)),
+        CustomPaint(painter: _SandbagPainter(rising ? b.goal : (bags ?? b.bags))),
       ]),
     );
+    if (!rising && lift > 0) return Transform.translate(offset: Offset(0, -14 * lift), child: pic);
     if (!rising || reduce) return pic;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
@@ -419,8 +426,9 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
     );
   }
 
-  Widget _bar(Balloon b) {
-    final f = (b.bags / b.goal).clamp(0.0, 1.0);
+  Widget _bar(Balloon b, {double? shown}) {
+    final count = shown ?? b.bags.toDouble();
+    final f = (count / b.goal).clamp(0.0, 1.0);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('THIS WEEK', style: WText.label.copyWith(fontWeight: FontWeight.w700)),
       const SizedBox(height: 4),
@@ -437,7 +445,7 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
         child: FractionallySizedBox(widthFactor: f, child: Container(color: WColors.coral)),
       ),
       const SizedBox(height: 4),
-      Text('${b.bags} of ${b.goal} sandbags',
+      Text('${count.round()} of ${b.goal} sandbags',
           key: const ValueKey('balloon-bags'), style: WText.label.copyWith(color: WColors.ink)),
       Text('${b.topic.title} weigh double', style: WText.label.copyWith(fontWeight: FontWeight.w400, color: WColors.ink)),
     ]);
@@ -635,7 +643,7 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _top(b),
+          if (_just != null) _payoff(b) else _top(b),
           const SizedBox(height: WSize.gap1),
           _chainWrap(b),
           const SizedBox(height: WSize.gap1),
@@ -674,6 +682,69 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
             ),
         ],
       ),
+    );
+  }
+
+  /// Right after your link: its letters pop in one by one, "+N sandbags"
+  /// floats up, and the balloon and bar rise to the new count.
+  Widget _payoff(Balloon b) {
+    final just = _just!;
+    final reduce = ref.watch(settingsProvider).reduceMotion;
+    final letters = just.word.split('');
+    const popMs = 90;
+    final totalMs = reduce ? 0 : 400 + popMs * letters.length + 500;
+    return Column(
+      key: const ValueKey('balloon-payoff'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: Duration(milliseconds: totalMs),
+          builder: (context, t, _) {
+            final ms = t * totalMs;
+            double pop(int i) {
+              if (reduce) return 1;
+              final start = popMs * i;
+              return Curves.elasticOut.transform(((ms - start) / 400).clamp(0.0, 1.0));
+            }
+
+            final after = reduce ? 1.0 : ((ms - (400 + popMs * letters.length)) / 500).clamp(0.0, 1.0);
+            return Column(children: [
+              Wrap(
+                alignment: WrapAlignment.center,
+                children: [
+                  for (var i = 0; i < letters.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.all(2),
+                      child: Transform.scale(scale: pop(i), child: SkelterTile(letter: letters[i], size: 40, matches: true)),
+                    ),
+                ],
+              ),
+              Opacity(
+                opacity: after,
+                child: Transform.translate(
+                  offset: Offset(0, 8 * (1 - after)),
+                  child: Text('+${just.bags} ${just.bags == 1 ? 'sandbag' : 'sandbags'}!',
+                      key: const ValueKey('balloon-gain'),
+                      textAlign: TextAlign.center,
+                      style: WText.heading.copyWith(fontSize: 24, color: WColors.soil)),
+                ),
+              ),
+            ]);
+          },
+        ),
+        const SizedBox(height: WSize.gap1),
+        TweenAnimationBuilder<double>(
+          tween: Tween(begin: just.before.toDouble(), end: b.bags.toDouble()),
+          duration: Duration(milliseconds: reduce ? 0 : 1200),
+          curve: Curves.easeOutCubic,
+          builder: (context, v, _) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            _picture(b, bags: v.round(), lift: (v / b.goal).clamp(0.0, 1.0)),
+            const SizedBox(width: WSize.gap2),
+            Expanded(child: _bar(b, shown: v)),
+          ]),
+        ),
+      ],
     );
   }
 

@@ -132,6 +132,8 @@ void main() {
     expect(b.links.length, 2, reason: 'Mr. W does not play in a family');
     expect(b.links.last.by, 'p1');
     expect(b.bags, 2);
+    expect(find.byKey(const ValueKey('balloon-payoff')), findsOneWidget, reason: 'the payoff plays right after your link');
+    expect(find.text('+2 sandbags!'), findsOneWidget);
     expect(find.byKey(const ValueKey('balloon-pass')), findsOneWidget);
     expect(find.byKey(const ValueKey('balloon-later')), findsOneWidget);
     expect(c.read(balloonWaitingProvider), 0);
@@ -150,6 +152,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(c.read(currentPlayerIdProvider), 'p2');
     expect(c.read(balloonWaitingProvider), 1);
+    await tester.ensureVisible(find.text('Ana added ${b.links.last.word}, +2 sandbags.'));
+    expect(find.text('Ana added ${b.links.last.word}, +2 sandbags.'), findsOneWidget, reason: 'the family feed on the card');
     await tester.ensureVisible(find.text('2 of 3 sandbags. Your word starts with ${b.startLetter}.'));
     expect(find.text('2 of 3 sandbags. Your word starts with ${b.startLetter}.'), findsOneWidget);
 

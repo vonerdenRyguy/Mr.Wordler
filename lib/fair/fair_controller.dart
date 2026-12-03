@@ -1409,6 +1409,18 @@ class BalloonTable {
   String nameOf(String who) => who == kBalloonMrW ? 'Mr. W' : (names[who] ?? 'Someone');
 }
 
+/// What someone else just did to the balloon, for the fair card: the last link
+/// when it is not yours and not the game's own first word. Null when there is
+/// nothing to say (or the balloon has lifted off).
+String? balloonFeedLine(BalloonTable table) {
+  final b = table.balloon;
+  if (b == null || b.done || b.links.isEmpty) return null;
+  final last = b.links.last;
+  if (last.by == kBalloonGame || last.by == table.me) return null;
+  final n = last.bags;
+  return '${table.nameOf(last.by)} added ${last.word}, +$n ${n == 1 ? 'sandbag' : 'sandbags'}.';
+}
+
 /// The one balloon shared by the players of this phone, saved once for the
 /// phone (`fairPhoneBalloon`).
 class PhoneBalloon {

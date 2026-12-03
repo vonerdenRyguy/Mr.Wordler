@@ -366,6 +366,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       'Big Balloon',
       line,
       full: false,
+      foot: balloonFeedLine(table),
       start: ChunkyButton(
         key: const ValueKey('balloon-open'),
         label: button,
