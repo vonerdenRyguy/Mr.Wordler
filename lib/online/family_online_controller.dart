@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../daily/daily_seed.dart' show dailyDateKey;
 import '../fair/bottle_words.dart' show BottleResult, BottleSend, kBottlesWaiting;
 import '../fair/duck_pond.dart' show pondDayNumber;
+import '../fair/helter_skelter.dart' show Slide, SlideStep;
 import '../players/family_word.dart' show familyRevealOrder, kFamilyWordCoins, kFamilyWordEarlyCoins;
 import '../players/players.dart';
 import '../settings/word_level.dart' show WordLevel;
@@ -63,6 +64,7 @@ class FamilyOnlineState {
     this.tugs = const [],
     this.bottles = const [],
     this.pond = const {},
+    this.slides = const [],
     this.slots,
     this.lands = const {},
     this.roads = const [],
@@ -113,6 +115,9 @@ class FamilyOnlineState {
 
   /// Today's Duck Pond picks (spec-27), by account id.
   final Map<String, OnlinePondPick> pond;
+
+  /// The family's Helter Skelter slides (spec-28), oldest first; the last is in play.
+  final List<Slide> slides;
 
   /// Everyone's harbor (spec-19), once it has loaded.
   final Map<String, int>? slots;
@@ -180,6 +185,7 @@ class FamilyOnlineState {
     List<OnlineTug>? tugs,
     List<FamilyNote>? bottles,
     Map<String, OnlinePondPick>? pond,
+    List<Slide>? slides,
     Map<String, int>? slots,
     Map<String, FamilyLand>? lands,
     List<Road>? roads,
@@ -208,6 +214,7 @@ class FamilyOnlineState {
         tugs: clearFamily ? const [] : (tugs ?? this.tugs),
         bottles: clearFamily ? const [] : (bottles ?? this.bottles),
         pond: clearFamily ? const {} : (pond ?? this.pond),
+        slides: clearFamily ? const [] : (slides ?? this.slides),
         slots: clearFamily ? null : (slots ?? this.slots),
         lands: clearFamily ? const {} : (lands ?? this.lands),
         roads: clearFamily ? const [] : (roads ?? this.roads),
@@ -237,6 +244,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
   StreamSubscription<List<OnlineBridge>>? _bridgesSub;
   StreamSubscription<List<OnlineTug>>? _tugsSub;
   StreamSubscription<Map<String, OnlinePondPick>>? _pondSub;
+  StreamSubscription<List<Slide>>? _slidesSub;
   StreamSubscription<List<FamilyNote>>? _bottlesSub;
   StreamSubscription<Map<String, int>>? _slotsSub;
   StreamSubscription<Map<String, FamilyLand>>? _landsSub;
@@ -438,6 +446,8 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _bottlesSub = null;
     unawaited(_pondSub?.cancel());
     _pondSub = null;
+    unawaited(_slidesSub?.cancel());
+    _slidesSub = null;
     unawaited(_daySub?.cancel());
     _daySub = null;
     unawaited(_notesSub?.cancel());
@@ -489,6 +499,12 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
       if (mounted && _dayKey == key) state = state.copyWith(pond: pond);
     }, onError: (Object _) {});
     unawaited(_backend!.cleanUpPonds(fid, pondDay).catchError((Object _) {}));
+    // Helter Skelter (spec-28): the family's slides; finished ones go after a week.
+    state = state.copyWith(slides: const []);
+    _slidesSub = _backend!.watchSlides(fid).listen((slides) {
+      if (mounted && _dayKey == key) state = state.copyWith(slides: slides);
+    }, onError: (Object _) {});
+    unawaited(_backend!.cleanUpSlides(fid, _clock().millisecondsSinceEpoch).catchError((Object _) {}));
   }
 
   // ---- One planet (spec-19) ----
@@ -1505,6 +1521,32 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     }
   }
 
+  /// Starts a new Helter Skelter slide for the family (spec-28). Someone who
+  /// started the same one first wins; nothing changes then.
+  Future<void> startSlide(Slide fresh) async {
+    await _ready;
+    final fid = state.familyId;
+    if (!_inFamily || fid == null) return;
+    try {
+      await _backend!.startSlide(fid, fresh);
+    } catch (_) {
+      // Offline: try again next time.
+    }
+  }
+
+  /// Adds your step to the slide in play. False means somebody stepped first
+  /// (or you are offline); the slide on the server stays as it is.
+  Future<bool> addSlideStep(String slideId, SlideStep step, int before) async {
+    await _ready;
+    final fid = state.familyId;
+    if (!_inFamily || fid == null) return false;
+    try {
+      return await _backend!.addSlideStep(fid, slideId, step, before);
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// An opened Bottle Words: the family sees how it went (spec-26).
   Future<void> shareBottle(BottleResult result) async {
     await _ready;
@@ -1569,6 +1611,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _tugsSub?.cancel();
     _bottlesSub?.cancel();
     _pondSub?.cancel();
+    _slidesSub?.cancel();
     _slotsSub?.cancel();
     _landsSub?.cancel();
     _roadsSub?.cancel();

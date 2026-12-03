@@ -15,6 +15,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:namer_app/explore/fog.dart';
 import 'package:namer_app/fair/bottle_words.dart';
+import 'package:namer_app/fair/helter_skelter.dart';
 import 'package:namer_app/fair/tug_of_words.dart';
 import 'package:namer_app/fair/word_bridge.dart';
 import 'package:namer_app/game/word_runs.dart' show WordRun;
@@ -574,6 +575,59 @@ Future<void> run() async {
     final old = await pondDoc(ryan, 1).get();
     final fresh = await pondDoc(ryan, pondDay).get();
     expectThat(!old.exists && fresh.exists, 'day 1 gone and day $pondDay kept');
+  });
+
+  // ---- Helter Skelter (spec-28) ----
+  DocumentReference<Map<String, dynamic>> slideDoc(Person who, String id) => who.db.doc('families/$fid/slides/$id');
+  Map<String, Object?> newSlideData({String top = 'CAT', String bottom = 'DOG', Object? letters, Object par = 3, List<Object> steps = const [], Object done = false}) =>
+      {'top': top, 'bottom': bottom, 'letters': letters ?? top.length, 'par': par, 'steps': steps, 'done': done};
+  Map<String, Object> stepData(Person who, String word, {Object? at, String? by}) => {'word': word, 'by': by ?? who.uid, 'at': at ?? 1000};
+  const fresh1 = Slide(id: 's1', top: 'CAT', bottom: 'DOG', par: 3);
+  await check('Ryan starts a slide; Sam sees it, and a second start changes nothing', () async {
+    await ryan.backend.startSlide(fid, fresh1);
+    await ryan.backend.startSlide(fid, const Slide(id: 's1', top: 'BAT', bottom: 'HOP', par: 3));
+    await seen(sam.backend.watchSlides(fid), (l) => l.length == 1 && l.single.top == 'CAT');
+  });
+  await check('Sam adds a step; Ryan sees it; the same step twice is refused (false)', () async {
+    final first = await sam.backend.addSlideStep(fid, 's1', SlideStep(word: 'COT', by: sam.uid, at: 1000), 0);
+    expectThat(first, 'the first step is taken');
+    final again = await ryan.backend.addSlideStep(fid, 's1', SlideStep(word: 'COG', by: ryan.uid, at: 1001), 0);
+    expectThat(!again, 'a step from an old view of the slide is not added');
+    await seen(ryan.backend.watchSlides(fid), (l) => l.single.steps.length == 1 && l.single.steps.single.by == sam.uid);
+  });
+  await refused('a step by someone else', () => slideDoc(leo, 's1').update({'steps': [stepData(sam, 'COT'), stepData(sam, 'DOT')]}));
+  await refused('a step that changes an earlier one', () => slideDoc(leo, 's1').update({'steps': [stepData(sam, 'CAB'), stepData(leo, 'DOT')]}));
+  await refused('two steps at once', () => slideDoc(leo, 's1').update({'steps': [stepData(sam, 'COT'), stepData(leo, 'DOT'), stepData(leo, 'DOG')]}));
+  await refused('a step of the wrong length', () => slideDoc(leo, 's1').update({'steps': [stepData(sam, 'COT'), stepData(leo, 'DOTS')]}));
+  await refused('a lower-case step', () => slideDoc(leo, 's1').update({'steps': [stepData(sam, 'COT'), stepData(leo, 'dot')]}));
+  await refused('a step with an extra field', () => slideDoc(leo, 's1').update({'steps': [stepData(sam, 'COT'), {...stepData(leo, 'DOT'), 'note': 'hi'}]}));
+  await refused('done before the bottom word', () => slideDoc(leo, 's1').update({'steps': [stepData(sam, 'COT'), stepData(leo, 'DOT')], 'done': true}));
+  await refused('the bottom word without done', () => slideDoc(leo, 's1').update({'steps': [stepData(sam, 'COT'), stepData(leo, 'DOG')]}));
+  await refused('changing the top word', () => slideDoc(leo, 's1').update({'top': 'BAT', 'steps': [stepData(sam, 'COT'), stepData(leo, 'DOT')]}));
+  await refused('a slide with steps already', () => slideDoc(leo, 's2').set(newSlideData(steps: [stepData(leo, 'COT')])));
+  await refused('a slide with words of different lengths', () => slideDoc(leo, 's2').set(newSlideData(top: 'CAT', bottom: 'DOGS')));
+  await refused('a slide with a lower-case word', () => slideDoc(leo, 's2').set(newSlideData(top: 'cat')));
+  await refused('a slide that is done already', () => slideDoc(leo, 's2').set(newSlideData(done: true)));
+  await refused('a slide with par 0', () => slideDoc(leo, 's2').set(newSlideData(par: 0)));
+  await refused('a slide with the wrong letters count', () => slideDoc(leo, 's2').set(newSlideData(letters: 4)));
+  await refused('a slide with a name that is not s and a number', () => slideDoc(leo, 'abc').set(newSlideData()));
+  await check('Leo and Ryan finish it; no step after that', () async {
+    expectThat(await leo.backend.addSlideStep(fid, 's1', SlideStep(word: 'DOT', by: leo.uid, at: 1002), 1), 'Leo steps');
+    expectThat(await ryan.backend.addSlideStep(fid, 's1', SlideStep(word: 'DOG', by: ryan.uid, at: 1003), 2), 'Ryan finishes');
+    await seen(sam.backend.watchSlides(fid), (l) => l.single.done && l.single.steps.length == 3);
+    expectThat(!await sam.backend.addSlideStep(fid, 's1', SlideStep(word: 'DIG', by: sam.uid, at: 1004), 3), 'a finished slide takes no more');
+  });
+  await refused('a step on a finished slide, written by hand', () => slideDoc(leo, 's1').update({'steps': [stepData(sam, 'COT'), stepData(leo, 'DOT'), stepData(ryan, 'DOG'), stepData(leo, 'DIG')]}));
+  await check('the next slide: the same number twice is one slide', () async {
+    await sam.backend.startSlide(fid, const Slide(id: 's2', top: 'HEN', bottom: 'BUG', par: 3));
+    await leo.backend.startSlide(fid, const Slide(id: 's2', top: 'PIG', bottom: 'ANT', par: 3));
+    await seen(ryan.backend.watchSlides(fid), (l) => l.length == 2 && l.last.id == 's2' && l.last.top == 'HEN');
+  });
+  await check('finished slides over a week old are cleared; open and newer ones stay', () async {
+    await ryan.backend.cleanUpSlides(fid, 1003 + const Duration(days: 8).inMilliseconds);
+    final old = await slideDoc(ryan, 's1').get();
+    final open = await slideDoc(ryan, 's2').get();
+    expectThat(!old.exists && open.exists, 's1 gone, s2 kept');
   });
 
   // ---- Grown-up jobs, leaving and removing ----

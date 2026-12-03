@@ -1140,6 +1140,11 @@ class FairPhoneSlideController extends StateNotifier<PhoneSlide> {
 final fairPhoneSlideProvider =
     StateNotifierProvider<FairPhoneSlideController, PhoneSlide>((ref) => FairPhoneSlideController());
 
+/// Whether you are in an online family of two or more (they share a slide on
+/// the server). A family of one plays with Mr. W.
+bool _onlineFamily(FamilyOnlineState online) =>
+    online.stage == OnlineStage.member && online.family != null && online.family!.members.length >= 2;
+
 /// Whether the players of one phone share a slide (2+ players, no online family).
 bool _phoneFamily(PlayersState players, FamilyOnlineState online) =>
     players.isFamily && !(online.stage == OnlineStage.member && online.family != null);
@@ -1148,6 +1153,16 @@ final skelterTableProvider = Provider<SkelterTable>((ref) {
   final fair = ref.watch(fairProvider);
   final players = ref.watch(playersProvider);
   final online = ref.watch(familyOnlineProvider);
+  if (_onlineFamily(online)) {
+    final slides = online.slides;
+    return SkelterTable(
+      mode: SkelterMode.online,
+      slide: slides.isEmpty ? null : slides.last,
+      me: online.account?.uid ?? '',
+      names: {for (final m in online.family!.members) m.uid: m.name},
+      recent: [for (final s in slides) pairKey(s)],
+    );
+  }
   if (_phoneFamily(players, online)) {
     final phone = ref.watch(fairPhoneSlideProvider);
     return SkelterTable(
@@ -1169,16 +1184,29 @@ final skelterTableProvider = Provider<SkelterTable>((ref) {
 
 /// Saves a step, or starts the next slide, in whichever place the slide lives.
 abstract class SkelterActions {
-  Future<void> step(Slide next);
+  /// A new slide's id (online they count up: `s1`, `s2`...).
+  String newId();
+
+  /// Saves [next] (the slide with your new step). False: somebody else
+  /// stepped first, so nothing changed.
+  Future<bool> step(Slide next);
   Future<void> startNext(Slide fresh);
 }
+
+String _localSlideId() => 'k${DateTime.now().millisecondsSinceEpoch}';
 
 class _MrWSkelterActions implements SkelterActions {
   _MrWSkelterActions(this._fair);
   final FairController _fair;
 
   @override
-  Future<void> step(Slide next) => _fair.saveMrWSlide(next);
+  String newId() => _localSlideId();
+
+  @override
+  Future<bool> step(Slide next) async {
+    await _fair.saveMrWSlide(next);
+    return true;
+  }
 
   @override
   Future<void> startNext(Slide fresh) => _fair.startMrWSlide(fresh, force: true);
@@ -1189,14 +1217,43 @@ class _PhoneSkelterActions implements SkelterActions {
   final FairPhoneSlideController _phone;
 
   @override
-  Future<void> step(Slide next) => _phone.step(next);
+  String newId() => _localSlideId();
+
+  @override
+  Future<bool> step(Slide next) async {
+    await _phone.step(next);
+    return true;
+  }
 
   @override
   Future<void> startNext(Slide fresh) => _phone.startNext(fresh);
 }
 
+class _OnlineSkelterActions implements SkelterActions {
+  _OnlineSkelterActions(this._ref);
+  final Ref _ref;
+
+  @override
+  String newId() {
+    var top = 0;
+    for (final s in _ref.read(familyOnlineProvider).slides) {
+      final n = int.tryParse(s.id.startsWith('s') ? s.id.substring(1) : s.id) ?? 0;
+      if (n > top) top = n;
+    }
+    return 's${top + 1}';
+  }
+
+  @override
+  Future<bool> step(Slide next) =>
+      _ref.read(familyOnlineProvider.notifier).addSlideStep(next.id, next.steps.last, next.steps.length - 1);
+
+  @override
+  Future<void> startNext(Slide fresh) => _ref.read(familyOnlineProvider.notifier).startSlide(fresh);
+}
+
 final skelterActionsProvider = Provider<SkelterActions>((ref) {
   final table = ref.watch(skelterTableProvider);
+  if (table.mode == SkelterMode.online) return _OnlineSkelterActions(ref);
   if (table.mode == SkelterMode.phone) return _PhoneSkelterActions(ref.read(fairPhoneSlideProvider.notifier));
   return _MrWSkelterActions(ref.read(fairProvider.notifier));
 });

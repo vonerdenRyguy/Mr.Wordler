@@ -34,6 +34,8 @@ rules_version = '2';
 //   families/{fid}/tugs/{id}       Tug of Words (spec-25b): two members, the 7 letters and the
 //                                  words each played in a timed round. Members only; nothing typed.
 //   families/{fid}/ponds/{day}     Duck Pond (spec-27): each member's three words for a day. Members only.
+//   families/{fid}/slides/{id}     Helter Skelter (spec-28): the word slide the family builds together,
+//                                  one step each. Members only; nothing typed.
 //   families/{fid}/requests/{uid}  a child asking to join. The child and the family's grown-ups.
 //
 // Nothing about a child is readable by anyone outside the family, and a
@@ -352,6 +354,49 @@ service cloud.firestore {
           && request.resource.data.picks.diff(resource.data.picks).affectedKeys().hasOnly([me()])
           && me() in request.resource.data.picks
           && pickOk(request.resource.data.picks[me()]);
+        allow delete: if isMember(fid);
+      }
+
+      // ---- Helter Skelter (spec-28) ----
+
+      // One document per slide (`s1`, `s2`...): the top and bottom words and the
+      // steps so far. A member starts a slide with no steps; later each update
+      // adds exactly one step at the end, by you, and earlier steps never
+      // change. `done` is only true once the last step is the bottom word. The
+      // 12-hour rule and "one letter apart" are checked by the app; the rules
+      // can't check the dictionary, which is fine inside a family. Any member
+      // may delete a slide (the clean-up of old ones and the closing of the
+      // family).
+      match /slides/{id} {
+        function slideStepOk(st, letters) {
+          return st.keys().hasOnly(['word', 'by', 'at'])
+            && st.by == me()
+            && st.at is int
+            && st.word is string
+            && st.word.matches('^[A-Z]{3,4}$')
+            && st.word.size() == letters;
+        }
+
+        allow read: if isMember(fid);
+        allow create: if isMember(fid) && id.matches('^s[0-9]{1,5}$')
+          && request.resource.data.keys().hasOnly(['top', 'bottom', 'letters', 'par', 'steps', 'done'])
+          && request.resource.data.top.matches('^[A-Z]{3,4}$')
+          && request.resource.data.bottom.matches('^[A-Z]{3,4}$')
+          && request.resource.data.top.size() == request.resource.data.bottom.size()
+          && request.resource.data.letters == request.resource.data.top.size()
+          && request.resource.data.par is int
+          && request.resource.data.par >= 1 && request.resource.data.par <= 9
+          && request.resource.data.steps.size() == 0
+          && request.resource.data.done == false;
+        allow update: if isMember(fid)
+          && resource.data.done == false
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['steps', 'done'])
+          && request.resource.data.steps.size() == resource.data.steps.size() + 1
+          && (resource.data.steps.size() == 0
+              || request.resource.data.steps[0:resource.data.steps.size()] == resource.data.steps)
+          && slideStepOk(request.resource.data.steps[resource.data.steps.size()], resource.data.letters)
+          && request.resource.data.done
+              == (request.resource.data.steps[resource.data.steps.size()].word == resource.data.bottom);
         allow delete: if isMember(fid);
       }
 

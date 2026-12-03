@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../fair/bottle_words.dart';
+import '../fair/helter_skelter.dart' show Slide, SlideStep;
 import '../settings/word_level.dart';
 import 'bridges_online.dart';
 import 'land_sync.dart';
@@ -446,6 +447,23 @@ abstract class FamilyBackend {
 
   /// Deletes pond days older than a week before [today].
   Future<void> cleanUpPonds(String familyId, int today);
+
+  // ---- Helter Skelter (spec-28) ----
+
+  /// Every slide of the family (the newest is the one in play), oldest first.
+  Stream<List<Slide>> watchSlides(String familyId);
+
+  /// Starts [fresh] (its id is `s1`, `s2`...). If that id exists already,
+  /// someone started it first and nothing changes.
+  Future<void> startSlide(String familyId, Slide fresh);
+
+  /// Adds [step] (by this account) to slide [slideId] if it still has
+  /// exactly [before] steps and is not finished. False means somebody else
+  /// stepped first (nothing changed).
+  Future<bool> addSlideStep(String familyId, String slideId, SlideStep step, int before);
+
+  /// Deletes finished slides whose last step was over a week before [nowMs].
+  Future<void> cleanUpSlides(String familyId, int nowMs);
 
   /// Asks the family for [letter] today, or takes the request back (null).
   Future<void> setWants(String familyId, String? letter, String dayKey);

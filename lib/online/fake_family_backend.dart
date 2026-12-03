@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import '../fair/bottle_words.dart' show BottleResult;
+import '../fair/helter_skelter.dart' show Slide, SlideStep;
 import '../settings/word_level.dart' show WordLevel;
 import 'family_online_models.dart';
 
@@ -24,6 +25,7 @@ class _FakeFamily {
   final Map<String, OnlineBridge> bridges = {};
   final Map<String, OnlineTug> tugs = {};
   final Map<int, Map<String, OnlinePondPick>> ponds = {};
+  final Map<String, Slide> slides = {};
   final Map<String, int> slots = {};
   final Map<String, FamilyLand> lands = {};
   final Map<String, Road> roads = {};
@@ -460,6 +462,74 @@ class FakeFamilyBackend implements FamilyBackend {
     server._check();
     final f = _family(familyId);
     f.ponds.removeWhere((day, _) => day < today - 7);
+    server._changed();
+  }
+
+  // ---- Helter Skelter (spec-28), following firebase/firestore.rules ----
+
+  static final _slideId = RegExp(r'^s[0-9]{1,5}$');
+  static final _slideWord = RegExp(r'^[A-Z]{3,4}$');
+
+  static int _slideNumber(String id) => int.tryParse(id.substring(1)) ?? 0;
+
+  @override
+  Stream<List<Slide>> watchSlides(String familyId) async* {
+    final uid = _uid;
+    List<Slide>? read() {
+      final f = server._families[familyId];
+      if (f == null || !f.members.containsKey(uid)) return null;
+      return f.slides.values.toList()..sort((a, b) => _slideNumber(a.id).compareTo(_slideNumber(b.id)));
+    }
+
+    final first = read();
+    if (first == null) return;
+    yield first;
+    await for (final _ in server._changes.stream) {
+      final s = read();
+      if (s == null) return;
+      yield s;
+    }
+  }
+
+  @override
+  Future<void> startSlide(String familyId, Slide fresh) async {
+    server._check();
+    final f = _family(familyId);
+    if (!f.members.containsKey(_uid)) throw StateError('not a member');
+    final ok = _slideId.hasMatch(fresh.id) &&
+        fresh.steps.isEmpty &&
+        _slideWord.hasMatch(fresh.top) &&
+        _slideWord.hasMatch(fresh.bottom) &&
+        fresh.top.length == fresh.bottom.length &&
+        fresh.par >= 1 &&
+        fresh.par <= 9;
+    if (!ok) throw StateError('not a new slide');
+    if (f.slides.containsKey(fresh.id)) return;
+    f.slides[fresh.id] = fresh;
+    server._changed();
+  }
+
+  @override
+  Future<bool> addSlideStep(String familyId, String slideId, SlideStep step, int before) async {
+    server._check();
+    final f = _family(familyId);
+    if (!f.members.containsKey(_uid)) throw StateError('not a member');
+    final slide = f.slides[slideId];
+    if (slide == null) throw StateError('no such slide');
+    if (step.by != _uid) throw StateError('a step is added by you');
+    if (!_slideWord.hasMatch(step.word) || step.word.length != slide.letters) throw StateError('not a word of this slide');
+    if (slide.done || slide.steps.length != before) return false;
+    f.slides[slideId] = slide.withStep(step);
+    server._changed();
+    return true;
+  }
+
+  @override
+  Future<void> cleanUpSlides(String familyId, int nowMs) async {
+    server._check();
+    final f = _family(familyId);
+    final week = const Duration(days: 7).inMilliseconds;
+    f.slides.removeWhere((_, s) => s.done && s.steps.last.at < nowMs - week);
     server._changed();
   }
 

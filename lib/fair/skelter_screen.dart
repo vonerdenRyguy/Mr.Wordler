@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../dictionary/definition_service.dart';
+import '../online/family_online_controller.dart';
 import '../players/players.dart';
 import '../screens/players_screens.dart';
 import '../portfolio/portfolio_controller.dart';
@@ -86,7 +87,7 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
     }
     if (slide == null || !mounted) return;
     if (slide.done) {
-      await _pay();
+      await _pay(slide);
     } else {
       _maybeMrW();
     }
@@ -98,7 +99,7 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
     final size = slideSizeFor(await _levelsFor(table));
     final graph = data.graph(size.letters);
     final rng = Random();
-    final id = 'k${DateTime.now().millisecondsSinceEpoch}';
+    final id = ref.read(skelterActionsProvider).newId();
     var fresh = newSlide(graph, size.par, data.ends[size.letters]!, table.recent.toSet(), rng, id: id);
     fresh ??= newSlide(graph, size.par, data.ends[size.letters]!, const {}, rng, id: id);
     if (fresh == null) return;
@@ -119,6 +120,10 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
   /// The levels that set a new slide's size: yours with Mr. W, everyone on
   /// this phone's otherwise (read when the slide starts).
   Future<List<WordLevel>> _levelsFor(SkelterTable table) async {
+    if (table.mode == SkelterMode.online) {
+      final members = ref.read(familyOnlineProvider).family?.members ?? const [];
+      return [for (final m in members) m.level];
+    }
     if (table.mode != SkelterMode.phone) return [_level];
     final players = ref.read(playersProvider);
     return [
@@ -214,8 +219,19 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
       return;
     }
     final next = r.slide!;
-    await ref.read(skelterActionsProvider).step(next);
+    final saved = await ref.read(skelterActionsProvider).step(next);
     if (!mounted) return;
+    if (!saved) {
+      // Somebody stepped first: the slide shows their step now.
+      HapticFeedback.mediumImpact();
+      setState(() {
+        _pos = null;
+        _letter = null;
+        _good = false;
+        _message = 'Someone just added a step. Have another look!';
+      });
+      return;
+    }
     playSfx(context, next.done ? Sfx.reward : Sfx.word);
     setState(() {
       _pos = null;
@@ -231,7 +247,7 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
               : 'Your step is on the slide. ${_othersLine(table, next)} can go next.';
     });
     if (next.done) {
-      await _pay();
+      await _pay(next);
     } else {
       _maybeMrW();
     }
@@ -286,16 +302,15 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
       _thinking = false;
       _message = r.slide!.done ? null : 'Mr. W added $w.';
     });
-    if (r.slide!.done) await _pay();
+    if (r.slide!.done) await _pay(r.slide!);
   }
 
   // --- the end ---
 
-  Future<void> _pay() async {
-    if (_paid) return;
+  Future<void> _pay(Slide slide) async {
+    if (_paid || !slide.done) return;
     _paid = true;
     final table = ref.read(skelterTableProvider);
-    final slide = table.slide!;
     final fair = ref.read(fairProvider.notifier);
     final portfolio = ref.read(portfolioProvider.notifier);
     await portfolio.ready;
@@ -365,6 +380,12 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
   Widget build(BuildContext context) {
     final table = ref.watch(skelterTableProvider);
     final slide = table.slide;
+    // Someone else finished it while this page was open: collect now.
+    if (slide != null && slide.done && !_paid && _data != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _pay(slide);
+      });
+    }
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: wordlerOverlayStyle,
       child: Scaffold(
