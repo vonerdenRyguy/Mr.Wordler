@@ -435,6 +435,18 @@ abstract class FamilyBackend {
   /// Deletes one note you sent or received (an opened bottle).
   Future<void> deleteNote(String familyId, String id);
 
+  // ---- Duck Pond (spec-27) ----
+
+  /// The picks of everyone who has finished pond [day], by account id.
+  Stream<Map<String, OnlinePondPick>> watchPond(String familyId, int day);
+
+  /// Sends this account's three words for pond [day], once (a second call
+  /// changes nothing).
+  Future<void> submitPond(String familyId, int day, List<String> words, WordLevel level);
+
+  /// Deletes pond days older than a week before [today].
+  Future<void> cleanUpPonds(String familyId, int today);
+
   /// Asks the family for [letter] today, or takes the request back (null).
   Future<void> setWants(String familyId, String? letter, String dayKey);
 
@@ -538,6 +550,14 @@ abstract class FamilyBackend {
 }
 
 enum NoteKind { gift, cheer, bottle }
+
+/// One member's three Duck Pond words for a day (spec-27).
+class OnlinePondPick {
+  const OnlinePondPick({required this.words, required this.level, this.at = 0});
+  final List<String> words;
+  final WordLevel level;
+  final int at;
+}
 
 /// A gift (a letter for someone's village rack) or a cheer (a sticker)
 /// from one family member to another (spec-10). Nothing is ever typed.

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import '../fair/bottle_words.dart' show BottleResult;
+import '../settings/word_level.dart' show WordLevel;
 import 'family_online_models.dart';
 
 // An in-memory family server for tests: several FakeFamilyBackends (one
@@ -22,6 +23,7 @@ class _FakeFamily {
   TownSquare square = const TownSquare();
   final Map<String, OnlineBridge> bridges = {};
   final Map<String, OnlineTug> tugs = {};
+  final Map<int, Map<String, OnlinePondPick>> ponds = {};
   final Map<String, int> slots = {};
   final Map<String, FamilyLand> lands = {};
   final Map<String, Road> roads = {};
@@ -418,6 +420,46 @@ class FakeFamilyBackend implements FamilyBackend {
     final f = _family(familyId);
     final uid = _uid;
     f.notes.removeWhere((_, n) => n.to == uid && n.kind != NoteKind.bottle && !keepDays.contains(n.day));
+    server._changed();
+  }
+
+  @override
+  Stream<Map<String, OnlinePondPick>> watchPond(String familyId, int day) async* {
+    final uid = _uid;
+    Map<String, OnlinePondPick>? read() {
+      final f = server._families[familyId];
+      if (f == null || !f.members.containsKey(uid)) return null;
+      return {...?f.ponds[day]};
+    }
+
+    final first = read();
+    if (first == null) return;
+    yield first;
+    await for (final _ in server._changes.stream) {
+      final s = read();
+      if (s == null) return;
+      yield s;
+    }
+  }
+
+  @override
+  Future<void> submitPond(String familyId, int day, List<String> words, WordLevel level) async {
+    server._check();
+    final f = _family(familyId);
+    if (!f.members.containsKey(_uid)) throw StateError('not a member');
+    final ok = words.length == 3 && words.every((w) => RegExp(r'^[A-Z]{3,8}$').hasMatch(w));
+    if (!ok) throw StateError('three words of 3-8 capital letters');
+    final today = f.ponds.putIfAbsent(day, () => {});
+    if (today.containsKey(_uid)) return;
+    today[_uid] = OnlinePondPick(words: words, level: level, at: server.now().millisecondsSinceEpoch);
+    server._changed();
+  }
+
+  @override
+  Future<void> cleanUpPonds(String familyId, int today) async {
+    server._check();
+    final f = _family(familyId);
+    f.ponds.removeWhere((day, _) => day < today - 7);
     server._changed();
   }
 

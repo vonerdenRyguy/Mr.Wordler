@@ -8,8 +8,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../daily/daily_seed.dart' show dailyDateKey;
 import '../fair/bottle_words.dart' show BottleResult, BottleSend, kBottlesWaiting;
+import '../fair/duck_pond.dart' show pondDayNumber;
 import '../players/family_word.dart' show familyRevealOrder, kFamilyWordCoins, kFamilyWordEarlyCoins;
 import '../players/players.dart';
+import '../settings/word_level.dart' show WordLevel;
 import '../fair/tug_of_words.dart' show TugGame, TugPlay;
 import '../fair/word_bridge.dart' show BridgeGame;
 import '../game/word_runs.dart' show WordRun;
@@ -60,6 +62,7 @@ class FamilyOnlineState {
     this.bridges = const [],
     this.tugs = const [],
     this.bottles = const [],
+    this.pond = const {},
     this.slots,
     this.lands = const {},
     this.roads = const [],
@@ -107,6 +110,9 @@ class FamilyOnlineState {
 
   /// Bottle Words bottles in the family (spec-26): sent, not yet opened.
   final List<FamilyNote> bottles;
+
+  /// Today's Duck Pond picks (spec-27), by account id.
+  final Map<String, OnlinePondPick> pond;
 
   /// Everyone's harbor (spec-19), once it has loaded.
   final Map<String, int>? slots;
@@ -173,6 +179,7 @@ class FamilyOnlineState {
     List<OnlineBridge>? bridges,
     List<OnlineTug>? tugs,
     List<FamilyNote>? bottles,
+    Map<String, OnlinePondPick>? pond,
     Map<String, int>? slots,
     Map<String, FamilyLand>? lands,
     List<Road>? roads,
@@ -200,6 +207,7 @@ class FamilyOnlineState {
         bridges: clearFamily ? const [] : (bridges ?? this.bridges),
         tugs: clearFamily ? const [] : (tugs ?? this.tugs),
         bottles: clearFamily ? const [] : (bottles ?? this.bottles),
+        pond: clearFamily ? const {} : (pond ?? this.pond),
         slots: clearFamily ? null : (slots ?? this.slots),
         lands: clearFamily ? const {} : (lands ?? this.lands),
         roads: clearFamily ? const [] : (roads ?? this.roads),
@@ -228,6 +236,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
   StreamSubscription<TownSquare>? _squareSub;
   StreamSubscription<List<OnlineBridge>>? _bridgesSub;
   StreamSubscription<List<OnlineTug>>? _tugsSub;
+  StreamSubscription<Map<String, OnlinePondPick>>? _pondSub;
   StreamSubscription<List<FamilyNote>>? _bottlesSub;
   StreamSubscription<Map<String, int>>? _slotsSub;
   StreamSubscription<Map<String, FamilyLand>>? _landsSub;
@@ -427,6 +436,8 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _tugsSub = null;
     unawaited(_bottlesSub?.cancel());
     _bottlesSub = null;
+    unawaited(_pondSub?.cancel());
+    _pondSub = null;
     unawaited(_daySub?.cancel());
     _daySub = null;
     unawaited(_notesSub?.cancel());
@@ -471,6 +482,13 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _bottlesSub = _backend!.watchBottles(fid).listen((bottles) {
       if (mounted && _dayKey == key) state = state.copyWith(bottles: bottles);
     }, onError: (Object _) {});
+    // Duck Pond (spec-27): today's picks; ponds over a week old go.
+    final pondDay = pondDayNumber(_clock());
+    state = state.copyWith(pond: const {});
+    _pondSub = _backend!.watchPond(fid, pondDay).listen((pond) {
+      if (mounted && _dayKey == key) state = state.copyWith(pond: pond);
+    }, onError: (Object _) {});
+    unawaited(_backend!.cleanUpPonds(fid, pondDay).catchError((Object _) {}));
   }
 
   // ---- One planet (spec-19) ----
@@ -1469,6 +1487,24 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     }
   }
 
+  /// Sends your three Duck Pond words for today to the family (spec-27).
+  Future<void> submitPond(List<String> words, WordLevel level) async {
+    await _ready;
+    final fid = state.familyId;
+    if (!_inFamily || fid == null) return;
+    final uid = state.account!.uid;
+    final day = pondDayNumber(_clock());
+    if (state.pond.containsKey(uid)) return;
+    final mine = OnlinePondPick(words: words, level: level, at: _clock().millisecondsSinceEpoch);
+    state = state.copyWith(pond: {...state.pond, uid: mine});
+    try {
+      await _backend!.submitPond(fid, day, words, level);
+    } catch (_) {
+      // Offline: it is sent the next time you open the pond.
+      if (mounted) state = state.copyWith(pond: {...state.pond}..remove(uid));
+    }
+  }
+
   /// An opened Bottle Words: the family sees how it went (spec-26).
   Future<void> shareBottle(BottleResult result) async {
     await _ready;
@@ -1532,6 +1568,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _bridgesSub?.cancel();
     _tugsSub?.cancel();
     _bottlesSub?.cancel();
+    _pondSub?.cancel();
     _slotsSub?.cancel();
     _landsSub?.cancel();
     _roadsSub?.cancel();

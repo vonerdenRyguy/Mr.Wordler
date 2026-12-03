@@ -479,6 +479,65 @@ class FirebaseFamilyBackend implements FamilyBackend {
     if (n > 0) await batch.commit();
   }
 
+  // ---- Duck Pond (spec-27) ----
+
+  DocumentReference<Map<String, dynamic>> _pond(String fid, int day) => _family(fid).collection('ponds').doc('$day');
+
+  @override
+  Stream<Map<String, OnlinePondPick>> watchPond(String familyId, int day) => _pond(familyId, day).snapshots().map((s) {
+        final picks = s.data()?['picks'];
+        if (picks is! Map) return <String, OnlinePondPick>{};
+        final out = <String, OnlinePondPick>{};
+        for (final e in picks.entries) {
+          final v = e.value;
+          if (v is! Map || v['words'] is! List) continue;
+          final at = v['at'];
+          out[e.key as String] = OnlinePondPick(
+            words: [for (final w in v['words'] as List) w as String],
+            level: wordLevelFromName(v['level'] is int && (v['level'] as int) >= 0 && (v['level'] as int) < 4
+                    ? WordLevel.values[v['level'] as int].name
+                    : null) ??
+                WordLevel.wordsmith,
+            at: at is Timestamp ? at.millisecondsSinceEpoch : 0,
+          );
+        }
+        return out;
+      });
+
+  @override
+  Future<void> submitPond(String familyId, int day, List<String> words, WordLevel level) async {
+    await _inOneStep((tx) async {
+        final ref = _pond(familyId, day);
+        final snap = await tx.get(ref);
+        final picks = snap.data()?['picks'];
+        if (picks is Map && picks.containsKey(_uid)) return false;
+        tx.set(
+          ref,
+          {
+            'picks': {
+              _uid: {'words': words, 'level': level.index, 'at': FieldValue.serverTimestamp()},
+            },
+          },
+          SetOptions(merge: true),
+        );
+        return true;
+      });
+  }
+
+  @override
+  Future<void> cleanUpPonds(String familyId, int today) async {
+    final all = await _family(familyId).collection('ponds').get();
+    final batch = _db.batch();
+    var n = 0;
+    for (final d in all.docs) {
+      final day = int.tryParse(d.id);
+      if (day == null || day >= today - 7 || n >= 400) continue;
+      batch.delete(d.reference);
+      n++;
+    }
+    if (n > 0) await batch.commit();
+  }
+
   @override
   Future<void> setWants(String familyId, String? letter, String dayKey) => _member(familyId, _uid).update({
         'wants': letter ?? FieldValue.delete(),
@@ -772,12 +831,14 @@ class FirebaseFamilyBackend implements FamilyBackend {
       final square = await _family(familyId).collection('square').get();
       final bridges = await _bridges(familyId).get();
       final tugs = await _tugs(familyId).get();
+      final ponds = await _family(familyId).collection('ponds').get();
       final roads = await _roads(familyId).get();
       final weeks = await _family(familyId).collection('week').get();
       for (final d in [
         ...square.docs,
         ...bridges.docs,
         ...tugs.docs,
+        ...ponds.docs,
         ...roads.docs,
         ...weeks.docs,
         ...days.docs,

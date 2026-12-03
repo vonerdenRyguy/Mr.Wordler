@@ -7,12 +7,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../daily/daily_easy_words.dart';
 import '../dictionary/local_meanings.dart';
-import '../dictionary/word_list.dart' show kWordListAsset;
+import '../dictionary/word_list.dart' show kWordListAsset, loadWordList;
 import '../online/family_online_controller.dart';
 import '../players/players.dart';
 import '../settings/word_level.dart';
 import 'bottle_save.dart';
 import 'bottle_words.dart';
+import 'duck_pond.dart';
 import 'tug_of_words.dart';
 import 'word_bridge.dart';
 
@@ -51,7 +52,16 @@ class FairData {
     this.bottlesOpened = 0,
     this.bottleSentDay = '',
     this.fromFamily = const [],
+    this.pond,
+    this.pondSeen = 0,
+    this.mrWPonds = const [],
   });
+
+  /// Duck Pond (spec-27): today's own pond, how many picks were in the last
+  /// reveal you saw, and the extra pond with Mr. W in progress.
+  final PondSave? pond;
+  final int pondSeen;
+  final List<ExtraPond> mrWPonds;
 
   /// Bottle Words (spec-26): today's own bottle, how many were opened, the
   /// day you last sent one, and bottles from family.
@@ -83,8 +93,14 @@ class FairData {
           BottleSave? bottle,
           int? bottlesOpened,
           String? bottleSentDay,
-          List<FamilyBottle>? fromFamily}) =>
+          List<FamilyBottle>? fromFamily,
+          PondSave? pond,
+          int? pondSeen,
+          List<ExtraPond>? mrWPonds}) =>
       FairData(
+        pond: pond ?? this.pond,
+        pondSeen: pondSeen ?? this.pondSeen,
+        mrWPonds: mrWPonds ?? this.mrWPonds,
         bottle: bottle ?? this.bottle,
         bottlesOpened: bottlesOpened ?? this.bottlesOpened,
         bottleSentDay: bottleSentDay ?? this.bottleSentDay,
@@ -108,6 +124,9 @@ class FairData {
         'bottlesOpened': bottlesOpened,
         'bottleSentDay': bottleSentDay,
         'fromFamily': [for (final b in fromFamily) b.toJson()],
+        if (pond != null) 'pond': pond!.toJson(),
+        'pondSeen': pondSeen,
+        'mrWPonds': [for (final e in mrWPonds) e.toJson()],
       };
 
   factory FairData.fromJson(Map<String, dynamic> j) => FairData(
@@ -121,6 +140,12 @@ class FairData {
         bottleSentDay: j['bottleSentDay'] as String? ?? '',
         fromFamily: [
           for (final b in (j['fromFamily'] as List? ?? const [])) FamilyBottle.fromJson(b as Map<String, dynamic>),
+        ],
+        pond: PondSave.fromJson(j['pond']),
+        pondSeen: j['pondSeen'] as int? ?? 0,
+        mrWPonds: [
+          for (final e in (j['mrWPonds'] as List? ?? const []))
+            if (ExtraPond.fromJson(e) case final x?) x,
         ],
         // A match saved by the turn-based version can't be read: it is left
         // out, and everything else in the fair's save stays.
@@ -295,6 +320,77 @@ class FairController extends StateNotifier<FairData> {
     return coins;
   }
 
+  /// Today's own pond (null when none was started today).
+  PondSave? pondOn(DateTime now) => state.pond?.day == pondDayNumber(now) ? state.pond : null;
+
+  Future<PondSave> startPond(DateTime now) async {
+    await _ready;
+    final today = pondOn(now);
+    if (today != null) return today;
+    final fresh = PondSave(day: pondDayNumber(now));
+    state = state.copyWith(pond: fresh);
+    await _save();
+    return fresh;
+  }
+
+  /// Keeps the word being built and the kept words (leaving halfway keeps them).
+  Future<void> savePond(PondSave save) async {
+    state = state.copyWith(pond: save);
+    await _save();
+  }
+
+  /// Pays today's finished pond once, outside the fair's 3 a day.
+  Future<int> claimPond() async {
+    await _ready;
+    final p = state.pond;
+    if (p == null || !p.done || p.paid) return 0;
+    state = state.copyWith(pond: p.copyWith(paid: true));
+    await _save();
+    return kPondCoins;
+  }
+
+  Future<void> markPondSeen(int picks) async {
+    if (state.pondSeen == picks) return;
+    state = state.copyWith(pondSeen: picks);
+    await _save();
+  }
+
+  /// An extra pond with Mr. W (one at a time: an unfinished one is reused).
+  Future<ExtraPond> startExtraPond(ExtraPond fresh) async {
+    await _ready;
+    for (final e in state.mrWPonds) {
+      if (!e.save.done) return e;
+    }
+    state = state.copyWith(mrWPonds: [fresh]);
+    await _save();
+    return fresh;
+  }
+
+  Future<void> saveExtraPond(ExtraPond e) async {
+    state = state.copyWith(mrWPonds: [for (final x in state.mrWPonds) x.id == e.id ? e : x]);
+    await _save();
+  }
+
+  /// Pays a finished extra pond once: like a fair game with Mr. W (it counts
+  /// in the 3 a day).
+  Future<int> claimExtraPond(String id, DateTime now) async {
+    await _ready;
+    final key = pondClaimKey(id);
+    if (state.claimed.contains(key)) return 0;
+    final day = utcDayKey(now);
+    final count = state.coinsDay == day ? state.coinsCount : 0;
+    final coins = count >= kPaidBridgesPerDay ? 0 : kBridgeCoinsMrW;
+    final claimed = [...state.claimed, key];
+    state = state.copyWith(
+      claimed: claimed.length > 60 ? claimed.sublist(claimed.length - 60) : claimed,
+      coinsDay: day,
+      coinsCount: count + 1,
+      mrWPonds: [for (final x in state.mrWPonds) if (x.id != id || !x.save.done) x],
+    );
+    await _save();
+    return coins;
+  }
+
   Future<void> markBottleSent(DateTime now) async {
     state = state.copyWith(bottleSentDay: utcDayKey(now));
     await _save();
@@ -329,6 +425,12 @@ class FairController extends StateNotifier<FairData> {
     return coins;
   }
 }
+
+/// Coins for today's pond, once a day, outside the fair's 3.
+const int kPondCoins = 10;
+
+/// How an extra pond with Mr. W is remembered as paid.
+String pondClaimKey(String id) => 'pond:$id';
 
 /// Coins for opening today's bottle, and when it opened itself.
 const int kBottleCoins = 10;
@@ -701,9 +803,139 @@ Future<void> receiveOnlineBottles(WidgetRef ref) async {
   }
 }
 
+/// Who else picked in today's Duck Pond, by id and name, and how many people
+/// are expected to (everyone in the family; 0 when playing alone).
+class PondCrowd {
+  const PondCrowd({this.others = const [], this.names = const {}, this.expected = 0});
+  final List<PondPick> others;
+  final Map<String, String> names;
+  final int expected;
+}
+
+/// Today's kept words of the players of this phone, saved once for the phone
+/// under its own key (`fairPhonePonds`): `{day, picks: {playerId: {words,
+/// level}}}`. Only today's are kept.
+class PhonePonds {
+  const PhonePonds({this.day = -1, this.picks = const {}});
+  final int day;
+  final Map<String, ({List<String> words, WordLevel level})> picks;
+
+  Map<String, Object> toJson() => {
+        'day': day,
+        'picks': {
+          for (final e in picks.entries) e.key: {'words': e.value.words, 'level': e.value.level.index},
+        },
+      };
+
+  static PhonePonds fromJson(Object? j) {
+    if (j is! Map || j['day'] is! int) return const PhonePonds();
+    final raw = j['picks'];
+    return PhonePonds(day: j['day'] as int, picks: {
+      if (raw is Map)
+        for (final e in raw.entries)
+          if (e.value is Map && (e.value as Map)['words'] is List && (e.value as Map)['level'] is int)
+            e.key as String: (
+              words: [for (final w in (e.value as Map)['words'] as List) w as String],
+              level: WordLevel.values[((e.value as Map)['level'] as int).clamp(0, WordLevel.values.length - 1)],
+            ),
+    });
+  }
+}
+
+class FairPhonePondController extends StateNotifier<PhonePonds> {
+  FairPhonePondController() : super(const PhonePonds()) {
+    _ready = _load();
+  }
+
+  static const prefsKey = 'fairPhonePonds';
+  late final Future<void> _ready;
+  Future<void> get ready => _ready;
+
+  Future<void> _load() async {
+    final raw = (await SharedPreferences.getInstance()).getString(prefsKey);
+    if (raw == null || !mounted) return;
+    try {
+      state = PhonePonds.fromJson(jsonDecode(raw));
+    } catch (_) {
+      // Unreadable: start empty, as if new.
+    }
+  }
+
+  /// [playerId] is done with [words]; a new day starts the list afresh.
+  Future<void> record(int day, String playerId, List<String> words, WordLevel level) async {
+    await _ready;
+    final base = state.day == day ? state.picks : const <String, ({List<String> words, WordLevel level})>{};
+    state = PhonePonds(day: day, picks: {...base, playerId: (words: words, level: level)});
+    await (await SharedPreferences.getInstance()).setString(prefsKey, jsonEncode(state.toJson()));
+  }
+}
+
+final fairPhonePondProvider =
+    StateNotifierProvider<FairPhonePondController, PhonePonds>((ref) => FairPhonePondController());
+
+/// The family's picks for today's pond. Alone it is empty; the one-phone
+/// family reads the phone's list, an online family the server's.
+final pondCrowdProvider = Provider<PondCrowd>((ref) {
+  final players = ref.watch(playersProvider);
+  final me = ref.watch(currentPlayerIdProvider);
+  final online = ref.watch(familyOnlineProvider);
+  final family = online.family;
+  final uid = online.account?.uid;
+  if (online.stage == OnlineStage.member && family != null && uid != null) {
+    // A family of one is alone: Mr. W picks with them.
+    if (family.members.length < 2) return const PondCrowd();
+    return PondCrowd(
+      others: [
+        for (final e in online.pond.entries)
+          if (e.key != uid) PondPick(player: e.key, level: e.value.level, words: e.value.words, doneAt: e.value.at),
+      ]..sort((a, b) => a.doneAt.compareTo(b.doneAt)),
+      names: {for (final m in family.members) m.uid: m.name},
+      expected: family.members.length,
+    );
+  }
+  if (players.isFamily) {
+    final phone = ref.watch(fairPhonePondProvider);
+    final today = pondDayNumber(DateTime.now());
+    return PondCrowd(
+      others: [
+        if (phone.day == today)
+          for (final p in players.players)
+            if (p.id != me && phone.picks[p.id] != null)
+              PondPick(player: p.id, level: phone.picks[p.id]!.level, words: phone.picks[p.id]!.words),
+      ],
+      names: {for (final p in players.players) p.id: p.name},
+      expected: players.players.length,
+    );
+  }
+  return const PondCrowd();
+});
+
+/// Duck Pond waiting: today's pond until you are done, then 1 again when
+/// someone new has picked since you last looked.
+final pondWaitingProvider = Provider<int>((ref) {
+  final fair = ref.watch(fairProvider);
+  final crowd = ref.watch(pondCrowdProvider);
+  final today = fair.pond?.day == pondDayNumber(DateTime.now()) ? fair.pond : null;
+  if (today == null || !today.done) return 1;
+  return crowd.others.length > fair.pondSeen ? 1 : 0;
+});
+
+/// Every word a pond may be spelled with. Tests override it.
+final pondWordsProvider = FutureProvider<Set<String>>((ref) => loadWordList());
+
+/// The 400 ponds, loaded once. Tests override it.
+final pondsProvider = FutureProvider<List<Pond>>((ref) async {
+  final json = jsonDecode(await rootBundle.loadString('assets/words/duck_ponds.json')) as List;
+  return [for (final p in json) Pond.fromJson(p as Map<String, dynamic>)];
+});
+
 /// The Games badge's red number.
-final fairWaitingProvider =
-    Provider<int>((ref) => ref.watch(fairWaitingGamesProvider).length + ref.watch(bottleWaitingProvider));
+final fairWaitingProvider = Provider<int>((ref) {
+  final games = ref.watch(fairWaitingGamesProvider).length;
+  final bottles = ref.watch(bottleWaitingProvider);
+  final ponds = ref.watch(pondWaitingProvider);
+  return games + bottles + ponds;
+});
 
 /// Bottle Words' answers and every word a guess may be (4 and 5 letters),
 /// loaded once off the main thread. Tests override it.

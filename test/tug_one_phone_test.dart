@@ -111,7 +111,7 @@ void main() {
   testWidgets('Ana plays, passes to Leo, Leo races her pulls and wins; both get 10 coins once', (tester) async {
     final game = tugGame('tf1', seats: _seats);
     final container = await pump(tester, tugs: [PhoneTug(game: game)]);
-    await tester.tap(find.text('Play'));
+    await tester.tap(find.text('Play').first);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('tug-start')));
     await tester.pump(const Duration(milliseconds: 200));
@@ -137,7 +137,7 @@ void main() {
     expect(find.text('Tug with Ana · Ana has played'), findsOneWidget);
     final leoBefore = await _coins(container);
 
-    await tester.tap(find.text('Play'));
+    await tester.tap(find.text('Play').first);
     await tester.pumpAndSettle();
     expect(find.text('Your round: 90 seconds'), findsOneWidget);
     expect(find.text("Ana has played. You'll see Ana's pulls on the rope as you play."), findsOneWidget);

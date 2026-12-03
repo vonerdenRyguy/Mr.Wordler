@@ -64,7 +64,7 @@ void main() {
     final container = await pumpFair(tester, {});
     expect(find.text('Bottle Words'), findsOneWidget);
     expect(find.text("Gulp brought today's bottle."), findsOneWidget);
-    expect(container.read(fairWaitingProvider), 1);
+    expect(container.read(bottleWaitingProvider), 1);
     await openIt(tester);
     expect(find.byType(BottleScreen), findsOneWidget);
     expect(find.text('6 tries left'), findsOneWidget);
@@ -93,7 +93,7 @@ void main() {
     final fair = container.read(fairProvider);
     expect(fair.bottlesOpened, 1);
     expect(fair.bottle!.found, isTrue);
-    expect(container.read(fairWaitingProvider), 0);
+    expect(container.read(bottleWaitingProvider), 0);
 
     // Back at the fair: how it went, and the same page again, paid once.
     await tester.tap(find.byKey(const ValueKey('bottle-back')));
@@ -179,7 +179,7 @@ void main() {
       ).toJson()),
     });
     expect(find.text("Gulp brought today's bottle."), findsOneWidget);
-    expect(container.read(fairWaitingProvider), 1);
+    expect(container.read(bottleWaitingProvider), 1);
     await openIt(tester);
     expect(find.text('6 tries left'), findsOneWidget);
   });
