@@ -91,6 +91,7 @@ void main() {
     // Ana: her turn, Play, lay C A.
     expect(find.text('Your turn'), findsOneWidget);
     expect(find.text('With Leo · _ _ _ _'), findsOneWidget);
+    await tester.ensureVisible(find.text('Play').first);
     await tester.tap(find.text('Play').first);
     await tester.pumpAndSettle();
     expect(find.byType(WordBridgeScreen), findsOneWidget);
@@ -113,6 +114,8 @@ void main() {
     expect(find.text('Your turn'), findsOneWidget);
     expect(find.text('With Ana · CA _ _'), findsOneWidget);
     final leoBefore = await _coins(container);
+
+    await tester.ensureVisible(find.text('Play').first);
 
     await tester.tap(find.text('Play').first);
     await tester.pumpAndSettle();

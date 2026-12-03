@@ -14,6 +14,7 @@ import '../settings/word_level.dart';
 import 'bottle_save.dart';
 import 'bottle_words.dart';
 import 'duck_pond.dart';
+import 'helter_skelter.dart';
 import 'tug_of_words.dart';
 import 'word_bridge.dart';
 
@@ -55,7 +56,16 @@ class FairData {
     this.pond,
     this.pondSeen = 0,
     this.mrWPonds = const [],
+    this.mrWSlide,
+    this.slidesSeen = const [],
+    this.mrWSlidePairs = const [],
   });
+
+  /// Helter Skelter (spec-28): your own slide with Mr. W, the finished slides
+  /// you have looked at (last 60) and the pairs used with him (last 100).
+  final Slide? mrWSlide;
+  final List<String> slidesSeen;
+  final List<String> mrWSlidePairs;
 
   /// Duck Pond (spec-27): today's own pond, how many picks were in the last
   /// reveal you saw, and the extra pond with Mr. W in progress.
@@ -96,8 +106,14 @@ class FairData {
           List<FamilyBottle>? fromFamily,
           PondSave? pond,
           int? pondSeen,
-          List<ExtraPond>? mrWPonds}) =>
+          List<ExtraPond>? mrWPonds,
+          Slide? mrWSlide,
+          List<String>? slidesSeen,
+          List<String>? mrWSlidePairs}) =>
       FairData(
+        mrWSlide: mrWSlide ?? this.mrWSlide,
+        slidesSeen: slidesSeen ?? this.slidesSeen,
+        mrWSlidePairs: mrWSlidePairs ?? this.mrWSlidePairs,
         pond: pond ?? this.pond,
         pondSeen: pondSeen ?? this.pondSeen,
         mrWPonds: mrWPonds ?? this.mrWPonds,
@@ -127,6 +143,9 @@ class FairData {
         if (pond != null) 'pond': pond!.toJson(),
         'pondSeen': pondSeen,
         'mrWPonds': [for (final e in mrWPonds) e.toJson()],
+        if (mrWSlide != null) 'mrWSlide': mrWSlide!.toJson(),
+        'slidesSeen': slidesSeen,
+        'mrWSlidePairs': mrWSlidePairs,
       };
 
   factory FairData.fromJson(Map<String, dynamic> j) => FairData(
@@ -143,6 +162,9 @@ class FairData {
         ],
         pond: PondSave.fromJson(j['pond']),
         pondSeen: j['pondSeen'] as int? ?? 0,
+        mrWSlide: j['mrWSlide'] is Map ? _readSlide(j['mrWSlide']) : null,
+        slidesSeen: [for (final c in (j['slidesSeen'] as List? ?? const [])) c as String],
+        mrWSlidePairs: [for (final c in (j['mrWSlidePairs'] as List? ?? const [])) c as String],
         mrWPonds: [
           for (final e in (j['mrWPonds'] as List? ?? const []))
             if (ExtraPond.fromJson(e) case final x?) x,
@@ -154,6 +176,14 @@ class FairData {
             if (_readTug(g) case final t?) t,
         ],
       );
+}
+
+Slide? _readSlide(Object? json) {
+  try {
+    return Slide.fromJson(Map<String, dynamic>.from(json as Map));
+  } catch (_) {
+    return null;
+  }
 }
 
 TugGame? _readTug(Object? json) {
@@ -391,6 +421,55 @@ class FairController extends StateNotifier<FairData> {
     return coins;
   }
 
+  // --- Helter Skelter (spec-28) ---
+
+  /// Your own slide with Mr. W: starts [fresh] when there is none (or it is
+  /// finished and [force]); otherwise keeps the open one.
+  Future<Slide> startMrWSlide(Slide fresh, {bool force = false}) async {
+    await _ready;
+    final open = state.mrWSlide;
+    if (open != null && (!open.done || !force)) return open;
+    state = state.copyWith(
+      mrWSlide: fresh,
+      mrWSlidePairs: rememberPair(state.mrWSlidePairs, pairKey(fresh)),
+    );
+    await _save();
+    return fresh;
+  }
+
+  /// Keeps the slide with Mr. W after a step.
+  Future<void> saveMrWSlide(Slide slide) async {
+    state = state.copyWith(mrWSlide: slide);
+    await _save();
+  }
+
+  /// Notes that you looked at finished slide [id] (so its red number clears).
+  Future<void> markSlideSeen(String id) async {
+    if (state.slidesSeen.contains(id)) return;
+    final seen = [...state.slidesSeen, id];
+    state = state.copyWith(slidesSeen: seen.length > 60 ? seen.sublist(seen.length - 60) : seen);
+    await _save();
+  }
+
+  /// Pays finished slide [id] once, like a fair game: 10 coins (5 with Mr. W),
+  /// inside the fair's 3 paid games a day.
+  Future<int> claimSlide(String id, {required bool withMrW, required DateTime now}) async {
+    await _ready;
+    final key = slideClaimKey(id);
+    if (state.claimed.contains(key)) return 0;
+    final day = utcDayKey(now);
+    final count = state.coinsDay == day ? state.coinsCount : 0;
+    final coins = count >= kPaidBridgesPerDay ? 0 : (withMrW ? kBridgeCoinsMrW : kBridgeCoins);
+    final claimed = [...state.claimed, key];
+    state = state.copyWith(
+      claimed: claimed.length > 60 ? claimed.sublist(claimed.length - 60) : claimed,
+      coinsDay: day,
+      coinsCount: count + 1,
+    );
+    await _save();
+    return coins;
+  }
+
   Future<void> markBottleSent(DateTime now) async {
     state = state.copyWith(bottleSentDay: utcDayKey(now));
     await _save();
@@ -428,6 +507,9 @@ class FairController extends StateNotifier<FairData> {
 
 /// Coins for today's pond, once a day, outside the fair's 3.
 const int kPondCoins = 10;
+
+/// How a finished slide is remembered as paid.
+String slideClaimKey(String id) => 'slide:$id';
 
 /// How an extra pond with Mr. W is remembered as paid.
 String pondClaimKey(String id) => 'pond:$id';
@@ -934,7 +1016,257 @@ final fairWaitingProvider = Provider<int>((ref) {
   final games = ref.watch(fairWaitingGamesProvider).length;
   final bottles = ref.watch(bottleWaitingProvider);
   final ponds = ref.watch(pondWaitingProvider);
-  return games + bottles + ponds;
+  final slides = ref.watch(slideWaitingProvider);
+  return games + bottles + ponds + slides;
+});
+
+// --- Helter Skelter (spec-28): where the slide comes from ---
+
+/// The seat Mr. W steps from.
+const String kMrWSeat = 'mrw';
+
+/// Who a slide is shared with. Alone, you and Mr. W take turns.
+enum SkelterMode { mrW, phone, online }
+
+/// The words of each length (3 and 4): everyday words, every real word, and
+/// the words a slide may start and end on.
+class SkelterData {
+  SkelterData({required this.graphs, required this.ends});
+  final Map<int, SkelterGraph> graphs;
+  final Map<int, List<String>> ends;
+  SkelterGraph graph(int letters) => graphs[letters]!;
+}
+
+/// Loaded once. Tests override it with a small graph.
+final skelterDataProvider = FutureProvider<SkelterData>((ref) async {
+  final words = await loadWordList();
+  final json = jsonDecode(await rootBundle.loadString('assets/words/skelter_words.json')) as Map<String, dynamic>;
+  final graphs = <int, SkelterGraph>{};
+  final ends = <int, List<String>>{};
+  for (final n in [3, 4]) {
+    final e = json['$n'] as Map<String, dynamic>;
+    graphs[n] = SkelterGraph(
+      letters: n,
+      everyday: (e['everyday'] as List).cast<String>(),
+      all: words.where((w) => w.length == n),
+    );
+    ends[n] = (e['ends'] as List).cast<String>();
+  }
+  return SkelterData(graphs: graphs, ends: ends);
+});
+
+/// The slide in play as you see it.
+class SkelterTable {
+  const SkelterTable({
+    required this.mode,
+    required this.slide,
+    required this.me,
+    this.names = const {},
+    this.recent = const [],
+  });
+  final SkelterMode mode;
+  final Slide? slide;
+
+  /// Your seat on the slide (a player id; a uid online).
+  final String me;
+  final Map<String, String> names;
+
+  /// "TOP-BOTTOM" pairs used lately (so a new slide differs).
+  final List<String> recent;
+
+  bool get withMrW => mode == SkelterMode.mrW;
+  String nameOf(String who) => names[who] ?? 'Someone';
+}
+
+/// The one slide shared by the players of this phone, saved once for the
+/// phone (`fairPhoneSlide`), with the last 100 pairs used.
+class PhoneSlide {
+  const PhoneSlide({this.slide, this.recent = const []});
+  final Slide? slide;
+  final List<String> recent;
+
+  Map<String, dynamic> toJson() => {if (slide != null) 'slide': slide!.toJson(), 'recent': recent};
+
+  static PhoneSlide fromJson(Object? j) {
+    if (j is! Map) return const PhoneSlide();
+    return PhoneSlide(
+      slide: j['slide'] is Map ? _readSlide(j['slide']) : null,
+      recent: [for (final r in (j['recent'] as List? ?? const [])) r as String],
+    );
+  }
+}
+
+class FairPhoneSlideController extends StateNotifier<PhoneSlide> {
+  FairPhoneSlideController() : super(const PhoneSlide()) {
+    _ready = _load();
+  }
+
+  static const prefsKey = 'fairPhoneSlide';
+  late final Future<void> _ready;
+  Future<void> get ready => _ready;
+
+  Future<void> _load() async {
+    final raw = (await SharedPreferences.getInstance()).getString(prefsKey);
+    if (raw == null || !mounted) return;
+    try {
+      state = PhoneSlide.fromJson(jsonDecode(raw));
+    } catch (_) {
+      // Unreadable: start empty, as if new.
+    }
+  }
+
+  Future<void> _save() async {
+    await (await SharedPreferences.getInstance()).setString(prefsKey, jsonEncode(state.toJson()));
+  }
+
+  /// Keeps the slide after a step.
+  Future<void> step(Slide next) async {
+    await _ready;
+    state = PhoneSlide(slide: next, recent: state.recent);
+    await _save();
+  }
+
+  /// Starts [fresh]. An open slide is kept unless this is "Next slide" after
+  /// a finished one (several players on a phone may all press Next).
+  Future<void> startNext(Slide fresh) async {
+    await _ready;
+    final open = state.slide;
+    if (open != null && !open.done) return;
+    state = PhoneSlide(slide: fresh, recent: rememberPair(state.recent, pairKey(fresh)));
+    await _save();
+  }
+}
+
+final fairPhoneSlideProvider =
+    StateNotifierProvider<FairPhoneSlideController, PhoneSlide>((ref) => FairPhoneSlideController());
+
+/// Whether you are in an online family of two or more (they share a slide on
+/// the server). A family of one plays with Mr. W.
+bool _onlineFamily(FamilyOnlineState online) =>
+    online.stage == OnlineStage.member && online.family != null && online.family!.members.length >= 2;
+
+/// Whether the players of one phone share a slide (2+ players, no online family).
+bool _phoneFamily(PlayersState players, FamilyOnlineState online) =>
+    players.isFamily && !(online.stage == OnlineStage.member && online.family != null);
+
+final skelterTableProvider = Provider<SkelterTable>((ref) {
+  final fair = ref.watch(fairProvider);
+  final players = ref.watch(playersProvider);
+  final online = ref.watch(familyOnlineProvider);
+  if (_onlineFamily(online)) {
+    final slides = online.slides;
+    return SkelterTable(
+      mode: SkelterMode.online,
+      slide: slides.isEmpty ? null : slides.last,
+      me: online.account?.uid ?? '',
+      names: {for (final m in online.family!.members) m.uid: m.name},
+      recent: [for (final s in slides) pairKey(s)],
+    );
+  }
+  if (_phoneFamily(players, online)) {
+    final phone = ref.watch(fairPhoneSlideProvider);
+    return SkelterTable(
+      mode: SkelterMode.phone,
+      slide: phone.slide,
+      me: players.currentId,
+      names: {for (final p in players.players) p.id: p.name},
+      recent: phone.recent,
+    );
+  }
+  return SkelterTable(
+    mode: SkelterMode.mrW,
+    slide: fair.mrWSlide,
+    me: players.currentId,
+    names: {players.currentId: players.current.name, kMrWSeat: 'Mr. W'},
+    recent: fair.mrWSlidePairs,
+  );
+});
+
+/// Saves a step, or starts the next slide, in whichever place the slide lives.
+abstract class SkelterActions {
+  /// A new slide's id (online they count up: `s1`, `s2`...).
+  String newId();
+
+  /// Saves [next] (the slide with your new step). False: somebody else
+  /// stepped first, so nothing changed.
+  Future<bool> step(Slide next);
+  Future<void> startNext(Slide fresh);
+}
+
+String _localSlideId() => 'k${DateTime.now().millisecondsSinceEpoch}';
+
+class _MrWSkelterActions implements SkelterActions {
+  _MrWSkelterActions(this._fair);
+  final FairController _fair;
+
+  @override
+  String newId() => _localSlideId();
+
+  @override
+  Future<bool> step(Slide next) async {
+    await _fair.saveMrWSlide(next);
+    return true;
+  }
+
+  @override
+  Future<void> startNext(Slide fresh) => _fair.startMrWSlide(fresh, force: true);
+}
+
+class _PhoneSkelterActions implements SkelterActions {
+  _PhoneSkelterActions(this._phone);
+  final FairPhoneSlideController _phone;
+
+  @override
+  String newId() => _localSlideId();
+
+  @override
+  Future<bool> step(Slide next) async {
+    await _phone.step(next);
+    return true;
+  }
+
+  @override
+  Future<void> startNext(Slide fresh) => _phone.startNext(fresh);
+}
+
+class _OnlineSkelterActions implements SkelterActions {
+  _OnlineSkelterActions(this._ref);
+  final Ref _ref;
+
+  @override
+  String newId() {
+    var top = 0;
+    for (final s in _ref.read(familyOnlineProvider).slides) {
+      final n = int.tryParse(s.id.startsWith('s') ? s.id.substring(1) : s.id) ?? 0;
+      if (n > top) top = n;
+    }
+    return 's${top + 1}';
+  }
+
+  @override
+  Future<bool> step(Slide next) =>
+      _ref.read(familyOnlineProvider.notifier).addSlideStep(next.id, next.steps.last, next.steps.length - 1);
+
+  @override
+  Future<void> startNext(Slide fresh) => _ref.read(familyOnlineProvider.notifier).startSlide(fresh);
+}
+
+final skelterActionsProvider = Provider<SkelterActions>((ref) {
+  final table = ref.watch(skelterTableProvider);
+  if (table.mode == SkelterMode.online) return _OnlineSkelterActions(ref);
+  if (table.mode == SkelterMode.phone) return _PhoneSkelterActions(ref.read(fairPhoneSlideProvider.notifier));
+  return _MrWSkelterActions(ref.read(fairProvider.notifier));
+});
+
+/// Helter Skelter waiting: a slide to start, your turn on an open one, or a
+/// finished one you haven't looked at.
+final slideWaitingProvider = Provider<int>((ref) {
+  final table = ref.watch(skelterTableProvider);
+  final fair = ref.watch(fairProvider);
+  final s = table.slide;
+  if (s == null) return 1;
+  if (s.done) return fair.slidesSeen.contains(s.id) ? 0 : 1;
+  return s.canStep(table.me, DateTime.now()) ? 1 : 0;
 });
 
 /// Bottle Words' answers and every word a guess may be (4 and 5 letters),

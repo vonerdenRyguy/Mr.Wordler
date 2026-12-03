@@ -7,6 +7,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../fair/bottle_words.dart' show BottleResult;
+import '../fair/helter_skelter.dart' show Slide, SlideStep;
 import '../players/players.dart';
 import '../settings/word_level.dart';
 import 'family_online_models.dart';
@@ -538,6 +539,78 @@ class FirebaseFamilyBackend implements FamilyBackend {
     if (n > 0) await batch.commit();
   }
 
+  // ---- Helter Skelter (spec-28) ----
+
+  CollectionReference<Map<String, dynamic>> _slides(String fid) => _family(fid).collection('slides');
+
+  static int _slideNumber(String id) => int.tryParse(id.startsWith('s') ? id.substring(1) : id) ?? 0;
+
+  static Map<String, dynamic> _slideData(Slide s) => {
+        'top': s.top,
+        'bottom': s.bottom,
+        'letters': s.letters,
+        'par': s.par,
+        'steps': [for (final st in s.steps) st.toJson()],
+        'done': s.done,
+      };
+
+  @override
+  Stream<List<Slide>> watchSlides(String familyId) => _slides(familyId).snapshots().map((snap) {
+        final out = <Slide>[];
+        for (final d in snap.docs) {
+          try {
+            out.add(Slide.fromJson({...d.data(), 'id': d.id}));
+          } catch (_) {
+            // A slide that can't be read is skipped.
+          }
+        }
+        out.sort((a, b) => _slideNumber(a.id).compareTo(_slideNumber(b.id)));
+        return out;
+      });
+
+  @override
+  Future<void> startSlide(String familyId, Slide fresh) async {
+    await _inOneStep((tx) async {
+      final ref = _slides(familyId).doc(fresh.id);
+      final snap = await tx.get(ref);
+      if (snap.exists) return false;
+      tx.set(ref, _slideData(fresh));
+      return true;
+    });
+  }
+
+  @override
+  Future<bool> addSlideStep(String familyId, String slideId, SlideStep step, int before) =>
+      _inOneStep((tx) async {
+        final ref = _slides(familyId).doc(slideId);
+        final snap = await tx.get(ref);
+        final data = snap.data();
+        if (data == null) return false;
+        final slide = Slide.fromJson({...data, 'id': slideId});
+        if (slide.done || slide.steps.length != before) return false;
+        tx.update(ref, _slideData(slide.withStep(step)));
+        return true;
+      });
+
+  @override
+  Future<void> cleanUpSlides(String familyId, int nowMs) async {
+    final all = await _slides(familyId).get();
+    final week = const Duration(days: 7).inMilliseconds;
+    final batch = _db.batch();
+    var n = 0;
+    for (final d in all.docs) {
+      try {
+        final s = Slide.fromJson({...d.data(), 'id': d.id});
+        if (!s.done || s.steps.last.at >= nowMs - week || n >= 400) continue;
+      } catch (_) {
+        continue;
+      }
+      batch.delete(d.reference);
+      n++;
+    }
+    if (n > 0) await batch.commit();
+  }
+
   @override
   Future<void> setWants(String familyId, String? letter, String dayKey) => _member(familyId, _uid).update({
         'wants': letter ?? FieldValue.delete(),
@@ -832,6 +905,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
       final bridges = await _bridges(familyId).get();
       final tugs = await _tugs(familyId).get();
       final ponds = await _family(familyId).collection('ponds').get();
+      final slides = await _slides(familyId).get();
       final roads = await _roads(familyId).get();
       final weeks = await _family(familyId).collection('week').get();
       for (final d in [
@@ -839,6 +913,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
         ...bridges.docs,
         ...tugs.docs,
         ...ponds.docs,
+        ...slides.docs,
         ...roads.docs,
         ...weeks.docs,
         ...days.docs,

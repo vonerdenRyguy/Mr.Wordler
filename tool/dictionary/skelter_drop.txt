@@ -1,0 +1,8 @@
+# spec-28: words kept out of Helter Skelter (read by hand 2026-12-02).
+# Dropped from the end words AND the hint words. Anything else is fine as a step.
+# names
+bob tom ken lee don doc brad matt mike john josh nick rick tony khan hart earl dean duke ford mars pope sam
+# rude, scary or grown-up for a family screen
+gay god gods damn hell heck kill sins suck drug jerk punk coke cult liar dumb bomb holy babe dude hate sin guns gun
+# odd, archaic, noises, abbreviations, fillers
+con mar ion non rep rev ugh huh yep yup tho thy thee thou hey yea ads anti semi euro beta cant wont oral thus whom ours mere dual spam amen gape

@@ -15,6 +15,7 @@ import 'bottle_screen.dart';
 import 'duck_pond.dart';
 import 'duck_pond_screen.dart';
 import 'fair_controller.dart';
+import 'skelter_screen.dart';
 import 'tug_of_words.dart';
 import 'tug_screen.dart';
 import 'word_bridge.dart';
@@ -294,6 +295,46 @@ class _FairScreenState extends ConsumerState<FairScreen> {
     );
   }
 
+  /// The Helter Skelter card: your turn, who stepped last, or a finished slide.
+  Widget _slideTent(FairData fair) {
+    final table = ref.watch(skelterTableProvider);
+    final slide = table.slide;
+    final String line;
+    final String button;
+    var kind = ChunkyKind.primary;
+    if (slide == null) {
+      line = 'A new slide is ready.';
+      button = 'Play';
+    } else if (slide.done) {
+      final seen = fair.slidesSeen.contains(slide.id);
+      line = seen ? 'Down together in ${slide.steps.length}. Start the next one!' : 'Down together! See the slide.';
+      button = seen ? 'Next slide' : 'See the slide';
+      kind = seen ? ChunkyKind.secondary : ChunkyKind.primary;
+    } else {
+      final graph = ref.watch(skelterDataProvider).valueOrNull?.graphs[slide.letters];
+      final to = graph?.stepsTo(slide.lastWord, slide.bottom);
+      final yours = slide.canStep(table.me, DateTime.now());
+      final last = slide.steps.isEmpty ? null : slide.steps.last;
+      line = yours
+          ? '${slide.lastWord} to ${slide.bottom}${to == null ? '' : ', $to ${to == 1 ? 'step' : 'steps'} to go'}. Your turn!'
+          : "${table.nameOf(last!.by)} added ${last.word}. Wait for someone else's step.";
+      button = yours ? (slide.steps.isEmpty ? 'Play' : 'Keep going') : 'Look';
+      kind = yours ? ChunkyKind.primary : ChunkyKind.secondary;
+    }
+    return _tent(
+      'Helter Skelter',
+      line,
+      full: false,
+      start: ChunkyButton(
+        key: const ValueKey('skelter-open'),
+        label: button,
+        kind: kind,
+        expand: true,
+        onPressed: () => _open(const SkelterScreen()),
+      ),
+    );
+  }
+
   /// The Bottle Words card: Open it, or how today's went.
   Widget _bottleTent(FairData fair) {
     final today = fair.bottle?.day == utcDayKey(DateTime.now()) ? fair.bottle : null;
@@ -533,6 +574,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
                                       : null,
                             ),
                             _pondTent(fair),
+                            _slideTent(fair),
                             _bottleTent(fair),
                           ],
                         ),
