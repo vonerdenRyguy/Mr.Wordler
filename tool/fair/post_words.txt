@@ -1,0 +1,201 @@
+# spec-30 Picture Post: the hand-written clue list (see pick_pictures.py for the format).
+# Good pictures are ones a family would think of for the word; never two that spell it out.
+# '= pic' is the thing's own picture, only for a word a Sprout can get (3-5 letters).
+
+# --- animals ---
+ANT = ant : ladybug beetle worm
+BAT = bat : owl spider mushroom
+BEE = bee : tulip honey butterfly
+BIRD = bird : feather nest egg
+CAT = cat : yarn fish mouse
+COW = cow : milk cheese tractor
+CRAB = crab : shell wave beach
+DOG = dog : paw-prints soccer-ball house
+DUCK = duck : feather wave egg
+EGG = egg : chicken nest pancakes
+FISH = fish : wave octopus shark
+FROG = frog : leaf snail worm
+GOAT = goat : mountain cheese hut
+LION = lion : crown giraffe zebra
+OWL = owl : feather nest book
+PIG = pig : tractor bucket cow
+SEAL = seal : wave fish penguin
+SWAN = swan : wave feather crown
+WHALE = whale : wave octopus ship
+WOLF = wolf : mountain pine snowflake
+WORM = worm : apple seedling bird
+ZEBRA = zebra : giraffe lion elephant
+SNAIL = snail : shell leaf mushroom
+SNAKE = snake : lizard cactus mouse
+TIGER = tiger : lion zebra giraffe
+HORSE = horse : tractor trophy hat
+MOUSE = mouse : cheese cat key
+PANDA = panda : koala penguin tree
+CAMEL = camel : cactus sun
+EAGLE = eagle : feather mountain nest
+SHARK = shark : wave fish
+HEN = chicken : egg nest
+FOX = fox : pine wolf rabbit
+DEER = deer : pine tree leaf
+KOALA = koala : panda tree leaf
+DOVE = dove : feather ring rainbow
+TURTLE : shell wave island
+PENGUIN : snowflake seal wave
+DOLPHIN : wave whale ship
+OCTOPUS : squid wave jellyfish
+GIRAFFE : zebra tree lion
+PARROT : feather tree tulip
+PEACOCK : feather crown tulip
+RABBIT : carrot hat mouse
+HAMSTER : wheel mouse carrot
+LIZARD : snake cactus rock
+SPIDER : ant beetle worm
+TURKEY : pie feather
+CHICKEN : egg nest tractor
+LOBSTER : crab shell wave
+SHRIMP : crab wave shell
+BEETLE : ant ladybug worm
+
+# --- food ---
+APPLE = apple : worm tree pie
+LEMON = lemon : honey teapot
+PIZZA = pizza : cheese tomato mushroom
+CAKE = cake : candle cupcake gift
+PIE = pie : apple cherries
+BREAD : cheese honey pancakes
+CHEESE : mouse pizza bread
+HONEY : bee tulip bread
+CARROT : rabbit tractor
+TOMATO : pizza hamburger
+POTATO : tractor hamburger
+PICNIC : basket sun bread
+CANDY = candy : lollipop cupcake doughnut
+PANCAKE : honey egg milk
+MILK = milk : cow cheese cake
+POPCORN : ticket television
+FRUIT : apple banana grapes
+DINNER : fork-knife hamburger pizza
+BANANA : lemon pineapple
+GRAPES : cherries watermelon
+PEACH = peach : tree sun
+CHERRY : cherries tree
+SPOON = spoon : fork-knife honey teapot
+LUNCH : hamburger fork-knife basket
+
+# --- things ---
+BELL = bell : church school trumpet
+BOOK = book : pencil glasses owl
+BED = bed : socks book house
+BOAT = sailboat : wave anchor
+DOOR = door : house key window
+KEY = key : door ring
+KITE = kite : cloud sun
+RING = ring : gem crown
+SOCK = socks : shoe scarf
+HAT = hat : scarf umbrella
+JAR = jar : honey cherries
+DRUM = drum : trumpet guitar violin
+TENT = tent : pine fire
+TREE = tree : leaf owl nest
+NEST = nest : bird egg feather
+ROSE = rose : bee tulip seedling
+STAR = star : rocket telescope sun
+SUN = sun : beach rainbow
+CLOUD = cloud : rainbow umbrella
+FIRE = fire : candle volcano tent
+GIFT = gift : balloon cake
+SHELL = shell : beach crab wave
+SHOE = shoe : socks bicycle soccer-ball
+SHIP = ship : anchor wave whale
+TULIP = tulip : bee seedling
+CHAIR = chair : bed window
+CROWN = crown : castle gem
+HOUSE = house : door window ladder
+TRAIN = train : railway-track bridge
+TRUCK = truck : tractor fuel
+PLANE = airplane : cloud sun
+CAR = car : wheel fuel road
+BUS = bus : school wheel
+MAP = map : compass globe
+GLOBE = globe : map compass
+COIN = coin : crown gem
+BANK = bank : coin envelope
+BALL = soccer-ball : dog trophy
+COMPASS : map ship mountain
+TROPHY : crown star soccer-ball
+GUITAR : drum violin trumpet
+VIOLIN : guitar trumpet
+TRUMPET : drum violin
+CAMERA : phone television
+CANDLE : fire cake
+BALLOON : gift cake kite
+BASKET : bread apple
+BUCKET : beach shell wave
+LADDER : house window
+HAMMER : saw wrench toolbox
+WRENCH : hammer toolbox wheel
+WINDOW : house door
+PENCIL : book paintbrush crayon
+CRAYON : paintbrush pencil rainbow
+LAPTOP : phone television
+ROCKET : star telescope
+MIRROR : glasses crown
+SCARF : snowflake hat
+MAGNET : toolbox wrench
+BRICK : house hammer
+BROOM : bucket house
+PUZZLE : dice book
+TICKET : ferris-wheel bus
+GLASSES : book newspaper laptop
+PIANO : guitar violin
+YARN : cat scarf
+SAW : hammer tree toolbox
+
+# --- weather and nature ---
+VOLCANO : mountain fire rock
+RAINBOW : cloud sun umbrella
+WINTER : snowflake scarf socks
+SUMMER : sun beach ice-cream
+AUTUMN : leaf apple scarf
+SPRING : tulip seedling bee
+GARDEN : tulip rose seedling bee
+FOREST : pine tree mushroom owl
+DESERT : camel cactus sun
+JUNGLE : parrot tiger snake
+ISLAND : palm wave sailboat
+OCEAN : whale wave sailboat fish
+RIVER : canoe fish bridge
+LAKE : canoe duck swan
+POND : duck frog fish
+RAIN : cloud umbrella droplet
+SNOW : snowflake scarf mountain
+WIND : kite cloud tornado
+STORM : cloud tornado umbrella
+STONE : rock mountain brick
+WATER : wave droplet fish ship
+WOOD : tree saw
+EARTH : globe map tree
+SPACE : rocket star telescope
+PLANET : globe rocket star
+FARM : cow pig tractor chicken
+BARN : cow tractor pig
+HARBOR : sailboat anchor ship
+
+# --- places and doings ---
+BRIDGE : train truck
+CASTLE : crown ladder bridge
+MARKET : apple bread basket
+SCHOOL : book pencil backpack
+VILLAGE : house church school
+CHURCH : bell house
+LIBRARY : book books glasses
+STADIUM : soccer-ball baseball trophy
+CIRCUS : balloon ferris-wheel
+PARTY : balloon cake gift
+MUSIC : guitar drum trumpet violin
+TRAVEL : airplane ship train map
+FISHING : fish canoe wave
+SAILING : sailboat wave anchor
+RACING : car trophy wheel
+JOURNEY : map train airplane
+CAMPING : tent fire pine

@@ -1,0 +1,45 @@
+# spec-30: hand-written meanings for clue words meanings.json doesn't have.
+# One kid-safe sentence each. WORD: meaning
+BEE: A flying insect that makes honey.
+CAT: A small furry pet that purrs.
+COW: A farm animal that gives us milk.
+CRAB: A sea animal with a hard shell and pinching claws.
+DOG: A pet that barks and wags its tail.
+DUCK: A bird that swims and says quack.
+EGG: A round thing a hen lays, good to eat.
+FISH: An animal that lives and swims in water.
+PIG: A pink farm animal that oinks.
+SEAL: A sea animal with flippers and whiskers.
+HEN: A female chicken.
+FOX: A wild animal with a bushy tail and a pointy face.
+PIE: A baked dish with a crust and a filling.
+PICNIC: A meal you eat outdoors.
+MILK: A white drink that comes from cows.
+CHERRY: A small round red fruit with a stone inside.
+BELL: A metal cup that rings when it is hit.
+BED: A soft place where you sleep.
+BOAT: A small vehicle that floats and moves on water.
+DOOR: A panel you open to go in or out.
+SOCK: A soft cover for your foot.
+HAT: Something you wear on your head.
+DRUM: A musical instrument you hit with sticks.
+TREE: A tall plant with a trunk and branches.
+NEST: A home a bird makes for its eggs.
+ROSE: A flower with a lovely smell and thorns on its stem.
+SUN: The star that gives us light and warmth.
+SHOE: Something you wear on your foot to walk.
+SHIP: A very big boat that sails the sea.
+CANDLE: A stick of wax with a flame at the top.
+BASKET: A container woven from thin strips, for carrying things.
+LADDER: Steps you climb to reach high places.
+CRAYON: A colored wax stick for drawing.
+YARN: Thick thread used for knitting.
+RAINBOW: A curve of colors in the sky after rain.
+ISLAND: Land with water all around it.
+RIVER: A long stream of water flowing to the sea.
+POND: A small pool of water.
+RAIN: Water that falls from the clouds.
+SNOW: Soft white flakes of frozen water that fall from the sky.
+WIND: Air that moves.
+VILLAGE: A small town in the countryside.
+JOURNEY: A trip from one place to another.

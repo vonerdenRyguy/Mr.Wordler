@@ -1,0 +1,1725 @@
+[
+{
+"word": "ANT",
+"meaning": "A tiny insect that lives in busy colonies.",
+"good": [
+"ladybug",
+"beetle",
+"worm"
+],
+"own": "ant"
+},
+{
+"word": "BAT",
+"meaning": "A wooden stick for hitting a ball, or a flying animal.",
+"good": [
+"owl",
+"spider",
+"mushroom"
+],
+"own": "bat"
+},
+{
+"word": "BEE",
+"meaning": "A flying insect that makes honey.",
+"good": [
+"tulip",
+"honey",
+"butterfly"
+],
+"own": "bee"
+},
+{
+"word": "BIRD",
+"meaning": "An animal with feathers and wings that usually flies.",
+"good": [
+"feather",
+"nest",
+"egg"
+],
+"own": "bird"
+},
+{
+"word": "CAT",
+"meaning": "A small furry pet that purrs.",
+"good": [
+"yarn",
+"fish",
+"mouse"
+],
+"own": "cat"
+},
+{
+"word": "COW",
+"meaning": "A farm animal that gives us milk.",
+"good": [
+"milk",
+"cheese",
+"tractor"
+],
+"own": "cow"
+},
+{
+"word": "CRAB",
+"meaning": "A sea animal with a hard shell and pinching claws.",
+"good": [
+"shell",
+"wave",
+"beach"
+],
+"own": "crab"
+},
+{
+"word": "DOG",
+"meaning": "A pet that barks and wags its tail.",
+"good": [
+"paw-prints",
+"soccer-ball",
+"house"
+],
+"own": "dog"
+},
+{
+"word": "DUCK",
+"meaning": "A bird that swims and says quack.",
+"good": [
+"feather",
+"wave",
+"egg"
+],
+"own": "duck"
+},
+{
+"word": "EGG",
+"meaning": "A round thing a hen lays, good to eat.",
+"good": [
+"chicken",
+"nest",
+"pancakes"
+],
+"own": "egg"
+},
+{
+"word": "FISH",
+"meaning": "An animal that lives and swims in water.",
+"good": [
+"wave",
+"octopus",
+"shark"
+],
+"own": "fish"
+},
+{
+"word": "FROG",
+"meaning": "A small animal with long back legs that hops.",
+"good": [
+"leaf",
+"snail",
+"worm"
+],
+"own": "frog"
+},
+{
+"word": "GOAT",
+"meaning": "A farm animal with horns that eats grass and leaves.",
+"good": [
+"mountain",
+"cheese",
+"hut"
+],
+"own": "goat"
+},
+{
+"word": "LION",
+"meaning": "A large wild cat with a mane, found in Africa.",
+"good": [
+"crown",
+"giraffe",
+"zebra"
+],
+"own": "lion"
+},
+{
+"word": "OWL",
+"meaning": "A bird that hunts at night and has big eyes.",
+"good": [
+"feather",
+"nest",
+"book"
+],
+"own": "owl"
+},
+{
+"word": "PIG",
+"meaning": "A pink farm animal that oinks.",
+"good": [
+"tractor",
+"bucket",
+"cow"
+],
+"own": "pig"
+},
+{
+"word": "SEAL",
+"meaning": "A sea animal with flippers and whiskers.",
+"good": [
+"wave",
+"fish",
+"penguin"
+],
+"own": "seal"
+},
+{
+"word": "SWAN",
+"meaning": "A large white bird with a long, curved neck.",
+"good": [
+"wave",
+"feather",
+"crown"
+],
+"own": "swan"
+},
+{
+"word": "WHALE",
+"meaning": "A very large sea animal that breathes air and swims.",
+"good": [
+"wave",
+"octopus",
+"ship"
+],
+"own": "whale"
+},
+{
+"word": "WOLF",
+"meaning": "A wild animal that looks like a big dog and howls.",
+"good": [
+"mountain",
+"pine",
+"snowflake"
+],
+"own": "wolf"
+},
+{
+"word": "WORM",
+"meaning": "A long, thin, soft creature with no legs that lives in soil.",
+"good": [
+"apple",
+"seedling",
+"bird"
+],
+"own": "worm"
+},
+{
+"word": "ZEBRA",
+"meaning": "A wild animal like a horse with black and white stripes.",
+"good": [
+"giraffe",
+"lion",
+"elephant"
+],
+"own": "zebra"
+},
+{
+"word": "SNAIL",
+"meaning": "A slow animal with a soft body and a shell.",
+"good": [
+"shell",
+"leaf",
+"mushroom"
+],
+"own": "snail"
+},
+{
+"word": "SNAKE",
+"meaning": "A long, thin animal with no legs.",
+"good": [
+"lizard",
+"cactus",
+"mouse"
+],
+"own": "snake"
+},
+{
+"word": "TIGER",
+"meaning": "A big striped wild cat.",
+"good": [
+"lion",
+"zebra",
+"giraffe"
+],
+"own": "tiger"
+},
+{
+"word": "HORSE",
+"meaning": "A large animal people ride or use for work.",
+"good": [
+"tractor",
+"trophy",
+"hat"
+],
+"own": "horse"
+},
+{
+"word": "MOUSE",
+"meaning": "A tiny furry animal with a long tail and small ears.",
+"good": [
+"cheese",
+"cat",
+"key"
+],
+"own": "mouse"
+},
+{
+"word": "PANDA",
+"meaning": "A black and white bear that eats mostly bamboo.",
+"good": [
+"koala",
+"penguin",
+"tree"
+],
+"own": "panda"
+},
+{
+"word": "CAMEL",
+"meaning": "A large animal with one or two humps on its back.",
+"good": [
+"cactus",
+"sun"
+],
+"own": "camel"
+},
+{
+"word": "EAGLE",
+"meaning": "A large bird with a hooked beak and sharp eyes.",
+"good": [
+"feather",
+"mountain",
+"nest"
+],
+"own": "eagle"
+},
+{
+"word": "SHARK",
+"meaning": "A big fish with sharp teeth that lives in the sea.",
+"good": [
+"wave",
+"fish"
+],
+"own": "shark"
+},
+{
+"word": "HEN",
+"meaning": "A female chicken.",
+"good": [
+"egg",
+"nest"
+],
+"own": "chicken"
+},
+{
+"word": "FOX",
+"meaning": "A wild animal with a bushy tail and a pointy face.",
+"good": [
+"pine",
+"wolf",
+"rabbit"
+],
+"own": "fox"
+},
+{
+"word": "DEER",
+"meaning": "A wild animal with long legs and antlers on its head.",
+"good": [
+"pine",
+"tree",
+"leaf"
+],
+"own": "deer"
+},
+{
+"word": "KOALA",
+"meaning": "A gray furry animal that lives in trees in Australia.",
+"good": [
+"panda",
+"tree",
+"leaf"
+],
+"own": "koala"
+},
+{
+"word": "DOVE",
+"meaning": "A small gray or white bird that coos softly.",
+"good": [
+"feather",
+"ring",
+"rainbow"
+],
+"own": "dove"
+},
+{
+"word": "TURTLE",
+"meaning": "A animal with a hard shell that lives on land or water.",
+"good": [
+"shell",
+"wave",
+"island"
+]
+},
+{
+"word": "PENGUIN",
+"meaning": "A black and white bird that cannot fly and swims well.",
+"good": [
+"snowflake",
+"seal",
+"wave"
+]
+},
+{
+"word": "DOLPHIN",
+"meaning": "A smart, friendly sea animal that swims and jumps in water.",
+"good": [
+"wave",
+"whale",
+"ship"
+]
+},
+{
+"word": "OCTOPUS",
+"meaning": "A sea animal with eight long arms.",
+"good": [
+"squid",
+"wave",
+"jellyfish"
+]
+},
+{
+"word": "GIRAFFE",
+"meaning": "A very tall animal with a long neck and spots.",
+"good": [
+"zebra",
+"tree",
+"lion"
+]
+},
+{
+"word": "PARROT",
+"meaning": "A colorful bird that can copy human words.",
+"good": [
+"feather",
+"tree",
+"tulip"
+]
+},
+{
+"word": "PEACOCK",
+"meaning": "A large bird with a colorful tail that fans out.",
+"good": [
+"feather",
+"crown",
+"tulip"
+]
+},
+{
+"word": "RABBIT",
+"meaning": "A small furry animal with long ears and a short tail.",
+"good": [
+"carrot",
+"hat",
+"mouse"
+]
+},
+{
+"word": "HAMSTER",
+"meaning": "A small furry pet that stores food in its cheeks.",
+"good": [
+"wheel",
+"mouse",
+"carrot"
+]
+},
+{
+"word": "LIZARD",
+"meaning": "A small reptile with scaly skin and a long tail.",
+"good": [
+"snake",
+"cactus",
+"rock"
+]
+},
+{
+"word": "SPIDER",
+"meaning": "A small animal with eight legs that spins webs.",
+"good": [
+"ant",
+"beetle",
+"worm"
+]
+},
+{
+"word": "TURKEY",
+"meaning": "A large bird often eaten at holiday dinners.",
+"good": [
+"pie",
+"feather"
+]
+},
+{
+"word": "CHICKEN",
+"meaning": "A farm bird kept for its eggs and its meat.",
+"good": [
+"egg",
+"nest",
+"tractor"
+]
+},
+{
+"word": "LOBSTER",
+"meaning": "A sea animal with a hard shell and large claws.",
+"good": [
+"crab",
+"shell",
+"wave"
+]
+},
+{
+"word": "SHRIMP",
+"meaning": "A small sea animal with a hard shell, often eaten as food.",
+"good": [
+"crab",
+"wave",
+"shell"
+]
+},
+{
+"word": "BEETLE",
+"meaning": "A hard-shelled insect with a pair of wing covers.",
+"good": [
+"ant",
+"ladybug",
+"worm"
+]
+},
+{
+"word": "APPLE",
+"meaning": "A round fruit that is red, green, or yellow.",
+"good": [
+"worm",
+"tree",
+"pie"
+],
+"own": "apple"
+},
+{
+"word": "LEMON",
+"meaning": "A sour yellow fruit.",
+"good": [
+"honey",
+"teapot"
+],
+"own": "lemon"
+},
+{
+"word": "PIZZA",
+"meaning": "A flat round bread topped with cheese and tomato sauce.",
+"good": [
+"cheese",
+"tomato",
+"mushroom"
+],
+"own": "pizza"
+},
+{
+"word": "CAKE",
+"meaning": "A sweet, baked treat often served at parties.",
+"good": [
+"candle",
+"cupcake",
+"gift"
+],
+"own": "cake"
+},
+{
+"word": "PIE",
+"meaning": "A baked dish with a crust and a filling.",
+"good": [
+"apple",
+"cherries"
+],
+"own": "pie"
+},
+{
+"word": "BREAD",
+"meaning": "Food made from flour and water, then baked.",
+"good": [
+"cheese",
+"honey",
+"pancakes"
+]
+},
+{
+"word": "CHEESE",
+"meaning": "A solid food made from milk.",
+"good": [
+"mouse",
+"pizza",
+"bread"
+]
+},
+{
+"word": "HONEY",
+"meaning": "A sweet, sticky food made by bees.",
+"good": [
+"bee",
+"tulip",
+"bread"
+]
+},
+{
+"word": "CARROT",
+"meaning": "A long orange vegetable that grows underground.",
+"good": [
+"rabbit",
+"tractor"
+]
+},
+{
+"word": "TOMATO",
+"meaning": "A round red fruit often eaten like a vegetable.",
+"good": [
+"pizza",
+"hamburger"
+]
+},
+{
+"word": "POTATO",
+"meaning": "A round vegetable that grows under the ground.",
+"good": [
+"tractor",
+"hamburger"
+]
+},
+{
+"word": "PICNIC",
+"meaning": "A meal you eat outdoors.",
+"good": [
+"basket",
+"sun",
+"bread"
+]
+},
+{
+"word": "CANDY",
+"meaning": "A sweet treat made with sugar, like gumdrops or mints.",
+"good": [
+"lollipop",
+"cupcake",
+"doughnut"
+],
+"own": "candy"
+},
+{
+"word": "PANCAKE",
+"meaning": "A flat, round cake cooked in a pan.",
+"good": [
+"honey",
+"egg",
+"milk"
+]
+},
+{
+"word": "MILK",
+"meaning": "A white drink that comes from cows.",
+"good": [
+"cow",
+"cheese",
+"cake"
+],
+"own": "milk"
+},
+{
+"word": "POPCORN",
+"meaning": "A snack of corn kernels that puff up when heated.",
+"good": [
+"ticket",
+"television"
+]
+},
+{
+"word": "FRUIT",
+"meaning": "The sweet part of a plant that holds seeds.",
+"good": [
+"apple",
+"banana",
+"grapes"
+]
+},
+{
+"word": "DINNER",
+"meaning": "The main meal of the day, often in the evening.",
+"good": [
+"fork-knife",
+"hamburger",
+"pizza"
+]
+},
+{
+"word": "BANANA",
+"meaning": "A long curved yellow fruit with a peel.",
+"good": [
+"lemon",
+"pineapple"
+]
+},
+{
+"word": "GRAPES",
+"meaning": "More than one small, round, juicy fruit.",
+"good": [
+"cherries",
+"watermelon"
+]
+},
+{
+"word": "PEACH",
+"meaning": "A soft, fuzzy fruit with orange-yellow flesh and a pit.",
+"good": [
+"tree",
+"sun"
+],
+"own": "peach"
+},
+{
+"word": "CHERRY",
+"meaning": "A small round red fruit with a stone inside.",
+"good": [
+"cherries",
+"tree"
+]
+},
+{
+"word": "SPOON",
+"meaning": "A tool with a round end used for eating soup.",
+"good": [
+"fork-knife",
+"honey",
+"teapot"
+],
+"own": "spoon"
+},
+{
+"word": "LUNCH",
+"meaning": "The meal you eat in the middle of the day.",
+"good": [
+"hamburger",
+"fork-knife",
+"basket"
+]
+},
+{
+"word": "BELL",
+"meaning": "A metal cup that rings when it is hit.",
+"good": [
+"church",
+"school",
+"trumpet"
+],
+"own": "bell"
+},
+{
+"word": "BOOK",
+"meaning": "Pages bound together with words and pictures to read.",
+"good": [
+"pencil",
+"glasses",
+"owl"
+],
+"own": "book"
+},
+{
+"word": "BED",
+"meaning": "A soft place where you sleep.",
+"good": [
+"socks",
+"book",
+"house"
+],
+"own": "bed"
+},
+{
+"word": "BOAT",
+"meaning": "A small vehicle that floats and moves on water.",
+"good": [
+"wave",
+"anchor"
+],
+"own": "sailboat"
+},
+{
+"word": "DOOR",
+"meaning": "A panel you open to go in or out.",
+"good": [
+"house",
+"key",
+"window"
+],
+"own": "door"
+},
+{
+"word": "KEY",
+"meaning": "A metal tool that opens a lock, or a main idea.",
+"good": [
+"door",
+"ring"
+],
+"own": "key"
+},
+{
+"word": "KITE",
+"meaning": "A light toy flown in the wind on a string.",
+"good": [
+"cloud",
+"sun"
+],
+"own": "kite"
+},
+{
+"word": "RING",
+"meaning": "A small circle of metal worn on a finger.",
+"good": [
+"gem",
+"crown"
+],
+"own": "ring"
+},
+{
+"word": "SOCK",
+"meaning": "A soft cover for your foot.",
+"good": [
+"shoe",
+"scarf"
+],
+"own": "socks"
+},
+{
+"word": "HAT",
+"meaning": "Something you wear on your head.",
+"good": [
+"scarf",
+"umbrella"
+],
+"own": "hat"
+},
+{
+"word": "JAR",
+"meaning": "A glass container with a lid.",
+"good": [
+"honey",
+"cherries"
+],
+"own": "jar"
+},
+{
+"word": "DRUM",
+"meaning": "A musical instrument you hit with sticks.",
+"good": [
+"trumpet",
+"guitar",
+"violin"
+],
+"own": "drum"
+},
+{
+"word": "TENT",
+"meaning": "A shelter made of cloth, held up by poles.",
+"good": [
+"pine",
+"fire"
+],
+"own": "tent"
+},
+{
+"word": "TREE",
+"meaning": "A tall plant with a trunk and branches.",
+"good": [
+"leaf",
+"owl",
+"nest"
+],
+"own": "tree"
+},
+{
+"word": "NEST",
+"meaning": "A home a bird makes for its eggs.",
+"good": [
+"bird",
+"egg",
+"feather"
+],
+"own": "nest"
+},
+{
+"word": "ROSE",
+"meaning": "A flower with a lovely smell and thorns on its stem.",
+"good": [
+"bee",
+"tulip",
+"seedling"
+],
+"own": "rose"
+},
+{
+"word": "STAR",
+"meaning": "A bright dot you see in the night sky.",
+"good": [
+"rocket",
+"telescope",
+"sun"
+],
+"own": "star"
+},
+{
+"word": "SUN",
+"meaning": "The star that gives us light and warmth.",
+"good": [
+"beach",
+"rainbow"
+],
+"own": "sun"
+},
+{
+"word": "CLOUD",
+"meaning": "A white or gray mass floating high in the sky.",
+"good": [
+"rainbow",
+"umbrella"
+],
+"own": "cloud"
+},
+{
+"word": "FIRE",
+"meaning": "Hot, bright flames that give off heat and light.",
+"good": [
+"candle",
+"volcano",
+"tent"
+],
+"own": "fire"
+},
+{
+"word": "GIFT",
+"meaning": "Something you give to someone to show you care about them.",
+"good": [
+"balloon",
+"cake"
+],
+"own": "gift"
+},
+{
+"word": "SHELL",
+"meaning": "A hard outer cover of an egg or nut.",
+"good": [
+"beach",
+"crab",
+"wave"
+],
+"own": "shell"
+},
+{
+"word": "SHOE",
+"meaning": "Something you wear on your foot to walk.",
+"good": [
+"socks",
+"bicycle",
+"soccer-ball"
+],
+"own": "shoe"
+},
+{
+"word": "SHIP",
+"meaning": "A very big boat that sails the sea.",
+"good": [
+"anchor",
+"wave",
+"whale"
+],
+"own": "ship"
+},
+{
+"word": "TULIP",
+"meaning": "A spring flower shaped like a cup, grown from a bulb.",
+"good": [
+"bee",
+"seedling"
+],
+"own": "tulip"
+},
+{
+"word": "CHAIR",
+"meaning": "A seat with a back, for one person to sit on.",
+"good": [
+"bed",
+"window"
+],
+"own": "chair"
+},
+{
+"word": "CROWN",
+"meaning": "A decorated headpiece worn by a king or queen.",
+"good": [
+"castle",
+"gem"
+],
+"own": "crown"
+},
+{
+"word": "HOUSE",
+"meaning": "A building where people live.",
+"good": [
+"door",
+"window",
+"ladder"
+],
+"own": "house"
+},
+{
+"word": "TRAIN",
+"meaning": "A long line of connected cars that runs on tracks.",
+"good": [
+"railway-track",
+"bridge"
+],
+"own": "train"
+},
+{
+"word": "TRUCK",
+"meaning": "A large vehicle that carries heavy loads on roads.",
+"good": [
+"tractor",
+"fuel"
+],
+"own": "truck"
+},
+{
+"word": "PLANE",
+"meaning": "A flying machine with wings, or a flat surface.",
+"good": [
+"cloud",
+"sun"
+],
+"own": "airplane"
+},
+{
+"word": "CAR",
+"meaning": "A vehicle with four wheels that carries people on roads.",
+"good": [
+"wheel",
+"fuel",
+"road"
+],
+"own": "car"
+},
+{
+"word": "BUS",
+"meaning": "A large vehicle that carries many people along a route.",
+"good": [
+"school",
+"wheel"
+],
+"own": "bus"
+},
+{
+"word": "MAP",
+"meaning": "A drawing that shows places and roads.",
+"good": [
+"compass",
+"globe"
+],
+"own": "map"
+},
+{
+"word": "GLOBE",
+"meaning": "A ball with a map of the world on it.",
+"good": [
+"map",
+"compass"
+],
+"own": "globe"
+},
+{
+"word": "COIN",
+"meaning": "A small round piece of metal used as money.",
+"good": [
+"crown",
+"gem"
+],
+"own": "coin"
+},
+{
+"word": "BANK",
+"meaning": "A place where people keep money safe, or the side of a river.",
+"good": [
+"coin",
+"envelope"
+],
+"own": "bank"
+},
+{
+"word": "BALL",
+"meaning": "A round object used in games like soccer.",
+"good": [
+"dog",
+"trophy"
+],
+"own": "soccer-ball"
+},
+{
+"word": "COMPASS",
+"meaning": "A tool that shows which way is north.",
+"good": [
+"map",
+"ship",
+"mountain"
+]
+},
+{
+"word": "TROPHY",
+"meaning": "A prize given for winning a contest.",
+"good": [
+"crown",
+"star",
+"soccer-ball"
+]
+},
+{
+"word": "GUITAR",
+"meaning": "A musical instrument with strings you pluck or strum.",
+"good": [
+"drum",
+"violin",
+"trumpet"
+]
+},
+{
+"word": "VIOLIN",
+"meaning": "A small stringed instrument played with a bow.",
+"good": [
+"guitar",
+"trumpet"
+]
+},
+{
+"word": "TRUMPET",
+"meaning": "A brass instrument you blow into to play music.",
+"good": [
+"drum",
+"violin"
+]
+},
+{
+"word": "CAMERA",
+"meaning": "A device that takes pictures or records moving pictures.",
+"good": [
+"phone",
+"television"
+]
+},
+{
+"word": "CANDLE",
+"meaning": "A stick of wax with a flame at the top.",
+"good": [
+"fire",
+"cake"
+]
+},
+{
+"word": "BALLOON",
+"meaning": "A bag filled with air or gas that floats or bounces.",
+"good": [
+"gift",
+"cake",
+"kite"
+]
+},
+{
+"word": "BASKET",
+"meaning": "A container woven from thin strips, for carrying things.",
+"good": [
+"bread",
+"apple"
+]
+},
+{
+"word": "BUCKET",
+"meaning": "A round container with a handle, used for carrying water.",
+"good": [
+"beach",
+"shell",
+"wave"
+]
+},
+{
+"word": "LADDER",
+"meaning": "Steps you climb to reach high places.",
+"good": [
+"house",
+"window"
+]
+},
+{
+"word": "HAMMER",
+"meaning": "A tool with a heavy head used to hit nails.",
+"good": [
+"saw",
+"wrench",
+"toolbox"
+]
+},
+{
+"word": "WRENCH",
+"meaning": "A tool for gripping and turning nuts, or a sudden twist.",
+"good": [
+"hammer",
+"toolbox",
+"wheel"
+]
+},
+{
+"word": "WINDOW",
+"meaning": "An opening in a wall that lets in light.",
+"good": [
+"house",
+"door"
+]
+},
+{
+"word": "PENCIL",
+"meaning": "A tool for writing or drawing with a soft gray line.",
+"good": [
+"book",
+"paintbrush",
+"crayon"
+]
+},
+{
+"word": "CRAYON",
+"meaning": "A colored wax stick for drawing.",
+"good": [
+"paintbrush",
+"pencil",
+"rainbow"
+]
+},
+{
+"word": "LAPTOP",
+"meaning": "A small computer you can carry and use on your lap.",
+"good": [
+"phone",
+"television"
+]
+},
+{
+"word": "ROCKET",
+"meaning": "A tube-shaped vehicle that flies high into the sky.",
+"good": [
+"star",
+"telescope"
+]
+},
+{
+"word": "MIRROR",
+"meaning": "A glass that shows you your reflection when you look in it.",
+"good": [
+"glasses",
+"crown"
+]
+},
+{
+"word": "SCARF",
+"meaning": "A long strip of cloth worn around the neck.",
+"good": [
+"snowflake",
+"hat"
+]
+},
+{
+"word": "MAGNET",
+"meaning": "An object that pulls iron and steel toward it.",
+"good": [
+"toolbox",
+"wrench"
+]
+},
+{
+"word": "BRICK",
+"meaning": "A hard block of baked clay used to build walls.",
+"good": [
+"house",
+"hammer"
+]
+},
+{
+"word": "BROOM",
+"meaning": "A long stick with bristles for sweeping floors.",
+"good": [
+"bucket",
+"house"
+]
+},
+{
+"word": "PUZZLE",
+"meaning": "A game or problem that makes you think hard to solve.",
+"good": [
+"dice",
+"book"
+]
+},
+{
+"word": "TICKET",
+"meaning": "A small paper that lets you enter or ride.",
+"good": [
+"ferris-wheel",
+"bus"
+]
+},
+{
+"word": "GLASSES",
+"meaning": "Cups made of glass, or eyewear to help you see.",
+"good": [
+"book",
+"newspaper",
+"laptop"
+]
+},
+{
+"word": "PIANO",
+"meaning": "A large musical instrument with black and white keys.",
+"good": [
+"guitar",
+"violin"
+]
+},
+{
+"word": "YARN",
+"meaning": "Thick thread used for knitting.",
+"good": [
+"cat",
+"scarf"
+]
+},
+{
+"word": "SAW",
+"meaning": "A tool with sharp teeth for cutting wood.",
+"good": [
+"hammer",
+"tree",
+"toolbox"
+]
+},
+{
+"word": "VOLCANO",
+"meaning": "A mountain that sometimes erupts with hot melted rock.",
+"good": [
+"mountain",
+"fire",
+"rock"
+]
+},
+{
+"word": "RAINBOW",
+"meaning": "A curve of colors in the sky after rain.",
+"good": [
+"cloud",
+"sun",
+"umbrella"
+]
+},
+{
+"word": "WINTER",
+"meaning": "The coldest season of the year, after autumn.",
+"good": [
+"snowflake",
+"scarf",
+"socks"
+]
+},
+{
+"word": "SUMMER",
+"meaning": "The warm season between spring and fall.",
+"good": [
+"sun",
+"beach",
+"ice-cream"
+]
+},
+{
+"word": "AUTUMN",
+"meaning": "The season between summer and winter, when leaves fall.",
+"good": [
+"leaf",
+"apple",
+"scarf"
+]
+},
+{
+"word": "SPRING",
+"meaning": "The season after winter, when flowers start to grow.",
+"good": [
+"tulip",
+"seedling",
+"bee"
+]
+},
+{
+"word": "GARDEN",
+"meaning": "A piece of land where flowers, plants, or vegetables grow.",
+"good": [
+"tulip",
+"rose",
+"seedling",
+"bee"
+]
+},
+{
+"word": "FOREST",
+"meaning": "A large area covered with many trees.",
+"good": [
+"pine",
+"tree",
+"mushroom",
+"owl"
+]
+},
+{
+"word": "DESERT",
+"meaning": "A hot, dry, sandy place with very little rain.",
+"good": [
+"camel",
+"cactus",
+"sun"
+]
+},
+{
+"word": "JUNGLE",
+"meaning": "A thick forest of plants in a hot place.",
+"good": [
+"parrot",
+"tiger",
+"snake"
+]
+},
+{
+"word": "ISLAND",
+"meaning": "Land with water all around it.",
+"good": [
+"palm",
+"wave",
+"sailboat"
+]
+},
+{
+"word": "OCEAN",
+"meaning": "The huge body of salt water covering most of Earth.",
+"good": [
+"whale",
+"wave",
+"sailboat",
+"fish"
+]
+},
+{
+"word": "RIVER",
+"meaning": "A long stream of water flowing to the sea.",
+"good": [
+"canoe",
+"fish",
+"bridge"
+]
+},
+{
+"word": "LAKE",
+"meaning": "A large body of water surrounded by land.",
+"good": [
+"canoe",
+"duck",
+"swan"
+]
+},
+{
+"word": "POND",
+"meaning": "A small pool of water.",
+"good": [
+"duck",
+"frog",
+"fish"
+]
+},
+{
+"word": "RAIN",
+"meaning": "Water that falls from the clouds.",
+"good": [
+"cloud",
+"umbrella",
+"droplet"
+]
+},
+{
+"word": "SNOW",
+"meaning": "Soft white flakes of frozen water that fall from the sky.",
+"good": [
+"snowflake",
+"scarf",
+"mountain"
+]
+},
+{
+"word": "WIND",
+"meaning": "Air that moves.",
+"good": [
+"kite",
+"cloud",
+"tornado"
+]
+},
+{
+"word": "STORM",
+"meaning": "Strong wind with heavy rain, snow, or lightning.",
+"good": [
+"cloud",
+"tornado",
+"umbrella"
+]
+},
+{
+"word": "STONE",
+"meaning": "A small hard piece of rock.",
+"good": [
+"rock",
+"mountain",
+"brick"
+]
+},
+{
+"word": "WATER",
+"meaning": "Clear liquid that falls as rain and fills lakes and seas.",
+"good": [
+"wave",
+"droplet",
+"fish",
+"ship"
+]
+},
+{
+"word": "WOOD",
+"meaning": "The hard material inside trees, used for building things.",
+"good": [
+"tree",
+"saw"
+]
+},
+{
+"word": "EARTH",
+"meaning": "The planet we live on; also the ground beneath our feet.",
+"good": [
+"globe",
+"map",
+"tree"
+]
+},
+{
+"word": "SPACE",
+"meaning": "The area outside Earth where stars and planets are.",
+"good": [
+"rocket",
+"star",
+"telescope"
+]
+},
+{
+"word": "PLANET",
+"meaning": "A huge round body in space that moves around a star.",
+"good": [
+"globe",
+"rocket",
+"star"
+]
+},
+{
+"word": "FARM",
+"meaning": "Land where crops are grown and animals are raised.",
+"good": [
+"cow",
+"pig",
+"tractor",
+"chicken"
+]
+},
+{
+"word": "BARN",
+"meaning": "A big building on a farm for animals or hay.",
+"good": [
+"cow",
+"tractor",
+"pig"
+]
+},
+{
+"word": "HARBOR",
+"meaning": "A safe place where boats can stop.",
+"good": [
+"sailboat",
+"anchor",
+"ship"
+]
+},
+{
+"word": "BRIDGE",
+"meaning": "A structure built over a river or road so people can cross.",
+"good": [
+"train",
+"truck"
+]
+},
+{
+"word": "CASTLE",
+"meaning": "A large stone home with tall towers and thick walls.",
+"good": [
+"crown",
+"ladder",
+"bridge"
+]
+},
+{
+"word": "MARKET",
+"meaning": "A place where people buy and sell food and goods.",
+"good": [
+"apple",
+"bread",
+"basket"
+]
+},
+{
+"word": "SCHOOL",
+"meaning": "A place where children go to learn.",
+"good": [
+"book",
+"pencil",
+"backpack"
+]
+},
+{
+"word": "VILLAGE",
+"meaning": "A small town in the countryside.",
+"good": [
+"house",
+"church",
+"school"
+]
+},
+{
+"word": "CHURCH",
+"meaning": "A building where people go to pray.",
+"good": [
+"bell",
+"house"
+]
+},
+{
+"word": "LIBRARY",
+"meaning": "A place where people can borrow books and read.",
+"good": [
+"book",
+"books",
+"glasses"
+]
+},
+{
+"word": "STADIUM",
+"meaning": "A large place with seats where sports games are played.",
+"good": [
+"soccer-ball",
+"baseball",
+"trophy"
+]
+},
+{
+"word": "CIRCUS",
+"meaning": "A show with clowns, animals, and acrobats under a big tent.",
+"good": [
+"balloon",
+"ferris-wheel"
+]
+},
+{
+"word": "PARTY",
+"meaning": "A fun gathering of friends with food and games.",
+"good": [
+"balloon",
+"cake",
+"gift"
+]
+},
+{
+"word": "MUSIC",
+"meaning": "Sounds made with voices or instruments, arranged to please.",
+"good": [
+"guitar",
+"drum",
+"trumpet",
+"violin"
+]
+},
+{
+"word": "TRAVEL",
+"meaning": "Go from one place to another, often far away.",
+"good": [
+"airplane",
+"ship",
+"train",
+"map"
+]
+},
+{
+"word": "FISHING",
+"meaning": "Trying to catch fish with a rod, net, or line.",
+"good": [
+"fish",
+"canoe",
+"wave"
+]
+},
+{
+"word": "SAILING",
+"meaning": "Traveling on water in a boat with sails.",
+"good": [
+"sailboat",
+"wave",
+"anchor"
+]
+},
+{
+"word": "RACING",
+"meaning": "Moving very fast in a contest to win.",
+"good": [
+"car",
+"trophy",
+"wheel"
+]
+},
+{
+"word": "JOURNEY",
+"meaning": "A trip from one place to another.",
+"good": [
+"map",
+"train",
+"airplane"
+]
+},
+{
+"word": "CAMPING",
+"meaning": "Staying overnight outdoors in a tent or cabin.",
+"good": [
+"tent",
+"fire",
+"pine"
+]
+}
+]

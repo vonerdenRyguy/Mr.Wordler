@@ -48,6 +48,7 @@ flutter:
     - assets/words/balloon_words.json
     - assets/words/meanings.json
     - assets/fair/
+    - assets/fair/pictures/
     - lib_assests/letterBackground.png
     - assets/images/village_preview.png
     - assets/globe/

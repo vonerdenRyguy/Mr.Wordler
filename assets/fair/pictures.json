@@ -1,0 +1,912 @@
+[
+ {
+  "id": "airplane",
+  "name": "airplane",
+  "source": "Microsoft Fluent Emoji 3D: Airplane"
+ },
+ {
+  "id": "anchor",
+  "name": "anchor",
+  "source": "Microsoft Fluent Emoji 3D: Anchor"
+ },
+ {
+  "id": "ant",
+  "name": "ant",
+  "source": "Microsoft Fluent Emoji 3D: Ant"
+ },
+ {
+  "id": "apple",
+  "name": "apple",
+  "source": "Microsoft Fluent Emoji 3D: Red apple"
+ },
+ {
+  "id": "backpack",
+  "name": "backpack",
+  "source": "Microsoft Fluent Emoji 3D: Backpack"
+ },
+ {
+  "id": "balloon",
+  "name": "balloon",
+  "source": "Microsoft Fluent Emoji 3D: Balloon"
+ },
+ {
+  "id": "banana",
+  "name": "banana",
+  "source": "Microsoft Fluent Emoji 3D: Banana"
+ },
+ {
+  "id": "bank",
+  "name": "bank",
+  "source": "Microsoft Fluent Emoji 3D: Bank"
+ },
+ {
+  "id": "baseball",
+  "name": "baseball",
+  "source": "Microsoft Fluent Emoji 3D: Baseball"
+ },
+ {
+  "id": "basket",
+  "name": "basket",
+  "source": "Microsoft Fluent Emoji 3D: Basket"
+ },
+ {
+  "id": "bat",
+  "name": "bat",
+  "source": "Microsoft Fluent Emoji 3D: Bat"
+ },
+ {
+  "id": "beach",
+  "name": "beach",
+  "source": "Microsoft Fluent Emoji 3D: Beach with umbrella"
+ },
+ {
+  "id": "bed",
+  "name": "bed",
+  "source": "Microsoft Fluent Emoji 3D: Bed"
+ },
+ {
+  "id": "bee",
+  "name": "bee",
+  "source": "Microsoft Fluent Emoji 3D: Honeybee"
+ },
+ {
+  "id": "beetle",
+  "name": "beetle",
+  "source": "Microsoft Fluent Emoji 3D: Beetle"
+ },
+ {
+  "id": "bell",
+  "name": "bell",
+  "source": "Microsoft Fluent Emoji 3D: Bell"
+ },
+ {
+  "id": "bicycle",
+  "name": "bicycle",
+  "source": "Microsoft Fluent Emoji 3D: Bicycle"
+ },
+ {
+  "id": "bird",
+  "name": "bird",
+  "source": "Microsoft Fluent Emoji 3D: Bird"
+ },
+ {
+  "id": "book",
+  "name": "book",
+  "source": "Microsoft Fluent Emoji 3D: Open book"
+ },
+ {
+  "id": "books",
+  "name": "books",
+  "source": "Microsoft Fluent Emoji 3D: Books"
+ },
+ {
+  "id": "bread",
+  "name": "bread",
+  "source": "Microsoft Fluent Emoji 3D: Bread"
+ },
+ {
+  "id": "brick",
+  "name": "brick",
+  "source": "Microsoft Fluent Emoji 3D: Brick"
+ },
+ {
+  "id": "bridge",
+  "name": "bridge",
+  "source": "Microsoft Fluent Emoji 3D: Bridge at night"
+ },
+ {
+  "id": "bucket",
+  "name": "bucket",
+  "source": "Microsoft Fluent Emoji 3D: Bucket"
+ },
+ {
+  "id": "bus",
+  "name": "bus",
+  "source": "Microsoft Fluent Emoji 3D: Bus"
+ },
+ {
+  "id": "butterfly",
+  "name": "butterfly",
+  "source": "Microsoft Fluent Emoji 3D: Butterfly"
+ },
+ {
+  "id": "cactus",
+  "name": "cactus",
+  "source": "Microsoft Fluent Emoji 3D: Cactus"
+ },
+ {
+  "id": "cake",
+  "name": "cake",
+  "source": "Microsoft Fluent Emoji 3D: Birthday cake"
+ },
+ {
+  "id": "camel",
+  "name": "camel",
+  "source": "Microsoft Fluent Emoji 3D: Camel"
+ },
+ {
+  "id": "candle",
+  "name": "candle",
+  "source": "Microsoft Fluent Emoji 3D: Candle"
+ },
+ {
+  "id": "candy",
+  "name": "candy",
+  "source": "Microsoft Fluent Emoji 3D: Candy"
+ },
+ {
+  "id": "canoe",
+  "name": "canoe",
+  "source": "Microsoft Fluent Emoji 3D: Canoe"
+ },
+ {
+  "id": "car",
+  "name": "car",
+  "source": "Microsoft Fluent Emoji 3D: Automobile"
+ },
+ {
+  "id": "carrot",
+  "name": "carrot",
+  "source": "Microsoft Fluent Emoji 3D: Carrot"
+ },
+ {
+  "id": "castle",
+  "name": "castle",
+  "source": "Microsoft Fluent Emoji 3D: Castle"
+ },
+ {
+  "id": "cat",
+  "name": "cat",
+  "source": "Microsoft Fluent Emoji 3D: Cat"
+ },
+ {
+  "id": "chair",
+  "name": "chair",
+  "source": "Microsoft Fluent Emoji 3D: Chair"
+ },
+ {
+  "id": "cheese",
+  "name": "cheese",
+  "source": "Microsoft Fluent Emoji 3D: Cheese wedge"
+ },
+ {
+  "id": "cherries",
+  "name": "cherries",
+  "source": "Microsoft Fluent Emoji 3D: Cherries"
+ },
+ {
+  "id": "chicken",
+  "name": "chicken",
+  "source": "Microsoft Fluent Emoji 3D: Chicken"
+ },
+ {
+  "id": "church",
+  "name": "church",
+  "source": "Microsoft Fluent Emoji 3D: Church"
+ },
+ {
+  "id": "cloud",
+  "name": "cloud",
+  "source": "Microsoft Fluent Emoji 3D: Cloud"
+ },
+ {
+  "id": "coin",
+  "name": "coin",
+  "source": "Microsoft Fluent Emoji 3D: Coin"
+ },
+ {
+  "id": "compass",
+  "name": "compass",
+  "source": "Microsoft Fluent Emoji 3D: Compass"
+ },
+ {
+  "id": "cow",
+  "name": "cow",
+  "source": "Microsoft Fluent Emoji 3D: Cow"
+ },
+ {
+  "id": "crab",
+  "name": "crab",
+  "source": "Microsoft Fluent Emoji 3D: Crab"
+ },
+ {
+  "id": "crayon",
+  "name": "crayon",
+  "source": "Microsoft Fluent Emoji 3D: Crayon"
+ },
+ {
+  "id": "crown",
+  "name": "crown",
+  "source": "Microsoft Fluent Emoji 3D: Crown"
+ },
+ {
+  "id": "cupcake",
+  "name": "cupcake",
+  "source": "Microsoft Fluent Emoji 3D: Cupcake"
+ },
+ {
+  "id": "deer",
+  "name": "deer",
+  "source": "Microsoft Fluent Emoji 3D: Deer"
+ },
+ {
+  "id": "dice",
+  "name": "dice",
+  "source": "Microsoft Fluent Emoji 3D: Game die"
+ },
+ {
+  "id": "dog",
+  "name": "dog",
+  "source": "Microsoft Fluent Emoji 3D: Dog"
+ },
+ {
+  "id": "door",
+  "name": "door",
+  "source": "Microsoft Fluent Emoji 3D: Door"
+ },
+ {
+  "id": "doughnut",
+  "name": "doughnut",
+  "source": "Microsoft Fluent Emoji 3D: Doughnut"
+ },
+ {
+  "id": "dove",
+  "name": "dove",
+  "source": "Microsoft Fluent Emoji 3D: Dove"
+ },
+ {
+  "id": "droplet",
+  "name": "droplet",
+  "source": "Microsoft Fluent Emoji 3D: Droplet"
+ },
+ {
+  "id": "drum",
+  "name": "drum",
+  "source": "Microsoft Fluent Emoji 3D: Drum"
+ },
+ {
+  "id": "duck",
+  "name": "duck",
+  "source": "Microsoft Fluent Emoji 3D: Duck"
+ },
+ {
+  "id": "eagle",
+  "name": "eagle",
+  "source": "Microsoft Fluent Emoji 3D: Eagle"
+ },
+ {
+  "id": "egg",
+  "name": "egg",
+  "source": "Microsoft Fluent Emoji 3D: Egg"
+ },
+ {
+  "id": "elephant",
+  "name": "elephant",
+  "source": "Microsoft Fluent Emoji 3D: Elephant"
+ },
+ {
+  "id": "envelope",
+  "name": "envelope",
+  "source": "Microsoft Fluent Emoji 3D: Envelope"
+ },
+ {
+  "id": "feather",
+  "name": "feather",
+  "source": "Microsoft Fluent Emoji 3D: Feather"
+ },
+ {
+  "id": "ferris-wheel",
+  "name": "ferris wheel",
+  "source": "Microsoft Fluent Emoji 3D: Ferris wheel"
+ },
+ {
+  "id": "fire",
+  "name": "fire",
+  "source": "Microsoft Fluent Emoji 3D: Fire"
+ },
+ {
+  "id": "fish",
+  "name": "fish",
+  "source": "Microsoft Fluent Emoji 3D: Fish"
+ },
+ {
+  "id": "fork-knife",
+  "name": "fork and knife",
+  "source": "Microsoft Fluent Emoji 3D: Fork and knife"
+ },
+ {
+  "id": "fox",
+  "name": "fox",
+  "source": "Microsoft Fluent Emoji 3D: Fox"
+ },
+ {
+  "id": "frog",
+  "name": "frog",
+  "source": "Microsoft Fluent Emoji 3D: Frog"
+ },
+ {
+  "id": "fuel",
+  "name": "fuel pump",
+  "source": "Microsoft Fluent Emoji 3D: Fuel pump"
+ },
+ {
+  "id": "gem",
+  "name": "gem",
+  "source": "Microsoft Fluent Emoji 3D: Gem stone"
+ },
+ {
+  "id": "gift",
+  "name": "gift",
+  "source": "Microsoft Fluent Emoji 3D: Wrapped gift"
+ },
+ {
+  "id": "giraffe",
+  "name": "giraffe",
+  "source": "Microsoft Fluent Emoji 3D: Giraffe"
+ },
+ {
+  "id": "glasses",
+  "name": "glasses",
+  "source": "Microsoft Fluent Emoji 3D: Glasses"
+ },
+ {
+  "id": "globe",
+  "name": "globe",
+  "source": "Microsoft Fluent Emoji 3D: Globe showing americas"
+ },
+ {
+  "id": "goat",
+  "name": "goat",
+  "source": "Microsoft Fluent Emoji 3D: Goat"
+ },
+ {
+  "id": "grapes",
+  "name": "grapes",
+  "source": "Microsoft Fluent Emoji 3D: Grapes"
+ },
+ {
+  "id": "guitar",
+  "name": "guitar",
+  "source": "Microsoft Fluent Emoji 3D: Guitar"
+ },
+ {
+  "id": "hamburger",
+  "name": "hamburger",
+  "source": "Microsoft Fluent Emoji 3D: Hamburger"
+ },
+ {
+  "id": "hammer",
+  "name": "hammer",
+  "source": "Microsoft Fluent Emoji 3D: Hammer"
+ },
+ {
+  "id": "hat",
+  "name": "hat",
+  "source": "Microsoft Fluent Emoji 3D: Top hat"
+ },
+ {
+  "id": "honey",
+  "name": "honey",
+  "source": "Microsoft Fluent Emoji 3D: Honey pot"
+ },
+ {
+  "id": "horse",
+  "name": "horse",
+  "source": "Microsoft Fluent Emoji 3D: Horse"
+ },
+ {
+  "id": "house",
+  "name": "house",
+  "source": "Microsoft Fluent Emoji 3D: House"
+ },
+ {
+  "id": "hut",
+  "name": "hut",
+  "source": "Microsoft Fluent Emoji 3D: Hut"
+ },
+ {
+  "id": "ice-cream",
+  "name": "ice cream",
+  "source": "Microsoft Fluent Emoji 3D: Ice cream"
+ },
+ {
+  "id": "island",
+  "name": "island",
+  "source": "Microsoft Fluent Emoji 3D: Desert island"
+ },
+ {
+  "id": "jar",
+  "name": "jar",
+  "source": "Microsoft Fluent Emoji 3D: Jar"
+ },
+ {
+  "id": "jellyfish",
+  "name": "jellyfish",
+  "source": "Microsoft Fluent Emoji 3D: Jellyfish"
+ },
+ {
+  "id": "key",
+  "name": "key",
+  "source": "Microsoft Fluent Emoji 3D: Key"
+ },
+ {
+  "id": "kite",
+  "name": "kite",
+  "source": "Microsoft Fluent Emoji 3D: Kite"
+ },
+ {
+  "id": "koala",
+  "name": "koala",
+  "source": "Microsoft Fluent Emoji 3D: Koala"
+ },
+ {
+  "id": "ladder",
+  "name": "ladder",
+  "source": "Microsoft Fluent Emoji 3D: Ladder"
+ },
+ {
+  "id": "ladybug",
+  "name": "ladybug",
+  "source": "Microsoft Fluent Emoji 3D: Lady beetle"
+ },
+ {
+  "id": "laptop",
+  "name": "laptop",
+  "source": "Microsoft Fluent Emoji 3D: Laptop"
+ },
+ {
+  "id": "leaf",
+  "name": "leaf",
+  "source": "Microsoft Fluent Emoji 3D: Fallen leaf"
+ },
+ {
+  "id": "lemon",
+  "name": "lemon",
+  "source": "Microsoft Fluent Emoji 3D: Lemon"
+ },
+ {
+  "id": "lion",
+  "name": "lion",
+  "source": "Microsoft Fluent Emoji 3D: Lion"
+ },
+ {
+  "id": "lizard",
+  "name": "lizard",
+  "source": "Microsoft Fluent Emoji 3D: Lizard"
+ },
+ {
+  "id": "lollipop",
+  "name": "lollipop",
+  "source": "Microsoft Fluent Emoji 3D: Lollipop"
+ },
+ {
+  "id": "map",
+  "name": "map",
+  "source": "Microsoft Fluent Emoji 3D: World map"
+ },
+ {
+  "id": "milk",
+  "name": "glass of milk",
+  "source": "Microsoft Fluent Emoji 3D: Glass of milk"
+ },
+ {
+  "id": "mountain",
+  "name": "mountain",
+  "source": "Microsoft Fluent Emoji 3D: Mountain"
+ },
+ {
+  "id": "mouse",
+  "name": "mouse",
+  "source": "Microsoft Fluent Emoji 3D: Mouse"
+ },
+ {
+  "id": "mushroom",
+  "name": "mushroom",
+  "source": "Microsoft Fluent Emoji 3D: Mushroom"
+ },
+ {
+  "id": "nest",
+  "name": "nest",
+  "source": "Microsoft Fluent Emoji 3D: Nest with eggs"
+ },
+ {
+  "id": "newspaper",
+  "name": "newspaper",
+  "source": "Microsoft Fluent Emoji 3D: Newspaper"
+ },
+ {
+  "id": "octopus",
+  "name": "octopus",
+  "source": "Microsoft Fluent Emoji 3D: Octopus"
+ },
+ {
+  "id": "owl",
+  "name": "owl",
+  "source": "Microsoft Fluent Emoji 3D: Owl"
+ },
+ {
+  "id": "paintbrush",
+  "name": "paintbrush",
+  "source": "Microsoft Fluent Emoji 3D: Paintbrush"
+ },
+ {
+  "id": "palm",
+  "name": "palm tree",
+  "source": "Microsoft Fluent Emoji 3D: Palm tree"
+ },
+ {
+  "id": "pancakes",
+  "name": "pancakes",
+  "source": "Microsoft Fluent Emoji 3D: Pancakes"
+ },
+ {
+  "id": "panda",
+  "name": "panda",
+  "source": "Microsoft Fluent Emoji 3D: Panda"
+ },
+ {
+  "id": "parrot",
+  "name": "parrot",
+  "source": "Microsoft Fluent Emoji 3D: Parrot"
+ },
+ {
+  "id": "paw-prints",
+  "name": "paw prints",
+  "source": "Microsoft Fluent Emoji 3D: Paw prints"
+ },
+ {
+  "id": "peach",
+  "name": "peach",
+  "source": "Microsoft Fluent Emoji 3D: Peach"
+ },
+ {
+  "id": "pencil",
+  "name": "pencil",
+  "source": "Microsoft Fluent Emoji 3D: Pencil"
+ },
+ {
+  "id": "penguin",
+  "name": "penguin",
+  "source": "Microsoft Fluent Emoji 3D: Penguin"
+ },
+ {
+  "id": "phone",
+  "name": "phone",
+  "source": "Microsoft Fluent Emoji 3D: Mobile phone"
+ },
+ {
+  "id": "pie",
+  "name": "pie",
+  "source": "Microsoft Fluent Emoji 3D: Pie"
+ },
+ {
+  "id": "pig",
+  "name": "pig",
+  "source": "Microsoft Fluent Emoji 3D: Pig"
+ },
+ {
+  "id": "pine",
+  "name": "pine tree",
+  "source": "Microsoft Fluent Emoji 3D: Evergreen tree"
+ },
+ {
+  "id": "pineapple",
+  "name": "pineapple",
+  "source": "Microsoft Fluent Emoji 3D: Pineapple"
+ },
+ {
+  "id": "pizza",
+  "name": "pizza",
+  "source": "Microsoft Fluent Emoji 3D: Pizza"
+ },
+ {
+  "id": "rabbit",
+  "name": "rabbit",
+  "source": "Microsoft Fluent Emoji 3D: Rabbit"
+ },
+ {
+  "id": "railway-track",
+  "name": "railway track",
+  "source": "Microsoft Fluent Emoji 3D: Railway track"
+ },
+ {
+  "id": "rainbow",
+  "name": "rainbow",
+  "source": "Microsoft Fluent Emoji 3D: Rainbow"
+ },
+ {
+  "id": "ring",
+  "name": "ring",
+  "source": "Microsoft Fluent Emoji 3D: Ring"
+ },
+ {
+  "id": "road",
+  "name": "road",
+  "source": "Microsoft Fluent Emoji 3D: Motorway"
+ },
+ {
+  "id": "rock",
+  "name": "rock",
+  "source": "Microsoft Fluent Emoji 3D: Rock"
+ },
+ {
+  "id": "rocket",
+  "name": "rocket",
+  "source": "Microsoft Fluent Emoji 3D: Rocket"
+ },
+ {
+  "id": "rose",
+  "name": "rose",
+  "source": "Microsoft Fluent Emoji 3D: Rose"
+ },
+ {
+  "id": "sailboat",
+  "name": "sailboat",
+  "source": "Microsoft Fluent Emoji 3D: Sailboat"
+ },
+ {
+  "id": "saw",
+  "name": "saw",
+  "source": "Microsoft Fluent Emoji 3D: Carpentry saw"
+ },
+ {
+  "id": "scarf",
+  "name": "scarf",
+  "source": "Microsoft Fluent Emoji 3D: Scarf"
+ },
+ {
+  "id": "school",
+  "name": "school",
+  "source": "Microsoft Fluent Emoji 3D: School"
+ },
+ {
+  "id": "seal",
+  "name": "seal",
+  "source": "Microsoft Fluent Emoji 3D: Seal"
+ },
+ {
+  "id": "seedling",
+  "name": "seedling",
+  "source": "Microsoft Fluent Emoji 3D: Seedling"
+ },
+ {
+  "id": "shark",
+  "name": "shark",
+  "source": "Microsoft Fluent Emoji 3D: Shark"
+ },
+ {
+  "id": "shell",
+  "name": "shell",
+  "source": "Microsoft Fluent Emoji 3D: Spiral shell"
+ },
+ {
+  "id": "ship",
+  "name": "ship",
+  "source": "Microsoft Fluent Emoji 3D: Passenger ship"
+ },
+ {
+  "id": "shoe",
+  "name": "shoe",
+  "source": "Microsoft Fluent Emoji 3D: Running shoe"
+ },
+ {
+  "id": "snail",
+  "name": "snail",
+  "source": "Microsoft Fluent Emoji 3D: Snail"
+ },
+ {
+  "id": "snake",
+  "name": "snake",
+  "source": "Microsoft Fluent Emoji 3D: Snake"
+ },
+ {
+  "id": "snowflake",
+  "name": "snowflake",
+  "source": "Microsoft Fluent Emoji 3D: Snowflake"
+ },
+ {
+  "id": "soccer-ball",
+  "name": "soccer ball",
+  "source": "Microsoft Fluent Emoji 3D: Soccer ball"
+ },
+ {
+  "id": "socks",
+  "name": "socks",
+  "source": "Microsoft Fluent Emoji 3D: Socks"
+ },
+ {
+  "id": "spider",
+  "name": "spider",
+  "source": "Microsoft Fluent Emoji 3D: Spider"
+ },
+ {
+  "id": "spoon",
+  "name": "spoon",
+  "source": "Microsoft Fluent Emoji 3D: Spoon"
+ },
+ {
+  "id": "squid",
+  "name": "squid",
+  "source": "Microsoft Fluent Emoji 3D: Squid"
+ },
+ {
+  "id": "star",
+  "name": "star",
+  "source": "Microsoft Fluent Emoji 3D: Star"
+ },
+ {
+  "id": "sun",
+  "name": "sun",
+  "source": "Microsoft Fluent Emoji 3D: Sun"
+ },
+ {
+  "id": "swan",
+  "name": "swan",
+  "source": "Microsoft Fluent Emoji 3D: Swan"
+ },
+ {
+  "id": "teapot",
+  "name": "teapot",
+  "source": "Microsoft Fluent Emoji 3D: Teapot"
+ },
+ {
+  "id": "telescope",
+  "name": "telescope",
+  "source": "Microsoft Fluent Emoji 3D: Telescope"
+ },
+ {
+  "id": "television",
+  "name": "television",
+  "source": "Microsoft Fluent Emoji 3D: Television"
+ },
+ {
+  "id": "tent",
+  "name": "tent",
+  "source": "Microsoft Fluent Emoji 3D: Tent"
+ },
+ {
+  "id": "ticket",
+  "name": "ticket",
+  "source": "Microsoft Fluent Emoji 3D: Ticket"
+ },
+ {
+  "id": "tiger",
+  "name": "tiger",
+  "source": "Microsoft Fluent Emoji 3D: Tiger"
+ },
+ {
+  "id": "tomato",
+  "name": "tomato",
+  "source": "Microsoft Fluent Emoji 3D: Tomato"
+ },
+ {
+  "id": "toolbox",
+  "name": "toolbox",
+  "source": "Microsoft Fluent Emoji 3D: Toolbox"
+ },
+ {
+  "id": "tornado",
+  "name": "tornado",
+  "source": "Microsoft Fluent Emoji 3D: Tornado"
+ },
+ {
+  "id": "tractor",
+  "name": "tractor",
+  "source": "Microsoft Fluent Emoji 3D: Tractor"
+ },
+ {
+  "id": "train",
+  "name": "train",
+  "source": "Microsoft Fluent Emoji 3D: Train"
+ },
+ {
+  "id": "tree",
+  "name": "tree",
+  "source": "Microsoft Fluent Emoji 3D: Deciduous tree"
+ },
+ {
+  "id": "trophy",
+  "name": "trophy",
+  "source": "Microsoft Fluent Emoji 3D: Trophy"
+ },
+ {
+  "id": "truck",
+  "name": "truck",
+  "source": "Microsoft Fluent Emoji 3D: Pickup truck"
+ },
+ {
+  "id": "trumpet",
+  "name": "trumpet",
+  "source": "Microsoft Fluent Emoji 3D: Trumpet"
+ },
+ {
+  "id": "tulip",
+  "name": "tulip",
+  "source": "Microsoft Fluent Emoji 3D: Tulip"
+ },
+ {
+  "id": "umbrella",
+  "name": "umbrella",
+  "source": "Microsoft Fluent Emoji 3D: Umbrella"
+ },
+ {
+  "id": "violin",
+  "name": "violin",
+  "source": "Microsoft Fluent Emoji 3D: Violin"
+ },
+ {
+  "id": "volcano",
+  "name": "volcano",
+  "source": "Microsoft Fluent Emoji 3D: Volcano"
+ },
+ {
+  "id": "watermelon",
+  "name": "watermelon",
+  "source": "Microsoft Fluent Emoji 3D: Watermelon"
+ },
+ {
+  "id": "wave",
+  "name": "wave",
+  "source": "Microsoft Fluent Emoji 3D: Water wave"
+ },
+ {
+  "id": "whale",
+  "name": "whale",
+  "source": "Microsoft Fluent Emoji 3D: Whale"
+ },
+ {
+  "id": "wheel",
+  "name": "wheel",
+  "source": "Microsoft Fluent Emoji 3D: Wheel"
+ },
+ {
+  "id": "window",
+  "name": "window",
+  "source": "Microsoft Fluent Emoji 3D: Window"
+ },
+ {
+  "id": "wolf",
+  "name": "wolf",
+  "source": "Microsoft Fluent Emoji 3D: Wolf"
+ },
+ {
+  "id": "worm",
+  "name": "worm",
+  "source": "Microsoft Fluent Emoji 3D: Worm"
+ },
+ {
+  "id": "wrench",
+  "name": "wrench",
+  "source": "Microsoft Fluent Emoji 3D: Wrench"
+ },
+ {
+  "id": "yarn",
+  "name": "yarn",
+  "source": "Microsoft Fluent Emoji 3D: Yarn"
+ },
+ {
+  "id": "zebra",
+  "name": "zebra",
+  "source": "Microsoft Fluent Emoji 3D: Zebra"
+ }
+]
