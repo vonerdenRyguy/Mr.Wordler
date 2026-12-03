@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../players/players.dart';
 import '../portfolio/portfolio_controller.dart';
+import '../screens/players_screens.dart';
 import '../settings/settings_controller.dart';
 import '../sound/sound_service.dart';
 import '../ui/chunky_button.dart';
@@ -125,7 +127,7 @@ class _PostScreenState extends ConsumerState<PostScreen> {
   // --- Mr. W spells what you sent ---
 
   void _maybeMrWSpell(PostTable table, Post post) {
-    if (!table.withMrW || post.to != kPostMrW || !post.isSent || post.done || _thinking) return;
+    if (post.to != kPostMrW || !post.isSent || post.done || _thinking) return;
     _thinking = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await Future<void>.delayed(Duration(milliseconds: _reduce ? 200 : 900));
@@ -393,20 +395,35 @@ class _PostScreenState extends ConsumerState<PostScreen> {
   Widget _sentPage(PostTable table, Post post) {
     final to = table.nameOf(post.to);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _title(table.withMrW ? 'Mr. W is spelling it...' : 'Your post is on its way to $to.'),
+      _title(post.to == kPostMrW ? 'Mr. W is spelling it...' : 'Your post is on its way to $to.'),
       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         for (final id in post.sent) Padding(padding: const EdgeInsets.all(WSize.gap1), child: _pic(id, 130)),
       ]),
       const SizedBox(height: WSize.gap3),
-      if (table.withMrW)
+      if (post.to == kPostMrW)
         const Center(child: CircularProgressIndicator())
-      else
+      else ...[
+        if (table.mode == PostMode.phone && ref.read(playersProvider).byId(post.to) != null) ...[
+          ChunkyButton(
+            key: const ValueKey('post-pass'),
+            label: 'Pass to $to',
+            expand: true,
+            onPressed: () {
+              final player = ref.read(playersProvider).byId(post.to)!;
+              Navigator.of(context).pushReplacement(
+                  MaterialPageRoute<void>(builder: (_) => PassPhoneScreen(player: player)));
+            },
+          ),
+          const SizedBox(height: WSize.gap2),
+        ],
         ChunkyButton(
           key: const ValueKey('post-back-fair'),
-          label: 'Back to the fair',
+          label: table.mode == PostMode.phone ? 'Later' : 'Back to the fair',
+          kind: table.mode == PostMode.phone ? ChunkyKind.secondary : ChunkyKind.primary,
           expand: true,
           onPressed: () => Navigator.of(context).pop(),
         ),
+      ],
     ]);
   }
 

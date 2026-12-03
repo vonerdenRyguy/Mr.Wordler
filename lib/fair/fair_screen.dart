@@ -422,8 +422,25 @@ class _FairScreenState extends ConsumerState<FairScreen> {
     } else {
       line = 'Send a picture clue and see who spells the word.';
       button = 'Send a post';
-      final who = table.partners.isEmpty ? kPostMrW : table.partners.first;
-      open = () => _open(PostScreen(partnerId: who));
+      final free = [
+        for (final who in table.partners)
+          if (table.draft(who) == null && table.outgoing(who) == null) who,
+      ];
+      if (free.length <= 1) {
+        final who = free.isEmpty ? kPostMrW : free.first;
+        open = () => _open(PostScreen(partnerId: who));
+      } else {
+        open = () async {
+          final choice = await _choose(
+            'Send a post to',
+            'post-start',
+            [for (final who in free) if (who != kPostMrW) Player(id: who, name: table.nameOf(who), colorIndex: 0)],
+            mrW: free.contains(kPostMrW),
+          );
+          if (choice == null || !mounted) return;
+          await _open(PostScreen(partnerId: choice.id.isEmpty ? kPostMrW : choice.id));
+        };
+      }
     }
     final stars = fair.postStars.values.fold<int>(0, (a, b) => a + b);
     return _tent(

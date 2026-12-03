@@ -1813,7 +1813,8 @@ class PostTable {
   String nameOf(String who) => who == kPostMrW ? 'Mr. W' : (names[who] ?? 'Someone');
 
   /// Everyone you can post to (Mr. W when you are alone).
-  List<String> get partners => withMrW ? const [kPostMrW] : [for (final id in names.keys) if (id != me) id];
+  List<String> get partners =>
+      [for (final id in names.keys) if (id != me && id != kPostMrW) id, kPostMrW];
 
   Post? byId(String id) {
     for (final p in posts) {
@@ -1860,6 +1861,15 @@ class PostTable {
 final postTableProvider = Provider<PostTable>((ref) {
   final fair = ref.watch(fairProvider);
   final players = ref.watch(playersProvider);
+  final online = ref.watch(familyOnlineProvider);
+  if (_phoneFamily(players, online)) {
+    return PostTable(
+      mode: PostMode.phone,
+      me: players.currentId,
+      names: {for (final p in players.players) p.id: p.name, kPostMrW: 'Mr. W'},
+      posts: [for (final x in ref.watch(fairPhonePostProvider)) x.post, ...fair.mrWPosts],
+    );
+  }
   return PostTable(
     mode: PostMode.mrW,
     me: players.currentId,
@@ -1867,6 +1877,87 @@ final postTableProvider = Provider<PostTable>((ref) {
     posts: fair.mrWPosts,
   );
 });
+
+/// A post between two players of this phone. [paid] lists who has collected
+/// the finish; once both have, it goes.
+class PhonePost {
+  const PhonePost({required this.post, this.paid = const []});
+  final Post post;
+  final List<String> paid;
+
+  Map<String, Object> toJson() => {'post': post.toJson(), 'paid': paid};
+
+  static PhonePost? tryParse(Object? j) {
+    try {
+      final m = Map<String, dynamic>.from(j as Map);
+      return PhonePost(
+        post: Post.fromJson(Map<String, dynamic>.from(m['post'] as Map)),
+        paid: [for (final p in (m['paid'] as List? ?? const [])) p as String],
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+/// Posts between players of this phone, saved once for the phone under its own
+/// key (`fairPhonePosts`), so whoever holds it sees their own.
+class FairPhonePostController extends StateNotifier<List<PhonePost>> {
+  FairPhonePostController() : super(const []) {
+    _ready = _load();
+  }
+
+  static const prefsKey = 'fairPhonePosts';
+  late final Future<void> _ready;
+  Future<void> get ready => _ready;
+
+  Future<void> _load() async {
+    final raw = (await SharedPreferences.getInstance()).getString(prefsKey);
+    if (raw == null || !mounted) return;
+    try {
+      state = [
+        for (final x in jsonDecode(raw) as List)
+          if (PhonePost.tryParse(x) case final p?) p,
+      ];
+    } catch (_) {
+      // Unreadable: start empty, as if new.
+    }
+  }
+
+  Future<void> _save() async {
+    await (await SharedPreferences.getInstance()).setString(prefsKey, jsonEncode([for (final x in state) x.toJson()]));
+  }
+
+  /// Keeps [post] (new, or after a step).
+  Future<void> save(Post post) async {
+    await _ready;
+    final old = state.where((x) => x.post.id == post.id).firstOrNull;
+    state = [
+      for (final x in state)
+        if (x.post.id != post.id) x,
+      PhonePost(post: post, paid: old?.paid ?? const []),
+    ];
+    await _save();
+  }
+
+  /// [playerId] has collected finished post [id]; it goes once both have.
+  Future<void> markPaid(String id, String playerId) async {
+    await _ready;
+    state = [
+      for (final x in state)
+        if (x.post.id != id)
+          x
+        else if (x.paid.contains(playerId))
+          x
+        else if (x.paid.length + 1 < 2)
+          PhonePost(post: x.post, paid: [...x.paid, playerId]),
+    ];
+    await _save();
+  }
+}
+
+final fairPhonePostProvider =
+    StateNotifierProvider<FairPhonePostController, List<PhonePost>>((ref) => FairPhonePostController());
 
 /// Saves a post, and pays for a finished one, in whichever place posts live.
 abstract class PostActions {
@@ -1905,9 +1996,64 @@ class _MrWPostActions implements PostActions {
   Future<WordLevel> levelOf(String who) async => _level;
 }
 
+class _PhonePostActions implements PostActions {
+  _PhonePostActions(this._ref, this._phone, this._fair, this._me);
+  final Ref _ref;
+  final FairPhonePostController _phone;
+  final FairController _fair;
+  final String _me;
+
+  @override
+  String newId(String from, String to) => _localPostId(from, to);
+
+  @override
+  Future<void> save(Post post) => _phone.save(post);
+
+  @override
+  Future<int> collect(Post post, {required DateTime now}) async {
+    final partner = post.from == _me ? post.to : post.from;
+    final coins = await _fair.claimPost(post.id,
+        withMrW: false, stars: post.stars, pair: postPairId(_me, partner), now: now);
+    await _phone.markPaid(post.id, _me);
+    return coins;
+  }
+
+  @override
+  Future<WordLevel> levelOf(String who) async {
+    final player = _ref.read(playersProvider).byId(who);
+    return (player == null ? null : await savedWordLevelOf(player)) ?? WordLevel.wordsmith;
+  }
+}
+
+/// Posts with Mr. W live in your own save; the rest go where the family's do.
+class _RoutedPostActions implements PostActions {
+  _RoutedPostActions(this._mrW, this._other);
+  final PostActions _mrW;
+  final PostActions _other;
+
+  bool _withMrW(Post p) => p.from == kPostMrW || p.to == kPostMrW;
+
+  @override
+  String newId(String from, String to) => _localPostId(from, to);
+
+  @override
+  Future<void> save(Post post) => (_withMrW(post) ? _mrW : _other).save(post);
+
+  @override
+  Future<int> collect(Post post, {required DateTime now}) => (_withMrW(post) ? _mrW : _other).collect(post, now: now);
+
+  @override
+  Future<WordLevel> levelOf(String who) => (who == kPostMrW ? _mrW : _other).levelOf(who);
+}
+
 final postActionsProvider = Provider<PostActions>((ref) {
   final table = ref.watch(postTableProvider);
-  return _MrWPostActions(ref.read(fairProvider.notifier), table.me, ref.read(settingsProvider).wordLevel);
+  final fair = ref.read(fairProvider.notifier);
+  final mrW = _MrWPostActions(fair, table.me, ref.read(settingsProvider).wordLevel);
+  if (table.mode == PostMode.phone) {
+    return _RoutedPostActions(mrW, _PhonePostActions(ref, ref.read(fairPhonePostProvider.notifier), fair, table.me));
+  }
+  return mrW;
 });
 
 /// Picture Post waiting: a post to spell, or a finished one to collect.
@@ -1932,7 +2078,6 @@ Future<void> ensureMrWPosts(WidgetRef ref) async {
   await fairNotifier.ready;
   await ref.read(settingsProvider.notifier).ready;
   final table = ref.read(postTableProvider);
-  if (!table.withMrW) return;
   final data = await ref.read(postDataProvider.future);
   final rng = Random();
   for (final p in ref.read(fairProvider).mrWPosts) {
@@ -1942,7 +2087,7 @@ Future<void> ensureMrWPosts(WidgetRef ref) async {
       await fairNotifier.saveMrWPost(mrWSpell(data, p, isWord, rng));
     }
   }
-  if (!ref.read(fairProvider).mrWPosts.any((p) => p.from == kPostMrW)) {
+  if (table.withMrW && !ref.read(fairProvider).mrWPosts.any((p) => p.from == kPostMrW)) {
     final level = ref.read(settingsProvider).wordLevel;
     final draft = newRound(data,
         id: _localPostId(kPostMrW, table.me), from: kPostMrW, to: table.me, spellerLevel: level, rng: rng);
