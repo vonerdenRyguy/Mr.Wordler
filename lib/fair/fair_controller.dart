@@ -1078,9 +1078,86 @@ class SkelterTable {
   String nameOf(String who) => names[who] ?? 'Someone';
 }
 
+/// The one slide shared by the players of this phone, saved once for the
+/// phone (`fairPhoneSlide`), with the last 100 pairs used.
+class PhoneSlide {
+  const PhoneSlide({this.slide, this.recent = const []});
+  final Slide? slide;
+  final List<String> recent;
+
+  Map<String, dynamic> toJson() => {if (slide != null) 'slide': slide!.toJson(), 'recent': recent};
+
+  static PhoneSlide fromJson(Object? j) {
+    if (j is! Map) return const PhoneSlide();
+    return PhoneSlide(
+      slide: j['slide'] is Map ? _readSlide(j['slide']) : null,
+      recent: [for (final r in (j['recent'] as List? ?? const [])) r as String],
+    );
+  }
+}
+
+class FairPhoneSlideController extends StateNotifier<PhoneSlide> {
+  FairPhoneSlideController() : super(const PhoneSlide()) {
+    _ready = _load();
+  }
+
+  static const prefsKey = 'fairPhoneSlide';
+  late final Future<void> _ready;
+  Future<void> get ready => _ready;
+
+  Future<void> _load() async {
+    final raw = (await SharedPreferences.getInstance()).getString(prefsKey);
+    if (raw == null || !mounted) return;
+    try {
+      state = PhoneSlide.fromJson(jsonDecode(raw));
+    } catch (_) {
+      // Unreadable: start empty, as if new.
+    }
+  }
+
+  Future<void> _save() async {
+    await (await SharedPreferences.getInstance()).setString(prefsKey, jsonEncode(state.toJson()));
+  }
+
+  /// Keeps the slide after a step.
+  Future<void> step(Slide next) async {
+    await _ready;
+    state = PhoneSlide(slide: next, recent: state.recent);
+    await _save();
+  }
+
+  /// Starts [fresh]. An open slide is kept unless this is "Next slide" after
+  /// a finished one (several players on a phone may all press Next).
+  Future<void> startNext(Slide fresh) async {
+    await _ready;
+    final open = state.slide;
+    if (open != null && !open.done) return;
+    state = PhoneSlide(slide: fresh, recent: rememberPair(state.recent, pairKey(fresh)));
+    await _save();
+  }
+}
+
+final fairPhoneSlideProvider =
+    StateNotifierProvider<FairPhoneSlideController, PhoneSlide>((ref) => FairPhoneSlideController());
+
+/// Whether the players of one phone share a slide (2+ players, no online family).
+bool _phoneFamily(PlayersState players, FamilyOnlineState online) =>
+    players.isFamily && !(online.stage == OnlineStage.member && online.family != null);
+
 final skelterTableProvider = Provider<SkelterTable>((ref) {
   final fair = ref.watch(fairProvider);
   final players = ref.watch(playersProvider);
+  final online = ref.watch(familyOnlineProvider);
+  if (_phoneFamily(players, online)) {
+    final phone = ref.watch(fairPhoneSlideProvider);
+    return SkelterTable(
+      mode: SkelterMode.phone,
+      slide: phone.slide,
+      me: players.currentId,
+      names: {for (final p in players.players) p.id: p.name},
+      recent: phone.recent,
+    );
+  }
   return SkelterTable(
     mode: SkelterMode.mrW,
     slide: fair.mrWSlide,
@@ -1107,7 +1184,20 @@ class _MrWSkelterActions implements SkelterActions {
   Future<void> startNext(Slide fresh) => _fair.startMrWSlide(fresh, force: true);
 }
 
+class _PhoneSkelterActions implements SkelterActions {
+  _PhoneSkelterActions(this._phone);
+  final FairPhoneSlideController _phone;
+
+  @override
+  Future<void> step(Slide next) => _phone.step(next);
+
+  @override
+  Future<void> startNext(Slide fresh) => _phone.startNext(fresh);
+}
+
 final skelterActionsProvider = Provider<SkelterActions>((ref) {
+  final table = ref.watch(skelterTableProvider);
+  if (table.mode == SkelterMode.phone) return _PhoneSkelterActions(ref.read(fairPhoneSlideProvider.notifier));
   return _MrWSkelterActions(ref.read(fairProvider.notifier));
 });
 

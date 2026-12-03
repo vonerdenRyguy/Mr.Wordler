@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../dictionary/definition_service.dart';
+import '../players/players.dart';
+import '../screens/players_screens.dart';
 import '../portfolio/portfolio_controller.dart';
 import '../settings/settings_controller.dart';
 import '../settings/word_level.dart';
@@ -68,7 +70,9 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
 
   Future<void> _load() async {
     await ref.read(fairProvider.notifier).ready;
+    await ref.read(fairPhoneSlideProvider.notifier).ready;
     await ref.read(settingsProvider.notifier).ready;
+    await ref.read(playersProvider.notifier).ready;
     final data = await ref.read(skelterDataProvider.future);
     if (!mounted) return;
     setState(() {
@@ -91,7 +95,7 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
   Future<void> _startNext() async {
     final data = _data!;
     final table = ref.read(skelterTableProvider);
-    final size = slideSizeFor(_levelsFor(table));
+    final size = slideSizeFor(await _levelsFor(table));
     final graph = data.graph(size.letters);
     final rng = Random();
     final id = 'k${DateTime.now().millisecondsSinceEpoch}';
@@ -112,8 +116,24 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
     });
   }
 
-  /// The levels that set a new slide's size: yours with Mr. W.
-  List<WordLevel> _levelsFor(SkelterTable table) => [_level];
+  /// The levels that set a new slide's size: yours with Mr. W, everyone on
+  /// this phone's otherwise (read when the slide starts).
+  Future<List<WordLevel>> _levelsFor(SkelterTable table) async {
+    if (table.mode != SkelterMode.phone) return [_level];
+    final players = ref.read(playersProvider);
+    return [
+      for (final p in players.players)
+        p.id == players.currentId ? _level : (await savedWordLevelOf(p)) ?? WordLevel.wordsmith,
+    ];
+  }
+
+  /// The player the phone is passed to: the next one after you.
+  Player? _passTo() {
+    final players = ref.read(playersProvider);
+    if (players.players.length < 2) return null;
+    final i = players.players.indexWhere((p) => p.id == players.currentId);
+    return players.players[(i + 1) % players.players.length];
+  }
 
   // --- the working word ---
 
@@ -454,6 +474,7 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
     final working = _working(slide);
     final e = _eval(slide, g);
     final canStep = slide.canStep(table.me, DateTime.now()) && !_thinking;
+    if (!table.withMrW && !canStep) return _waiting(table, slide);
     final tile = slide.letters == 3 ? 62.0 : 56.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -540,6 +561,58 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
                   ),
                 ),
               ]),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// You added the last step: the slide waits for someone else.
+  Widget _waiting(SkelterTable table, Slide slide) {
+    final pass = table.mode == SkelterMode.phone ? _passTo() : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _picture(width: 230),
+        const SizedBox(height: WSize.gap1),
+        ChunkyCard(
+          padding: const EdgeInsets.symmetric(horizontal: WSize.gap2, vertical: WSize.gap2),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _slideRow(table, slide),
+              const SizedBox(height: WSize.gap2),
+              Text(
+                _message ?? 'Your step is on the slide. ${_othersLine(table, slide)} can go next.',
+                key: const ValueKey('skelter-message'),
+                textAlign: TextAlign.center,
+                style: WText.body,
+              ),
+              const SizedBox(height: WSize.gap2),
+              if (pass != null) ...[
+                ChunkyButton(
+                  key: const ValueKey('skelter-pass'),
+                  label: 'Pass to ${pass.name}',
+                  expand: true,
+                  onPressed: () => Navigator.of(context)
+                      .push(MaterialPageRoute<void>(builder: (_) => PassPhoneScreen(player: pass))),
+                ),
+                const SizedBox(height: WSize.gap1),
+                ChunkyButton(
+                  key: const ValueKey('skelter-later'),
+                  label: 'Later',
+                  kind: ChunkyKind.secondary,
+                  expand: true,
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ] else
+                ChunkyButton(
+                  key: const ValueKey('skelter-back-fair'),
+                  label: 'Back to the fair',
+                  expand: true,
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
             ],
           ),
         ),
