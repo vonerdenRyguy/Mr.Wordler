@@ -17,6 +17,7 @@ import 'package:namer_app/explore/fog.dart';
 import 'package:namer_app/fair/big_balloon.dart';
 import 'package:namer_app/fair/bottle_words.dart';
 import 'package:namer_app/fair/helter_skelter.dart';
+import 'package:namer_app/fair/picture_post.dart';
 import 'package:namer_app/fair/tug_of_words.dart';
 import 'package:namer_app/fair/word_bridge.dart';
 import 'package:namer_app/game/word_runs.dart' show WordRun;
@@ -754,6 +755,77 @@ Future<void> run() async {
     final ok = await sam.backend.changeBalloon(fid, (c) => c != null && !c.done && c.weekKey != '2026-12-14' ? rollWeek(c, '2026-12-14', people: 3) : null);
     expectThat(ok, 'the week rolls');
     await seen(ryan.backend.watchBalloon(fid), (b) => b != null && b.weekKey == '2026-12-14' && b.carried == 1 && b.links.length == 1);
+  });
+
+  // ---- Picture Post (spec-30) ----
+  const offered = ['boat', 'dock', 'anchor', 'sailboat', 'tree', 'cat'];
+  Post pp(String id, Person from, Person to,
+          {List<String> sent = const ['boat'], int tries = 0, bool hint = false, bool done = false, bool spelled = false}) =>
+      Post(
+        id: id,
+        from: from.uid,
+        to: to.uid,
+        word: 'HARBOR',
+        offered: offered,
+        sent: sent,
+        letters: 'HARBORQWXZ',
+        tries: tries,
+        hintUsed: hint,
+        done: done,
+        spelled: spelled,
+      );
+  // A plain write past the app's own checks (a refused one leaves nothing locked).
+  Future<void> putPost(Person p, Post post) =>
+      p.db.doc('families/$fid/posts/${post.id}').set({...OnlinePost(post: post).toData(), 'movedAt': FieldValue.serverTimestamp()});
+  final p1 = onlinePostId(ryan.uid, sam.uid, 1);
+  await check('Ryan sends Sam a post and Sam sees it', () async {
+    await ryan.backend.createPost(fid, OnlinePost(post: pp(p1, ryan, sam)));
+    await seen(sam.backend.watchPosts(fid), (l) => l.length == 1 && l.single.post.sent.length == 1);
+  });
+  await refused('a post sent in the name of another', () => putPost(leo, pp(onlinePostId(leo.uid, sam.uid, 3), ryan, sam)));
+  await refused('a post to yourself', () => putPost(ryan, pp(onlinePostId(ryan.uid, ryan.uid, 4), ryan, ryan)));
+  await refused('three pictures sent', () => putPost(ryan, pp(onlinePostId(ryan.uid, sam.uid, 5), ryan, sam, sent: const ['boat', 'dock', 'anchor'])));
+  await refused('a picture that was not offered', () => putPost(ryan, pp(onlinePostId(ryan.uid, sam.uid, 6), ryan, sam, sent: const ['rocket'])));
+  await refused('a post that starts with a try used', () => putPost(ryan, pp(onlinePostId(ryan.uid, sam.uid, 7), ryan, sam, tries: 1)));
+  await refused('a post that starts finished', () => putPost(ryan, pp(onlinePostId(ryan.uid, sam.uid, 8), ryan, sam, done: true, spelled: true)));
+  await refused('a post to someone outside the family', () => putPost(ryan, Post(
+      id: onlinePostId(ryan.uid, 'stranger', 9), from: ryan.uid, to: 'stranger', word: 'HARBOR', offered: offered, sent: const ['boat'], letters: 'HARBORQWXZ')));
+  await refused('Sam jumping two tries at once', () => putPost(sam, pp(p1, ryan, sam, tries: 2)));
+  await refused('a third person changing it', () => putPost(leo, pp(p1, ryan, sam, tries: 1)));
+  await refused("the sender spelling it before the speller has been away 20 hours", () => putPost(ryan, pp(p1, ryan, sam, done: true, spelled: true)));
+  await refused('done when it is neither spelled nor out of tries', () => putPost(sam, pp(p1, ryan, sam, tries: 1, done: true)));
+  await refused('changing the word', () => sam.db.doc('families/$fid/posts/$p1').update({'word': 'DOCKS', 'movedAt': FieldValue.serverTimestamp()}));
+  await refused('changing the pictures sent', () => putPost(sam, pp(p1, ryan, sam, tries: 1, sent: const ['dock'])));
+  await check('Sam tries a wrong real word, then uses the Hint', () async {
+    final a = await sam.backend.changePost(fid, p1, (n) => OnlinePost(post: n.post.copyWith(tries: 1)));
+    expectThat(a != null && a.post.tries == 1, 'a try');
+    final b = await sam.backend.changePost(fid, p1, (n) => OnlinePost(post: n.post.copyWith(hintUsed: true)));
+    expectThat(b != null && b.post.hintUsed, 'a hint');
+  });
+  await refused('taking the Hint back', () => putPost(sam, pp(p1, ryan, sam, tries: 1, hint: false)));
+  await check('Sam spells it: finished for both', () async {
+    final done = await sam.backend.changePost(fid, p1, (n) => OnlinePost(post: n.post.copyWith(done: true, spelled: true)));
+    expectThat(done != null && done.post.done && done.post.stars == 1, 'spelled with 1 star');
+    await seen(ryan.backend.watchPosts(fid), (l) => l.length == 1 && l.single.post.done);
+  });
+  await refused('playing on in a finished post', () => putPost(sam, pp(p1, ryan, sam, tries: 1, hint: true, done: true, spelled: true)));
+  final p2 = onlinePostId(ryan.uid, sam.uid, 2);
+  await check('Sam sends one back; Ryan runs out of tries; the post opens', () async {
+    await sam.backend.createPost(fid, OnlinePost(post: pp(p2, sam, ryan, sent: const ['boat', 'dock'])));
+    for (var i = 1; i <= 3; i++) {
+      await ryan.backend.changePost(fid, p2, (n) => OnlinePost(post: n.post.copyWith(tries: i, done: i == 3)));
+    }
+    final last = await seen(sam.backend.watchPosts(fid), (l) => l.any((x) => x.id == p2 && x.post.done));
+    expectThat(last.firstWhere((x) => x.id == p2).post.stars == 0, 'no stars');
+  });
+  await refused("someone else deleting a family's post", () => leo.backend.deletePost(fid, p2));
+  await check('either of the two clears a finished post', () async {
+    await sam.backend.deletePost(fid, p1);
+    await ryan.backend.deletePost(fid, p2);
+  });
+  // Left for the family's closing: a post nobody has spelled.
+  await check('a post left waiting', () async {
+    await ryan.backend.createPost(fid, OnlinePost(post: pp(onlinePostId(ryan.uid, f[4].uid, 1), ryan, f[4])));
   });
 
   // ---- Grown-up jobs, leaving and removing ----

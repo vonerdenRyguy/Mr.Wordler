@@ -95,7 +95,7 @@ void main() {
     expect(c.read(portfolioProvider).currency, before + 5);
     expect(c.read(fairProvider).claimed, contains(postClaimKey(post.id)));
     expect(c.read(fairProvider).mrWPosts.where((p) => p.id == post.id), isEmpty);
-    expect(c.read(fairProvider).postStars.values.single, 3);
+    expect(c.read(fairProvider).postStars.values.single, post.sent.length == 1 ? 3 : 2);
     expect(tester.takeException(), isNull);
   });
 

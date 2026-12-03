@@ -33,6 +33,8 @@ rules_version = '2';
 //                                  planks laid so far. Members only; nothing typed.
 //   families/{fid}/tugs/{id}       Tug of Words (spec-25b): two members, the 7 letters and the
 //                                  words each played in a timed round. Members only; nothing typed.
+//   families/{fid}/posts/{id}      Picture Post (spec-30): a word, the pictures sent as its clue and the
+//                                  letters to spell it. Members only; nothing typed.
 //   families/{fid}/ponds/{day}     Duck Pond (spec-27): each member's three words for a day. Members only.
 //   families/{fid}/slides/{id}     Helter Skelter (spec-28): the word slide the family builds together,
 //                                  one step each. Members only; nothing typed.
@@ -256,6 +258,64 @@ service cloud.firestore {
               || !exists(memberPath(fid, partner())));
         // Either of the two; or anyone while the family is being closed.
         allow delete: if isMember(fid) && (resource.data.a == me() || resource.data.b == me()
+                                           || !existsAfter(familyPath(fid)));
+      }
+
+      // Picture Post (spec-30): one member sends another one or two pictures as
+      // a clue for a word; the other spells it. The word sits in the document,
+      // so a curious grown-up could read it in the console; inside a family
+      // that is fine. Who, the word, the pictures and the letters never change
+      // after sending; the speller adds one try at a time, and a finished post
+      // never changes. The sender's Mr. W may spell it (never fail) once the
+      // speller has been away 20 hours or has left. The rules can't check the
+      // dictionary.
+      match /posts/{id} {
+        function postFields() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['from', 'to', 'owners', 'word', 'offered', 'sent', 'letters', 'tries',
+                                   'hintUsed', 'done', 'spelled', 'movedAt'])
+            && d.from is string && d.to is string && d.from != d.to
+            && d.owners == [d.from, d.to]
+            && d.word.matches('^[A-Z]{3,7}$') && d.letters.matches('^[A-Z]{3,13}$')
+            && d.offered is list && d.offered.size() == 6
+            && d.sent is list && d.sent.size() >= 1 && d.sent.size() <= 2
+            && d.offered.hasAll(d.sent)
+            && d.tries is int && d.tries >= 0 && d.tries <= 3
+            && d.hintUsed is bool && d.done is bool && d.spelled is bool
+            && (d.spelled == false || d.done == true)
+            && d.done == (d.spelled || d.tries == 3)
+            && d.movedAt == request.time;
+        }
+
+        allow read: if isMember(fid);
+        // You send it, to another member, with nothing tried yet.
+        allow create: if isMember(fid) && postFields()
+          && request.resource.data.from == me()
+          && exists(memberPath(fid, request.resource.data.to))
+          && request.resource.data.tries == 0
+          && request.resource.data.hintUsed == false
+          && request.resource.data.done == false
+          && request.resource.data.spelled == false;
+        allow update: if isMember(fid) && postFields()
+          && (resource.data.from == me() || resource.data.to == me())
+          && resource.data.done == false
+          && request.resource.data.from == resource.data.from
+          && request.resource.data.to == resource.data.to
+          && request.resource.data.word == resource.data.word
+          && request.resource.data.letters == resource.data.letters
+          && request.resource.data.offered == resource.data.offered
+          && request.resource.data.sent == resource.data.sent
+          && request.resource.data.tries >= resource.data.tries
+          && (resource.data.hintUsed == false || request.resource.data.hintUsed == true)
+          && ((resource.data.to == me()
+               && request.resource.data.tries <= resource.data.tries + 1)
+              || (resource.data.from == me()
+                  && request.resource.data.spelled == true
+                  && request.resource.data.tries <= resource.data.tries + 2
+                  && (request.time > resource.data.movedAt + duration.value(20, 'h')
+                      || !exists(memberPath(fid, resource.data.to)))));
+        // Either of the two; or anyone while the family is being closed.
+        allow delete: if isMember(fid) && (resource.data.from == me() || resource.data.to == me()
                                            || !existsAfter(familyPath(fid)));
       }
 

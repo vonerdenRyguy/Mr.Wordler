@@ -5,6 +5,7 @@ import '../fair/bottle_words.dart';
 import '../fair/helter_skelter.dart' show Slide, SlideStep;
 import '../settings/word_level.dart';
 import 'bridges_online.dart';
+import 'posts_online.dart';
 import 'land_sync.dart';
 import 'planet_slots.dart';
 import 'planet_state.dart';
@@ -14,6 +15,7 @@ import 'tugs_online.dart';
 import 'week_goal.dart';
 
 export 'bridges_online.dart';
+export 'posts_online.dart';
 export 'tugs_online.dart';
 export 'land_sync.dart';
 export 'lantern.dart';
@@ -553,6 +555,20 @@ abstract class FamilyBackend {
   Future<OnlineBridge?> changeBridge(String familyId, String id, OnlineBridge? Function(OnlineBridge now) change);
 
   Future<void> deleteBridge(String familyId, String id);
+
+  // ---- Picture Post (spec-30) ----
+
+  /// The posts this account is one of the two people on, as they change.
+  Stream<List<OnlinePost>> watchPosts(String familyId);
+
+  /// Sends a new post, once: the id is `post.id`. Fails if it is already there.
+  Future<OnlinePost> createPost(String familyId, OnlinePost post);
+
+  /// Applies [change] to post [id] in one step. [change] returns null to leave
+  /// it as it is. Returns it as saved.
+  Future<OnlinePost?> changePost(String familyId, String id, OnlinePost? Function(OnlinePost now) change);
+
+  Future<void> deletePost(String familyId, String id);
 
   // ---- Tug of Words (spec-25) ----
 

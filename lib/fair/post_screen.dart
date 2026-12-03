@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../online/family_online_controller.dart';
 import '../players/players.dart';
 import '../portfolio/portfolio_controller.dart';
 import '../screens/players_screens.dart';
@@ -140,6 +141,30 @@ class _PostScreenState extends ConsumerState<PostScreen> {
       playSfx(context, Sfx.word);
       setState(() => _thinking = false);
     });
+  }
+
+  // --- Mr. W helps a quiet partner (online) ---
+
+  bool _canAskMrW(PostTable table, Post post) {
+    if (table.mode != PostMode.online || post.from != table.me || post.done) return false;
+    final online = ref.read(familyOnlineProvider);
+    final there = online.posts.where((p) => p.id == post.id).firstOrNull;
+    return there != null &&
+        there.mrWCanHelp(table.me, DateTime.now(), partnerInFamily: online.family?.member(post.to) != null);
+  }
+
+  Future<void> _mrWHelps(Post post) async {
+    if (_thinking) return;
+    _thinking = true;
+    await Future<void>.delayed(Duration(milliseconds: _reduce ? 200 : 900));
+    if (!mounted) return;
+    final cur = ref.read(postTableProvider).byId(post.id);
+    if (cur != null && !cur.done) {
+      await ref.read(postActionsProvider).save(mrWSpell(_data!, cur, _isWord!, _rng));
+    }
+    if (!mounted) return;
+    playSfx(context, Sfx.word);
+    setState(() => _thinking = false);
   }
 
   // --- spelling ---
@@ -403,6 +428,17 @@ class _PostScreenState extends ConsumerState<PostScreen> {
       if (post.to == kPostMrW)
         const Center(child: CircularProgressIndicator())
       else ...[
+        if (_canAskMrW(table, post)) ...[
+          Text('${table.nameOf(post.to)} has been quiet for a while.', textAlign: TextAlign.center, style: WText.body),
+          const SizedBox(height: WSize.gap2),
+          ChunkyButton(
+            key: const ValueKey('post-mrw-helps'),
+            label: 'Ask Mr. W to help',
+            expand: true,
+            onPressed: () => _mrWHelps(post),
+          ),
+          const SizedBox(height: WSize.gap2),
+        ],
         if (table.mode == PostMode.phone && ref.read(playersProvider).byId(post.to) != null) ...[
           ChunkyButton(
             key: const ValueKey('post-pass'),

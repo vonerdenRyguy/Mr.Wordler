@@ -4,6 +4,7 @@ import 'dart:math';
 import '../fair/bottle_words.dart' show BottleResult;
 import '../fair/big_balloon.dart' show Balloon, BalloonLink;
 import '../fair/helter_skelter.dart' show Slide, SlideStep;
+import '../fair/picture_post.dart' show kPostTries;
 import '../settings/word_level.dart' show WordLevel;
 import 'family_online_models.dart';
 
@@ -25,6 +26,7 @@ class _FakeFamily {
   TownSquare square = const TownSquare();
   final Map<String, OnlineBridge> bridges = {};
   final Map<String, OnlineTug> tugs = {};
+  final Map<String, OnlinePost> posts = {};
   final Map<int, Map<String, OnlinePondPick>> ponds = {};
   final Map<String, Slide> slides = {};
   Balloon? balloon;
@@ -1002,6 +1004,105 @@ class FakeFamilyBackend implements FamilyBackend {
     f.bridges.remove(id);
     server._changed();
   }
+
+  // ---- spec-30 ----
+
+  @override
+  Stream<List<OnlinePost>> watchPosts(String familyId) async* {
+    final uid = _uid;
+    List<OnlinePost>? read() {
+      final f = server._families[familyId];
+      if (f == null || !f.members.containsKey(uid)) return null;
+      return [
+        for (final p in f.posts.values)
+          if (p.has(uid)) p
+      ];
+    }
+
+    final first = read();
+    if (first == null) return;
+    yield first;
+    await for (final _ in server._changes.stream) {
+      final s = read();
+      if (s == null) return;
+      yield s;
+    }
+  }
+
+  @override
+  Future<OnlinePost> createPost(String familyId, OnlinePost post) async {
+    server._check();
+    final f = _family(familyId);
+    final me = _uid;
+    final p = post.post;
+    // As the rules: you send it, to another member, with nothing done.
+    if (!f.members.containsKey(me) || p.from != me || !f.members.containsKey(p.to) || p.to == me) {
+      throw StateError('both must be in the family, and you send it');
+    }
+    if (f.posts.containsKey(p.id)) throw StateError('already there');
+    if (p.offered.length != 6 || p.sent.isEmpty || p.sent.length > 2 || !p.sent.every(p.offered.contains)) {
+      throw StateError('1 or 2 of the 6 offered pictures');
+    }
+    if (p.tries != 0 || p.hintUsed || p.done || p.spelled) throw StateError('a new post starts fresh');
+    final saved = post.withMoved(server.now().millisecondsSinceEpoch);
+    f.posts[p.id] = saved;
+    server._changed();
+    return saved;
+  }
+
+  @override
+  Future<OnlinePost?> changePost(String familyId, String id, OnlinePost? Function(OnlinePost now) change) async {
+    server._check();
+    final f = _family(familyId);
+    final me = _uid;
+    final before = f.posts[id];
+    if (before == null || !f.members.containsKey(me)) return null;
+    final after = change(before);
+    if (after == null) return null;
+    final b = before.post, a = after.post;
+    // As the rules.
+    if (!before.has(me)) throw StateError('only the two of you');
+    if (b.done) throw StateError('a finished post never changes');
+    if (a.from != b.from ||
+        a.to != b.to ||
+        a.word != b.word ||
+        a.letters != b.letters ||
+        a.offered.join(',') != b.offered.join(',') ||
+        a.sent.join(',') != b.sent.join(',')) {
+      throw StateError('who, the word, the letters and the pictures never change');
+    }
+    if (a.hintUsed != b.hintUsed && !(a.hintUsed && !b.hintUsed)) throw StateError('a hint is not taken back');
+    if (a.tries < b.tries || a.tries > kPostTries) throw StateError('tries only go up');
+    if (a.spelled && !a.done) throw StateError('spelled means done');
+    if (a.done != (a.spelled || a.tries == kPostTries)) throw StateError('done once spelled or out of tries');
+    if (b.to == me) {
+      if (a.tries > b.tries + 1) throw StateError('one try at a time');
+    } else {
+      // The sender's Mr. W: the speller has been away 20 hours or has left.
+      final away = server.now().millisecondsSinceEpoch - before.movedAt >= 20 * 3600 * 1000;
+      final gone = !f.members.containsKey(b.to);
+      if (!(away || gone)) throw StateError('not yours to spell');
+      if (!a.spelled || a.tries > b.tries + 2) throw StateError('Mr. W spells it, in a try or two');
+    }
+    final saved = after.withMoved(server.now().millisecondsSinceEpoch);
+    f.posts[id] = saved;
+    server._changed();
+    return saved;
+  }
+
+  @override
+  Future<void> deletePost(String familyId, String id) async {
+    server._check();
+    final f = _family(familyId);
+    final p = f.posts[id];
+    if (p == null) return;
+    if (!p.has(_uid)) throw StateError('only the two of you');
+    f.posts.remove(id);
+    server._changed();
+  }
+
+  /// Every post on the server, for tests.
+  List<OnlinePost> allPosts(String familyId) => [...?server._families[familyId]?.posts.values];
 
   // ---- spec-25 ----
 

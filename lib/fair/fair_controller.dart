@@ -10,6 +10,7 @@ import '../daily/daily_easy_words.dart';
 import '../dictionary/local_meanings.dart';
 import '../dictionary/word_list.dart' show kWordListAsset, loadWordList;
 import '../online/family_online_controller.dart';
+import '../online/posts_online.dart';
 import '../players/players.dart';
 import '../settings/settings_controller.dart';
 import '../settings/word_level.dart';
@@ -1862,6 +1863,19 @@ final postTableProvider = Provider<PostTable>((ref) {
   final fair = ref.watch(fairProvider);
   final players = ref.watch(playersProvider);
   final online = ref.watch(familyOnlineProvider);
+  if (_onlineFamily(online)) {
+    final uid = online.account?.uid ?? '';
+    return PostTable(
+      mode: PostMode.online,
+      me: uid,
+      names: {for (final m in online.family!.members) m.uid: m.name, kPostMrW: 'Mr. W'},
+      posts: [
+        for (final p in online.posts) p.post,
+        ...ref.watch(onlinePostDraftsProvider),
+        ...fair.mrWPosts,
+      ],
+    );
+  }
   if (_phoneFamily(players, online)) {
     return PostTable(
       mode: PostMode.phone,
@@ -1877,6 +1891,10 @@ final postTableProvider = Provider<PostTable>((ref) {
     posts: fair.mrWPosts,
   );
 });
+
+/// Posts an online player has started and not yet sent. They live only here:
+/// a post goes to the server when it is sent.
+final onlinePostDraftsProvider = StateProvider<List<Post>>((ref) => const []);
 
 /// A post between two players of this phone. [paid] lists who has collected
 /// the finish; once both have, it goes.
@@ -2025,6 +2043,62 @@ class _PhonePostActions implements PostActions {
   }
 }
 
+class _OnlinePostActions implements PostActions {
+  _OnlinePostActions(this._ref, this._fair, this._me);
+  final Ref _ref;
+  final FairController _fair;
+  final String _me;
+
+  @override
+  String newId(String from, String to) {
+    final online = _ref.read(familyOnlineProvider);
+    var top = 0;
+    for (final p in [...online.posts.map((x) => x.post), ..._ref.read(onlinePostDraftsProvider)]) {
+      if ((p.from == from && p.to == to) || (p.from == to && p.to == from)) {
+        final n = onlinePostNumber(p.id);
+        if (n > top) top = n;
+      }
+    }
+    return onlinePostId(from, to, top + 1);
+  }
+
+  void _setDraft(Post post, {required bool keep}) {
+    final drafts = _ref.read(onlinePostDraftsProvider);
+    _ref.read(onlinePostDraftsProvider.notifier).state = [
+      for (final d in drafts)
+        if (d.id != post.id) d,
+      if (keep) post,
+    ];
+  }
+
+  @override
+  Future<void> save(Post post) async {
+    final controller = _ref.read(familyOnlineProvider.notifier);
+    if (!post.isSent) {
+      _setDraft(post, keep: true);
+      return;
+    }
+    final there = controller.post(post.id);
+    if (there == null) {
+      final sent = await controller.sendPost(post);
+      // Couldn't reach the family: the choice stays to send again.
+      _setDraft(sent == null ? post.copyWith(sent: const []) : post, keep: sent == null);
+    } else {
+      await controller.stepPost(there.post, post);
+    }
+  }
+
+  @override
+  Future<int> collect(Post post, {required DateTime now}) {
+    final partner = post.from == _me ? post.to : post.from;
+    return _fair.claimPost(post.id, withMrW: false, stars: post.stars, pair: postPairId(_me, partner), now: now);
+  }
+
+  @override
+  Future<WordLevel> levelOf(String who) async =>
+      _ref.read(familyOnlineProvider).family?.member(who)?.level ?? WordLevel.wordsmith;
+}
+
 /// Posts with Mr. W live in your own save; the rest go where the family's do.
 class _RoutedPostActions implements PostActions {
   _RoutedPostActions(this._mrW, this._other);
@@ -2034,7 +2108,8 @@ class _RoutedPostActions implements PostActions {
   bool _withMrW(Post p) => p.from == kPostMrW || p.to == kPostMrW;
 
   @override
-  String newId(String from, String to) => _localPostId(from, to);
+  String newId(String from, String to) =>
+      (from == kPostMrW || to == kPostMrW ? _mrW : _other).newId(from, to);
 
   @override
   Future<void> save(Post post) => (_withMrW(post) ? _mrW : _other).save(post);
@@ -2050,6 +2125,9 @@ final postActionsProvider = Provider<PostActions>((ref) {
   final table = ref.watch(postTableProvider);
   final fair = ref.read(fairProvider.notifier);
   final mrW = _MrWPostActions(fair, table.me, ref.read(settingsProvider).wordLevel);
+  if (table.mode == PostMode.online) {
+    return _RoutedPostActions(mrW, _OnlinePostActions(ref, fair, table.me));
+  }
   if (table.mode == PostMode.phone) {
     return _RoutedPostActions(mrW, _PhonePostActions(ref, ref.read(fairPhonePostProvider.notifier), fair, table.me));
   }

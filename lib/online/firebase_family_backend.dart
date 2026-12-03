@@ -834,6 +834,47 @@ class FirebaseFamilyBackend implements FamilyBackend {
   @override
   Future<void> deleteBridge(String familyId, String id) => _bridges(familyId).doc(id).delete();
 
+  // ---- Picture Post (spec-30) ----
+
+  CollectionReference<Map<String, dynamic>> _posts(String fid) => _family(fid).collection('posts');
+
+  OnlinePost? _toPost(DocumentSnapshot<Map<String, dynamic>> d) {
+    final data = d.data();
+    if (data == null) return null;
+    final at = data['movedAt'];
+    return OnlinePost.fromData(d.id, data, movedAt: at is Timestamp ? at.millisecondsSinceEpoch : 0);
+  }
+
+  @override
+  Stream<List<OnlinePost>> watchPosts(String familyId) =>
+      _posts(familyId).where('owners', arrayContains: _uid).snapshots().map((s) => [
+            for (final d in s.docs)
+              if (_toPost(d) case final p?) p,
+          ]);
+
+  @override
+  Future<OnlinePost> createPost(String familyId, OnlinePost post) => _inOneStep((tx) async {
+        final ref = _posts(familyId).doc(post.id);
+        if ((await tx.get(ref)).exists) throw StateError('already there');
+        tx.set(ref, {...post.toData(), 'movedAt': FieldValue.serverTimestamp()});
+        return post.withMoved(DateTime.now().millisecondsSinceEpoch);
+      });
+
+  @override
+  Future<OnlinePost?> changePost(String familyId, String id, OnlinePost? Function(OnlinePost now) change) =>
+      _inOneStep((tx) async {
+        final ref = _posts(familyId).doc(id);
+        final before = _toPost(await tx.get(ref));
+        if (before == null) return null;
+        final after = change(before);
+        if (after == null) return null;
+        tx.set(ref, {...after.toData(), 'movedAt': FieldValue.serverTimestamp()});
+        return after.withMoved(DateTime.now().millisecondsSinceEpoch);
+      });
+
+  @override
+  Future<void> deletePost(String familyId, String id) => _posts(familyId).doc(id).delete();
+
   // ---- Tug of Words (spec-25) ----
 
   CollectionReference<Map<String, dynamic>> _tugs(String fid) => _family(fid).collection('tugs');
@@ -952,6 +993,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
       final square = await _family(familyId).collection('square').get();
       final bridges = await _bridges(familyId).get();
       final tugs = await _tugs(familyId).get();
+      final posts = await _posts(familyId).get();
       final ponds = await _family(familyId).collection('ponds').get();
       final slides = await _slides(familyId).get();
       final balloon = await _balloon(familyId).get();
@@ -961,6 +1003,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
         ...square.docs,
         ...bridges.docs,
         ...tugs.docs,
+        ...posts.docs,
         ...ponds.docs,
         ...slides.docs,
         if (balloon.exists) balloon,
