@@ -1459,6 +1459,15 @@ final balloonTableProvider = Provider<BalloonTable>((ref) {
   final fair = ref.watch(fairProvider);
   final players = ref.watch(playersProvider);
   final online = ref.watch(familyOnlineProvider);
+  if (_onlineFamily(online)) {
+    return BalloonTable(
+      mode: BalloonMode.online,
+      balloon: online.balloon,
+      me: online.account?.uid ?? '',
+      names: {for (final m in online.family!.members) m.uid: m.name},
+      people: online.family!.members.length,
+    );
+  }
   if (_phoneFamily(players, online)) {
     final phone = ref.watch(fairPhoneBalloonProvider);
     return BalloonTable(
@@ -1572,8 +1581,38 @@ class _PhoneBalloonActions implements BalloonActions {
   }
 }
 
+class _OnlineBalloonActions implements BalloonActions {
+  _OnlineBalloonActions(this._ref);
+  final Ref _ref;
+
+  @override
+  Future<void> refresh({
+    required DateTime now,
+    required BalloonData data,
+    required int people,
+    required Random rng,
+    required bool afterLiftOff,
+  }) async {
+    // Worked out from the server's balloon, so two phones never start two.
+    await _ref.read(familyOnlineProvider.notifier).changeBalloon((current) => refreshedBalloon(current,
+        now: now,
+        data: data,
+        people: people,
+        rng: rng,
+        afterLiftOff: false,
+        nextNumber: (current?.number ?? 0) + 1));
+  }
+
+  @override
+  Future<bool> add(Balloon next) => _ref.read(familyOnlineProvider.notifier).changeBalloon((current) {
+        if (current == null || current.id != next.id || current.links.length != next.links.length - 1) return null;
+        return next;
+      });
+}
+
 final balloonActionsProvider = Provider<BalloonActions>((ref) {
   final table = ref.watch(balloonTableProvider);
+  if (table.mode == BalloonMode.online) return _OnlineBalloonActions(ref);
   if (table.mode == BalloonMode.phone) return _PhoneBalloonActions(ref.read(fairPhoneBalloonProvider.notifier));
   return _MrWBalloonActions(ref.read(fairProvider.notifier));
 });

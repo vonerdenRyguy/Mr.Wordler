@@ -36,6 +36,8 @@ rules_version = '2';
 //   families/{fid}/ponds/{day}     Duck Pond (spec-27): each member's three words for a day. Members only.
 //   families/{fid}/slides/{id}     Helter Skelter (spec-28): the word slide the family builds together,
 //                                  one step each. Members only; nothing typed.
+//   families/{fid}/balloon/current  Big Balloon (spec-29): the family's week-long word chain.
+//                                  Members only; nothing typed.
 //   families/{fid}/requests/{uid}  a child asking to join. The child and the family's grown-ups.
 //
 // Nothing about a child is readable by anyone outside the family, and a
@@ -397,6 +399,85 @@ service cloud.firestore {
           && slideStepOk(request.resource.data.steps[resource.data.steps.size()], resource.data.letters)
           && request.resource.data.done
               == (request.resource.data.steps[resource.data.steps.size()].word == resource.data.bottom);
+        allow delete: if isMember(fid);
+      }
+
+      // ---- Big Balloon (spec-29) ----
+
+      // One document, `balloon/current`: the chain of links (word, by, day,
+      // bags), the week's goal and theme. `bags` (the sum so far) and `days`
+      // (each person's latest link day) are kept beside the chain because rules
+      // can't add up or loop over a list. It changes in three ways only: a
+      // link is added at the end (by you, starting with the last word's last
+      // letter, 1 or 2 bags, never a second one by you with the same day; it
+      // is `done` exactly when the bags reach the goal), an unfinished balloon
+      // carries into a later week, or after a lift-off the next balloon starts
+      // in a later week keeping the finished chain as `prev`. The rules can't
+      // check the dictionary or the theme; fine inside a family. Any member may
+      // delete it (the closing of the family).
+      match /balloon/{id} {
+        function balloonLinkOk(l, lastWord) {
+          return l.keys().hasOnly(['word', 'by', 'day', 'bags'])
+            && l.by == me()
+            && l.word is string
+            && l.word.matches('^[A-Z]{3,8}$')
+            && l.word[0:1] == lastWord[lastWord.size() - 1:lastWord.size()]
+            && l.bags in [1, 2]
+            && l.day is string
+            && l.day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+        }
+        function balloonStart() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['id', 'number', 'weekKey', 'theme', 'goal', 'links', 'carried', 'done', 'prev', 'bags', 'days'])
+            && d.number is int && d.number >= 1
+            && d.weekKey is string && d.theme is string
+            && d.goal is int && d.goal >= 1 && d.goal <= 64
+            && d.carried == 0
+            && d.done == false
+            && d.bags == 0
+            && d.days.size() == 0
+            && d.links.size() == 1
+            && d.links[0].keys().hasOnly(['word', 'by', 'day', 'bags'])
+            && d.links[0].by == 'game'
+            && d.links[0].bags == 0
+            && d.links[0].word.matches('^[A-Z]{3,8}$');
+        }
+        function balloonAddsLink() {
+          let n = resource.data.links.size();
+          let d = request.resource.data;
+          return resource.data.done == false
+            && d.diff(resource.data).affectedKeys().hasOnly(['links', 'done', 'bags', 'days'])
+            && d.links.size() == n + 1
+            && d.links[0:n] == resource.data.links
+            && balloonLinkOk(d.links[n], resource.data.links[n - 1].word)
+            && d.bags == resource.data.bags + d.links[n].bags
+            && d.done == (d.bags >= resource.data.goal)
+            && d.days[me()] == d.links[n].day
+            && (!(me() in resource.data.days) || resource.data.days[me()] != d.links[n].day)
+            && d.days.diff(resource.data.days).affectedKeys().hasOnly([me()]);
+        }
+        function balloonRolls() {
+          let d = request.resource.data;
+          return resource.data.done == false
+            && d.diff(resource.data).affectedKeys().hasOnly(['weekKey', 'theme', 'goal', 'carried'])
+            && d.weekKey > resource.data.weekKey
+            && d.carried == resource.data.carried + 1
+            && d.goal is int && d.goal >= 1 && d.goal <= 64;
+        }
+        function balloonNext() {
+          let d = request.resource.data;
+          return resource.data.done == true
+            && balloonStart()
+            && d.weekKey > resource.data.weekKey
+            && d.number == resource.data.number + 1
+            && d.prev.done == true
+            && d.prev.links == resource.data.links;
+        }
+
+        allow read: if isMember(fid);
+        allow create: if isMember(fid) && id == 'current' && balloonStart() && !('prev' in request.resource.data);
+        allow update: if isMember(fid) && id == 'current'
+          && (balloonAddsLink() || balloonRolls() || balloonNext());
         allow delete: if isMember(fid);
       }
 

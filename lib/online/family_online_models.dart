@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../fair/big_balloon.dart' show Balloon;
 import '../fair/bottle_words.dart';
 import '../fair/helter_skelter.dart' show Slide, SlideStep;
 import '../settings/word_level.dart';
@@ -464,6 +465,14 @@ abstract class FamilyBackend {
 
   /// Deletes finished slides whose last step was over a week before [nowMs].
   Future<void> cleanUpSlides(String familyId, int nowMs);
+
+  /// The family's Big Balloon (spec-29): null until someone starts one.
+  Stream<Balloon?> watchBalloon(String familyId);
+
+  /// Works out the balloon's next state with [change] from what is on the
+  /// server right now, in one transaction, and writes it. [change] returns
+  /// null for "nothing to do". True when something was written.
+  Future<bool> changeBalloon(String familyId, Balloon? Function(Balloon? current) change);
 
   /// Asks the family for [letter] today, or takes the request back (null).
   Future<void> setWants(String familyId, String? letter, String dayKey);

@@ -73,7 +73,12 @@ Topic themeFor(String weekKey) {
 }
 
 /// 4 sandbags for each person in the family, at least 8.
-int goalFor(int people) => max(kBalloonMinGoal, people * kBalloonBagsPerPerson);
+int goalFor(int people) =>
+    _kTestGoal > 0 ? _kTestGoal : max(kBalloonMinGoal, people * kBalloonBagsPerPerson);
+
+/// `--dart-define=BALLOON_TEST_GOAL=n` makes every balloon's goal [n] (a test
+/// build, so a balloon can be lifted off in a minute).
+const int _kTestGoal = int.fromEnvironment('BALLOON_TEST_GOAL');
 
 /// 2 sandbags for a word of the week's theme, 1 for any other word.
 int bagsFor(String word, Topic theme) => theme.hasWord(word) ? 2 : 1;
