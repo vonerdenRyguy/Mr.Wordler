@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +17,8 @@ import 'duck_pond.dart';
 import 'duck_pond_screen.dart';
 import 'fair_controller.dart';
 import 'balloon_screen.dart';
+import 'picture_post.dart';
+import 'post_screen.dart';
 import 'big_balloon.dart';
 import 'skelter_screen.dart';
 import 'tug_of_words.dart';
@@ -46,6 +49,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await ref.read(fairProvider.notifier).ready;
       if (mounted) await receiveOnlineBottles(ref);
+      if (mounted) unawaited(ensureMrWPosts(ref));
       if (mounted) await _collect();
     });
   }
@@ -377,6 +381,66 @@ class _FairScreenState extends ConsumerState<FairScreen> {
     );
   }
 
+  /// The Picture Post card: a post to spell, a result to see, one waiting for
+  /// someone else to spell, or Send a post.
+  Widget _postTent(FairData fair) {
+    final table = ref.watch(postTableProvider);
+    final claimed = fair.claimed.toSet();
+    Post? incoming, result, draft, outgoing;
+    for (final who in table.partners) {
+      incoming ??= table.incoming(who);
+      result ??= table.result(who, claimed);
+      draft ??= table.draft(who);
+      outgoing ??= table.outgoing(who);
+    }
+    final String line;
+    final String button;
+    var kind = ChunkyKind.primary;
+    VoidCallback? open;
+    if (incoming != null) {
+      line = '${table.nameOf(incoming.from)} sent you a post.';
+      button = 'Open it';
+      final id = incoming.id;
+      open = () => _open(PostScreen(postId: id));
+    } else if (result != null) {
+      final other = table.nameOf(result.from == table.me ? result.to : result.from);
+      line = result.spelled ? 'Your post with $other is spelled! See it.' : 'The post with $other opened. See it.';
+      button = 'See it';
+      final id = result.id;
+      open = () => _open(PostScreen(postId: id));
+    } else if (draft != null) {
+      line = 'Pick pictures for ${table.nameOf(draft.to)}.';
+      button = 'Pick pictures';
+      final id = draft.id;
+      open = () => _open(PostScreen(postId: id));
+    } else if (outgoing != null) {
+      line = 'Waiting for ${table.nameOf(outgoing.to)} to spell it.';
+      button = 'Look';
+      kind = ChunkyKind.secondary;
+      final id = outgoing.id;
+      open = () => _open(PostScreen(postId: id));
+    } else {
+      line = 'Send a picture clue and see who spells the word.';
+      button = 'Send a post';
+      final who = table.partners.isEmpty ? kPostMrW : table.partners.first;
+      open = () => _open(PostScreen(partnerId: who));
+    }
+    final stars = fair.postStars.values.fold<int>(0, (a, b) => a + b);
+    return _tent(
+      'Picture Post',
+      line,
+      full: false,
+      start: ChunkyButton(
+        key: const ValueKey('post-open'),
+        label: button,
+        kind: kind,
+        expand: true,
+        onPressed: open,
+      ),
+      foot: stars > 0 ? 'Stars together: $stars' : null,
+    );
+  }
+
   /// The Bottle Words card: Open it, or how today's went.
   Widget _bottleTent(FairData fair) {
     final today = fair.bottle?.day == utcDayKey(DateTime.now()) ? fair.bottle : null;
@@ -618,6 +682,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
                             _pondTent(fair),
                             _slideTent(fair),
                             _balloonTent(fair),
+                            _postTent(fair),
                             _bottleTent(fair),
                           ],
                         ),

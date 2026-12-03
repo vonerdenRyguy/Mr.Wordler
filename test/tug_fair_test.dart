@@ -44,6 +44,7 @@ void main() {
     expect(find.text('Word Bridge'), findsOneWidget);
     expect(find.text('Race the clock: your words pull the rope.'), findsOneWidget);
     expect(container.read(fairWaitingGamesProvider).length, 0);
+    await tester.ensureVisible(find.byKey(const ValueKey('tug-start-mrw')));
     await tester.tap(find.byKey(const ValueKey('tug-start-mrw')));
     await tester.pumpAndSettle();
     expect(find.byType(TugScreen), findsOneWidget);

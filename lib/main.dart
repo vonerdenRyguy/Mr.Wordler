@@ -1,5 +1,6 @@
 import 'package:app_links/app_links.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart' show LicenseEntryWithLineBreaks, LicenseRegistry;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 // ChangeNotifierProvider is defined by both riverpod and provider; this
@@ -18,6 +19,12 @@ import 'package:namer_app/util/theme_notifier.dart';
 import 'package:provider/provider.dart' hide Consumer;
 
 void main() async {
+  // spec-30: the Picture Post pictures are Microsoft Fluent Emoji (MIT); its
+  // notice is kept for the app's licences page.
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(
+        ['Microsoft Fluent Emoji (3D)'], await rootBundle.loadString('assets/fair/pictures/LICENSE.txt'));
+  });
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(wordlerOverlayStyle);
   final themeNotifier = ThemeNotifier();

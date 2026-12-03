@@ -88,9 +88,11 @@ void main() {
 
   testWidgets('Start a match offers the other player; each keeps their own level and clock', (tester) async {
     final container = await pump(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('tug-start')));
     await tester.tap(find.byKey(const ValueKey('tug-start')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('tug-start-mrw')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('tug-start-p2')));
     await tester.tap(find.byKey(const ValueKey('tug-start-p2')));
     await tester.pumpAndSettle();
     expect(find.text('Your round: 60 seconds'), findsOneWidget);
@@ -102,6 +104,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Tug with Leo · your round'), findsOneWidget);
     // Leo already has a match with Ana.
+    await tester.ensureVisible(find.byKey(const ValueKey('tug-start')));
     await tester.tap(find.byKey(const ValueKey('tug-start')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('tug-start-p2')), findsNothing);
@@ -114,6 +117,7 @@ void main() {
     await tester.ensureVisible(find.text('Play').first);
     await tester.tap(find.text('Play').first);
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('tug-start')));
     await tester.tap(find.byKey(const ValueKey('tug-start')));
     await tester.pump(const Duration(milliseconds: 200));
     await pullWord(tester, 'TRAIN'); // Ana, wordsmith: 2 pulls
@@ -144,6 +148,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Your round: 90 seconds'), findsOneWidget);
     expect(find.text("Ana has played. You'll see Ana's pulls on the rope as you play."), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('tug-start')));
     await tester.tap(find.byKey(const ValueKey('tug-start')));
     await tester.pump(const Duration(milliseconds: 200));
     // Ana pulled TRAIN and AT in her first second, so they are on the rope at once.

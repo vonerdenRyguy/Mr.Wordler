@@ -11,12 +11,14 @@ import '../dictionary/local_meanings.dart';
 import '../dictionary/word_list.dart' show kWordListAsset, loadWordList;
 import '../online/family_online_controller.dart';
 import '../players/players.dart';
+import '../settings/settings_controller.dart';
 import '../settings/word_level.dart';
 import 'bottle_save.dart';
 import 'big_balloon.dart';
 import 'bottle_words.dart';
 import 'duck_pond.dart';
 import 'helter_skelter.dart';
+import 'picture_post.dart';
 import 'tug_of_words.dart';
 import 'word_bridge.dart';
 
@@ -64,7 +66,14 @@ class FairData {
     this.mrWBalloon,
     this.balloonSeen = const [],
     this.balloonHand,
+    this.mrWPosts = const [],
+    this.postStars = const {},
   });
+
+  /// Picture Post (spec-30): your posts with Mr. W (one each way at most) and
+  /// the running stars for each pair you've played, by pair id.
+  final List<Post> mrWPosts;
+  final Map<String, int> postStars;
 
   /// Big Balloon (spec-29): your own balloon with Mr. W, the lift-offs you
   /// have seen (last 30 ids) and today's dealt letters.
@@ -123,8 +132,12 @@ class FairData {
           List<String>? mrWSlidePairs,
           Balloon? mrWBalloon,
           List<String>? balloonSeen,
-          BalloonHandSave? balloonHand}) =>
+          BalloonHandSave? balloonHand,
+          List<Post>? mrWPosts,
+          Map<String, int>? postStars}) =>
       FairData(
+        mrWPosts: mrWPosts ?? this.mrWPosts,
+        postStars: postStars ?? this.postStars,
         mrWBalloon: mrWBalloon ?? this.mrWBalloon,
         balloonSeen: balloonSeen ?? this.balloonSeen,
         balloonHand: balloonHand ?? this.balloonHand,
@@ -166,6 +179,8 @@ class FairData {
         if (mrWBalloon != null) 'mrWBalloon': mrWBalloon!.toJson(),
         'balloonSeen': balloonSeen,
         if (balloonHand != null) 'balloonHand': balloonHand!.toJson(),
+        'mrWPosts': [for (final p in mrWPosts) p.toJson()],
+        'postStars': postStars,
       };
 
   factory FairData.fromJson(Map<String, dynamic> j) => FairData(
@@ -188,6 +203,15 @@ class FairData {
         mrWBalloon: j['mrWBalloon'] is Map ? _readBalloon(j['mrWBalloon']) : null,
         balloonSeen: [for (final c in (j['balloonSeen'] as List? ?? const [])) c as String],
         balloonHand: BalloonHandSave.fromJson(j['balloonHand']),
+        mrWPosts: [
+          for (final p in (j['mrWPosts'] as List? ?? const []))
+            if (_readPost(p) case final x?) x,
+        ],
+        postStars: {
+          if (j['postStars'] is Map)
+            for (final e in (j['postStars'] as Map).entries)
+              if (e.value is num) e.key as String: (e.value as num).toInt(),
+        },
         mrWPonds: [
           for (final e in (j['mrWPonds'] as List? ?? const []))
             if (ExtraPond.fromJson(e) case final x?) x,
@@ -199,6 +223,14 @@ class FairData {
             if (_readTug(g) case final t?) t,
         ],
       );
+}
+
+Post? _readPost(Object? json) {
+  try {
+    return Post.fromJson(Map<String, dynamic>.from(json as Map));
+  } catch (_) {
+    return null;
+  }
 }
 
 Balloon? _readBalloon(Object? json) {
@@ -561,6 +593,38 @@ class FairController extends StateNotifier<FairData> {
     await _save();
   }
 
+  // --- Picture Post (spec-30) ---
+
+  /// Keeps your post with Mr. W (a new one, or after a step).
+  Future<void> saveMrWPost(Post post) async {
+    await _ready;
+    state = state.copyWith(mrWPosts: [...state.mrWPosts.where((p) => p.id != post.id), post]);
+    await _save();
+  }
+
+  /// Pays finished post [id] once, like a fair game: 10 coins (5 with Mr. W),
+  /// inside the fair's 3 paid games a day. Adds its [stars] to the running
+  /// total for [pair] and lets a post with Mr. W go.
+  Future<int> claimPost(String id,
+      {required bool withMrW, required int stars, required String pair, required DateTime now}) async {
+    await _ready;
+    final key = postClaimKey(id);
+    if (state.claimed.contains(key)) return 0;
+    final day = utcDayKey(now);
+    final count = state.coinsDay == day ? state.coinsCount : 0;
+    final coins = count >= kPaidBridgesPerDay ? 0 : (withMrW ? kBridgeCoinsMrW : kBridgeCoins);
+    final claimed = [...state.claimed, key];
+    state = state.copyWith(
+      claimed: claimed.length > 60 ? claimed.sublist(claimed.length - 60) : claimed,
+      coinsDay: day,
+      coinsCount: count + 1,
+      postStars: {...state.postStars, pair: (state.postStars[pair] ?? 0) + stars},
+      mrWPosts: [for (final p in state.mrWPosts) if (p.id != id) p],
+    );
+    await _save();
+    return coins;
+  }
+
   Future<void> markBottleSent(DateTime now) async {
     state = state.copyWith(bottleSentDay: utcDayKey(now));
     await _save();
@@ -598,6 +662,9 @@ class FairController extends StateNotifier<FairData> {
 
 /// Coins for today's pond, once a day, outside the fair's 3.
 const int kPondCoins = 10;
+
+/// How a finished post is remembered as paid.
+String postClaimKey(String id) => 'post:$id';
 
 /// How a finished slide is remembered as paid.
 String slideClaimKey(String id) => 'slide:$id';
@@ -1112,7 +1179,8 @@ final fairWaitingProvider = Provider<int>((ref) {
   final ponds = ref.watch(pondWaitingProvider);
   final slides = ref.watch(slideWaitingProvider);
   final balloons = ref.watch(balloonWaitingProvider);
-  return games + bottles + ponds + slides + balloons;
+  final posts = ref.watch(postWaitingProvider);
+  return games + bottles + ponds + slides + balloons + posts;
 });
 
 // --- Helter Skelter (spec-28): where the slide comes from ---
@@ -1713,3 +1781,171 @@ final tugRulesProvider = FutureProvider<TugRules>((ref) async {
 });
 
 TugWords _tugWords(String text) => TugWords(const LineSplitter().convert(text));
+
+// --- Picture Post (spec-30): where the posts come from ---
+
+/// Who a post is shared with. Alone, you and Mr. W post to each other.
+enum PostMode { mrW, phone, online }
+
+/// The clue words and pictures, loaded once. Tests override it.
+final postDataProvider = FutureProvider<PostData>((ref) async => PostData.fromJson(
+      await rootBundle.loadString('assets/fair/post_words.json'),
+      await rootBundle.loadString('assets/fair/pictures.json'),
+    ));
+
+/// The dictionary a guess is checked against. Tests override it.
+final postIsWordProvider = FutureProvider<bool Function(String)>((ref) async {
+  final list = await loadWordList();
+  return (w) => list.contains(w.toLowerCase());
+});
+
+/// The posts you are part of, as you see them.
+class PostTable {
+  const PostTable({required this.mode, required this.me, this.names = const {}, this.posts = const []});
+  final PostMode mode;
+
+  /// Your seat (a player id; a uid online).
+  final String me;
+  final Map<String, String> names;
+  final List<Post> posts;
+
+  bool get withMrW => mode == PostMode.mrW;
+  String nameOf(String who) => who == kPostMrW ? 'Mr. W' : (names[who] ?? 'Someone');
+
+  /// Everyone you can post to (Mr. W when you are alone).
+  List<String> get partners => withMrW ? const [kPostMrW] : [for (final id in names.keys) if (id != me) id];
+
+  Post? byId(String id) {
+    for (final p in posts) {
+      if (p.id == id) return p;
+    }
+    return null;
+  }
+
+  /// A post [partner] sent you that you have yet to spell.
+  Post? incoming(String partner) {
+    for (final p in posts) {
+      if (p.from == partner && p.to == me && p.isSent && !p.done) return p;
+    }
+    return null;
+  }
+
+  /// Your post to [partner] that you have started and not yet sent.
+  Post? draft(String partner) {
+    for (final p in posts) {
+      if (p.from == me && p.to == partner && !p.isSent && !p.done) return p;
+    }
+    return null;
+  }
+
+  /// Your post to [partner] that they are yet to spell.
+  Post? outgoing(String partner) {
+    for (final p in posts) {
+      if (p.from == me && p.to == partner && p.isSent && !p.done) return p;
+    }
+    return null;
+  }
+
+  /// A finished post with [partner] whose result you haven't collected.
+  Post? result(String partner, Set<String> claimed) {
+    for (final p in posts) {
+      if (p.done && !claimed.contains(postClaimKey(p.id)) && ((p.from == me && p.to == partner) || (p.to == me && p.from == partner))) {
+        return p;
+      }
+    }
+    return null;
+  }
+}
+
+final postTableProvider = Provider<PostTable>((ref) {
+  final fair = ref.watch(fairProvider);
+  final players = ref.watch(playersProvider);
+  return PostTable(
+    mode: PostMode.mrW,
+    me: players.currentId,
+    names: {players.currentId: players.current.name, kPostMrW: 'Mr. W'},
+    posts: fair.mrWPosts,
+  );
+});
+
+/// Saves a post, and pays for a finished one, in whichever place posts live.
+abstract class PostActions {
+  /// A new post's id.
+  String newId(String from, String to);
+
+  /// Saves [post] (new, or after a step).
+  Future<void> save(Post post);
+
+  /// Pays finished [post] to you once; returns the coins.
+  Future<int> collect(Post post, {required DateTime now});
+
+  /// [who]'s word level (what their word and letters are made for).
+  Future<WordLevel> levelOf(String who);
+}
+
+String _localPostId(String from, String to) => 'q${DateTime.now().millisecondsSinceEpoch}_${from.hashCode.abs() % 997}';
+
+class _MrWPostActions implements PostActions {
+  _MrWPostActions(this._fair, this._me, this._level);
+  final FairController _fair;
+  final String _me;
+  final WordLevel _level;
+
+  @override
+  String newId(String from, String to) => _localPostId(from, to);
+
+  @override
+  Future<void> save(Post post) => _fair.saveMrWPost(post);
+
+  @override
+  Future<int> collect(Post post, {required DateTime now}) =>
+      _fair.claimPost(post.id, withMrW: true, stars: post.stars, pair: postPairId(_me, kPostMrW), now: now);
+
+  @override
+  Future<WordLevel> levelOf(String who) async => _level;
+}
+
+final postActionsProvider = Provider<PostActions>((ref) {
+  final table = ref.watch(postTableProvider);
+  return _MrWPostActions(ref.read(fairProvider.notifier), table.me, ref.read(settingsProvider).wordLevel);
+});
+
+/// Picture Post waiting: a post to spell, or a finished one to collect.
+final postWaitingProvider = Provider<int>((ref) {
+  final table = ref.watch(postTableProvider);
+  final claimed = ref.watch(fairProvider).claimed.toSet();
+  var n = 0;
+  for (final p in table.posts) {
+    if (p.done) {
+      if (!claimed.contains(postClaimKey(p.id)) && (p.from == table.me || p.to == table.me)) n++;
+    } else if (p.isSent && p.to == table.me) {
+      n++;
+    }
+  }
+  return n;
+});
+
+/// Alone, Mr. W spells what you sent him and has a post for you. Called when
+/// the fair opens.
+Future<void> ensureMrWPosts(WidgetRef ref) async {
+  final fairNotifier = ref.read(fairProvider.notifier);
+  await fairNotifier.ready;
+  await ref.read(settingsProvider.notifier).ready;
+  final table = ref.read(postTableProvider);
+  if (!table.withMrW) return;
+  final data = await ref.read(postDataProvider.future);
+  final rng = Random();
+  for (final p in ref.read(fairProvider).mrWPosts) {
+    if (p.to == kPostMrW && p.isSent && !p.done) {
+      // The dictionary is only needed when Mr. W has something to spell.
+      final isWord = await ref.read(postIsWordProvider.future);
+      await fairNotifier.saveMrWPost(mrWSpell(data, p, isWord, rng));
+    }
+  }
+  if (!ref.read(fairProvider).mrWPosts.any((p) => p.from == kPostMrW)) {
+    final level = ref.read(settingsProvider).wordLevel;
+    final draft = newRound(data,
+        id: _localPostId(kPostMrW, table.me), from: kPostMrW, to: table.me, spellerLevel: level, rng: rng);
+    await fairNotifier.saveMrWPost(mrWSend(data, draft, rng));
+  }
+}
