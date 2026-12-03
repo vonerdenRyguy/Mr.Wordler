@@ -44,6 +44,7 @@ flutter:
     - assets/words/bridge_words.json
     - assets/words/bottle_words.json
     - assets/words/duck_ponds.json
+    - assets/words/skelter_words.json
     - assets/words/meanings.json
     - assets/fair/
     - lib_assests/letterBackground.png
