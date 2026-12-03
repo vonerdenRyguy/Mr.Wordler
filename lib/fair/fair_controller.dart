@@ -1409,9 +1409,66 @@ class BalloonTable {
   String nameOf(String who) => who == kBalloonMrW ? 'Mr. W' : (names[who] ?? 'Someone');
 }
 
+/// The one balloon shared by the players of this phone, saved once for the
+/// phone (`fairPhoneBalloon`).
+class PhoneBalloon {
+  const PhoneBalloon({this.balloon});
+  final Balloon? balloon;
+
+  Map<String, dynamic> toJson() => {if (balloon != null) 'balloon': balloon!.toJson()};
+
+  static PhoneBalloon fromJson(Object? j) {
+    if (j is! Map) return const PhoneBalloon();
+    return PhoneBalloon(balloon: j['balloon'] is Map ? _readBalloon(j['balloon']) : null);
+  }
+}
+
+class FairPhoneBalloonController extends StateNotifier<PhoneBalloon> {
+  FairPhoneBalloonController() : super(const PhoneBalloon()) {
+    _ready = _load();
+  }
+
+  static const prefsKey = 'fairPhoneBalloon';
+  late final Future<void> _ready;
+  Future<void> get ready => _ready;
+
+  Future<void> _load() async {
+    final raw = (await SharedPreferences.getInstance()).getString(prefsKey);
+    if (raw == null || !mounted) return;
+    try {
+      state = PhoneBalloon.fromJson(jsonDecode(raw));
+    } catch (_) {
+      // Unreadable: start empty, as if new.
+    }
+  }
+
+  Balloon? get balloon => state.balloon;
+
+  /// Keeps [next] (after a link, a new week or a new balloon).
+  Future<void> save(Balloon next) async {
+    await _ready;
+    state = PhoneBalloon(balloon: next);
+    await (await SharedPreferences.getInstance()).setString(prefsKey, jsonEncode(state.toJson()));
+  }
+}
+
+final fairPhoneBalloonProvider =
+    StateNotifierProvider<FairPhoneBalloonController, PhoneBalloon>((ref) => FairPhoneBalloonController());
+
 final balloonTableProvider = Provider<BalloonTable>((ref) {
   final fair = ref.watch(fairProvider);
   final players = ref.watch(playersProvider);
+  final online = ref.watch(familyOnlineProvider);
+  if (_phoneFamily(players, online)) {
+    final phone = ref.watch(fairPhoneBalloonProvider);
+    return BalloonTable(
+      mode: BalloonMode.phone,
+      balloon: phone.balloon,
+      me: players.currentId,
+      names: {for (final p in players.players) p.id: p.name},
+      people: players.players.length,
+    );
+  }
   return BalloonTable(
     mode: BalloonMode.mrW,
     balloon: fair.mrWBalloon,
@@ -1488,7 +1545,36 @@ class _MrWBalloonActions implements BalloonActions {
   }
 }
 
+class _PhoneBalloonActions implements BalloonActions {
+  _PhoneBalloonActions(this._phone);
+  final FairPhoneBalloonController _phone;
+
+  @override
+  Future<void> refresh({
+    required DateTime now,
+    required BalloonData data,
+    required int people,
+    required Random rng,
+    required bool afterLiftOff,
+  }) async {
+    await _phone.ready;
+    final b = _phone.balloon;
+    // A phone family waits for Monday after a lift-off, so everyone sees it go.
+    final next = refreshedBalloon(b,
+        now: now, data: data, people: people, rng: rng, afterLiftOff: false, nextNumber: (b?.number ?? 0) + 1);
+    if (next != null) await _phone.save(next);
+  }
+
+  @override
+  Future<bool> add(Balloon next) async {
+    await _phone.save(next);
+    return true;
+  }
+}
+
 final balloonActionsProvider = Provider<BalloonActions>((ref) {
+  final table = ref.watch(balloonTableProvider);
+  if (table.mode == BalloonMode.phone) return _PhoneBalloonActions(ref.read(fairPhoneBalloonProvider.notifier));
   return _MrWBalloonActions(ref.read(fairProvider.notifier));
 });
 

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../dictionary/definition_service.dart';
 import '../players/players.dart';
+import '../screens/players_screens.dart';
 import '../portfolio/portfolio_controller.dart';
 import '../settings/settings_controller.dart';
 import '../sound/sound_service.dart';
@@ -67,6 +68,7 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
     await ref.read(fairProvider.notifier).ready;
     await ref.read(settingsProvider.notifier).ready;
     await ref.read(playersProvider.notifier).ready;
+    await ref.read(fairPhoneBalloonProvider.notifier).ready;
     final data = await ref.read(balloonDataProvider.future);
     if (!mounted) return;
     _data = data;
@@ -647,15 +649,41 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
           Text('${b.links.last.word} ends on ${b.startLetter}, so the next link starts with ${b.startLetter}.',
               textAlign: TextAlign.center, style: WText.label.copyWith(fontWeight: FontWeight.w400, color: WColors.ink)),
           const SizedBox(height: WSize.gap2),
-          ChunkyButton(
-            key: const ValueKey('balloon-back-fair'),
-            label: 'Back to the fair',
-            expand: true,
-            onPressed: () => Navigator.of(context).pop(),
-          ),
+          if (_passTo(table) case final pass?) ...[
+            ChunkyButton(
+              key: const ValueKey('balloon-pass'),
+              label: 'Pass to ${pass.name}',
+              expand: true,
+              onPressed: () => Navigator.of(context)
+                  .push(MaterialPageRoute<void>(builder: (_) => PassPhoneScreen(player: pass))),
+            ),
+            const SizedBox(height: WSize.gap1),
+            ChunkyButton(
+              key: const ValueKey('balloon-later'),
+              label: 'Later',
+              kind: ChunkyKind.secondary,
+              expand: true,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ] else
+            ChunkyButton(
+              key: const ValueKey('balloon-back-fair'),
+              label: 'Back to the fair',
+              expand: true,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
         ],
       ),
     );
+  }
+
+  /// The player the phone is passed to, when several share it.
+  Player? _passTo(BalloonTable table) {
+    if (table.mode != BalloonMode.phone) return null;
+    final players = ref.read(playersProvider);
+    if (players.players.length < 2) return null;
+    final i = players.players.indexWhere((p) => p.id == players.currentId);
+    return players.players[(i + 1) % players.players.length];
   }
 
   /// The balloon has lifted off and the next one starts next week.
