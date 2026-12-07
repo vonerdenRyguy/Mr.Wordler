@@ -9,6 +9,7 @@ import '../settings/word_level.dart';
 import '../sound/sound_service.dart';
 import 'family_online_screens.dart';
 import 'family_screens.dart';
+import 'stats_screen.dart';
 import 'word_level_screen.dart';
 import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
@@ -145,6 +146,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             ],
                           ),
                         ),
+                        const Icon(Icons.chevron_right, color: WColors.ink),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: WSize.gap3),
+                  ChunkyCard(
+                    onTap: () =>
+                        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StatsScreen())),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.bar_chart, color: WColors.ink, size: 28),
+                        const SizedBox(width: WSize.gap3),
+                        Expanded(child: Text('My stats', style: WText.heading.copyWith(fontSize: 22))),
                         const Icon(Icons.chevron_right, color: WColors.ink),
                       ],
                     ),

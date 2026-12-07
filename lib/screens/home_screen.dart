@@ -59,7 +59,6 @@ import 'infinite_estate_screen.dart';
 import 'planet_moments.dart';
 import 'portfolio_screen.dart';
 import 'settings_screen.dart';
-import 'stats_screen.dart';
 import 'word_level_screen.dart';
 
 typedef _Village = ({
@@ -616,8 +615,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         onJournal: _openJournal,
         onVillagers: () => _open(InfiniteEstateScreen(openVillagers: true, planet: _planet)),
         onProperties: () => _open(const PortfolioScreen()),
-        onStats: () => _open(const StatsScreen()),
-        onWordLevel: () => _open(const WordLevelScreen()),
       ),
       ),
       _PlayPage(
@@ -723,8 +720,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               onHide: () => ref.read(hiddenTipsProvider.notifier).hide(shownTip.id),
                             ),
                           ),
-                        PageDots(count: 3, index: _page),
-                        const SizedBox(height: 6),
                       ]),
                     ),
                     HomeTabBar(
@@ -1117,8 +1112,6 @@ class _MePage extends StatelessWidget {
     required this.onJournal,
     required this.onVillagers,
     required this.onProperties,
-    required this.onStats,
-    required this.onWordLevel,
     this.lanternLighter = false,
   });
 
@@ -1138,8 +1131,6 @@ class _MePage extends StatelessWidget {
   final VoidCallback onJournal;
   final VoidCallback onVillagers;
   final VoidCallback onProperties;
-  final VoidCallback onStats;
-  final VoidCallback onWordLevel;
 
   @override
   Widget build(BuildContext context) {
@@ -1244,20 +1235,12 @@ class _MePage extends StatelessWidget {
       ],
       const Spacer(),
       Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _RoundButton(icon: Icons.menu_book, color: WColors.skyTint, label: 'Journal', onTap: onJournal),
           _RoundButton(icon: Icons.people, color: WColors.sunTint, label: 'Villagers', onTap: onVillagers),
           _RoundButton(icon: Icons.home_work, color: WColors.leafTint, label: 'Homes', onTap: onProperties),
-          _RoundButton(icon: Icons.bar_chart, color: WColors.coralTint, label: 'Stats', onTap: onStats),
-          _RoundButton(
-            icon: Icons.school,
-            color: wordLevel.info.color,
-            label: 'Word level',
-            semantics: 'Word level: ${wordLevel.info.name}',
-            onTap: onWordLevel,
-          ),
         ],
       ),
       const Spacer(),
@@ -1416,10 +1399,8 @@ class _NoFamilyPage extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget mystery(double size) => PlayerAvatar(player: const Player(id: '?', name: '?', colorIndex: 5), size: size);
     return _PageBody(children: [
-      _grow(
-        1,
-        220,
-        Container(
+      const Spacer(),
+      Container(
           margin: const EdgeInsets.only(bottom: WSize.lipHero),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -1432,7 +1413,7 @@ class _NoFamilyPage extends StatelessWidget {
             borderRadius: BorderRadius.circular(WSize.radiusHero),
             boxShadow: wLip(WSize.lipHero),
           ),
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               mystery(52),
               const SizedBox(width: 6),
@@ -1453,7 +1434,7 @@ class _NoFamilyPage extends StatelessWidget {
             ),
           ]),
         ),
-      ),
+      const Spacer(),
       const SizedBox(height: 8),
       ChunkyButton(label: 'On this phone', icon: Icons.smartphone, size: ChunkySize.big, expand: true, onPressed: onThisPhone),
       const SizedBox(height: 10),

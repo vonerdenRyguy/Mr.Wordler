@@ -71,7 +71,6 @@ import '../sound/sound_service.dart';
 import '../ui/pill_chip.dart';
 import '../ui/reward_moment.dart';
 import '../ui/tokens.dart';
-import '../ui/wordler_dialog.dart';
 import '../ui/wordler_scaffold.dart';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -2336,58 +2335,27 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 
   bool _cashingOut = false;
 
-  Future<void> _endSession() async {
+  /// Leaving pays out what the village grew since the last visit, with no
+  /// questions (the red End button and its dialog are gone, 2026-12-07).
+  Future<void> _leaveVillage() async {
     if (_cashingOut) return;
-    // Only newly-grown score since the last cash-out is ever paid out, so
-    // reopening an unchanged village and ending again awards nothing.
-    final earned = (_score - _lastCashedOutScore).clamp(0, 1 << 30);
-
-    var confirmed = false;
-    await showWordlerDialog<void>(
-      context,
-      title: 'Wrap up for now?',
-      bodyText: earned > 0
-          ? 'Cash out $earned points of growth since your last visit? Your village stays exactly as built.'
-          : "You haven't grown the village since your last visit, so there's nothing new to cash out -- but your village is saved either way.",
-      actions: [
-        WordlerDialogAction('Keep Playing', () {}),
-        WordlerDialogAction('Leave Village', () => confirmed = true, kind: ChunkyKind.secondary),
-      ],
-    );
-    if (!confirmed) return;
     _cashingOut = true;
-
-    final isNewHighScore = ref.read(modeStatsProvider.notifier).reportInfiniteEstateScore(_score);
+    final earned = (_score - _lastCashedOutScore).clamp(0, 1 << 30);
+    ref.read(modeStatsProvider.notifier).reportInfiniteEstateScore(_score);
     if (earned > 0) {
-      final portfolioController = ref.read(portfolioProvider.notifier);
-      // spec-15: XP is now earned per-word on placement, not at cash-out.
-      portfolioController.addCurrency(earned ~/ 20);
+      ref.read(portfolioProvider.notifier).addCurrency(earned ~/ 20);
       _lastCashedOutScore = _score;
       await _saveVillage();
     }
-
     if (!mounted) return;
-    showWordlerDialog<void>(
-      context,
-      title: 'See You Next Time!',
-      barrierDismissible: false,
-      body: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Village score: $_score'),
-          if (earned > 0) Text('+${earned ~/ 20} coins, +${earned ~/ 10} XP this visit'),
-          if (isNewHighScore) ...[
-            const SizedBox(height: 8),
-            Text('New high score!', style: WText.bodyBold.copyWith(color: WColors.grass)),
-          ],
-        ],
-      ),
-      actions: [
-        WordlerDialogAction('Done', () => Navigator.of(context).pop()),
-      ],
-    );
+    final coins = earned ~/ 20;
+    if (coins > 0) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('+$coins coins for growing your village')));
+    }
     _cashingOut = false;
+    Navigator.of(context).pop();
   }
 
   @override
@@ -2453,7 +2421,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                     ChunkyIconButton(
                       icon: Icons.arrow_back,
                       tooltip: 'Leave village (it saves automatically)',
-                      onPressed: () => Navigator.of(context).pop(),
+                      onPressed: _leaveVillage,
                     ),
                     const SizedBox(width: WSize.gap2),
                     Expanded(
@@ -2474,8 +2442,6 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                       tooltip: 'Island map',
                       onPressed: _openIslandMap,
                     ),
-                    const SizedBox(width: WSize.gap2),
-                    ChunkyButton(label: 'End', kind: ChunkyKind.danger, size: ChunkySize.small, onPressed: _endSession),
                   ],
                 ),
               ),
@@ -2496,8 +2462,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                   onWell: _drawFromWell,
                   showBridge: _hasStructure('BRIDGE') && _foundPlaces().isNotEmpty,
                   onBridge: _openBridgeJumpMenu,
-                  buildingCount: _structures.length,
-                  firstBuilding: _structures.isEmpty ? _firstBuildingText() : null,
+                  firstBuilding: _structures.isEmpty && !_starActive ? _firstBuildingText() : null,
                   // Explains the stripes until there are a few buildings.
                   // Worked out from the live structures, not saved.
                   showStripeHint: _structures.length == 1,
@@ -2691,7 +2656,6 @@ class _VillageActionBar extends StatelessWidget {
     required this.onWell,
     required this.showBridge,
     required this.onBridge,
-    this.buildingCount,
     this.firstBuilding,
     this.showStripeHint = false,
   });
@@ -2712,7 +2676,6 @@ class _VillageActionBar extends StatelessWidget {
   final VoidCallback onWell;
   final bool showBridge;
   final VoidCallback onBridge;
-  final int? buildingCount;
   // Until there's a building: the one you are nearest to.
   final String? firstBuilding;
   final bool showStripeHint;
@@ -2734,14 +2697,6 @@ class _VillageActionBar extends StatelessWidget {
         // The letter bag lives up here (not under the rack), so the rack and
         // Swap stay put however full the bag is.
         const LetterBagChip(compact: true),
-        // The Well's and Bridge's own chips take its room (two rows at most).
-        if (buildingCount != null && !(showWell && showBridge))
-          PillChip(
-            icon: Icons.house,
-            value: '$buildingCount',
-            tooltip: buildingCount == 1 ? '1 building' : '$buildingCount buildings',
-            badgeColor: WColors.leaf,
-          ),
         PillChip(
           icon: Icons.menu_book,
           value: '$discoveredCount/$totalMagicWords',

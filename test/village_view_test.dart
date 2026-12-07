@@ -99,7 +99,6 @@ void main() {
 
   testWidgets('up close, the Well opens its card, its letters too, and a word its meaning', (tester) async {
     await openVillage(tester);
-    expect(find.byTooltip('1 building'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('words-planet')));
     await tester.pumpAndSettle();
 

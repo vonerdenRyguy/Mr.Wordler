@@ -361,7 +361,11 @@ void main() {
 
     await look(nana);
     await look(ryan);
-    expect([nana.coins, ryan.coins, sam.coins], [30 + 50, 30 + 30 + 50, 30 + 50]);
+    // Leaving a village also pays its growth coins (1 per 20 points, since the
+    // End button went on 2026-12-07); those are not what this checks.
+    for (final (got, want) in [(nana.coins, 30 + 50), (ryan.coins, 30 + 30 + 50), (sam.coins, 30 + 50)]) {
+      expect(got, inInclusiveRange(want, want + 3));
+    }
 
     // The week's goal: everyone votes, Sam finishes it.
     for (final p in [nana, ryan, sam]) {
@@ -373,7 +377,9 @@ void main() {
     for (final p in [nana, ryan, sam]) {
       await look(p);
     }
-    expect([nana.coins, ryan.coins, sam.coins], [80 + 20, 110 + 20, 80 + 20]);
+    for (final (got, w) in [(nana.coins, 80 + 20), (ryan.coins, 110 + 20), (sam.coins, 80 + 20)]) {
+      expect(got, inInclusiveRange(w, w + 3)); // plus any growth coins from leaving a village
+    }
 
     // Each lights their own pane; the third one makes the Lantern shine.
     for (var i = 0; i < 3; i++) {
@@ -390,7 +396,9 @@ void main() {
     for (final p in [nana, ryan, sam, nana, ryan, sam]) {
       await look(p);
     }
-    expect([nana.coins, ryan.coins, sam.coins], [100 + 100, 130 + 100, 100 + 100]);
+    for (final (got, w) in [(nana.coins, 100 + 100), (ryan.coins, 130 + 100), (sam.coins, 100 + 100)]) {
+      expect(got, inInclusiveRange(w, w + 3)); // plus any growth coins from leaving a village
+    }
     for (final p in [nana, ryan, sam]) {
       for (final card in _cardTitles) {
         final times = p.cards.where((c) => c == card).length;
