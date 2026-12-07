@@ -18,15 +18,20 @@ enum WallpaperKind {
 
 /// A wallpaper filling its box, with [child] on top.
 class Wallpaper extends StatelessWidget {
-  const Wallpaper({super.key, required this.kind, this.child});
+  const Wallpaper({super.key, required this.kind, this.child, this.clock});
 
   final WallpaperKind kind;
   final Widget? child;
 
+  /// 0..1 over one slow loop (2026-12-07): the clouds drift across the hills
+  /// and the pattern slides up one tile. Null (or still) paints the picture
+  /// as it always was.
+  final Animation<double>? clock;
+
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
-      painter: WallpaperPainter(kind),
+      painter: WallpaperPainter(kind, clock: clock),
       isComplex: true,
       child: child ?? const SizedBox.expand(),
     );
@@ -37,18 +42,19 @@ class Wallpaper extends StatelessWidget {
 /// at the top or bottom of the screen ([top]). For the floating bars over
 /// a page with a wallpaper, so they show the same picture.
 class WallpaperSlice extends StatelessWidget {
-  const WallpaperSlice({super.key, required this.kind, required this.top, required this.child});
+  const WallpaperSlice({super.key, required this.kind, required this.top, required this.child, this.clock});
 
   final WallpaperKind kind;
   final bool top;
   final Widget child;
+  final Animation<double>? clock;
 
   @override
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context);
     return ClipRect(
       child: CustomPaint(
-        painter: WallpaperPainter(kind, screen: screen, fromTop: top),
+        painter: WallpaperPainter(kind, screen: screen, fromTop: top, clock: clock),
         child: child,
       ),
     );
@@ -56,9 +62,11 @@ class WallpaperSlice extends StatelessWidget {
 }
 
 class WallpaperPainter extends CustomPainter {
-  WallpaperPainter(this.kind, {this.screen, this.fromTop = true});
+  WallpaperPainter(this.kind, {this.screen, this.fromTop = true, this.clock}) : super(repaint: clock);
 
   final WallpaperKind kind;
+  final Animation<double>? clock;
+  double get _t => clock?.value ?? 0.0;
 
   /// When set, paint as if the box were [screen]-sized, anchored at its top
   /// or bottom edge ([fromTop]).
@@ -104,7 +112,9 @@ class WallpaperPainter extends CustomPainter {
       ..color = WColors.paperPattern;
     final fill = Paint()..color = WColors.paperPattern;
     const tile = 132.0;
-    for (double y = 0; y < size.height; y += tile) {
+    // Slides up one tile per loop, so the join never shows.
+    canvas.translate(0, -_t * tile);
+    for (double y = 0; y < size.height + tile; y += tile) {
       for (double x = 0; x < size.width; x += tile) {
         void at(double dx, double dy, double deg, void Function() draw) {
           canvas.save();
@@ -184,8 +194,11 @@ class WallpaperPainter extends CustomPainter {
         ).createShader(Offset.zero & size),
     );
     // Clouds near the top.
+    // They drift right and come back in on the left, one loop per clock cycle.
+    final span = w + 120 * s;
     for (final (x, y, k) in [(70.0, 90.0, 1.0), (300.0, 60.0, 0.8), (250.0, 200.0, 0.6)]) {
-      _cloud(canvas, Offset(x * s, y * s), k * s);
+      final at = ((x * s + 60 * s) + _t * span) % span - 60 * s;
+      _cloud(canvas, Offset(at, y * s), k * s);
     }
     // Hills hang from the bottom edge, drawn on the 390x844 design.
     canvas.save();
@@ -281,5 +294,8 @@ class WallpaperPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(WallpaperPainter oldDelegate) =>
-      oldDelegate.kind != kind || oldDelegate.screen != screen || oldDelegate.fromTop != fromTop;
+      oldDelegate.kind != kind ||
+      oldDelegate.screen != screen ||
+      oldDelegate.fromTop != fromTop ||
+      oldDelegate.clock != clock;
 }
