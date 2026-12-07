@@ -37,7 +37,7 @@ String goalNote(GoalKind kind) => switch (kind) {
 
 /// The week a goal belongs to: the date key of that week's Monday (UTC).
 String weekKeyFor(DateTime now) {
-  final utc = now.toUtc();
+  final utc = now;
   final day = DateTime.utc(utc.year, utc.month, utc.day);
   return dailyDateKey(day.subtract(Duration(days: day.weekday - DateTime.monday)));
 }
@@ -164,7 +164,7 @@ FamilyWeek settleWeek(FamilyWeek w, {required List<String> memberUids, required 
   var out = w;
   if (out.goal == null && out.picks.isNotEmpty) {
     final everyone = memberUids.every(out.picks.containsKey);
-    final overMonday = weekKeyFor(now) != out.week || now.toUtc().weekday != DateTime.monday;
+    final overMonday = weekKeyFor(now) != out.week || now.weekday != DateTime.monday;
     if (everyone || overMonday) {
       final goal = out.winner;
       out = out.copyWith(goal: goal, target: goalTarget(goal, memberUids.length));

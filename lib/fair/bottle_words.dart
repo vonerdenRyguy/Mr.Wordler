@@ -59,7 +59,7 @@ final DateTime kBottleDayZero = DateTime.utc(2026, 12, 1);
 
 /// Days since day 0 (UTC), may be negative for earlier days.
 int bottleDayNumber(DateTime day) {
-  final d = day.toUtc();
+  final d = day;
   return DateTime.utc(d.year, d.month, d.day).difference(kBottleDayZero).inDays;
 }
 

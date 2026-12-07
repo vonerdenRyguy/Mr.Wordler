@@ -23,6 +23,7 @@ import '../settings/word_level.dart';
 import '../sound/sound_service.dart';
 import '../game/word_landing_banner.dart';
 import '../portfolio/portfolio_controller.dart';
+import '../shop/shop_controller.dart';
 import '../portfolio/property_tier.dart';
 import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
@@ -426,7 +427,13 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
     // jingle (spec-12), or the plain chime for a finish without it.
     ref.read(soundProvider).play(secretFound ? Sfx.reward : Sfx.word);
 
+    // A streak freeze quietly covers one missed day.
+    final daily = ref.read(dailyChallengeProvider);
+    final bridged = daily.streak > 0 &&
+        isOneMissedDay(daily.lastPlayedDateKey, widget.today) &&
+        ref.read(shopProvider.notifier).useStreakFreeze();
     ref.read(dailyChallengeProvider.notifier).recordAttempt(
+          bridgedMissedDay: bridged,
           now: widget.today,
           completed: true,
           timeSeconds: timeSeconds,

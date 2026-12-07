@@ -13,7 +13,7 @@ const int kPondKeep = 3;
 const int kPondMinLetters = 3;
 
 int pondDayNumber(DateTime now) {
-  final u = now.toUtc();
+  final u = now;
   return DateTime.utc(u.year, u.month, u.day).difference(kPondDayZero).inDays;
 }
 

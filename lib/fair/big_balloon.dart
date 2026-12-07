@@ -52,7 +52,7 @@ const String _kVowels = 'AEIOU';
 
 /// The Monday of [now]'s UTC week, as `YYYY-MM-DD`: a week runs Monday to Sunday.
 String weekKeyOf(DateTime now) {
-  final d = now.toUtc();
+  final d = now;
   final monday = DateTime.utc(d.year, d.month, d.day)
       .subtract(Duration(days: d.weekday - DateTime.monday));
   return '${monday.year}-${monday.month.toString().padLeft(2, '0')}-${monday.day.toString().padLeft(2, '0')}';

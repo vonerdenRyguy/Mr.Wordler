@@ -318,7 +318,7 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
     if (slide.players.contains(table.me)) {
       coins = await fair.claimSlide(slide.id, withMrW: table.withMrW, now: DateTime.now());
       // Paid before the page says so.
-      if (coins > 0) portfolio.addCurrency(coins);
+      if (coins > 0) portfolio.addPlayReward(coins);
     }
     await fair.markSlideSeen(slide.id);
     if (!mounted) return;

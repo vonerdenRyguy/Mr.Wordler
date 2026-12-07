@@ -33,6 +33,12 @@ const List<int> kSlotOrder = [0, 1, 7, 2, 6, 3, 5, 4];
 /// Half-width of an open bay, in degrees either side of its spot.
 const double kBayHalfAngleDegrees = 16;
 
+/// Half-width of the strip kept free inland of an empty harbor (Woods to
+/// Mountains), in degrees either side of its spot. Narrower than the bay, so
+/// a lone player keeps most of the planet and a newcomer always has a path
+/// up from their own harbor.
+const double kReserveHalfAngleDegrees = 9;
+
 /// The bands of Letterra, from the Lantern outward (spec-18, X254).
 enum Band {
   northPeak,
@@ -117,7 +123,7 @@ Set<int> takenSlotsFor(int members) =>
 int? slotForJoinIndex(int index) =>
     index < 0 || index >= kHarborSlots ? null : kSlotOrder[index];
 
-bool _inWedge(int row, int col, int slot) {
+bool _inWedge(int row, int col, int slot, [double halfDegrees = kBayHalfAngleDegrees]) {
   final dr = row - kLanternRow, dc = col - kLanternCol;
   if (dr == 0 && dc == 0) return false;
   var diff = math.atan2(dc.toDouble(), dr.toDouble()) - slotAngle(slot);
@@ -127,7 +133,7 @@ bool _inWedge(int row, int col, int slot) {
   while (diff < -math.pi) {
     diff += 2 * math.pi;
   }
-  return diff.abs() <= kBayHalfAngleDegrees * math.pi / 180;
+  return diff.abs() <= halfDegrees * math.pi / 180;
 }
 
 bool _shoreOrMeadow(Band b) => b == Band.sunnyShore || b == Band.meadow;
@@ -138,6 +144,23 @@ bool inAnyWedge(int row, int col) {
   if (!_shoreOrMeadow(bandAt(row, col))) return false;
   for (var s = 0; s < kHarborSlots; s++) {
     if (_inWedge(row, col, s)) return true;
+  }
+  return false;
+}
+
+bool _inland(Band b) =>
+    b == Band.whisperWoods || b == Band.ribbonRiver || b == Band.ruinHills || b == Band.echoMountains;
+
+/// Whether ([row], [col]) is kept free for someone who has not joined yet: the
+/// strip inland of an empty harbor, through the Woods, River, Hills and
+/// Mountains. No new tile may go there until someone takes that harbor (a
+/// letter already standing stays). The Lantern's own end of the planet is
+/// shared, so it is never reserved.
+bool isReserved(int row, int col, Set<int> takenSlots) {
+  if (!_inland(bandAt(row, col))) return false;
+  for (var s = 0; s < kHarborSlots; s++) {
+    if (takenSlots.contains(s)) continue;
+    if (_inWedge(row, col, s, kReserveHalfAngleDegrees)) return true;
   }
   return false;
 }

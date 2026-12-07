@@ -1,16 +1,20 @@
-// Everything about "today" for the Daily Estate Challenge is derived from
-// UTC, not the device's local timezone -- otherwise a player could get a
-// fresh puzzle early (or repeat one) just by changing their device's
-// timezone, and players in different timezones could see different
-// puzzles at the same real-world moment.
+// "Today" is the calendar day on the player's own clock, so every day's
+// puzzle (and every daily reward) changes at the player's local midnight, not
+// at some other hour. Dates are read by their own year / month / day: a
+// `DateTime.now()` gives the local day, and the tests' `DateTime.utc(...)`
+// give the day they name.
+
+/// [d] moved by [days] calendar days (never by 24-hour steps, which slip an
+/// hour across a clock change).
+DateTime addCalendarDays(DateTime d, int days) => DateTime.utc(d.year, d.month, d.day + days);
 
 int dailySeedForDate(DateTime date) {
-  final utc = date.toUtc();
+  final utc = date;
   return utc.year * 10000 + utc.month * 100 + utc.day;
 }
 
 String dailyDateKey(DateTime date) {
-  final utc = date.toUtc();
+  final utc = date;
   String two(int n) => n.toString().padLeft(2, '0');
   return '${utc.year}-${two(utc.month)}-${two(utc.day)}';
 }
@@ -19,8 +23,15 @@ String dailyDateKey(DateTime date) {
 // the day both walk through their lists in order with this, so they change
 // at the same moment as the date key above.
 int dayNumber(DateTime date) {
-  final utc = date.toUtc();
+  final utc = date;
   return DateTime.utc(utc.year, utc.month, utc.day).difference(DateTime.utc(2026, 1, 1)).inDays;
+}
+
+// True if `previousDateKey` is exactly two days before `date`: one day was
+// missed in between (what a streak freeze covers).
+bool isOneMissedDay(String? previousDateKey, DateTime date) {
+  if (previousDateKey == null) return false;
+  return previousDateKey == dailyDateKey(addCalendarDays(date, -2));
 }
 
 // True if `previousDateKey` (from dailyDateKey) is the calendar day
@@ -28,6 +39,5 @@ int dayNumber(DateTime date) {
 // today continues a streak or resets it.
 bool isConsecutiveDay(String? previousDateKey, DateTime date) {
   if (previousDateKey == null) return false;
-  final yesterday = date.toUtc().subtract(const Duration(days: 1));
-  return previousDateKey == dailyDateKey(yesterday);
+  return previousDateKey == dailyDateKey(addCalendarDays(date, -1));
 }

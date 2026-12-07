@@ -329,6 +329,15 @@ class IslandMap {
     return isBay(r, c, takenSlots) && (familySlots.isEmpty || isBay(r, c, familySlots));
   }
 
+  /// Letterra: whether cell [index] is kept free for a person who has not
+  /// joined yet (the strip inland of an empty harbor). New tiles are refused
+  /// there; see [isReserved].
+  bool isReservedIndex(int index) {
+    if (!isLetterra) return false;
+    final r = index ~/ boardWidth, c = index % boardWidth;
+    return isReserved(r, c, takenSlots) && (familySlots.isEmpty || isReserved(r, c, familySlots));
+  }
+
   /// Whether ([row], [col]) is a water (river-ring) cell.
   bool isWater(int row, int col) => ringAt(row, col) == Ring.river;
 

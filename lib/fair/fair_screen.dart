@@ -83,7 +83,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       final portfolio = ref.read(portfolioProvider.notifier);
       await portfolio.ready;
       final coins = await ref.read(fairProvider.notifier).claim(b.id, withMrW: false, now: DateTime.now());
-      if (coins > 0) portfolio.addCurrency(coins);
+      if (coins > 0) portfolio.addPlayReward(coins);
       if (b.onPhone) await phone.markPaid(b.id, me);
       if (!mounted) break;
       final partner = b.partner;

@@ -387,7 +387,7 @@ class _TugScreenState extends ConsumerState<TugScreen> with WidgetsBindingObserv
         .claim(g.id, withMrW: _kind == TugWith.mrW, tug: true, now: DateTime.now());
     if (_kind == TugWith.phone) await ref.read(fairPhoneTugProvider.notifier).markPaid(g.id, me);
     // Paid before the end card says so, as everywhere else.
-    if (coins > 0) portfolio.addCurrency(coins);
+    if (coins > 0) portfolio.addPlayReward(coins);
     if (!mounted) return;
     playSfx(context, Sfx.reward);
     setState(() => _coins = coins);

@@ -14,8 +14,9 @@ int? bandMinLength(Band band, WordLevel level) {
 
 /// The chip text shown on the board for the band under the view's centre,
 /// for example `Whisper Woods · 4+ letters`.
-String bandChipText(Band band, WordLevel level, {bool bay = false, bool clouds = false}) {
+String bandChipText(Band band, WordLevel level, {bool bay = false, bool clouds = false, bool reserved = false}) {
   if (bay) return 'Open bay · sea';
+  if (reserved) return 'Saved for a friend · come back when they join';
   final n = bandMinLength(band, level);
   if (clouds && (band == Band.cloudCap || band == Band.northPeak)) {
     return '${band.displayName} · opens when everyone is joined';

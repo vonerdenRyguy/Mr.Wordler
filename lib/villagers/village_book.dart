@@ -187,7 +187,7 @@ class VillagerBook {
   }) {
     var book = this;
     final granted = <WishGranted>[];
-    final tomorrow = dailyDateKey(now.add(const Duration(days: 1)));
+    final tomorrow = dailyDateKey(addCalendarDays(now, 1));
     for (final v in villagers) {
       final wish = v.wish;
       if (wish == null) continue;

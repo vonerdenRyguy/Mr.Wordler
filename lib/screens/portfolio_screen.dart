@@ -5,7 +5,6 @@ import '../portfolio/level_info.dart';
 import '../portfolio/neighborhood.dart';
 import '../portfolio/portfolio_controller.dart';
 import '../portfolio/property_tier.dart';
-import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
 import '../ui/tokens.dart';
 import '../ui/wordler_scaffold.dart';
@@ -236,18 +235,6 @@ class _NeighborhoodCard extends ConsumerWidget {
               ],
             ),
           ),
-          if (!isComplete && portfolio.currency >= PortfolioController.vacantLotCost) ...[
-            const SizedBox(height: WSize.gap2),
-            Align(
-              alignment: Alignment.centerRight,
-              child: ChunkyButton(
-                label: 'Fill a slot (${PortfolioController.vacantLotCost} coins)',
-                kind: ChunkyKind.secondary,
-                size: ChunkySize.small,
-                onPressed: () => ref.read(portfolioProvider.notifier).fillEmptySlotWithCurrency(neighborhood.id),
-              ),
-            ),
-          ],
         ],
       ),
     );

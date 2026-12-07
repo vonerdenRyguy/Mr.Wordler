@@ -280,7 +280,7 @@ TugGame? _readTug(Object? json) {
 }
 
 String utcDayKey(DateTime now) {
-  final d = now.toUtc();
+  final d = now; // the player's own calendar day (see daily_seed.dart)
   return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 }
 

@@ -91,6 +91,15 @@ bool isCrossing(WordRun run, {required bool Function(int) isWater}) {
 /// Rare letters that each contribute +2 XP.
 const _rareLetters = {'J', 'K', 'Q', 'V', 'X', 'Z'};
 
+/// Extra XP for a long word: 5 letters +4, 6 +8, 7 +14, 8 or more +20.
+int lengthBonus(int length) => switch (length) {
+      <= 4 => 0,
+      5 => 4,
+      6 => 8,
+      7 => 14,
+      _ => 20,
+    };
+
 /// XP earned for placing [run].
 ///
 /// Returns 0 if no cell in [run] is new (all positions already in [everUsed]).
@@ -127,6 +136,10 @@ int xpFor({
   for (final letter in run.word.split('')) {
     if (_rareLetters.contains(letter)) xp += 2;
   }
+
+  // Long-word bonus: a longer word takes more tiles and more thought, so it
+  // pays more than the same cells spelled with short words.
+  xp += lengthBonus(run.word.length);
 
   // Golden multiplier (any golden square in the run, or a golden tile used).
   final onGolden = run.positions.any((p) => goldenCells.contains(p));

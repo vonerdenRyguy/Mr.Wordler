@@ -252,7 +252,7 @@ class _DuckPondScreenState extends ConsumerState<DuckPondScreen>
         ? await fair.claimExtraPond(_extraPond!.id, DateTime.now())
         : await fair.claimPond();
     // Paid before the reveal says so.
-    if (coins > 0) portfolio.addCurrency(coins);
+    if (coins > 0) portfolio.addPlayReward(coins);
     if (_extraPond == null) {
       // The family sees what you picked (one phone: through the phone's list).
       final players = ref.read(playersProvider);

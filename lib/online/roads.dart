@@ -85,7 +85,7 @@ const int kAwayDays = 7;
 int? daysSince(String? day, DateTime now) {
   final then = day == null ? null : DateTime.tryParse('${day}T00:00:00Z');
   if (then == null) return null;
-  final utc = now.toUtc();
+  final utc = now;
   return DateTime.utc(utc.year, utc.month, utc.day).difference(then).inDays;
 }
 

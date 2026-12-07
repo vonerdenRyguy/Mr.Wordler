@@ -150,7 +150,7 @@ class _BottleScreenState extends ConsumerState<BottleScreen> with SingleTickerPr
     final coins = _fromFamily
         ? await fair.claimFamilyBottle(widget.familyId!, DateTime.now())
         : await fair.claimBottle();
-    if (coins > 0) portfolio.addCurrency(coins);
+    if (coins > 0) portfolio.addPlayReward(coins);
     // An opened bottle sent online is taken off the server.
     if (_fromFamily) await ref.read(familyOnlineProvider.notifier).deleteBottle(widget.familyId!);
     if (mounted) setState(() => _coins = coins);

@@ -37,6 +37,9 @@ class LetterTile extends StatefulWidget {
     this.loose = false,
   });
 
+  /// The shop's tile colour for the player in use (null: classic cream).
+  static Color? faceTint;
+
   final String letter;
   final bool isBoard;
   final bool isPinned;
@@ -156,7 +159,7 @@ class _LetterTileState extends State<LetterTile> with SingleTickerProviderStateM
     final lip = (side * 0.07).clamp(2.0, 4.0);
     final outlineWidth = pinned ? 2.5 : (widget.isBoard ? (side < 30 ? 1.0 : 1.5) : 2.0);
     final outlineColor = pinned ? _pinAccent : _ink;
-    final baseFace = pinned ? _pinFace : (widget.faceColor ?? _face);
+    final baseFace = pinned ? _pinFace : (widget.faceColor ?? (LetterTile.faceTint ?? _face));
     final face = Color.lerp(baseFace, _glowFace, glow)!;
 
     final tile = SizedBox(

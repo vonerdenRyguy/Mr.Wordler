@@ -259,7 +259,7 @@ class _PostScreenState extends ConsumerState<PostScreen> {
     await portfolio.ready;
     final coins = await ref.read(postActionsProvider).collect(post, now: DateTime.now());
     // Paid before the page says so.
-    if (coins > 0) portfolio.addCurrency(coins);
+    if (coins > 0) portfolio.addPlayReward(coins);
     if (!mounted) return;
     if (coins > 0) playSfx(context, Sfx.coin);
     setState(() {

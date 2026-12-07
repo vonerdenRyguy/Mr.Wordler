@@ -49,9 +49,11 @@ class DailyChallengeController extends StateNotifier<DailyChallengeData> {
     String? secretWord,
     int cluesUsed = 0,
     String? levelName,
+    bool bridgedMissedDay = false,
   }) {
     final todayKey = dailyDateKey(now);
-    final continuesStreak = completed && isConsecutiveDay(state.lastPlayedDateKey, now);
+    final continuesStreak =
+        completed && (isConsecutiveDay(state.lastPlayedDateKey, now) || (bridgedMissedDay && isOneMissedDay(state.lastPlayedDateKey, now)));
     final newStreak = completed ? (continuesStreak ? state.streak + 1 : 1) : 0;
 
     state = state.copyWith(

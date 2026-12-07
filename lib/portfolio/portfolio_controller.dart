@@ -23,7 +23,6 @@ class PortfolioController extends StateNotifier<PortfolioData> {
   /// Completes once the saved Portfolio has been read. Anything added
   /// before then would be overwritten by the load.
   Future<void> get ready => _ready;
-  static const int vacantLotCost = 20;
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -45,6 +44,14 @@ class PortfolioController extends StateNotifier<PortfolioData> {
   void addCurrency(int amount) {
     if (amount == 0) return;
     state = state.copyWith(currency: state.currency + amount);
+    _save();
+  }
+
+  /// Coins and XP together for finishing a game with others (the Letter Fair):
+  /// every coin is worth two XP, so a game is worth about what a few words are.
+  void addPlayReward(int coins) {
+    if (coins <= 0) return;
+    state = state.copyWith(currency: state.currency + coins, totalXp: state.totalXp + coins * 2);
     _save();
   }
 
@@ -88,28 +95,6 @@ class PortfolioController extends StateNotifier<PortfolioData> {
     final emptyIndex = slots.indexWhere((t) => !t.isOwned);
     if (emptyIndex == -1) return;
     awardPropertyTile(neighborhoodId, emptyIndex, tier);
-  }
-
-  // Spends currency to fill one empty slot with a Vacant Lot -- lets
-  // Time Attack/Theme Rush/Infinite currency meaningfully progress a
-  // neighborhood the player hasn't had a great Daily Challenge run in.
-  bool fillEmptySlotWithCurrency(String neighborhoodId) {
-    final slots = state.neighborhoodSlots[neighborhoodId];
-    if (slots == null) return false;
-    final emptyIndex = slots.indexWhere((t) => !t.isOwned);
-    if (emptyIndex == -1 || state.currency < vacantLotCost) return false;
-
-    final newSlots = Map<String, List<PropertyTier>>.from(state.neighborhoodSlots);
-    final updated = List<PropertyTier>.from(slots);
-    updated[emptyIndex] = PropertyTier.vacantLot;
-    newSlots[neighborhoodId] = updated;
-
-    state = state.copyWith(
-      currency: state.currency - vacantLotCost,
-      neighborhoodSlots: newSlots,
-    );
-    _save();
-    return true;
   }
 }
 

@@ -58,6 +58,8 @@ import 'infinite_estate_screen.dart';
 import 'planet_moments.dart';
 import 'portfolio_screen.dart';
 import 'settings_screen.dart';
+import 'shop_screen.dart';
+import '../shop/shop_controller.dart';
 import 'word_level_screen.dart';
 
 typedef _Village = ({
@@ -549,6 +551,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
 
   @override
   Widget build(BuildContext context) {
+    // Loads the shop's tile colour for whoever is playing.
+    ref.watch(shopProvider);
     // The family's villages changing (spec-19).
     ref.listen(familyOnlineProvider.select((s) => s.lands), (_, __) => _loadVillage());
     ref.listen(familyOnlineProvider.select((s) => s.roads), (_, __) {
@@ -635,6 +639,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         onJournal: _openJournal,
         onVillagers: () => _open(InfiniteEstateScreen(openVillagers: true, planet: _planet)),
         onProperties: () => _open(const PortfolioScreen()),
+        onShop: () => _open(const ShopScreen()),
       ),
       ),
       _PlayPage(
@@ -1284,6 +1289,7 @@ class _MePage extends StatelessWidget {
     required this.onJournal,
     required this.onVillagers,
     required this.onProperties,
+    required this.onShop,
     this.lanternLighter = false,
   });
 
@@ -1305,6 +1311,7 @@ class _MePage extends StatelessWidget {
   final VoidCallback onJournal;
   final VoidCallback onVillagers;
   final VoidCallback onProperties;
+  final VoidCallback onShop;
 
   @override
   Widget build(BuildContext context) {
@@ -1421,6 +1428,7 @@ class _MePage extends StatelessWidget {
           _RoundButton(icon: Icons.menu_book, color: WColors.skyTint, label: 'Journal', onTap: onJournal),
           _RoundButton(icon: Icons.people, color: WColors.sunTint, label: 'Villagers', onTap: onVillagers),
           _RoundButton(icon: Icons.home_work, color: WColors.leafTint, label: 'Homes', onTap: onProperties),
+          _RoundButton(icon: Icons.storefront, color: WColors.coralTint, label: 'Shop', onTap: onShop),
         ],
       ),
       const Spacer(),

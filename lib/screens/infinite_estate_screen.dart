@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import '../components/bananagramsTiles.dart';
 import '../components/valid_word_check.dart' show initSpellCheck;
+import '../daily/daily_seed.dart' show dayNumber;
 import '../daily/word_of_the_day.dart';
 import '../daily/word_of_the_day_controller.dart';
 import '../dictionary/definition_service.dart';
@@ -654,6 +655,10 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
           ? const Color(0x88805A2A)
           : const Color(0xB32E86C8);
     }
+    // Land kept free for someone who has not joined yet: a warm, empty tint.
+    if (_islandMap.isReservedIndex(index) && ref.read(gridGameControllerProvider).boardCells[index] == null) {
+      return const Color(0x66F2C25B);
+    }
     // A family letter is always plain to see.
     if (_family.containsKey(index)) return null;
     // Closed clouds lie over the whole top of the planet (spec-19), but never
@@ -878,7 +883,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
           (from: road.partnerOf(me), villager: v),
     ]..sort((a, b) => '${a.from}${a.villager.id}'.compareTo('${b.from}${b.villager.id}'));
     if (guests.isEmpty) return null;
-    final day = DateTime.now().toUtc().millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+    final day = dayNumber(DateTime.now());
     final guest = guests[day % guests.length];
     final streets = walkable.toList()..sort();
     return (
@@ -1754,6 +1759,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       ref.read(settingsProvider).wordLevel,
       bay: _islandMap.isSeaIndex(index) && _islandMap.bandAtIndex(index) != Band.deep,
       clouds: _cloudsClosed,
+      reserved: _islandMap.isReservedIndex(index),
     );
     return Container(
       key: const ValueKey('band-chip'),
@@ -2504,6 +2510,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                               canDropAt: (i) =>
                                   _seenFog.canSee(i) &&
                                   !_islandMap.isSeaIndex(i) &&
+                                  !_islandMap.isReservedIndex(i) &&
                                   !_family.containsKey(i) &&
                                   !(_underClouds(i) && _cloudsClosed),
                               guests: guests,

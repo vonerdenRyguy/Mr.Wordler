@@ -30,7 +30,7 @@ List<SomethingToFind> thingsToFind({
   final from = letters.isEmpty ? [harborCell(map.slot)] : letters.toList();
   final found = <SomethingToFind>[];
   for (final cell in unfound) {
-    if (map.isSeaIndex(cell) || map.ringAtIndex(cell) == Ring.coast) continue;
+    if (map.isSeaIndex(cell) || map.isReservedIndex(cell) || map.ringAtIndex(cell) == Ring.coast) continue;
     final r = cell ~/ kPlanetBoard, c = cell % kPlanetBoard;
     var best = 1 << 30;
     for (final i in from) {

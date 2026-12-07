@@ -215,7 +215,7 @@ class _WordBridgeScreenState extends ConsumerState<WordBridgeScreen> {
       await ref.read(fairPhoneProvider.notifier).markPaid(widget.bridgeId, ref.read(currentPlayerIdProvider));
     }
     // Paid before the moment opens, as everywhere else.
-    if (coins > 0) portfolio.addCurrency(coins);
+    if (coins > 0) portfolio.addPlayReward(coins);
     final meaning = rules.bundled.where((b) => b.word == g.word).map((b) => b.meaning).firstOrNull;
     if (!mounted) return;
     setState(() {});

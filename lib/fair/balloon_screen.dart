@@ -253,7 +253,7 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
     if (lifted.people.contains(table.me)) {
       coins = await fair.claimBalloon(lifted.id);
       // Paid before the page says so.
-      if (coins > 0) portfolio.addCurrency(coins);
+      if (coins > 0) portfolio.addPlayReward(coins);
     }
     if (!mounted) return;
     if (coins > 0) playSfx(context, Sfx.coin);

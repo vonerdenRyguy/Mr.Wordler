@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../daily/daily_seed.dart' show dailyDateKey;
+import '../daily/daily_seed.dart' show addCalendarDays, dailyDateKey;
 import '../fair/bottle_words.dart' show BottleResult, BottleSend, kBottlesWaiting;
 import '../fair/duck_pond.dart' show pondDayNumber;
 import '../fair/big_balloon.dart' show Balloon;
@@ -1269,7 +1269,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
 
   bool get _inFamily => state.stage == OnlineStage.member && state.familyId != null && state.account != null;
 
-  String _yesterdayKey(DateTime now) => dailyDateKey(now.subtract(const Duration(days: 1)));
+  String _yesterdayKey(DateTime now) => dailyDateKey(addCalendarDays(now, -1));
 
   /// This player finished today's Daily: uncover their share of [word].
   /// Returns the letter positions they found (empty if they already had,
