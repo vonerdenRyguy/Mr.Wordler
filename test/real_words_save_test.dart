@@ -80,11 +80,7 @@ void main() {
   }
 
   Future<void> leave(WidgetTester tester) async {
-    await tester.tap(find.text('End'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Leave Village'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Done'));
+    await tester.tap(find.byTooltip('Leave village (it saves automatically)'));
     await tester.pumpAndSettle();
   }
 

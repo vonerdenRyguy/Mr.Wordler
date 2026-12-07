@@ -133,7 +133,7 @@ void main() {
     await goToHomePage(tester, 'Me');
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    onScreen(['Word of the day', today.word, '+10', 'Journal', 'Homes', 'Stats', 'Word level']);
+    onScreen(['Word of the day', today.word, '+10', 'Journal', 'Homes']);
 
     // Family, with no family yet: two ways to start one.
     await goToHomePage(tester, 'Family');
@@ -315,7 +315,7 @@ void main() {
     expect(find.byType(ErrorWidget), findsNothing);
     // The XP chip is always present in the action bar (spec-15).
     expect(find.byIcon(Icons.star), findsOneWidget);
-    expect(find.text('End'), findsOneWidget);
+    expect(find.text('End'), findsNothing);
     expect(oneLetterTileFinder(), findsNWidgets(10));
 
     // Structure abilities (Well/Bridge) only appear once their magic word
@@ -382,7 +382,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(ErrorWidget), findsNothing);
     expect(find.byIcon(Icons.star), findsOneWidget);
-    expect(find.text('End'), findsOneWidget);
+    expect(find.text('End'), findsNothing);
   });
 
   Future<void> openInfiniteEstate(WidgetTester tester, {List<Override> overrides = const []}) async {
@@ -491,8 +491,9 @@ void main() {
 
     await pumpApp(tester);
 
-    await goToHomePage(tester, 'Me');
-    await tester.tap(find.text('Stats'));
+    await tester.tap(find.byIcon(Icons.settings));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('My stats'));
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);

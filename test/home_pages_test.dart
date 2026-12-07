@@ -140,9 +140,9 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byKey(const ValueKey('daily-card')), findsOneWidget);
     expect(find.byType(TipBar), findsNothing);
-    for (final label in ['Stats', 'Word level', 'Journal', 'Homes', 'Villagers']) {
+    for (final label in ['Journal', 'Homes', 'Villagers']) {
       final box = tester.getRect(find.text(label));
-      expect(box.bottom, lessThan(tester.getRect(find.byType(PageDots)).top), reason: label);
+      expect(box.bottom, lessThan(tester.getRect(find.byType(HomeTabBar)).top), reason: label);
     }
   });
 
@@ -169,11 +169,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Word of the day'), findsOneWidget);
     expect(find.text('WORD OF THE DAY'), findsNothing);
-    await tester.tap(find.text('Word level'));
-    await tester.pumpAndSettle();
-    expect(find.text('Sprout'), findsWidgets);
-    Navigator.of(tester.element(find.text('Sprout').first)).pop();
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Journal'));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
@@ -189,10 +184,9 @@ void main() {
     // Everything on Play sits above the tab bar and below the top bar.
     void fitsBetweenBars(WidgetTester tester, List<String> labels) {
       final tabsTop = tester.getRect(find.byType(HomeTabBar)).top;
-      final dotsTop = tester.getRect(find.byType(PageDots)).top;
       for (final label in labels) {
         final box = tester.getRect(find.text(label));
-        expect(box.bottom, lessThanOrEqualTo(min(tabsTop, dotsTop)), reason: label);
+        expect(box.bottom, lessThanOrEqualTo(tabsTop), reason: label);
         expect(box.top, greaterThan(40), reason: label);
       }
     }

@@ -84,16 +84,15 @@ void main() {
     expect(json['bag'], ['Q']);
     expect((json['keptRuns'] as List).single['w'], 'WELL');
 
-    // The building is still there: one building, as before the update.
-    expect(find.text('1'), findsWidgets);
-    expect(find.byTooltip('1 building'), findsOneWidget);
+    // The building is still there (keptRuns above); the chip that counted
+    // buildings is gone (2026-12-07).
   });
 
   testWidgets('without being kept (a village already tidied), a bad crossing builds nothing', (tester) async {
     // Never spelled before, so the smaller word list (spec-23) keeps nothing.
     SharedPreferences.setMockInitialValues({_key: jsonEncode(_save(version: 5, tidied: true, spelled: false))});
     await openVillage(tester);
-    expect(find.byTooltip('0 buildings'), findsOneWidget); // 0 buildings
+    expect(find.byTooltip('0 buildings'), findsNothing); // the house chip is gone
   });
 
   testWidgets('a big bag shows as a +N chip, the rack stays at 10, and a bag letter swaps in', (tester) async {

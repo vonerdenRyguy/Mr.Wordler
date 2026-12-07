@@ -142,7 +142,7 @@ void main() {
   void fitsOneScreen(WidgetTester tester, Finder lowest, String why) {
     expect(tester.takeException(), isNull, reason: why);
     expect(position(tester).maxScrollExtent, 0, reason: why);
-    expect(tester.getRect(lowest).bottom, lessThanOrEqualTo(tester.getRect(find.byType(PageDots)).top), reason: why);
+    expect(tester.getRect(lowest).bottom, lessThanOrEqualTo(tester.getRect(find.byType(HomeTabBar)).top), reason: why);
   }
 
   Future<void> sendGift(int from, int to, String letter) => f.members[from].sendNote(
@@ -226,7 +226,7 @@ void main() {
           fitsOneScreen(tester, last, '$people people');
           // Up to four, there is room left for the family game's button.
           if (people == 4) {
-            expect(tester.getRect(find.byType(PageDots)).top - tester.getRect(last).bottom, greaterThanOrEqualTo(56));
+            expect(tester.getRect(find.byType(HomeTabBar)).top - tester.getRect(last).bottom, greaterThanOrEqualTo(56));
           }
           await shot(tester, 'family_${people}_${screen.size.width.round()}');
         });

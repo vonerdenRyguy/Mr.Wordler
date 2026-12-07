@@ -87,11 +87,7 @@ void main() {
     expect(find.text('Word of the day!'), findsNothing);
 
     // Leaving and coming back refreshes the board again: no second reward.
-    await tester.tap(find.text('End'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Leave Village'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Done'));
+    await tester.tap(find.byTooltip('Leave village (it saves automatically)'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('home-my-village')), findsOneWidget);
     // The Me page's word card now says Done.
@@ -118,11 +114,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('New building!'), findsNothing);
 
-    await tester.tap(find.text('End'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Leave Village'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Done'));
+    await tester.tap(find.byTooltip('Leave village (it saves automatically)'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-my-village')));
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate,
