@@ -74,25 +74,7 @@ class _FamilyWordScreenState extends ConsumerState<FamilyWordScreen> {
   }
 
   Future<void> _guess(String word) async {
-    final input = TextEditingController();
-    String? typed;
-    await showWordlerDialog<void>(
-      context,
-      title: 'Guess the family word',
-      body: TextField(
-        controller: input,
-        autofocus: true,
-        textCapitalization: TextCapitalization.characters,
-        maxLength: word.length,
-        style: WText.button.copyWith(color: WColors.ink, letterSpacing: 2),
-        decoration: const InputDecoration(hintText: 'Type the word'),
-      ),
-      actions: [
-        WordlerDialogAction('Not yet', () {}, kind: ChunkyKind.secondary),
-        WordlerDialogAction('Guess', () => typed = input.text),
-      ],
-    );
-    final guess = typed;
+    final guess = await askFamilyWordGuess(context, word);
     if (guess == null || guess.trim().isEmpty || !mounted) return;
     final right = ref.read(familyWordProvider.notifier).guess(
       text: guess,

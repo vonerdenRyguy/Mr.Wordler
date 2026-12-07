@@ -15,9 +15,9 @@ import '../sound/sound_service.dart';
 import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
 import '../ui/tokens.dart';
-import '../ui/wordler_dialog.dart';
 import 'duck_pond.dart';
 import 'fair_controller.dart';
+import 'fair_widgets.dart';
 
 // Duck Pond (spec-27 LF1-LF2): eight ducks, each carrying a letter. Tap ducks
 // to spell a word, keep three, say "I'm done", then see everyone's words: a
@@ -273,17 +273,7 @@ class _DuckPondScreenState extends ConsumerState<DuckPondScreen>
     setState(() => _coins = coins);
   }
 
-  Future<void> _meaning(String word) async {
-    final meaning =
-        await ref.read(definitionServiceProvider).getDefinition(word);
-    if (!mounted) return;
-    await showWordlerDialog<void>(
-      context,
-      title: word,
-      bodyText: meaning ?? 'No meaning for this one yet.',
-      actions: [WordlerDialogAction('Close', () {})],
-    );
-  }
+  Future<void> _meaning(String word) => showWordMeaning(context, ref, word);
 
   // --- build ---
 
@@ -299,7 +289,7 @@ class _DuckPondScreenState extends ConsumerState<DuckPondScreen>
               ? const Center(child: CircularProgressIndicator())
               : Column(
                   children: [
-                    _header(),
+                    const FairHeader('Duck Pond'),
                     Expanded(
                       child: SingleChildScrollView(
                         key: const ValueKey('pond-scroll'),
@@ -314,24 +304,6 @@ class _DuckPondScreenState extends ConsumerState<DuckPondScreen>
       ),
     );
   }
-
-  Widget _header() => Padding(
-        padding: const EdgeInsets.symmetric(
-            horizontal: WSize.screenPadding, vertical: WSize.gap1),
-        child: Row(children: [
-          ChunkyIconButton(
-              icon: Icons.arrow_back,
-              tooltip: 'Back',
-              onPressed: () => Navigator.of(context).pop()),
-          Expanded(
-            child: Text('Duck Pond',
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                style: WText.heading.copyWith(fontSize: 26)),
-          ),
-          const SizedBox(width: 48),
-        ]),
-      );
 
   /// The picture with a letter on each duck.
   Widget _pondPicture(Pond pond, {required bool playable}) {

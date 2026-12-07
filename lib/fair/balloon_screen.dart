@@ -16,6 +16,7 @@ import '../ui/tokens.dart';
 import '../ui/wordler_dialog.dart';
 import 'big_balloon.dart';
 import 'fair_controller.dart';
+import 'fair_widgets.dart';
 import 'skelter_screen.dart' show SkelterTile;
 
 // Big Balloon (spec-29 LF9-LF10): the family's week-long word chain. Each word
@@ -320,16 +321,7 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
     return null;
   }
 
-  Future<void> _meaning(String word) async {
-    final meaning = await ref.read(definitionServiceProvider).getDefinition(word);
-    if (!mounted) return;
-    await showWordlerDialog<void>(
-      context,
-      title: word,
-      bodyText: meaning ?? 'No meaning for this one yet.',
-      actions: [WordlerDialogAction('Close', () {})],
-    );
-  }
+  Future<void> _meaning(String word) => showWordMeaning(context, ref, word);
 
   Future<void> _showChain(Balloon b) async {
     await showWordlerDialog<void>(
@@ -363,7 +355,7 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
         body: SafeArea(
           child: Column(
             children: [
-              _header(),
+              const FairHeader('Big Balloon'),
               Expanded(
                 child: b == null || _data == null
                     ? const Center(child: CircularProgressIndicator())
@@ -385,17 +377,6 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
       ),
     );
   }
-
-  Widget _header() => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: WSize.screenPadding, vertical: WSize.gap1),
-        child: Row(children: [
-          ChunkyIconButton(icon: Icons.arrow_back, tooltip: 'Back', onPressed: () => Navigator.of(context).pop()),
-          Expanded(
-            child: Text('Big Balloon', textAlign: TextAlign.center, maxLines: 1, style: WText.heading.copyWith(fontSize: 26)),
-          ),
-          const SizedBox(width: 48),
-        ]),
-      );
 
   // --- the balloon and its sandbags ---
 

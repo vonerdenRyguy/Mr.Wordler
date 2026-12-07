@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../dictionary/definition_service.dart';
 import '../game/letter_tile.dart';
 import '../online/family_online_controller.dart';
 import '../online/family_online_models.dart';
@@ -21,6 +20,7 @@ import '../ui/tokens.dart';
 import '../ui/wordler_dialog.dart';
 import '../ui/wordler_scaffold.dart';
 import 'fair_controller.dart';
+import 'fair_widgets.dart';
 import 'tug_of_words.dart';
 
 // Tug of Words (spec-25b, boards TW6-TW9): plain cards, letter tiles and nine
@@ -393,16 +393,7 @@ class _TugScreenState extends ConsumerState<TugScreen> with WidgetsBindingObserv
     setState(() => _coins = coins);
   }
 
-  Future<void> _meaning(String word) async {
-    final meaning = await ref.read(definitionServiceProvider).getDefinition(word);
-    if (!mounted) return;
-    await showWordlerDialog<void>(
-      context,
-      title: word,
-      bodyText: meaning ?? 'No meaning for this one yet.',
-      actions: [WordlerDialogAction('Close', () {})],
-    );
-  }
+  Future<void> _meaning(String word) => showWordMeaning(context, ref, word);
 
   /// Play again: the same partner, and they play first.
   Future<void> _again() async {

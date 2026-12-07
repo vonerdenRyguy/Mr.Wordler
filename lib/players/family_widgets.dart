@@ -6,8 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../game/letter_tile.dart';
 import '../online/family_online_controller.dart';
 import '../portfolio/portfolio_controller.dart';
+import '../ui/chunky_button.dart';
 import '../ui/reward_moment.dart';
 import '../ui/tokens.dart';
+import '../ui/wordler_dialog.dart';
 import 'family_word.dart';
 import 'players.dart';
 
@@ -117,4 +119,28 @@ Future<void> claimFamilyCoins(WidgetRef ref, BuildContext context) async {
     message: 'Your family found the hidden word together.',
     coins: coins,
   );
+}
+
+/// The "Guess the family word" box: what the player typed, or null if they
+/// backed out. The caller checks the guess.
+Future<String?> askFamilyWordGuess(BuildContext context, String word) async {
+  final input = TextEditingController();
+  String? typed;
+  await showWordlerDialog<void>(
+    context,
+    title: 'Guess the family word',
+    body: TextField(
+      controller: input,
+      autofocus: true,
+      textCapitalization: TextCapitalization.characters,
+      maxLength: word.length,
+      style: WText.button.copyWith(color: WColors.ink, letterSpacing: 2),
+      decoration: const InputDecoration(hintText: 'Type the word'),
+    ),
+    actions: [
+      WordlerDialogAction('Not yet', () {}, kind: ChunkyKind.secondary),
+      WordlerDialogAction('Guess', () => typed = input.text),
+    ],
+  );
+  return typed;
 }

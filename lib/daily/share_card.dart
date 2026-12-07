@@ -1,3 +1,4 @@
+import '../util/format.dart';
 import '../portfolio/property_tier.dart';
 
 String _tierEmoji(PropertyTier tier) {
@@ -13,12 +14,6 @@ String _tierEmoji(PropertyTier tier) {
     case PropertyTier.empty:
       return '\u{274C}';
   }
-}
-
-String _formatSeconds(int totalSeconds) {
-  final m = totalSeconds ~/ 60;
-  final s = totalSeconds % 60;
-  return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
 }
 
 // Wordle-style copy/paste-able result summary. Deliberately never
@@ -46,7 +41,7 @@ String buildDailyShareText({
     return buffer.toString();
   }
 
-  buffer.writeln('\u{23F1}\u{FE0F} ${_formatSeconds(timeSeconds)}   $days   ${_tierEmoji(tier)} ${tier.label}');
+  buffer.writeln('\u{23F1}\u{FE0F} ${formatSeconds(timeSeconds)}   $days   ${_tierEmoji(tier)} ${tier.label}');
   if (bonusWordFound) {
     buffer.write('\u{2728} Secret word found!${cluesUsed == 0 ? ' (no clues)' : ''}');
   }

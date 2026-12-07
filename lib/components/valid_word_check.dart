@@ -126,6 +126,32 @@ class WordValidator {
     }
   }
 
+
+  // True when the board has no tiles, or when every tile belongs to a word
+  // and those words form a single group (words join by sharing a tile).
+  static bool _allTilesJoined(List<String?> board, List<Set<int>> words) {
+    final tiles = <int>{
+      for (var i = 0; i < board.length; i++)
+        if (board[i] != null) i,
+    };
+    if (tiles.isEmpty) return true;
+    final covered = <int>{for (final w in words) ...w};
+    if (covered.length != tiles.length) return false; // a letter in no word
+    // Grow one group from the first word until nothing more joins it.
+    final group = <int>{...words.first};
+    var changed = true;
+    while (changed) {
+      changed = false;
+      for (final w in words) {
+        if (w.any(group.contains) && !group.containsAll(w)) {
+          group.addAll(w);
+          changed = true;
+        }
+      }
+    }
+    return group.length == tiles.length;
+  }
+
   // `board` must be exactly boardWidth * boardHeight long (no rack cells
   // mixed in -- callers should only ever pass the board portion of their
   // state).
@@ -158,25 +184,10 @@ class WordValidator {
       }
     }
 
-    // Check if all words are connected (every word shares at least one
-    // tile position with some other word).
-    bool areConnected = true;
-    if (wordTilePositions.length > 1) {
-      for (int i = 0; i < wordTilePositions.length; i++) {
-        bool isConnected = false;
-        for (int j = 0; j < wordTilePositions.length; j++) {
-          if (i != j &&
-              wordTilePositions[i].intersection(wordTilePositions[j]).isNotEmpty) {
-            isConnected = true;
-            break;
-          }
-        }
-        if (!isConnected) {
-          areConnected = false;
-          break;
-        }
-      }
-    }
+    // Everything on the board must be one connected group: every tile sits
+    // in a word, and the words all link up through shared tiles. A lone
+    // letter, or two separate groups of crossing words, is not connected.
+    final areConnected = _allTilesJoined(board, wordTilePositions);
 
     return WordCheckResult(
       words: allInvalidWords.isEmpty ? allValidWords : allInvalidWords,

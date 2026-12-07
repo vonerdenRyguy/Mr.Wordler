@@ -30,7 +30,6 @@ import '../sound/sound_service.dart';
 import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
 import '../ui/home_nav.dart';
-import '../ui/min_height_box.dart';
 import '../ui/tokens.dart';
 import '../ui/wallpaper.dart';
 import '../ui/wordler_dialog.dart';
@@ -882,15 +881,6 @@ class _RenderReportSize extends RenderProxyBox {
   }
 }
 
-/// A box that takes its share of the page, but never less than [min]
-/// (taller with bigger text, so the page scrolls instead of squeezing it).
-Widget _grow(int flex, double min, Widget child) => Expanded(
-      flex: flex,
-      child: Builder(
-        builder: (context) => MinHeightBox(height: MediaQuery.textScalerOf(context).scale(min), child: child),
-      ),
-    );
-
 // ---- Play ---------------------------------------------------------------------
 
 /// Play (spec-18b): the planet slowly turning by itself. Tap it for planet
@@ -1514,12 +1504,11 @@ class _DailyDone extends StatelessWidget {
 
 /// A round button with a word under it (Me's row, spec-12b).
 class _RoundButton extends StatefulWidget {
-  const _RoundButton({required this.icon, required this.color, required this.label, required this.onTap, this.semantics});
+  const _RoundButton({required this.icon, required this.color, required this.label, required this.onTap});
 
   final IconData icon;
   final Color color;
   final String label;
-  final String? semantics;
   final VoidCallback onTap;
 
   @override
@@ -1534,7 +1523,7 @@ class _RoundButtonState extends State<_RoundButton> {
     final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     return Semantics(
       button: true,
-      label: widget.semantics ?? widget.label,
+      label: widget.label,
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
