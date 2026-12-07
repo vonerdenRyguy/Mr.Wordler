@@ -1,3 +1,4 @@
+import '../util/format.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -39,7 +40,7 @@ class StatsScreen extends ConsumerWidget {
               _StatRow('Current streak', '${daily.streak} day${daily.streak == 1 ? '' : 's'}'),
               _StatRow('Completions', '${daily.completions}'),
               _StatRow('Average time',
-                  daily.completions == 0 ? '--' : _formatSeconds(daily.averageCompletionSeconds.round())),
+                  daily.completions == 0 ? '--' : formatSeconds(daily.averageCompletionSeconds.round())),
               _StatRow('Secret words found', '${daily.bonusWordsFound}'),
             ],
           ),
@@ -53,12 +54,6 @@ class StatsScreen extends ConsumerWidget {
         ],
       ),
     );
-  }
-
-  String _formatSeconds(int totalSeconds) {
-    final m = totalSeconds ~/ 60;
-    final s = totalSeconds % 60;
-    return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 }
 

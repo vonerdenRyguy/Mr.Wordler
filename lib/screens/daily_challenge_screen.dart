@@ -1,3 +1,4 @@
+import '../util/format.dart';
 import 'dart:math';
 
 import 'package:namer_app/components/timer.dart';
@@ -112,12 +113,6 @@ DailyCheck dailyCheckOutcome({required bool boardOk, required int lettersLeft, r
   return leftoverAllowed > 0 ? DailyCheck.placeMore : DailyCheck.notYet;
 }
 
-String _formatSeconds(int totalSeconds) {
-  final m = totalSeconds ~/ 60;
-  final s = totalSeconds % 60;
-  return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
-}
-
 class _AlreadyPlayedView extends ConsumerWidget {
   const _AlreadyPlayedView();
 
@@ -167,7 +162,7 @@ class _AlreadyPlayedView extends ConsumerWidget {
                 const SizedBox(height: 8),
                 Text(
                   result.completed
-                      ? 'Completed in ${_formatSeconds(result.timeSeconds)} -- ${result.tierAwarded.label}${result.bonusWordFound ? ' (secret word found!)' : ''}'
+                      ? 'Completed in ${formatSeconds(result.timeSeconds)} -- ${result.tierAwarded.label}${result.bonusWordFound ? ' (secret word found!)' : ''}'
                       : "Today's attempt: gave up",
                   style: WText.body,
                   textAlign: TextAlign.center,

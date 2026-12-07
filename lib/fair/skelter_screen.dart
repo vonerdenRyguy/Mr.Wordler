@@ -15,8 +15,8 @@ import '../sound/sound_service.dart';
 import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
 import '../ui/tokens.dart';
-import '../ui/wordler_dialog.dart';
 import 'fair_controller.dart';
+import 'fair_widgets.dart';
 import 'helter_skelter.dart';
 
 // Helter Skelter (spec-28 LF5-LF6): a word slide the family goes down together.
@@ -363,16 +363,7 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
     }
   }
 
-  Future<void> _meaning(String word) async {
-    final meaning = await ref.read(definitionServiceProvider).getDefinition(word);
-    if (!mounted) return;
-    await showWordlerDialog<void>(
-      context,
-      title: word,
-      bodyText: meaning ?? 'No meaning for this one yet.',
-      actions: [WordlerDialogAction('Close', () {})],
-    );
-  }
+  Future<void> _meaning(String word) => showWordMeaning(context, ref, word);
 
   // --- build ---
 
@@ -392,10 +383,10 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
         backgroundColor: WColors.skyTint,
         body: SafeArea(
           child: slide == null || _data == null
-              ? Column(children: [_header(), const Expanded(child: Center(child: CircularProgressIndicator()))])
+              ? Column(children: [const FairHeader('Helter Skelter'), const Expanded(child: Center(child: CircularProgressIndicator()))])
               : Column(
                   children: [
-                    _header(),
+                    const FairHeader('Helter Skelter'),
                     Expanded(
                       child: SingleChildScrollView(
                         key: const ValueKey('skelter-scroll'),
@@ -409,18 +400,6 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
       ),
     );
   }
-
-  Widget _header() => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: WSize.screenPadding, vertical: WSize.gap1),
-        child: Row(children: [
-          ChunkyIconButton(icon: Icons.arrow_back, tooltip: 'Back', onPressed: () => Navigator.of(context).pop()),
-          Expanded(
-            child: Text('Helter Skelter',
-                textAlign: TextAlign.center, maxLines: 1, style: WText.heading.copyWith(fontSize: 26)),
-          ),
-          const SizedBox(width: 48),
-        ]),
-      );
 
   Widget _picture({double width = 260}) => LayoutBuilder(builder: (context, box) {
         final w = min(box.maxWidth, width);
