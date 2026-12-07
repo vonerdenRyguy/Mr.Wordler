@@ -246,30 +246,14 @@ class _FairScreenState extends ConsumerState<FairScreen> {
     if (mounted) await _collect();
   }
 
-  /// One tent's card: its name, what it is, and the way to start.
-  Widget _tent(String title, String line, {required bool full, Widget? start, String? foot}) => Padding(
-        padding: const EdgeInsets.only(bottom: WSize.gap2),
-        child: ChunkyCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(title, style: WText.heading.copyWith(fontSize: 22)),
-              const SizedBox(height: 4),
-              Text(line, style: WText.body),
-              if (full) ...[
-                const SizedBox(height: WSize.gap2),
-                const Text('Six games going. Finish one to start another.', style: WText.body),
-              ] else if (start != null) ...[
-                const SizedBox(height: WSize.gap2),
-                start,
-              ],
-              if (foot != null) ...[
-                const SizedBox(height: WSize.gap2),
-                Text(foot, style: WText.label),
-              ],
-            ],
-          ),
-        ),
+  /// One tent's tile: a picture, its name, what it is, and the way to start.
+  /// Two to a row (2026-12-07); a tile is as tall as its neighbour.
+  Widget _tent(String title, String line, {required bool full, Widget? start, String? foot}) => _TentTile(
+        title: title,
+        line: line,
+        full: full,
+        start: start,
+        foot: foot,
       );
 
   /// The Duck Pond card: today's pond, or who has picked.
@@ -572,53 +556,55 @@ class _FairScreenState extends ConsumerState<FairScreen> {
                                   ]),
                                 ),
                               ),
+                            _TentGrid(tiles: [
                             _tent(
-                              'Word Bridge',
-                              'Build one word across the river, taking turns.',
-                              full: full,
-                              start: choosing && (anyOther || canStartMrW)
-                                  ? ChunkyButton(
-                                      key: const ValueKey('fair-start'),
-                                      label: 'Start a bridge',
-                                      expand: true,
-                                      onPressed: _start,
-                                    )
-                                  : canStartMrW
-                                      ? ChunkyButton(
-                                          key: const ValueKey('fair-start-mrw'),
-                                          label: 'Start a bridge with Mr. W',
-                                          expand: true,
-                                          onPressed: () async {
-                                            await openBridgeWithMrW(context, ref);
-                                            if (mounted) await _collect();
-                                          },
-                                        )
-                                      : null,
-                            ),
-                            _tent(
-                              'Tug of Words',
-                              'Race the clock: your words pull the rope.',
-                              full: full,
-                              start: choosing && (anyTugOther || canStartTugMrW)
-                                  ? ChunkyButton(
-                                      key: const ValueKey('tug-start'),
-                                      label: 'Start a match',
-                                      expand: true,
-                                      onPressed: _startTug,
-                                    )
-                                  : canStartTugMrW
-                                      ? ChunkyButton(
-                                          key: const ValueKey('tug-start-mrw'),
-                                          label: 'Start a match with Mr. W',
-                                          expand: true,
-                                          onPressed: _startTugWithMrW,
-                                        )
-                                      : null,
-                            ),
-                            _pondTent(fair),
-                            _slideTent(fair),
-                            _balloonTent(fair),
-                            _bottleTent(fair),
+                                'Word Bridge',
+                                'Build one word across the river, taking turns.',
+                                full: full,
+                                start: choosing && (anyOther || canStartMrW)
+                                    ? ChunkyButton(
+                                        key: const ValueKey('fair-start'),
+                                        label: 'Start a bridge',
+                                        expand: true,
+                                        onPressed: _start,
+                                      )
+                                    : canStartMrW
+                                        ? ChunkyButton(
+                                            key: const ValueKey('fair-start-mrw'),
+                                            label: 'Start a bridge with Mr. W',
+                                            expand: true,
+                                            onPressed: () async {
+                                              await openBridgeWithMrW(context, ref);
+                                              if (mounted) await _collect();
+                                            },
+                                          )
+                                        : null,
+                              ),
+                              _tent(
+                                'Tug of Words',
+                                'Race the clock: your words pull the rope.',
+                                full: full,
+                                start: choosing && (anyTugOther || canStartTugMrW)
+                                    ? ChunkyButton(
+                                        key: const ValueKey('tug-start'),
+                                        label: 'Start a match',
+                                        expand: true,
+                                        onPressed: _startTug,
+                                      )
+                                    : canStartTugMrW
+                                        ? ChunkyButton(
+                                            key: const ValueKey('tug-start-mrw'),
+                                            label: 'Start a match with Mr. W',
+                                            expand: true,
+                                            onPressed: _startTugWithMrW,
+                                          )
+                                        : null,
+                              ),
+                              _pondTent(fair),
+                              _slideTent(fair),
+                              _balloonTent(fair),
+                              _bottleTent(fair),
+                            ]),
                           ],
                         ),
                       ),
@@ -629,6 +615,91 @@ class _FairScreenState extends ConsumerState<FairScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// What a tile shows above its name: the tent's painting, or an icon on a colour.
+({String? asset, IconData icon, Color color}) _tentLook(String title) => switch (title) {
+      'Duck Pond' => (asset: kPondPicture, icon: Icons.water, color: WColors.skyTint),
+      'Helter Skelter' => (asset: kSkelterPicture, icon: Icons.trending_down, color: WColors.sunTint),
+      'Big Balloon' => (asset: kBalloonPicture, icon: Icons.air, color: WColors.skyTint),
+      'Bottle Words' => (asset: kBottlePicture, icon: Icons.local_drink, color: WColors.skyTint),
+      'Picture Post' => (asset: null, icon: Icons.mail, color: WColors.coralTint),
+      'Tug of Words' => (asset: null, icon: Icons.timer, color: WColors.leafTint),
+      _ => (asset: null, icon: Icons.add_road, color: WColors.sunTint),
+    };
+
+/// The tents, two to a row.
+class _TentGrid extends StatelessWidget {
+  const _TentGrid({required this.tiles});
+
+  final List<Widget> tiles;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(children: [
+      for (var i = 0; i < tiles.length; i += 2)
+        Padding(
+          padding: const EdgeInsets.only(bottom: WSize.gap2),
+          child: IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: tiles[i]),
+              const SizedBox(width: WSize.gap2),
+              Expanded(child: i + 1 < tiles.length ? tiles[i + 1] : const SizedBox.shrink()),
+            ]),
+          ),
+        ),
+    ]);
+  }
+}
+
+class _TentTile extends StatelessWidget {
+  const _TentTile({required this.title, required this.line, required this.full, this.start, this.foot});
+
+  final String title;
+  final String line;
+  final bool full;
+  final Widget? start;
+  final String? foot;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = _tentLook(title);
+    return ChunkyCard(
+      padding: const EdgeInsets.all(10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: SizedBox(
+              height: 78,
+              child: look.asset != null
+                  ? Image.asset(look.asset!, fit: BoxFit.cover, alignment: Alignment.center, excludeFromSemantics: true)
+                  : ColoredBox(color: look.color, child: Icon(look.icon, size: 40, color: WColors.ink)),
+            ),
+          ),
+          const SizedBox(height: 8),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(title, maxLines: 1, style: WText.heading.copyWith(fontSize: 20)),
+          ),
+          const SizedBox(height: 2),
+          Text(full ? 'Six games going. Finish one to start another.' : line,
+              style: WText.body.copyWith(fontSize: 15, height: 1.25)),
+          if (foot != null) ...[
+            const SizedBox(height: 4),
+            Text(foot!, style: WText.label.copyWith(fontSize: 14)),
+          ],
+          const Spacer(),
+          if (!full && start != null) ...[
+            const SizedBox(height: 8),
+            start!,
+          ],
+        ],
       ),
     );
   }

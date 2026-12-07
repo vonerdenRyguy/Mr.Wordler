@@ -96,8 +96,16 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen> {
+class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProviderStateMixin {
   _Village? _village;
+
+  /// The slow loop behind Me and Family (clouds, drifting pattern). It only
+  /// runs while one of those pages is showing and Reduce motion is off.
+  late final AnimationController _clock = AnimationController(vsync: this, duration: const Duration(seconds: 90));
+
+  /// A heart floats up from the Family tab when something new arrives.
+  int _lastHelp = -1;
+  int _heartTick = 0;
 
   // Yours first, then the other players on this phone; theirs can't change
   // while you hold it, so they are read once.
@@ -268,6 +276,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   void dispose() {
+    _clock.dispose();
     _pages.dispose();
     _planet.dispose();
     super.dispose();
@@ -596,10 +605,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final tip = settings.showTips ? homeTipFor(HomePage.values[_page], facts) : null;
     final shownTip = tip == null || hidden.contains(tip.id) ? null : tip;
 
+    final ambient = ref.watch(ambientMotionProvider) && !settings.reduceMotion;
+    final wantClock = ambient && _page != HomePage.play.index;
+    if (wantClock && !_clock.isAnimating) {
+      _clock.repeat();
+    } else if (!wantClock && _clock.isAnimating) {
+      _clock.stop();
+    }
+    if (_lastHelp >= 0 && helpItems.length > _lastHelp && ambient) _heartTick++;
+    _lastHelp = helpItems.length;
+
     final pages = <Widget>[
       Wallpaper(
         kind: WallpaperKind.hills,
+        clock: _clock,
         child: _MePage(
+        reduceMotion: settings.reduceMotion,
         level: level,
         player: players.current,
         lanternLighter: _village?.lanternSeen ?? false,
@@ -626,6 +647,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (!hasFamily)
         Wallpaper(
           kind: WallpaperKind.pattern,
+          clock: _clock,
           child: _NoFamilyPage(
           onThisPhone: () => _open(const FamilyScreen()),
           onDifferentPhones: () => _open(const FamilyOnlineScreen()),
@@ -673,6 +695,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               right: 0,
               child: _ChromeBackdrop(
                 pages: _pages,
+                clock: _clock,
                 page: _page,
                 top: true,
                 plainFamily: hasFamily,
@@ -685,6 +708,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       child: _TopBar(
                         level: level,
                         coins: portfolio.currency,
+                        reduceMotion: settings.reduceMotion,
                         onLevel: () => _goTo(HomePage.me.index),
                         player: players.isFamily ? players.current : null,
                         onSwitch: () => ref.read(playerPickedProvider.notifier).state = false,
@@ -707,6 +731,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   children: [
                     _ChromeBackdrop(
                       pages: _pages,
+                      clock: _clock,
                       page: _page,
                       top: false,
                       plainFamily: hasFamily,
@@ -735,6 +760,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
               ),
             ),
+            if (_heartTick > 0)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: mq.padding.bottom + 56,
+                child: IgnorePointer(
+                  child: Align(alignment: const Alignment(0.66, 0), child: _FloatingHeart(key: ValueKey(_heartTick))),
+                ),
+              ),
             if (settings.loaded && !settings.homeIntroSeen)
               Positioned.fill(
                 child: HomeIntroCard(onDone: () => ref.read(settingsProvider.notifier).markHomeIntroSeen()),
@@ -777,9 +811,15 @@ class _PageBody extends StatelessWidget {
 /// swipe.
 class _ChromeBackdrop extends StatelessWidget {
   const _ChromeBackdrop(
-      {required this.pages, required this.page, required this.top, required this.plainFamily, required this.child});
+      {required this.pages,
+      required this.clock,
+      required this.page,
+      required this.top,
+      required this.plainFamily,
+      required this.child});
 
   final PageController pages;
+  final Animation<double> clock;
   final int page;
   // At the top of the screen (else the bottom).
   final bool top;
@@ -802,7 +842,7 @@ class _ChromeBackdrop extends StatelessWidget {
                 opacity: cover,
                 child: plainFamily && kind == WallpaperKind.pattern
                     ? const ColoredBox(color: WColors.paper)
-                    : WallpaperSlice(kind: kind, top: top, child: const SizedBox.expand()),
+                    : WallpaperSlice(kind: kind, top: top, clock: clock, child: const SizedBox.expand()),
               ),
             ),
           child!,
@@ -1014,6 +1054,147 @@ class _GamesBadge extends StatelessWidget {
 /// never stops would never settle).
 final homePlanetTurnsProvider = Provider<bool>((ref) => !Platform.environment.containsKey('FLUTTER_TEST'));
 
+/// Whether the slow background motion on Me and Family runs (off in tests, and
+/// always off with Reduce motion).
+final ambientMotionProvider = Provider<bool>((ref) => !Platform.environment.containsKey('FLUTTER_TEST'));
+
+/// Moves [child] up and down a few pixels, forever and slowly; still with
+/// Reduce motion.
+class _Bob extends ConsumerStatefulWidget {
+  const _Bob({required this.child, this.phase = 0});
+
+  final Widget child;
+  final double phase;
+
+  @override
+  ConsumerState<_Bob> createState() => _BobState();
+}
+
+class _BobState extends ConsumerState<_Bob> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 3200));
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final on = ref.watch(ambientMotionProvider) && !ref.watch(settingsProvider.select((s) => s.reduceMotion));
+    if (on && !_c.isAnimating) {
+      _c.repeat();
+    } else if (!on && _c.isAnimating) {
+      _c.stop();
+    }
+    return AnimatedBuilder(
+      animation: _c,
+      child: widget.child,
+      builder: (_, child) => Transform.translate(
+        offset: Offset(0, -5 * math.sin(2 * math.pi * (_c.value + widget.phase))),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// A soft light that sweeps across [child] every few seconds (the unplayed
+/// Daily); none with Reduce motion.
+class _Shine extends ConsumerStatefulWidget {
+  const _Shine({required this.child});
+
+  final Widget child;
+
+  @override
+  ConsumerState<_Shine> createState() => _ShineState();
+}
+
+class _ShineState extends ConsumerState<_Shine> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 7));
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final on = ref.watch(ambientMotionProvider) && !ref.watch(settingsProvider.select((s) => s.reduceMotion));
+    if (on && !_c.isAnimating) {
+      _c.repeat();
+    } else if (!on && _c.isAnimating) {
+      _c.stop();
+    }
+    if (!on) return widget.child;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Stack(children: [
+        widget.child,
+        Positioned.fill(
+          child: IgnorePointer(
+            child: AnimatedBuilder(
+              animation: _c,
+              builder: (_, __) {
+                // Rests for most of the loop, then crosses in the last third.
+                final p = ((_c.value - 0.7) / 0.3).clamp(0.0, 1.0);
+                return LayoutBuilder(builder: (_, box) {
+                  final x = -60 + p * (box.maxWidth + 120);
+                  return CustomPaint(painter: _ShinePainter(x, p > 0 && p < 1));
+                });
+              },
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+class _ShinePainter extends CustomPainter {
+  _ShinePainter(this.x, this.on);
+
+  final double x;
+  final bool on;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (!on) return;
+    final path = Path()
+      ..moveTo(x + 14, 0)
+      ..lineTo(x + 44, 0)
+      ..lineTo(x + 30, size.height)
+      ..lineTo(x, size.height)
+      ..close();
+    canvas.drawPath(path, Paint()..color = const Color(0x55FFFFFF));
+  }
+
+  @override
+  bool shouldRepaint(_ShinePainter old) => old.x != x || old.on != on;
+}
+
+/// A little heart that rises and fades once, from the Family tab, when
+/// something new arrives for you. Not shown with Reduce motion.
+class _FloatingHeart extends StatelessWidget {
+  const _FloatingHeart({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 1800),
+      curve: Curves.easeOut,
+      builder: (_, t, __) => Opacity(
+        opacity: (1 - t * t).clamp(0.0, 1.0),
+        child: Transform.translate(
+          offset: Offset(math.sin(t * 6) * 6, -110 * t),
+          child: Transform.scale(scale: 0.8 + 0.5 * t, child: const Icon(Icons.favorite, color: WColors.brick, size: 34)),
+        ),
+      ),
+    );
+  }
+}
+
 class _CalendarTile extends StatelessWidget {
   const _CalendarTile({required this.month, required this.day});
 
@@ -1098,6 +1279,7 @@ class _LanternBadge extends StatelessWidget {
 
 class _MePage extends StatelessWidget {
   const _MePage({
+    required this.reduceMotion,
     required this.level,
     required this.player,
     required this.wordOfDay,
@@ -1114,6 +1296,8 @@ class _MePage extends StatelessWidget {
     required this.onProperties,
     this.lanternLighter = false,
   });
+
+  final bool reduceMotion;
 
   /// spec-19: you have lit the Great Lantern.
   final bool lanternLighter;
@@ -1155,11 +1339,17 @@ class _MePage extends StatelessWidget {
               height: 150,
               child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
                 SizedBox.expand(
-                  child: CircularProgressIndicator(
-                    value: level.progress,
-                    strokeWidth: 12,
-                    color: WColors.grass,
-                    backgroundColor: WColors.boardCell,
+                  // The ring fills to where you are each time Me opens.
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween<double>(begin: 0, end: level.progress),
+                    duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 900),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, v, __) => CircularProgressIndicator(
+                      value: v,
+                      strokeWidth: 12,
+                      color: WColors.grass,
+                      backgroundColor: WColors.boardCell,
+                    ),
                   ),
                 ),
                 PlayerAvatar(player: player, size: 112),
@@ -1269,21 +1459,23 @@ class _DailyCard extends StatelessWidget {
         color: WColors.sun,
         onTap: onTap,
         padding: const EdgeInsets.all(14),
-        child: Row(children: [
-          _CalendarTile(month: _months[now.month - 1], day: now.day),
-          const SizedBox(width: WSize.gap3),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text('Daily puzzle', maxLines: 1, style: WText.heading.copyWith(fontSize: 26)),
-              ),
-              Text(streak >= 2 ? '$streak-day streak. Keep it going!' : 'A new one is ready!',
-                  style: WText.bodyBold.copyWith(fontSize: 16, color: WColors.ink)),
-            ]),
-          ),
-          const Icon(Icons.play_arrow_rounded, color: WColors.ink, size: 40),
-        ]),
+        child: _Shine(
+          child: Row(children: [
+            _CalendarTile(month: _months[now.month - 1], day: now.day),
+            const SizedBox(width: WSize.gap3),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Daily puzzle', maxLines: 1, style: WText.heading.copyWith(fontSize: 26)),
+                ),
+                Text(streak >= 2 ? '$streak-day streak. Keep it going!' : 'A new one is ready!',
+                    style: WText.bodyBold.copyWith(fontSize: 16, color: WColors.ink)),
+              ]),
+            ),
+            const Icon(Icons.play_arrow_rounded, color: WColors.ink, size: 40),
+          ]),
+        ),
       ),
     );
   }
@@ -1397,7 +1589,8 @@ class _NoFamilyPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget mystery(double size) => PlayerAvatar(player: const Player(id: '?', name: '?', colorIndex: 5), size: size);
+    Widget mystery(double size, double phase) =>
+        _Bob(phase: phase, child: PlayerAvatar(player: const Player(id: '?', name: '?', colorIndex: 5), size: size));
     return _PageBody(children: [
       const Spacer(),
       Container(
@@ -1415,11 +1608,11 @@ class _NoFamilyPage extends StatelessWidget {
           ),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              mystery(52),
+              mystery(52, 0),
               const SizedBox(width: 6),
               const Icon(Icons.groups, size: 64, color: WColors.ink),
               const SizedBox(width: 6),
-              mystery(52),
+              mystery(52, 0.5),
             ]),
             const SizedBox(height: 12),
             Semantics(
@@ -1458,6 +1651,7 @@ class _TopBar extends StatelessWidget {
   const _TopBar({
     required this.level,
     required this.coins,
+    required this.reduceMotion,
     required this.onLevel,
     required this.onSettings,
     this.player,
@@ -1471,6 +1665,7 @@ class _TopBar extends StatelessWidget {
 
   final LevelInfo level;
   final int coins;
+  final bool reduceMotion;
   final VoidCallback onLevel;
   final VoidCallback onSettings;
 
@@ -1562,7 +1757,12 @@ class _TopBar extends StatelessWidget {
                 const _Badge(
                     size: 28, color: WColors.sun, child: Icon(Icons.monetization_on, size: 18, color: WColors.ink)),
                 const SizedBox(width: 6),
-                Text('$coins', style: WText.button),
+                TweenAnimationBuilder<double>(
+                  tween: Tween<double>(end: coins.toDouble()),
+                  duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 700),
+                  curve: Curves.easeOut,
+                  builder: (_, v, __) => Text('${v.round()}', style: WText.button),
+                ),
               ],
             ),
           ),
