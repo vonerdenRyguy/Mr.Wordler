@@ -907,9 +907,8 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     Replay the welcome), Today strip on Play (streak flame, Daily and word
     ticks), rack Shuffle, Swap packs, Settings > Send feedback (copies a note,
     sends nothing), new launcher icon (`tool/icon/make_icon.py`).
-  - Still needed before it goes beyond a few friends: real package name (it
-    is `com.example.namer_app`; changing it loses saves and moves Firebase and
-    `assetlinks.json`), a release signing key, a short privacy page and the
+  - **Package name is now `com.wordler.mrwordler`** (2026-12-07; was `com.example.namer_app`). A second Android app with that package is registered in Firebase (debug SHA-1 and SHA-256 added); its `google-services.json` was built by hand from the old one (new App ID `1:800049719977:android:e195b7d06a55e26d4b57b8`, no Android OAuth client entry). `assetlinks.json` and `kAndroidPackage` use the new name; **the hosting deploy is still Ryan's** for emailed sign-in links. The old app is a separate install with its own save.
+  - Still needed before it goes beyond a few friends: a release signing key, a short privacy page and the
     lawyer look at the under-13 step. Keep test dart-defines
     (`BALLOON_TEST_GOAL`, `CLOUDS_TEST`, `SQUARE_TEST_GOAL`) out of friends'
     builds; build on the computer that has `google-services.json`.
