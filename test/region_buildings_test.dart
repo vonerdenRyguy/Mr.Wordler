@@ -9,7 +9,6 @@ import 'package:namer_app/letterra/globe_painter.dart' show magicRunsOn;
 import 'package:namer_app/letterra/planet.dart';
 import 'package:namer_app/village/magic_word.dart';
 import 'package:namer_app/village/structures.dart';
-import 'package:namer_app/village/discovery_journal_view.dart';
 import 'package:namer_app/village/village_cards.dart';
 import 'package:namer_app/village/village_rewards.dart';
 import 'package:namer_app/village/village_save.dart';
@@ -197,38 +196,5 @@ void main() {
     expect(regionDoneCoins, 50);
   });
 
-  testWidgets('the Journal: built ones by name, clues where you have been, a lock further up', (tester) async {
-    tester.view.physicalSize = const Size(411, 2600);
-    tester.view.devicePixelRatio = 1.0;
-    tester.platformDispatcher.textScaleFactorTestValue = 1.15;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: DiscoveryJournalView(
-          rackCells: const [],
-          discoveredWords: const {'WELL', 'MILL', 'DEN'},
-          regionsReached: const {0, 1, 2},
-        ),
-      ),
-    ));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    // Built: its name. Not built: its clue and letter boxes, never its name.
-    expect(find.text('Well'), findsOneWidget);
-    expect(find.text('Den'), findsOneWidget);
-    expect(find.byKey(const ValueKey('clue-FARM')), findsOneWidget);
-    expect(find.text('Farm'), findsNothing);
-    await tester.scrollUntilVisible(find.byKey(const ValueKey('clue-CABIN')), 300);
-    expect(find.text('"A little wooden house among the trees"'), findsOneWidget);
-    expect(find.text('Whisper Woods'), findsOneWidget);
-    expect(find.text('1/4'), findsOneWidget); // the Woods: DEN
-    // Not reached: the River and above only say how many are waiting.
-    final river = find.byKey(const ValueKey('not-reached-ribbonRiver'));
-    await tester.scrollUntilVisible(river, 300);
-    expect(find.text('Reach the River to see 4 new buildings'), findsOneWidget);
-    expect(find.byKey(const ValueKey('clue-CANOE')), findsNothing);
-  });
 }
 

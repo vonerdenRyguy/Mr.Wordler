@@ -22,7 +22,6 @@ import 'package:namer_app/portfolio/portfolio_controller.dart';
 import 'package:namer_app/screens/planet_moments.dart' show kCloudCoins;
 import 'package:namer_app/settings/word_level.dart';
 import 'package:namer_app/util/theme_notifier.dart';
-import 'package:namer_app/village/discovery_journal_view.dart';
 import 'package:namer_app/village/structures.dart';
 import 'package:namer_app/village/village_save.dart';
 import 'package:provider/provider.dart';
@@ -137,25 +136,6 @@ void main() {
       expect(computeStructures([at(24)]).single.def.word, word);
       expect(computeStructures([at(60)]), isEmpty);
     }
-  });
-
-  testWidgets('the Journal shows the Cloud Cap once the clouds are open', (tester) async {
-    tester.view.physicalSize = const Size(411, 6000);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    Widget journal(bool open) => MaterialApp(
-        home: Scaffold(
-            body: DiscoveryJournalView(rackCells: const [], discoveredWords: const {'BELL'}, cloudsOpen: open)));
-    await tester.pumpWidget(journal(false));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.byKey(const ValueKey('not-reached-cloudCap')), 600);
-    expect(find.text('Reach the Cloud Cap to see 4 new buildings'), findsOneWidget);
-    await tester.pumpWidget(journal(true));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.byKey(const ValueKey('clue-KITE')), 600);
-    expect(find.text('The clouds are open! Spell these up there.'), findsOneWidget);
-    expect(find.text('Bell'), findsOneWidget);
   });
 
   /// A village just below the clouds, with KITE's letters in the rack.

@@ -48,7 +48,6 @@ import 'planet_bottom.dart';
 import '../portfolio/portfolio_controller.dart';
 import '../stats/mode_stats_controller.dart';
 import '../village/bridge_transform.dart';
-import '../village/discovery_journal_view.dart';
 import '../village/village_layout.dart';
 import '../village/words_camera.dart';
 import '../village/magic_word.dart';
@@ -1510,37 +1509,12 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     await showGiftsArrived(context, ref, gifts);
   }
 
-  void _openJournal() {
-    final rackCells = ref.read(gridGameControllerProvider).rackCells;
-    final foundLandmarks = {
-      for (final s in _islandMap.specials)
-        if (s.kind == SpecialKind.landmark && _foundSpecials.contains(s.id)) s.landmark!,
-    };
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => DiscoveryJournalView(
-        loadDefinition: _loadDefinition,
-        rackCells: rackCells,
-        discoveredWords: _discoveredWords,
-        foundLandmarks: foundLandmarks,
-        regionsReached: _bandsReached ?? const {0, 1},
-        regionsDone: _regionsDone,
-        cloudsOpen: _wallSeen || !_cloudsClosed && ref.read(familyOnlineProvider).sharesPlanet || kCloudsTestOpen,
-        squareBuildings: [for (final b in ref.read(familyOnlineProvider).square?.built ?? const []) b.id],
-        villagersMet: _book.count,
-        villagersTotal: _islandMap.villagers.length,
-        onVillagers: () {
-          Navigator.of(context).pop();
-          _openVillagersPage();
-        },
-        onJourney: () {
-          Navigator.of(context).pop();
-          Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const JourneyScreen()));
-        },
-      ),
-    );
+  // The Journey (spec-34, replaces the Journal): saved first so it shows the
+  // village as it is now.
+  Future<void> _openJournal() async {
+    await _saveVillage();
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const JourneyScreen()));
   }
 
   // Re-derives which magic words are currently built (see BoardStructure's
@@ -2733,10 +2707,10 @@ class _VillageActionBar extends StatelessWidget {
         // Swap stay put however full the bag is.
         const LetterBagChip(compact: true),
         PillChip(
-          icon: Icons.menu_book,
+          icon: Icons.landscape_rounded,
           value: '$discoveredCount/$totalMagicWords',
           badgeColor: WColors.sun,
-          tooltip: 'Journal',
+          tooltip: 'The Journey',
           onTap: onJournal,
         ),
         if (villagersMet > 0)

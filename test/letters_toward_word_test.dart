@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:namer_app/village/discovery_journal_view.dart';
+import 'package:namer_app/village/village_cards.dart';
 
 void main() {
   test('counts full credit when the rack has every letter needed', () {

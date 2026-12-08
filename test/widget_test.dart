@@ -133,7 +133,7 @@ void main() {
     await goToHomePage(tester, 'Me');
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    onScreen(['Word of the day', today.word, '+10', 'Journal', 'Homes']);
+    onScreen(['Word of the day', today.word, '+10', 'Journey', 'Villagers']);
 
     // Family, with no family yet: two ways to start one.
     await goToHomePage(tester, 'Family');
@@ -347,15 +347,15 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byIcon(Icons.push_pin), findsOneWidget);
 
-    // The Discovery Journal opens on the Shore's buildings, as clues
-    // (spec-22 E): nothing is built yet.
-    await tester.tap(find.byTooltip('Journal'));
+    // The Journey opens on the Shore's buildings, as clues (spec-22 E):
+    // nothing is built yet.
+    await tester.tap(find.byTooltip('The Journey'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.byType(ErrorWidget), findsNothing);
-    expect(find.text('Discovery Journal'), findsOneWidget);
+    expect(find.text('The Journey'), findsOneWidget);
     expect(find.text('Sunny Shore'), findsOneWidget);
-    expect(find.byKey(const ValueKey('clue-HUT')), findsOneWidget);
+    expect(find.byKey(const ValueKey('b-HUT')), findsOneWidget);
     expect(find.text('"A tiny shelter on the sand"'), findsOneWidget);
   });
 

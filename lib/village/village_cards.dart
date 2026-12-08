@@ -9,8 +9,25 @@ import '../letterra/planet.dart' show Band;
 import '../letterra/sprite_picture.dart';
 import '../ui/chunky_button.dart';
 import '../ui/tokens.dart';
-import 'discovery_journal_view.dart' show lettersTowardWord;
 import 'magic_word.dart';
+
+// How many of `word`'s letters (two A's needed means two A's in hand) are in
+// the player's rack: "3 of 4 letters needed" on a building's card.
+int lettersTowardWord(String word, List<String?> rackCells) {
+  final rackCounts = <String, int>{};
+  for (final c in rackCells) {
+    if (c != null) rackCounts[c] = (rackCounts[c] ?? 0) + 1;
+  }
+  final needed = <String, int>{};
+  for (final ch in word.split('')) {
+    needed[ch] = (needed[ch] ?? 0) + 1;
+  }
+  var have = 0;
+  needed.forEach((letter, count) {
+    have += count < (rackCounts[letter] ?? 0) ? count : (rackCounts[letter] ?? 0);
+  });
+  return have;
+}
 
 // The cards that open when you tap something on the planet's streets, plus the
 // "Build your first building" helper. All are plain widgets; the screen

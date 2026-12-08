@@ -12,7 +12,6 @@ import '../daily/daily_challenge_controller.dart';
 import '../daily/daily_seed.dart' show isConsecutiveDay;
 import '../daily/word_of_the_day.dart';
 import '../daily/word_of_the_day_controller.dart';
-import '../dictionary/definition_service.dart';
 import '../game/word_landing.dart' show wordCheckProvider;
 import '../online/family_online_controller.dart';
 import '../online/family_planet.dart';
@@ -36,7 +35,6 @@ import '../ui/wallpaper.dart';
 import '../ui/wordler_dialog.dart';
 import '../explore/fog.dart';
 import '../explore/island_map.dart';
-import '../village/discovery_journal_view.dart';
 import '../village/structures.dart';
 import '../village/village_cards.dart';
 import '../village/village_save.dart';
@@ -527,29 +525,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const JourneyScreen()));
   }
 
-  void _openJournal() {
-    final village = _village;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) => DiscoveryJournalView(
-        onJourney: () {
-          Navigator.of(sheetContext).pop();
-          _openJourney();
-        },
-        rackCells: village?.rack ?? const [],
-        discoveredWords: village?.discovered ?? const {},
-        loadDefinition: ref.read(definitionServiceProvider).getDefinition,
-        regionsReached: {for (var r = 0; r <= (village?.reach ?? 1); r++) r},
-        regionsDone: village?.regionsDone ?? const {},
-        squareBuildings: [for (final b in ref.read(familyOnlineProvider).square?.built ?? const []) b.id],
-        cloudsOpen: (village?.wallSeen ?? false) ||
-            kCloudsTestOpen ||
-            (ref.read(familyOnlineProvider).planet?.wallOpen ?? false),
-      ),
-    );
-  }
 
   void _openWordOfDay(WordOfDay word, bool claimed) {
     showVillageSheet<void>(
@@ -658,10 +633,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         onDaily: () => _openDaily(playedToday),
         onLevel: () => _open(const PortfolioScreen()),
         onWordOfDay: wordOfDay == null ? null : () => _openWordOfDay(wordOfDay, wordClaimed),
-        onJournal: _openJournal,
         onJourney: _openJourney,
         onVillagers: () => _open(InfiniteEstateScreen(openVillagers: true, planet: _planet)),
-        onProperties: () => _open(const PortfolioScreen()),
       ),
       ),
       _PlayPage(
@@ -1460,10 +1433,8 @@ class _MePage extends StatelessWidget {
     required this.onDaily,
     required this.onLevel,
     required this.onWordOfDay,
-    required this.onJournal,
     required this.onJourney,
     required this.onVillagers,
-    required this.onProperties,
     this.lanternLighter = false,
   });
 
@@ -1482,10 +1453,8 @@ class _MePage extends StatelessWidget {
   final VoidCallback onDaily;
   final VoidCallback onLevel;
   final VoidCallback? onWordOfDay;
-  final VoidCallback onJournal;
   final VoidCallback onJourney;
   final VoidCallback onVillagers;
-  final VoidCallback onProperties;
 
   @override
   Widget build(BuildContext context) {
@@ -1600,9 +1569,7 @@ class _MePage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _RoundButton(icon: Icons.landscape_rounded, color: WColors.sunTint, label: 'Journey', onTap: onJourney),
-          _RoundButton(icon: Icons.menu_book, color: WColors.skyTint, label: 'Journal', onTap: onJournal),
           _RoundButton(icon: Icons.people, color: WColors.sunTint, label: 'Villagers', onTap: onVillagers),
-          _RoundButton(icon: Icons.home_work, color: WColors.leafTint, label: 'Homes', onTap: onProperties),
         ],
       ),
       const Spacer(),

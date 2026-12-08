@@ -78,7 +78,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     await goToHomePage(tester, 'Me');
-    expect(find.text('Journal'), findsOneWidget);
+    expect(find.text('Journey'), findsOneWidget);
     expect(find.text('Shop'), findsNothing);
   });
 
@@ -101,7 +101,7 @@ void main() {
     // Swipe right: Me.
     await tester.fling(find.byType(PageView), const Offset(300, 0), 1000);
     await tester.pumpAndSettle();
-    expect(find.text('Journal'), findsOneWidget);
+    expect(find.text('Journey'), findsOneWidget);
     expect(find.byKey(const ValueKey('home-my-village')), findsNothing);
 
     // Swipe left twice: Play, then Family.
@@ -180,7 +180,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byKey(const ValueKey('daily-card')), findsOneWidget);
     expect(find.byType(TipBar), findsNothing);
-    for (final label in ['Journal', 'Homes', 'Villagers']) {
+    for (final label in ['Journey', 'Villagers']) {
       final box = tester.getRect(find.text(label));
       expect(box.bottom, lessThan(tester.getRect(find.byType(HomeTabBar)).top), reason: label);
     }
@@ -209,9 +209,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Word of the day'), findsOneWidget);
     expect(find.text('WORD OF THE DAY'), findsNothing);
-    await tester.tap(find.text('Journal'));
+    await tester.tap(find.text('Journey'));
     await tester.pumpAndSettle();
-    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.text('The Journey'), findsOneWidget);
   });
 
   group('Play page (spec-12)', () {
