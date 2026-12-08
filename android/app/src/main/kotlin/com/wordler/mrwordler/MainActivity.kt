@@ -1,4 +1,4 @@
-package com.example.namer_app
+package com.wordler.mrwordler
 
 import io.flutter.embedding.android.FlutterActivity
 

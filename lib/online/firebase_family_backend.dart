@@ -22,7 +22,7 @@ import 'family_online_models.dart';
 /// on a build made without google-services.json.
 bool firebaseReady = false;
 
-const kAndroidPackage = 'com.example.namer_app';
+const kAndroidPackage = 'com.wordler.mrwordler';
 
 /// The sign-in needs a fresh sign-in first (asked for before deleting).
 class RecentSignInNeeded implements Exception {

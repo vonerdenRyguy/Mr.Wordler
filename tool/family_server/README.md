@@ -20,9 +20,9 @@ Needs: the Android simulator (never a family phone), Node, a Java 21 runtime in
 5. `flutter build apk --debug -t tool/family_server/check.dart --target-platform android-x64`
 6. `adb -s emulator-5554 install -r build/app/outputs/flutter-apk/app-debug.apk`
    then **delete that apk**: it is not the game, and must never reach a phone.
-7. `adb -s emulator-5554 shell am start -n com.example.namer_app/.MainActivity`
+7. `adb -s emulator-5554 shell am start -n com.wordler.mrwordler/.MainActivity`
    and read `adb -s emulator-5554 logcat -s flutter` for lines starting
    `CHECK`. It ends with `CHECK DONE passed=… failed=…`.
 
 Before a second run, restart the database server and
-`adb -s emulator-5554 shell pm clear com.example.namer_app`.
+`adb -s emulator-5554 shell pm clear com.wordler.mrwordler`.

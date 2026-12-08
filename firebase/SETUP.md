@@ -8,7 +8,7 @@ plenty for a family game.
 1. **Create a project.** Add project > name it `Mr Wordler`. When asked
    about Google Analytics, turn it **off** (we don't want to track kids).
 2. **Add the Android app.** On the project page, tap the Android icon.
-   - Package name: `com.example.namer_app`
+   - Package name: `com.wordler.mrwordler`
    - Nickname: `Mr. Wordler`
    - Debug signing certificate SHA-1:
      `73:06:73:81:F6:DA:BB:06:7D:F6:F1:EF:23:EA:56:F2:BB:90:68:BE`
@@ -57,5 +57,5 @@ Rules, replace everything with `firebase/firestore.rules`, Publish.
 - A privacy policy page, linked from the app and the store listing.
 - A lawyer's look at the under-13 consent step (COPPA).
 - A release signing key, whose SHA-1 and SHA-256 are added in step 3.
-- A real package name instead of `com.example.namer_app` (this means
+- Done 2026-12-07: the package is now `com.wordler.mrwordler` (this meant
   adding a new Android app in Firebase).
