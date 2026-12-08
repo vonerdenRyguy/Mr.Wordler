@@ -8,6 +8,7 @@ import 'globe_art.dart';
 import 'globe_painter.dart';
 import 'planet.dart';
 import 'planet_data.dart';
+import 'region_particles.dart';
 import 'street.dart';
 
 /// The sky behind the planet.
@@ -532,6 +533,8 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
                   ),
                 ),
               ),
+              if (widget.closeUp && !widget.reduceMotion && _zoom >= kBuildZoom)
+                Positioned.fill(child: RegionParticles(band: bandAt(centerCell ~/ kPlanetBoard, centerCell % kPlanetBoard))),
               if (!look)
                 for (final cell in widget.glowCells)
                   if (_glow(proj, cell) case final glow?) glow,

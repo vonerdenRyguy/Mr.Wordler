@@ -860,13 +860,17 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     final furthest = reached.reduce(math.max);
     final shapes = furthest < kBuildingBands.length ? buildingsOf(kBuildingBands[furthest]).length : 0;
     final keeper = kKeepers[furthest.clamp(0, kKeepers.length - 1)];
+    final beacon = _beacon(furthest);
     await _inTurn(() => showRewardMoment(
           context,
           ribbon: 'New region!',
           title: 'You reached ${reachName(furthest)}!',
-          message: shapes > 0
-              ? 'New land, and $shapes new buildings to find here. See The Journey.'
-              : '${keeper.name} is glad you came.',
+          message: (shapes > 0
+                  ? 'New land, and $shapes new buildings to find here. See The Journey.'
+                  : '${keeper.name} is glad you came.') +
+              (beacon == null
+                  ? ''
+                  : ' You can see the ${beacon.landmark!.displayName} in ${reachName(furthest + 1)}.'),
           picture: ChapterBanner(reach: furthest, shapes: shapes),
           coins: kRegionCoins * reached.length,
         ));
@@ -2121,6 +2125,24 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       );
 
   // Something to find: fly there, then Words at that square.
+  // spec-36: what glows on the planet, plus a beacon on the next region's
+  // landmark once the region before it is cleared.
+  List<int> _glowCellsFor(PlanetData data) {
+    final cells = [for (final f in data.finds) f.cell];
+    final beacon = _beacon()?.cell;
+    if (beacon != null && !cells.contains(beacon)) cells.add(beacon);
+    return cells;
+  }
+
+  SpecialTile? _beacon([int? afterReach]) {
+    final next = (afterReach ?? (_bandsReached ?? const {0, 1}).fold<int>(0, math.max)) + 1;
+    for (final sp in _islandMap.specials) {
+      if (sp.kind != SpecialKind.landmark || _foundSpecials.contains(sp.id)) continue;
+      if (reachOfBand(_islandMap.bandAtIndex(sp.cell)) == next) return sp;
+    }
+    return null;
+  }
+
   Future<void> _showFind(PlanetData data, int cell) async {
     if (_planetBusy) return;
     setState(() => _planetBusy = true);
@@ -2175,7 +2197,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                         : data.find == null
                             ? 84
                             : 120 + 74 * text),
-                glowCells: _planetBusy ? const [] : [for (final f in data.finds) f.cell],
+                glowCells: _planetBusy ? const [] : _glowCellsFor(data),
                 onGlowTap: (cell) => _showFind(data, cell),
                 onVillageTap: (slot) => _dive(data, slot),
                 onEmptyHarborTap: _restoring ? null : (_) => _roomForFamily(),

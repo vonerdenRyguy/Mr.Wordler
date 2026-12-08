@@ -311,7 +311,7 @@ void main() {
     await closeMoments(tester);
     tester.state<GlobeViewState>(find.byType(GlobeView)).showWhole(0);
     await tester.pumpAndSettle();
-    expect(tester.widget<GlobeView>(find.byType(GlobeView)).glowCells.toSet(), hasLength(3));
+    expect(tester.widget<GlobeView>(find.byType(GlobeView)).glowCells.toSet(), hasLength(4)); // three finds, plus the beacon on the Woods' landmark (spec-36)
   });
 
   testWidgets('nothing left to find: no glow, just Find my village', (tester) async {

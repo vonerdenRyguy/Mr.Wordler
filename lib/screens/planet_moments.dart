@@ -72,6 +72,7 @@ Future<void> showLanternMoment(BuildContext context, {String? word}) => showRewa
       title: 'The Lantern shines!',
       message: [
         if (word != null) '$word lit your pane.' else 'Every pane glows.',
+        'The Hush lifts from Letterra. "You carried the light all this way," says the Lantern.',
         'You wear the Lantern lighter badge now. More of Letterra is coming.',
       ].join(' '),
       coins: kLanternCoins,

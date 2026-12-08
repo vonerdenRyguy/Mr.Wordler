@@ -27,6 +27,9 @@ import '../portfolio/portfolio_controller.dart';
 import '../settings/settings_controller.dart';
 import '../settings/word_level.dart';
 import '../sound/sound_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../lore/lore_data.dart';
+import '../lore/postcards.dart';
 import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
 import '../ui/home_nav.dart';
@@ -106,6 +109,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
 
   /// spec-34: the Journey's next goal, for the banner on Play.
   String? _journeyGoal;
+
+  // spec-36: a note from Mr. W replaces the goal banner until it is tapped.
+  Postcard? _postcard;
+
+  Future<void> _dismissPostcard() async {
+    final card = _postcard;
+    if (card == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    final key = PlayerKeys.of('postcardsSeen');
+    await prefs.setStringList(key, [...?prefs.getStringList(key), card.id]);
+    if (!mounted) return;
+    setState(() => _postcard = null);
+    _loadVillage();
+  }
 
   /// The slow loop behind Me and Family (clouds, drifting pattern). It only
   /// runs while one of those pages is showing and Reduce motion is off.
@@ -300,6 +317,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         ? null
         : migrateVillageSave(raw, rackSize: InfiniteEstateScreen.rackSize, planetSlot: raw.planetSlot ?? 0);
     _find = _findIn(saved);
+    final prefs = await SharedPreferences.getInstance();
+    _postcard = postcardFor(saved, {...?prefs.getStringList(PlayerKeys.of('postcardsSeen'))});
     _journeyGoal = goalFromSave(
       saved,
       cloudsOpen: (saved?.wallSeen ?? false) || kCloudsTestOpen || (ref.read(familyOnlineProvider).planet?.wallOpen ?? false),
@@ -668,8 +687,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         onPlanet: _openPlanet,
         onVisit: () => _open(InfiniteEstateScreen(planet: _planet)),
         onGames: () => _open(const FairScreen()),
-        journeyGoal: _journeyGoal,
-        onJourney: _openJourney,
+        journeyGoal: _postcard?.text ?? _journeyGoal,
+        onJourney: _postcard != null ? _dismissPostcard : _openJourney,
       ),
       if (!hasFamily)
         Wallpaper(
