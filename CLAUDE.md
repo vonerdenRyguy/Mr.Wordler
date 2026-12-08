@@ -927,6 +927,18 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   - **Me's buttons are now Journey + Villagers.** **Homes was removed from Me**: `PortfolioScreen` and its saves stay but nothing opens it.
   - **Villager Album** (`lib/screens/villager_album.dart`) replaces the Your villagers page (`VillagersPage` is now unused): a painted green where met villagers stroll (still with Reduce motion and under tests), Wishes today, and a 3-column album of every villager; unmet ones are silhouettes with "Somewhere in the Hills". Tap a villager for the existing card. `tool/album_shots_test.dart`.
 
+- **spec-36 Venture further** (merged 2026-12-08; Pixel/A53 install only; spec `specs\spec-36-venture-further.md`). Lore for the planet.
+  - `lib/lore/lore_data.dart`: 8 Keepers (one line per region), `kStoryIntro`, 14 riddle stones (`kLoreTablets`, ids `t0`..`t13`, 2 per region Shore..Cloud Cap, answer word + lore page), Mr. W postcards. Edit the words there.
+  - **Arrival chapter card** (`ChapterBanner`, `lib/lore/chapter_card.dart`) replaces the old text in `_celebrateRegion`: "Chapter N of 8", region colour, Keeper line; still +15 coins; its message adds a beacon line.
+  - **Riddle stones** are `SpecialKind.lore` (own seed `^ 0x36A`, so nothing else moved; river ones sit on water cells). Spelling the answer word over one (any run covering it) reads the page: +10 coins, +20 XP (`kLoreCoins`/`kLoreXp`), saved in the existing `foundSpecials` (no save bump). **Lore Book** (`lore_book_screen.dart`) is a card at the top of The Journey (a page, not a tab).
+  - **Beacon:** the next region's landmark glows on the planet (`_glowCellsFor`) once the region before is reached. **Postcards** (`lib/lore/postcards.dart`, key `postcardsSeen`, per player) replace the Play goal banner until tapped. **Ambient particles** (`region_particles.dart`) over the close-up, off with Reduce motion. The Lantern moment says the Hush lifts.
+  - Not done: the Fair island on the planet, a Lore Book tab, grey shapes on the arrival card (removed: overflow).
+- **spec-37 The Fair island** (merged 2026-12-08; spec `specs\spec-37-fair-island.md`). The Fair screen is the picture: a flag per game over `fair.jpg` (`lib/fair/fair_island.dart`, `kFlagPlaces`, `islandRect`), red number for waiting, gold star for the two dailies, three prize tickets by the dock (`fair.coinsCount` of `kPaidBridgesPerDay`), open games in a strip at the bottom over the sea. A flag opens one `FairGameSheet` (how to play, status, prize line, the game's own buttons).
+  - The four game JPGs are gone: `lib/fair/fair_scenes.dart` draws the pond, balloon, slide and bottle in code (duck spots and sandbag positions unchanged).
+  - **Quick play with Mr. W:** `bridge-quick` (4-letter bridge) and `skelter-quick` (3-letter slide). **First visit tour** card (key `fairTourSeen`, per phone; skipped under tests unless `FairScreen(forceTour: true)`).
+  - Tests open a game's sheet with `openTent` / `lookAt` (`test/fair_test_helpers.dart`). `tool/fair_island_shots_test.dart` renders PNGs.
+  - Not done: Picture Post WebP (no converter on this computer; needs Pillow), the Fair island on the planet.
+
 ## Product direction (set by Ryan, 2026-11-14)
 
 Mr. Wordler is becoming a **cooperative word game for families**, aimed
@@ -1176,7 +1188,7 @@ as it was before it moved harbor).
 
 - `flutter analyze` — clean except the pre-existing `bananagramsTiles.dart`
   filename-casing lint.
-- `flutter test` — 889+ tests as of spec-34/35 (889 before the Journal removal), 873 as of the XP pop, 869 as of the Daily countdown, 864 as of spec-33, 806 as of the UI cut list, 806 as of spec-29, 774 as of spec-28, 740 as of spec-27, 703 as of spec-26, 665 as of spec-25, 623 as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
+- `flutter test` — 899 tests as of spec-36/37, 889+ as of spec-34/35 (889 before the Journal removal), 873 as of the XP pop, 869 as of the Daily countdown, 864 as of spec-33, 806 as of the UI cut list, 806 as of spec-29, 774 as of spec-28, 740 as of spec-27, 703 as of spec-26, 665 as of spec-25, 623 as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
   `test/family_word_online_test.dart` and `test/helping_test.dart` play
   out the family word, map and helping on the fake server.
   `test/family_online_test.dart` plays out families on the fake server. `widget_test.dart` loads the
