@@ -921,6 +921,12 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   - **The Journey** (`lib/journey/journey.dart` pure model: `journeyStops`, `RegionStop`, `StopState`, `nextGoal`; `lib/screens/journey_screen.dart`): a path from the Shore to the Peak; open regions list buildings (grey shape + boxes + clue until built), villagers and treasures as counts, one progress bar; the next region shows dark silhouettes and its reward, further ones a count. Opened from Me's **Journey** button and a card in the Journal. Nothing is saved. `tool/journey_shots_test.dart`.
   - Not done: a Journey banner on Play, tick-off sounds, per-item pop animation (only the bar fills), a Journey entry inside the village.
 
+- **spec-34 banner + spec-35 One Journey and Villager Album** (branch `journey-banner`, 2026-12-08, spec `specs\spec-35-one-journey-and-villager-album.md`).
+  - **Play banner:** a gold strip above the Today row shows the Journey's next goal (`goalFromSave`, `_JourneyBanner`), one tap to The Journey.
+  - **The Journal is gone** (`discovery_journal_view.dart` deleted; `lettersTowardWord` moved to `village_cards.dart`). The village's chip and Me's **Journey** button both open `JourneyScreen`; a built building is tappable for "What it means"; found landmarks and shrines are listed by name (`RegionStop.foundNames`). The village saves first so the page matches it.
+  - **Me's buttons are now Journey + Villagers.** **Homes was removed from Me**: `PortfolioScreen` and its saves stay but nothing opens it.
+  - **Villager Album** (`lib/screens/villager_album.dart`) replaces the Your villagers page (`VillagersPage` is now unused): a painted green where met villagers stroll (still with Reduce motion and under tests), Wishes today, and a 3-column album of every villager; unmet ones are silhouettes with "Somewhere in the Hills". Tap a villager for the existing card. `tool/album_shots_test.dart`.
+
 ## Product direction (set by Ryan, 2026-11-14)
 
 Mr. Wordler is becoming a **cooperative word game for families**, aimed
@@ -1170,7 +1176,7 @@ as it was before it moved harbor).
 
 - `flutter analyze` — clean except the pre-existing `bananagramsTiles.dart`
   filename-casing lint.
-- `flutter test` — 873 tests as of the XP pop, 869 as of the Daily countdown, 864 as of spec-33, 806 as of the UI cut list, 806 as of spec-29, 774 as of spec-28, 740 as of spec-27, 703 as of spec-26, 665 as of spec-25, 623 as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
+- `flutter test` — 889+ tests as of spec-34/35 (889 before the Journal removal), 873 as of the XP pop, 869 as of the Daily countdown, 864 as of spec-33, 806 as of the UI cut list, 806 as of spec-29, 774 as of spec-28, 740 as of spec-27, 703 as of spec-26, 665 as of spec-25, 623 as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
   `test/family_word_online_test.dart` and `test/helping_test.dart` play
   out the family word, map and helping on the fake server.
   `test/family_online_test.dart` plays out families on the fake server. `widget_test.dart` loads the

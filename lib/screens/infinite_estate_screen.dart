@@ -61,6 +61,7 @@ import '../villagers/village_book.dart';
 import '../villagers/villager_look.dart';
 import '../villagers/walkers.dart';
 import 'journey_screen.dart';
+import 'villager_album.dart';
 import '../villagers/villager_names.dart';
 import '../villagers/wish.dart';
 import '../settings/word_level.dart' show WordLevel;
@@ -1187,7 +1188,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   }
 
   void _openVillagersPage() {
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => VillagersPage(host: this)));
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => VillagerAlbumPage(host: this)));
   }
 
   // Centers whichever view is showing on board cell [index].
