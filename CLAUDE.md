@@ -48,7 +48,7 @@ design, architecture, tricky bugs) or Sonnet (building from a spec, tests,
 installs, small fixes). If I'm on the wrong one, tell me to switch with
 `/model`.
 
-## Current state (as of 2026-12-02)
+## Current state (as of 2026-12-07)
 
 Built from specs 01-15, **all merged to master**. Specs 04 and 05 were
 merged together on 2026-11-14 after Ryan checked them on the phone
@@ -877,6 +877,46 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   The Daily stays on Me (moves with a planned "Today" card). Still wanted:
   streak flame, "Today" card, "My village" naming the next goal, Shuffle.
 
+- **spec-30 Picture Post** (merged to master 2026-12-07 on Ryan's OK; Pixel
+  installs only, no Samsung check). Spec: `specs\spec-30-picture-post.md`.
+  A Letter Fair game: one player gets a word, sends 1-2 pictures as the clue
+  (6 offered), the other taps letters to spell it. `lib/fair/picture_post.dart`
+  (pure rules), `post_screen.dart`; 183 Fluent-emoji pictures in
+  `assets/fair/pictures/` (MIT; keep the license in About before going
+  public). Modes: Mr. W, one phone (Pass to X), online
+  (`families/{fid}/posts/{id}`). **The online rules are written in
+  `firebase/firestore.rules` but NOT published**: publish (on Ryan's say-so)
+  before an online family plays Picture Post, or it fails with permission
+  errors. `tool/family_server` checks them.
+- **spec-32 coins, XP and Mr. W's Shop** (merged 2026-12-07; spec
+  `specs\spec-32-coins-xp-shop.md`). The "day" is now the phone's **local**
+  calendar day (Daily, word of the day, family word, Fair daily limits; server
+  day keys are each phone's own date). Length bonus on new squares' XP (5
+  letters +4, 6 +8, 7 +14, 8+ +20); every Fair game pays 2 XP per coin.
+  **Shop** (`lib/shop/`, `lib/screens/shop_screen.dart`, key
+  `PlayerKeys.of('shopData')`, Shop button on Me): streak freeze 40 coins
+  (hold 2), tile colours Mint/Sky/Rose 60, Lilac 90, Swap pack 20. Empty
+  harbors keep a free strip inland until someone takes them ("Saved for a
+  friend"). Vacant lots were removed.
+- **spec-33 friends test build** (merged 2026-12-07; spec
+  `specs\spec-33-friends-test-build.md`, v0.1.0+1, `kAppVersion`).
+  - **Release builds work**: AGP 7.3's aapt2 can't read Android 35's
+    resource table, so `android/build.gradle` disables the libraries'
+    `verify*Resources` tasks (the "corrupted SDK jar" was never corrupt).
+    Friends' build: `flutter build apk --release --split-per-abi` (arm64
+    about 36 MB), signed with the debug key; `rm -rf build` fixes OneDrive
+    stale-intermediates errors.
+  - Five-page welcome (`HomeIntroCard`, gated by `homeIntroSeen`; Settings >
+    Replay the welcome), Today strip on Play (streak flame, Daily and word
+    ticks), rack Shuffle, Swap packs, Settings > Send feedback (copies a note,
+    sends nothing), new launcher icon (`tool/icon/make_icon.py`).
+  - Still needed before it goes beyond a few friends: real package name (it
+    is `com.example.namer_app`; changing it loses saves and moves Firebase and
+    `assetlinks.json`), a release signing key, a short privacy page and the
+    lawyer look at the under-13 step. Keep test dart-defines
+    (`BALLOON_TEST_GOAL`, `CLOUDS_TEST`, `SQUARE_TEST_GOAL`) out of friends'
+    builds; build on the computer that has `google-services.json`.
+
 ## Product direction (set by Ryan, 2026-11-14)
 
 Mr. Wordler is becoming a **cooperative word game for families**, aimed
@@ -1126,7 +1166,7 @@ as it was before it moved harbor).
 
 - `flutter analyze` — clean except the pre-existing `bananagramsTiles.dart`
   filename-casing lint.
-- `flutter test` — 806 tests as of the UI cut list (846 on the spec-30 branch), 806 as of spec-29, 774 as of spec-28, 740 as of spec-27, 703 as of spec-26, 665 as of spec-25, 623 as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
+- `flutter test` — 864 tests as of spec-33, 806 as of the UI cut list, 806 as of spec-29, 774 as of spec-28, 740 as of spec-27, 703 as of spec-26, 665 as of spec-25, 623 as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
   `test/family_word_online_test.dart` and `test/helping_test.dart` play
   out the family word, map and helping on the fake server.
   `test/family_online_test.dart` plays out families on the fake server. `widget_test.dart` loads the
