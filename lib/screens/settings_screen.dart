@@ -194,6 +194,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                   const SizedBox(height: WSize.gap3),
                   ChunkyCard(
+                    key: const ValueKey('settings-replay-welcome'),
+                    onTap: () {
+                      ref.read(settingsProvider.notifier).replayWelcome();
+                      Navigator.of(context).pop();
+                    },
+                    child: Row(
+                      children: [
+                        const Icon(Icons.waving_hand_outlined, color: WColors.ink, size: 28),
+                        const SizedBox(width: WSize.gap3),
+                        Expanded(child: Text('Replay the welcome', style: WText.heading.copyWith(fontSize: 22))),
+                        const Icon(Icons.chevron_right, color: WColors.ink),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: WSize.gap3),
+                  ChunkyCard(
                     key: const ValueKey('settings-feedback'),
                     onTap: () => showFeedbackSheet(context, ref),
                     child: Row(

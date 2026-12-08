@@ -139,6 +139,13 @@ class SettingsController extends StateNotifier<SettingsData> {
     await prefs.setBool(homeIntroSeenKey, true);
   }
 
+  /// Shows the welcome again the next time Home is on top.
+  Future<void> replayWelcome() async {
+    state = state.copyWith(homeIntroSeen: false);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(homeIntroSeenKey, false);
+  }
+
   Future<void> setMusicOn(bool value) async {
     state = state.copyWith(musicOn: value);
     final prefs = await SharedPreferences.getInstance();

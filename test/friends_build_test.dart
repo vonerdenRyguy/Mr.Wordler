@@ -7,6 +7,7 @@ import 'package:namer_app/game/grid_game_controller.dart';
 import 'package:namer_app/game/letter_tile.dart';
 import 'package:namer_app/portfolio/portfolio_controller.dart';
 import 'package:namer_app/screens/settings_screen.dart';
+import 'package:namer_app/settings/settings_controller.dart';
 import 'package:namer_app/shop/shop_controller.dart';
 import 'package:namer_app/shop/shop_items.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -62,6 +63,19 @@ void main() {
       expect(shop.useSwap(), isTrue);
       expect(c.read(shopProvider).heldOf(kSwapPack), 9);
     });
+  });
+
+  test('Replay the welcome clears the seen flag so Home shows it again', () async {
+    SharedPreferences.setMockInitialValues({SettingsController.homeIntroSeenKey: true});
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    final settings = c.read(settingsProvider.notifier);
+    await settings.ready;
+    expect(c.read(settingsProvider).homeIntroSeen, isTrue);
+    await settings.replayWelcome();
+    expect(c.read(settingsProvider).homeIntroSeen, isFalse);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(SettingsController.homeIntroSeenKey), isFalse);
   });
 
   test('the feedback note says what is running and leaves room to write', () {
