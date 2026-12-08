@@ -61,6 +61,7 @@ import '../village/village_save_migration.dart';
 import '../villagers/village_book.dart';
 import '../villagers/villager_look.dart';
 import '../villagers/walkers.dart';
+import 'journey_screen.dart';
 import '../villagers/villager_names.dart';
 import '../villagers/wish.dart';
 import '../settings/word_level.dart' show WordLevel;
@@ -1533,6 +1534,10 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         onVillagers: () {
           Navigator.of(context).pop();
           _openVillagersPage();
+        },
+        onJourney: () {
+          Navigator.of(context).pop();
+          Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const JourneyScreen()));
         },
       ),
     );

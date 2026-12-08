@@ -63,6 +63,7 @@ import 'shop_screen.dart';
 import '../shop/shop_controller.dart';
 import 'word_level_screen.dart';
 import '../ui/next_daily.dart';
+import 'journey_screen.dart';
 import '../ui/xp_pop.dart';
 
 typedef _Village = ({
@@ -514,13 +515,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     }
   }
 
+  void _openJourney() {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const JourneyScreen()));
+  }
+
   void _openJournal() {
     final village = _village;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => DiscoveryJournalView(
+      builder: (sheetContext) => DiscoveryJournalView(
+        onJourney: () {
+          Navigator.of(sheetContext).pop();
+          _openJourney();
+        },
         rackCells: village?.rack ?? const [],
         discoveredWords: village?.discovered ?? const {},
         loadDefinition: ref.read(definitionServiceProvider).getDefinition,
@@ -642,6 +651,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         onLevel: () => _open(const PortfolioScreen()),
         onWordOfDay: wordOfDay == null ? null : () => _openWordOfDay(wordOfDay, wordClaimed),
         onJournal: _openJournal,
+        onJourney: _openJourney,
         onVillagers: () => _open(InfiniteEstateScreen(openVillagers: true, planet: _planet)),
         onProperties: () => _open(const PortfolioScreen()),
       ),
@@ -1387,6 +1397,7 @@ class _MePage extends StatelessWidget {
     required this.onLevel,
     required this.onWordOfDay,
     required this.onJournal,
+    required this.onJourney,
     required this.onVillagers,
     required this.onProperties,
     this.lanternLighter = false,
@@ -1408,6 +1419,7 @@ class _MePage extends StatelessWidget {
   final VoidCallback onLevel;
   final VoidCallback? onWordOfDay;
   final VoidCallback onJournal;
+  final VoidCallback onJourney;
   final VoidCallback onVillagers;
   final VoidCallback onProperties;
 
@@ -1523,6 +1535,7 @@ class _MePage extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          _RoundButton(icon: Icons.landscape_rounded, color: WColors.sunTint, label: 'Journey', onTap: onJourney),
           _RoundButton(icon: Icons.menu_book, color: WColors.skyTint, label: 'Journal', onTap: onJournal),
           _RoundButton(icon: Icons.people, color: WColors.sunTint, label: 'Villagers', onTap: onVillagers),
           _RoundButton(icon: Icons.home_work, color: WColors.leafTint, label: 'Homes', onTap: onProperties),

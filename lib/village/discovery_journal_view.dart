@@ -49,11 +49,15 @@ class DiscoveryJournalView extends StatelessWidget {
     this.villagersMet = 0,
     this.villagersTotal = 0,
     this.onVillagers,
+    this.onJourney,
     this.regionsReached = const {0, 1},
     this.regionsDone = const {},
     this.cloudsOpen = false,
     this.squareBuildings = const [],
   });
+
+  /// spec-34: opens The Journey (the climb, region by region).
+  final VoidCallback? onJourney;
 
   /// spec-19: what the family built in the old Town Square (building ids),
   /// listed under the Cloud Cap.
@@ -101,6 +105,21 @@ class DiscoveryJournalView extends StatelessWidget {
               Semantics(header: true, child: const Text('Discovery Journal', style: WText.heading)),
               const SizedBox(height: 4),
               const Text('Buildings by region, and island discoveries.', style: WText.label),
+              if (onJourney != null) ...[
+                const SizedBox(height: 12),
+                ChunkyCard(
+                  key: const ValueKey('journal-journey'),
+                  onTap: onJourney,
+                  child: Row(
+                    children: [
+                      const Icon(Icons.landscape_rounded, color: WColors.ink),
+                      const SizedBox(width: 10),
+                      const Expanded(child: Text('The Journey: see what is ahead', style: WText.bodyBold)),
+                      const Icon(Icons.chevron_right, color: WColors.ink),
+                    ],
+                  ),
+                ),
+              ],
               if (onVillagers != null) ...[
                 const SizedBox(height: 12),
                 ChunkyCard(
