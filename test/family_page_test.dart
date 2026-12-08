@@ -352,7 +352,7 @@ void main() {
     await tester.tap(find.text('Guess'));
     await tester.pumpAndSettle();
     expect(find.byType(OnlineFamilyWordScreen), findsOneWidget);
-    expect(find.text('The family map'), findsOneWidget);
+    expect(find.text('The family map'), findsNothing);
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.tap(find.text("TODAY'S FAMILY WORD"));

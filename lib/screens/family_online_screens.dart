@@ -16,7 +16,6 @@ import '../ui/chunky_card.dart';
 import '../ui/tokens.dart';
 import '../ui/wordler_dialog.dart';
 import '../ui/wordler_scaffold.dart';
-import 'family_word_online_screens.dart' show FamilyMapScreen;
 
 // Family online (spec-08): sign in, start or join a family with a code,
 // a grown-up's yes for every new member, and the account page. Reached from
@@ -1109,12 +1108,6 @@ class _AccountViewState extends ConsumerState<AccountView> {
                   ),
               ],
             ),
-          ),
-          const SizedBox(height: WSize.gap3),
-          ChunkyButton(
-            label: 'The family map',
-            expand: true,
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FamilyMapScreen())),
           ),
           const SizedBox(height: WSize.gap3),
           SendCodeButton(family: family),

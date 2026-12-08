@@ -199,13 +199,6 @@ class _OnlineFamilyWordScreenState extends ConsumerState<OnlineFamilyWordScreen>
             expand: true,
             onPressed: () => _guess(word),
           ),
-          const SizedBox(height: WSize.gap2),
-          ChunkyButton(
-            label: 'The family map',
-            kind: ChunkyKind.secondary,
-            expand: true,
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FamilyMapScreen())),
-          ),
         ],
       ),
     );
@@ -360,12 +353,6 @@ class _OnlineFound extends ConsumerWidget {
             ),
           ],
           const SizedBox(height: WSize.gap4),
-          ChunkyButton(
-            label: 'See the family map',
-            expand: true,
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FamilyMapScreen())),
-          ),
-          const SizedBox(height: WSize.gap3),
           const Text('Come back tomorrow for a new family word.', style: WText.label, textAlign: TextAlign.center),
         ],
       ),
