@@ -908,6 +908,7 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     ticks), rack Shuffle, Swap packs, Settings > Send feedback (copies a note,
     sends nothing), new launcher icon (`tool/icon/make_icon.py`).
   - **Package name is now `com.wordler.mrwordler`** (2026-12-07; was `com.example.namer_app`). A second Android app with that package is registered in Firebase (debug SHA-1 and SHA-256 added); its `google-services.json` was built by hand from the old one (new App ID `1:800049719977:android:e195b7d06a55e26d4b57b8`, no Android OAuth client entry). `assetlinks.json` and `kAndroidPackage` use the new name; **the hosting deploy is still Ryan's** for emailed sign-in links. The old app is a separate install with its own save.
+  - **Sending a build to friends:** `powershell -File tool\make_friends_build.ps1` builds (clean, split per ABI) and writes `MrWordler-<version>-arm64.apk`, the arm32 one and a README with install steps into `Desktop\MrWordlerScreenshotsuildsriends-<version>\`. The arm64 APK is 36 MB (installed about 37 MB; the engine is 19 MB, Fair pictures 6 MB, globe art 3.5 MB, sounds 3 MB).
   - Still needed before it goes beyond a few friends: a release signing key, a short privacy page and the
     lawyer look at the under-13 step. Keep test dart-defines
     (`BALLOON_TEST_GOAL`, `CLOUDS_TEST`, `SQUARE_TEST_GOAL`) out of friends'
