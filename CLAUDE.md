@@ -1232,3 +1232,5 @@ as it was before it moved harbor).
 6. Rack pins are intentionally not saved across sessions.
 7. The Village view chip row (score, buildings, Journal) wraps to two
    lines on the S24+; worth a design look.
+
+- **Two-phone automated test** (2026-12-08, A53 + Samsung, family "Test With Max", driven over adb with `uiautomator dump` labels; helper `build/auto/ph.sh` is untracked). All fair games passed across phones (family word, Duck Pond, Bottle, Bridge, Tug, Skelter, Balloon). Fixes: Fair header pinned to top, Bottle badge no longer double counts, Balloon deals a hand when the balloon arrives after the screen opens. Me has a Change name button (synced to the family). **Family map buttons removed** (screen code left, unreachable); weekly goal stays. Not yet checked: Picture Post between phones, gifts and cheers. Open: planet harbor tags read "Me" on both phones; Tug end screen keeps a stale "LIVE" line; Skelter stars look brown. 900 tests.
