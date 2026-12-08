@@ -916,6 +916,11 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     (`BALLOON_TEST_GOAL`, `CLOUDS_TEST`, `SQUARE_TEST_GOAL`) out of friends'
     builds; build on the computer that has `google-services.json`.
 
+- **spec-34 Journey and villagers** (branch `spec-34-journey-villagers`, 2026-12-08, not merged; spec `specs\spec-34-planet-progress-and-villagers.md`).
+  - **Villagers** are little people drawn in code (`paintVillager`, `VillagerLook.of(id)` in `lib/villagers/villager_look.dart`: 8 hair/hat styles, skin, hair, outfit, pants from the id; best friends wear a gold scarf). `VillagerFace` is the portrait widget. Walkers (`walkers.dart`) now keep facing, leg-swing phase (`walkPhaseOf`), go mostly straight, never share a square, and notify every frame (idle bob). `MoveInPicture` plays the move-in moment (pop, wave, house). `tool/villager_shots_test.dart` renders `build/shots/villagers.png`.
+  - **The Journey** (`lib/journey/journey.dart` pure model: `journeyStops`, `RegionStop`, `StopState`, `nextGoal`; `lib/screens/journey_screen.dart`): a path from the Shore to the Peak; open regions list buildings (grey shape + boxes + clue until built), villagers and treasures as counts, one progress bar; the next region shows dark silhouettes and its reward, further ones a count. Opened from Me's **Journey** button and a card in the Journal. Nothing is saved. `tool/journey_shots_test.dart`.
+  - Not done: a Journey banner on Play, tick-off sounds, per-item pop animation (only the bar fills), a Journey entry inside the village.
+
 ## Product direction (set by Ryan, 2026-11-14)
 
 Mr. Wordler is becoming a **cooperative word game for families**, aimed
