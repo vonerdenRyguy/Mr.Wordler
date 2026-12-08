@@ -47,7 +47,7 @@ class WordLevelInfo {
 
   /// The Daily is a countdown at the levels that show a clock: when it runs
   /// out the round ends. Null at Sprout and Explorer (no timer at all).
-  Duration? get dailyLimit => !showClock ? null : (letters >= 21 ? const Duration(minutes: 10) : const Duration(minutes: 8));
+  Duration? get dailyLimit => !showClock ? null : (letters >= 21 ? const Duration(minutes: 5) : const Duration(minutes: 3));
   final Color color;
 
   bool get unlimitedClues => clues.isEmpty;

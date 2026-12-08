@@ -29,8 +29,8 @@ void main() {
   test('only Builder and Wordsmith race a clock', () {
     expect(WordLevel.sprout.info.dailyLimit, isNull);
     expect(WordLevel.explorer.info.dailyLimit, isNull);
-    expect(WordLevel.builder.info.dailyLimit, const Duration(minutes: 8));
-    expect(WordLevel.wordsmith.info.dailyLimit, const Duration(minutes: 10));
+    expect(WordLevel.builder.info.dailyLimit, const Duration(minutes: 3));
+    expect(WordLevel.wordsmith.info.dailyLimit, const Duration(minutes: 5));
   });
 
   testWidgets('the Next in text shows the time left', (tester) async {
@@ -61,9 +61,9 @@ void main() {
     }
     await tester.pump(const Duration(seconds: 5));
     expect(find.text('Time left'), findsOneWidget);
-    expect(find.text('09:55'), findsOneWidget);
+    expect(find.text('04:55'), findsOneWidget);
 
-    await tester.pump(const Duration(minutes: 10));
+    await tester.pump(const Duration(minutes: 5));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text("Time's up!"), findsOneWidget);
     await tester.tap(find.text('OK'));

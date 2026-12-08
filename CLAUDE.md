@@ -908,6 +908,7 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     ticks), rack Shuffle, Swap packs, Settings > Send feedback (copies a note,
     sends nothing), new launcher icon (`tool/icon/make_icon.py`).
   - **Package name is now `com.wordler.mrwordler`** (2026-12-07; was `com.example.namer_app`). A second Android app with that package is registered in Firebase (debug SHA-1 and SHA-256 added); its `google-services.json` was built by hand from the old one (new App ID `1:800049719977:android:e195b7d06a55e26d4b57b8`, no Android OAuth client entry). `assetlinks.json` and `kAndroidPackage` use the new name; **the hosting deploy is still Ryan's** for emailed sign-in links. The old app is a separate install with its own save.
+  - **Daily countdown** (2026-12-08, Ryan's pick): Builder gets 3:00 and Wordsmith 5:00 (`WordLevelInfo.dailyLimit`; Sprout and Explorer untimed). The pill reads "Time left" and turns red at 30 s; at zero `_timeUp` ends the round like Give up (no retry that day) with a "Time's up!" note. Prize tiers still read elapsed time. Once the Daily is played, the Today strip shows "Next in 3h 12m" to local midnight (`lib/ui/next_daily.dart`, `timeUntilNextDaily`). Leaving mid-round and restarting still resets the clock.
   - **Sending a build to friends:** `powershell -File tool\make_friends_build.ps1` builds (clean, split per ABI) and writes `MrWordler-<version>-arm64.apk`, the arm32 one and a README with install steps into `Desktop\MrWordlerScreenshotsuildsriends-<version>\`. The arm64 APK is 36 MB (installed about 37 MB; the engine is 19 MB, Fair pictures 6 MB, globe art 3.5 MB, sounds 3 MB).
   - Still needed before it goes beyond a few friends: a release signing key, a short privacy page and the
     lawyer look at the under-13 step. Keep test dart-defines
@@ -1163,7 +1164,7 @@ as it was before it moved harbor).
 
 - `flutter analyze` — clean except the pre-existing `bananagramsTiles.dart`
   filename-casing lint.
-- `flutter test` — 864 tests as of spec-33, 806 as of the UI cut list, 806 as of spec-29, 774 as of spec-28, 740 as of spec-27, 703 as of spec-26, 665 as of spec-25, 623 as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
+- `flutter test` — 869 tests as of the Daily countdown, 864 as of spec-33, 806 as of the UI cut list, 806 as of spec-29, 774 as of spec-28, 740 as of spec-27, 703 as of spec-26, 665 as of spec-25, 623 as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
   `test/family_word_online_test.dart` and `test/helping_test.dart` play
   out the family word, map and helping on the fake server.
   `test/family_online_test.dart` plays out families on the fake server. `widget_test.dart` loads the
