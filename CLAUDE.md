@@ -864,6 +864,19 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     `balloonWaitingProvider`.
   - Not done: no real rising animation beyond a small lift, no share card.
 
+- **UI cut list** (merged to master 2026-12-07 on Ryan's OK, after the A53
+  check by screenshot; 806 tests). From a visual audit against Clash Royale /
+  Wordscapes (notes and before/after in
+  `Desktop\MrWordlerScreenshots6-12-07-audit\`). The red **End** button
+  and its dialog are gone: the back arrow leaves and pays the growth coins
+  (`_leaveVillage`, 1 per 20 points) with a SnackBar; Android's own back does
+  not pay. The village's house-count chip is gone and only one first hint
+  shows (gold-star card before the "Build X" chip). Page dots on Home are gone.
+  Me has Journal / Villagers / Homes only; **Stats moved to Settings** as
+  "My stats" (Word level was already there). The empty Family card is snug.
+  The Daily stays on Me (moves with a planned "Today" card). Still wanted:
+  streak flame, "Today" card, "My village" naming the next goal, Shuffle.
+
 ## Product direction (set by Ryan, 2026-11-14)
 
 Mr. Wordler is becoming a **cooperative word game for families**, aimed
@@ -1113,7 +1126,7 @@ as it was before it moved harbor).
 
 - `flutter analyze` — clean except the pre-existing `bananagramsTiles.dart`
   filename-casing lint.
-- `flutter test` — 806 tests as of spec-29, 774 as of spec-28, 740 as of spec-27, 703 as of spec-26, 665 as of spec-25, 623 as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
+- `flutter test` — 806 tests as of the UI cut list (846 on the spec-30 branch), 806 as of spec-29, 774 as of spec-28, 740 as of spec-27, 703 as of spec-26, 665 as of spec-25, 623 as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
   `test/family_word_online_test.dart` and `test/helping_test.dart` play
   out the family word, map and helping on the fake server.
   `test/family_online_test.dart` plays out families on the fake server. `widget_test.dart` loads the
