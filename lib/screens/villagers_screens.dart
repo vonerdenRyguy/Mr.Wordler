@@ -55,7 +55,7 @@ Future<String> showMoveIn(
     ribbon: 'Someone moved in!',
     title: 'A new villager!',
     message: 'Your word $word reached them. They\'ll walk along your words from now on.',
-    picture: VillagerFace(id: villager.id, name: nameChoices.first, size: 96),
+    picture: MoveInPicture(id: villager.id, name: nameChoices.first, size: 96),
     buttonLabel: 'Meet them',
   );
   if (!context.mounted) return nameChoices.first;

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/villagers/villager_look.dart';
 
 void main() {
+  moveInTests();
   test('a villager always looks the same', () {
     expect(VillagerLook.of('v3').key, VillagerLook.of('v3').key);
   });
@@ -28,5 +29,15 @@ void main() {
           walk: 0.3, facing: -1, wave: 0.2, best: true, faded: h == VillagerHair.bald);
     }
     rec.endRecording();
+  });
+}
+
+void moveInTests() {
+  testWidgets('the move-in picture plays once and settles', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: Center(child: MoveInPicture(id: 'v2', name: 'Bo'))));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.cottage_rounded), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
