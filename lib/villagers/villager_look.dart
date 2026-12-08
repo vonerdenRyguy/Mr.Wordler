@@ -424,7 +424,7 @@ class _MoveInPictureState extends State<MoveInPicture> with SingleTickerProvider
                       height: s * 1.1,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: RadialGradient(colors: [const Color(0xFFFFF3B0).withOpacity(0.9 * pop), const Color(0x00FFF3B0)]),
+                        gradient: RadialGradient(colors: [const Color(0xFFFFF3B0).withOpacity((0.9 * pop).clamp(0.0, 1.0)), const Color(0x00FFF3B0)]),
                       ),
                     ),
                   ),
