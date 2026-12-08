@@ -11,6 +11,7 @@ import '../settings/word_level.dart';
 import '../sound/sound_service.dart';
 import 'family_online_screens.dart';
 import 'family_screens.dart';
+import 'privacy_screen.dart';
 import 'stats_screen.dart';
 import 'word_level_screen.dart';
 import '../ui/chunky_button.dart';
@@ -217,6 +218,36 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         const Icon(Icons.rate_review_outlined, color: WColors.ink, size: 28),
                         const SizedBox(width: WSize.gap3),
                         Expanded(child: Text('Send feedback', style: WText.heading.copyWith(fontSize: 22))),
+                        const Icon(Icons.chevron_right, color: WColors.ink),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: WSize.gap3),
+                  ChunkyCard(
+                    key: const ValueKey('settings-privacy'),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrivacyScreen())),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.lock_outline, color: WColors.ink, size: 28),
+                        const SizedBox(width: WSize.gap3),
+                        Expanded(child: Text('Privacy', style: WText.heading.copyWith(fontSize: 22))),
+                        const Icon(Icons.chevron_right, color: WColors.ink),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: WSize.gap3),
+                  ChunkyCard(
+                    key: const ValueKey('settings-licenses'),
+                    onTap: () => showLicensePage(
+                      context: context,
+                      applicationName: 'Mr. Wordler',
+                      applicationVersion: kAppVersion,
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.description_outlined, color: WColors.ink, size: 28),
+                        const SizedBox(width: WSize.gap3),
+                        Expanded(child: Text('Licenses', style: WText.heading.copyWith(fontSize: 22))),
                         const Icon(Icons.chevron_right, color: WColors.ink),
                       ],
                     ),

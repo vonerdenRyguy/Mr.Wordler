@@ -158,7 +158,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('skelter-slide')));
     await tester.pumpAndSettle();
     expect(find.text('Down together, on par!'), findsOneWidget);
-    expect(find.text('★★★'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('skelter-stars')), matching: find.byIcon(Icons.star)), findsNWidgets(3));
     expect(find.text('3 steps, par 3.'), findsOneWidget);
     expect(find.text('A to O'), findsOneWidget);
     expect(find.text('+5 coins'), findsOneWidget);
@@ -245,10 +245,10 @@ void main() {
     final five = _slide(steps: [('W1', 'p1'), ('W2', _mrw), ('W3', 'p1'), ('W4', _mrw), ('DOG', 'p1')]);
     await pump(tester, _saved(slide: five), home: const SkelterScreen());
     expect(find.text('Down together!'), findsOneWidget);
-    expect(find.text('★★☆'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('skelter-stars')), matching: find.byIcon(Icons.star)), findsNWidgets(2));
     final six = _slide(steps: [('W1', 'p1'), ('W2', _mrw), ('W3', 'p1'), ('W4', _mrw), ('W5', 'p1'), ('DOG', _mrw)]);
     await pump(tester, _saved(slide: six), home: const SkelterScreen());
-    expect(find.text('★☆☆'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('skelter-stars')), matching: find.byIcon(Icons.star)), findsNWidgets(1));
   });
 
   for (final size in const [Size(390, 844), Size(411, 891)]) {

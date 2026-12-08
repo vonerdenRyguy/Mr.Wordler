@@ -244,6 +244,7 @@ class _TugScreenState extends ConsumerState<TugScreen> with WidgetsBindingObserv
     setState(() {
       _phase = _Phase.ready;
       _picked.clear();
+      _note = null; // the last word's note belongs to the round, not the end screen
       _justEnded = true;
       _saving = true;
     });

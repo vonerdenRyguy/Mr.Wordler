@@ -673,10 +673,13 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
             textAlign: TextAlign.center,
             style: WText.heading.copyWith(fontSize: 26)),
         const SizedBox(height: 2),
-        Text('★' * stars + '☆' * (3 - stars),
-            key: const ValueKey('skelter-stars'),
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 30, color: WColors.soil)),
+        Row(key: const ValueKey('skelter-stars'), mainAxisAlignment: MainAxisAlignment.center, children: [
+          for (var i = 0; i < 3; i++)
+            Icon(i < stars ? Icons.star : Icons.star_border,
+                size: 40,
+                color: i < stars ? WColors.sun : WColors.muted,
+                semanticLabel: i == 0 ? '$stars ${stars == 1 ? 'star' : 'stars'}' : null),
+        ]),
         Text('$n ${n == 1 ? 'step' : 'steps'}, par ${slide.par}.',
             textAlign: TextAlign.center, style: WText.label.copyWith(color: WColors.ink)),
         const SizedBox(height: WSize.gap1),
