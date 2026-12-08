@@ -143,23 +143,18 @@ void main() {
     OnlineMember asking(OnlineMember m, String letter) => m.copyWith(wants: letter, wantsOn: day);
 
     test('you first, then the others as they joined', () {
-      final l = lines(today: const FamilyDay(found: {'s': [0]}), playedHere: true);
+      final l = lines(today: const FamilyDay(guesses: {'s': 1, 'me': 2}), playedHere: true);
       expect([for (final p in l) p.name], ['Me', 'Nana', 'Sam']);
       expect([for (final p in l) p.text], [
-        'Meadow · played today',
-        'Ruin Hills · not played yet',
-        'Whisper Woods · played today',
+        'Meadow · guessed today',
+        'Ruin Hills · no guess yet',
+        'Whisper Woods · guessed today',
       ]);
       expect(l.every((p) => p.button == PersonButton.none && !p.waiting), isTrue);
     });
 
-    test('a finished Daily shared by their phone says they played', () {
-      final l = lines(who: [members[1], members[2].copyWith(playedDay: day)]);
-      expect(l[1].text, 'Whisper Woods · played today');
-    });
-
     test('no land shared yet: only played or not', () {
-      expect(lines(far: const {})[1].text, 'Not played yet');
+      expect(lines(far: const {})[1].text, 'No guess yet');
       expect(lines(far: const {}, notes: [gift('g', 'R')])[1].text, 'Sent you an R');
     });
 
@@ -176,7 +171,7 @@ void main() {
     test("looked at: the arrow is back; someone else's gifts are not yours", () {
       final seen = lines(notes: [gift('g', 'R')], seen: {'g'})[1];
       expect(seen.button, PersonButton.none);
-      expect(seen.text, 'Ruin Hills · not played yet');
+      expect(seen.text, 'Ruin Hills · no guess yet');
       expect(lines(notes: [gift('g', 'R', to: 's')])[1].button, PersonButton.none);
     });
 
@@ -208,41 +203,31 @@ void main() {
       expect(me.text, 'Meadow · you asked for an E');
       expect(me.button, PersonButton.none);
       expect(me.waiting, isFalse);
-      expect(lines(who: who, notes: [gift('g', 'E', from: 's', to: 'me')])[0].text, 'Meadow · not played yet');
+      expect(lines(who: who, notes: [gift('g', 'E', from: 's', to: 'me')])[0].text, 'Meadow · no guess yet');
     });
   });
 
   group('the family word card', () {
     ({String line, WordButton button}) card({
       bool solved = false,
-      bool played = false,
+      int guessesLeft = 2,
+      int found = 0,
       bool onePhone = false,
-      Map<String, List<int>> found = const {},
     }) =>
-        familyWordCard(
-            solved: solved,
-            played: played,
-            onePhone: onePhone,
-            found: found,
-            me: 'me',
-            nameOf: (id) => const {'n': 'Nana', 's': 'Sam'}[id]);
+        familyWordCard(solved: solved, guessesLeft: guessesLeft, found: found, total: 6, onePhone: onePhone);
 
-    test('the four rows online', () {
-      expect(card(), (line: 'Play your puzzle to find your letters.', button: WordButton.play));
-      expect(card(found: {'n': [0, 2]}), (line: 'Nana found 2 letters. Your turn!', button: WordButton.play));
-      expect(card(found: {'n': [0]}).line, 'Nana found 1 letter. Your turn!');
-      expect(card(found: {'n': [0, 2], 's': [3]}).line, 'Your family found 3 letters. Your turn!');
-      expect(card(found: {'gone': [1]}).line, 'Your family found 1 letter. Your turn!');
-      expect(card(found: {'n': []}).line, 'Play your puzzle to find your letters.');
-      expect(card(played: true), (line: 'Waiting for the family to play.', button: WordButton.guess));
+    test('online', () {
+      expect(card(), (line: '2 guesses left. 0 of 6 letters found.', button: WordButton.guess));
+      expect(card(guessesLeft: 1, found: 3).line, '1 guess left. 3 of 6 letters found.');
+      expect(card(guessesLeft: 0), (line: 'Out of guesses today. Waiting for the family.', button: WordButton.none));
       expect(card(solved: true), (line: 'Found together!', button: WordButton.none));
-      expect(card(solved: true, played: true).button, WordButton.none);
+      expect(card(solved: true, guessesLeft: 0).button, WordButton.none);
     });
 
-    test('one phone: Play, Pass, then nothing', () {
-      expect(card(onePhone: true).button, WordButton.play);
-      expect(card(onePhone: true, played: true),
-          (line: 'Pass the phone on to find more letters.', button: WordButton.pass));
+    test('one phone: Guess, then Pass when the guesses are used', () {
+      expect(card(onePhone: true).button, WordButton.guess);
+      expect(card(onePhone: true, guessesLeft: 0),
+          (line: 'Pass the phone on for more guesses.', button: WordButton.pass));
       expect(card(onePhone: true, solved: true).button, WordButton.none);
     });
   });

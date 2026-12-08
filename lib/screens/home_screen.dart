@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../game/word_runs.dart' show WordRun;
+import '../ui/loading_screen.dart';
 import '../daily/daily_challenge_controller.dart';
 import '../daily/daily_seed.dart' show isConsecutiveDay;
 import '../daily/word_of_the_day.dart';
@@ -147,9 +148,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   /// open; the tab's red number counts the ones since.
   int _familySeen = 0;
 
+  bool _waited = false;
+
   @override
   void initState() {
     super.initState();
+    // The loading screen gives way to Home once the planet's data is there.
+    void firstPlanet() {
+      if (_planet.value == null) return;
+      _planet.removeListener(firstPlanet);
+      if (mounted) setState(() {});
+    }
+
+    _planet.addListener(firstPlanet);
+    // Never hold Home back for long if something is slow.
+    if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+      Future.delayed(const Duration(seconds: 8), () {
+        if (mounted) setState(() => _waited = true);
+      });
+    }
     // After the first frame, so Home draws straight away with the static
     // picture.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -752,6 +769,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     final chromeTop = _chromeTop ?? mq.padding.top + 16 + 54 * scale;
     final chromeBottom = _chromeBottom ?? mq.padding.bottom + 86 + (shownTip != null ? 56 * scale : 0);
 
+    // Wait for the planet's data, so Home never shows a bare sky and zeroes.
+    if (_planet.value == null && !_waited && !Platform.environment.containsKey('FLUTTER_TEST')) return const LoadingScreen();
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: wordlerOverlayStyle,
       child: Scaffold(

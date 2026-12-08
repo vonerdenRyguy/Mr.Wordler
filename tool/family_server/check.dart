@@ -291,13 +291,24 @@ Future<void> run() async {
   });
   await refused('changing someone else\'s name', () => leo.db.doc('families/$fid/members/${nana.uid}').update({'name': 'X'}));
   await refused('making yourself a grown-up', () => leo.db.doc('families/$fid/members/${leo.uid}').update({'adult': true}));
+  // spec-38: the family word is a guessing game; each person writes their own
+  // guesses and letters, and nobody else's.
   await turnsThenCrowd('the family word', f, (p) async {
     await p.backend.changeDay(fid, _today,
         yesterdayKey: _yesterday,
-        change: (day, _) => FamilyDay(found: {...day.found, p.uid: [f.indexOf(p)]}, streak: 1));
+        change: (day, y) => guessLetterOn(day, uid: p.uid, letter: 'ABCDEFGH'[f.indexOf(p)], word: 'QUARTZITE', yesterday: y));
   });
-  await check('all eight shares are there',
-      () async => expectThat((await nana.backend.getDay(fid, _today)).found.length == 8, 'eight shares'));
+  await check('all eight guesses are there', () async {
+    final day = await nana.backend.getDay(fid, _today);
+    expectThat(day.guesses.length == 8, 'eight guesses, got ${day.guesses}');
+    expectThat(day.missed.toSet().containsAll({'D', 'F', 'H'}), 'missed letters ${day.missed}');
+  });
+  await refused("writing someone else's guess", () => leo.backend.changeDay(fid, _today,
+      yesterdayKey: _yesterday,
+      change: (day, _) => day.copyWith(guesses: {...day.guesses, nana.uid: 0})));
+  await refused('a second set of found letters as someone else', () => leo.backend.changeDay(fid, _today,
+      yesterdayKey: _yesterday,
+      change: (day, _) => day.copyWith(found: {...day.found, nana.uid: [0, 1, 2]})));
   await check('gifts and cheers', () async {
     await ryan.backend.sendNote(
         fid, FamilyNote(kind: NoteKind.gift, from: ryan.uid, to: sam.uid, day: _today, letter: 'Q', at: 1));

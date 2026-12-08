@@ -3,7 +3,6 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../daily/daily_challenge_controller.dart';
 import '../daily/daily_seed.dart' show dailyDateKey;
 import '../daily/word_of_the_day.dart';
 import '../dictionary/word_speaker.dart';
@@ -19,8 +18,8 @@ import '../ui/tokens.dart';
 import '../ui/wordler_dialog.dart';
 import '../ui/wordler_scaffold.dart';
 import '../village/magic_word.dart';
-import 'daily_challenge_screen.dart';
 import 'family_screens.dart' show VisitVillageScreen;
+import 'family_word_play.dart';
 import 'helping_screens.dart';
 
 // The family word and the family map online (spec-09). Everyone in an online
@@ -84,9 +83,27 @@ class _OnlineFamilyWordScreenState extends ConsumerState<OnlineFamilyWordScreen>
     });
   }
 
-  Future<void> _play() async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DailyChallengeScreen()));
-    if (mounted) claimFamilyCoins(ref, context);
+  void _offline() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text("Couldn't reach the family just now. Check the internet and try again.")),
+    );
+  }
+
+  Future<void> _letter(String word, String letter) async {
+    try {
+      final day = await ref
+          .read(familyOnlineProvider.notifier)
+          .guessLetter(letter: letter, now: DateTime.now(), word: word);
+      if (!mounted) return;
+      final hit = day.revealed.any((i) => word[i].toUpperCase() == letter);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(hit ? 'Yes! $letter is in the word.' : 'No $letter this time. The family can see it.')),
+      );
+      if (day.solved) claimFamilyCoins(ref, context);
+    } catch (_) {
+      _offline();
+    }
   }
 
   Future<void> _guess(String word) async {
@@ -96,11 +113,7 @@ class _OnlineFamilyWordScreenState extends ConsumerState<OnlineFamilyWordScreen>
     try {
       right = await ref.read(familyOnlineProvider.notifier).guess(text: guess, now: DateTime.now(), word: word);
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Couldn't reach the family just now. Check the internet and try again.")),
-        );
-      }
+      _offline();
       return;
     }
     if (!mounted) return;
@@ -110,7 +123,7 @@ class _OnlineFamilyWordScreenState extends ConsumerState<OnlineFamilyWordScreen>
       showWordlerDialog<void>(
         context,
         title: 'Not that one',
-        bodyText: 'Good try! Only you saw that guess. More letters come out as the family plays.',
+        bodyText: 'Good try! That used one of your guesses. The letters you find help everyone.',
         actions: [WordlerDialogAction('OK', () {})],
       );
     }
@@ -135,9 +148,6 @@ class _OnlineFamilyWordScreenState extends ConsumerState<OnlineFamilyWordScreen>
     final day = online.day ?? const FamilyDay();
     if (day.solved) return _OnlineFound(entry: entry, day: day, family: family, meUid: me.uid);
 
-    ref.watch(dailyChallengeProvider);
-    final mePlayed = ref.read(dailyChallengeProvider.notifier).hasPlayedToday(now);
-    final today = dailyDateKey(now);
     return WordlerScaffold(
       title: "Today's family word",
       body: ListView(
@@ -178,26 +188,24 @@ class _OnlineFamilyWordScreenState extends ConsumerState<OnlineFamilyWordScreen>
                     isMe: m.uid == me.uid,
                     onThisPhone: m.uid != me.uid && _local.containsKey(m.uid),
                     letters: day.found[m.uid]?.map((i) => word[i]).toList(),
-                    played: m.playedOn(today) || (m.uid == me.uid && mePlayed),
+                    played: (day.guesses[m.uid] ?? 0) > 0,
                   ),
               ],
             ),
           ),
           const SizedBox(height: WSize.gap3),
-          const Text(
-            "Play any time today, in any order. Each person's puzzle uncovers their own letters, so the whole word "
-            'needs everyone. Guess early: +$kFamilyWordEarlyCoins coins each. All letters out: +$kFamilyWordCoins each.',
-            style: WText.label,
+          WordGuessPanel(
+            found: {for (final i in day.revealed) word[i].toUpperCase()},
+            missed: day.missed,
+            guessesLeft: day.guessesLeft(me.uid),
+            onLetter: (l) => _letter(word, l),
+            onWord: () => _guess(word),
           ),
           const SizedBox(height: WSize.gap3),
-          if (!mePlayed)
-            ChunkyButton(label: 'Play my puzzle', size: ChunkySize.big, expand: true, onPressed: _play),
-          const SizedBox(height: WSize.gap2),
-          ChunkyButton(
-            label: 'We know it! Guess',
-            kind: ChunkyKind.secondary,
-            expand: true,
-            onPressed: () => _guess(word),
+          const Text(
+            'Everyone has 2 guesses a day: a letter, or the whole word. Right letters show for the whole family. '
+            'Guess the word early: +$kFamilyWordEarlyCoins coins each. All letters out: +$kFamilyWordCoins each.',
+            style: WText.label,
           ),
         ],
       ),
@@ -247,11 +255,11 @@ class _OnlineMemberRow extends StatelessWidget {
     if (found != null && found.isNotEmpty) {
       status = 'Found ${found.join(' and ')}';
     } else if (found != null || played) {
-      status = 'Played today';
+      status = 'Guessed today';
     } else if (isMe) {
-      status = 'Your letters are waiting';
+      status = 'Your guesses are waiting';
     } else {
-      status = onThisPhone ? 'On this phone: letters waiting' : 'Letters waiting';
+      status = onThisPhone ? 'On this phone: no guess yet' : 'No guess yet';
     }
     final done = found != null || played;
     return Padding(
@@ -294,8 +302,8 @@ class _OnlineFound extends ConsumerWidget {
     final who = by == null
         ? 'The family found it'
         : by.uid == meUid
-            ? (day.solvedEarly ? 'You guessed it' : 'Your letters finished it')
-            : (day.solvedEarly ? '${by.name} guessed it' : "${by.name}'s letters finished it");
+            ? (day.solvedEarly ? 'You guessed it' : 'Your letter finished it')
+            : (day.solvedEarly ? '${by.name} guessed it' : "${by.name}'s letter finished it");
     return WordlerScaffold(
       title: "Today's family word",
       body: ListView(

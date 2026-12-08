@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../game/word_runs.dart' show WordRun, settle;
-import '../daily/daily_challenge_controller.dart';
 import '../daily/word_of_the_day.dart';
 import '../dictionary/word_speaker.dart';
 import '../game/word_landing.dart' show wordCheckProvider;
@@ -34,10 +33,10 @@ import '../letterra/planet.dart';
 import '../letterra/planet_data.dart';
 import '../letterra/street.dart';
 import '../settings/settings_controller.dart';
-import 'daily_challenge_screen.dart';
 import '../online/family_online_controller.dart';
 import 'family_online_screens.dart';
 import 'family_word_online_screens.dart';
+import 'family_word_play.dart';
 import 'infinite_estate_screen.dart';
 import '../fair/fair_controller.dart' show footbridgesOf;
 import 'players_screens.dart';
@@ -66,29 +65,36 @@ class _FamilyWordScreenState extends ConsumerState<FamilyWordScreen> {
     if (mounted) setState(() => _summaries = summaries);
   }
 
-  Future<void> _play() async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DailyChallengeScreen()));
-    if (!mounted) return;
-    _refresh();
-    claimFamilyCoins(ref, context);
+  List<String> get _ids => [for (final p in ref.read(playersProvider).players) p.id];
+
+  void _letter(String word, String letter) {
+    final me = ref.read(playersProvider).currentId;
+    final got = ref
+        .read(familyWordProvider.notifier)
+        .guessLetter(playerId: me, letter: letter, now: DateTime.now(), word: word, playerIds: _ids);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(got.isNotEmpty ? 'Yes! $letter is in the word.' : 'No $letter this time.')),
+    );
+    if (ref.read(familyWordProvider.notifier).today(DateTime.now()).solved) claimFamilyCoins(ref, context);
   }
 
   Future<void> _guess(String word) async {
     final guess = await askFamilyWordGuess(context, word);
     if (guess == null || guess.trim().isEmpty || !mounted) return;
     final right = ref.read(familyWordProvider.notifier).guess(
-      text: guess,
-      now: DateTime.now(),
-      word: word,
-      playerIds: [for (final p in ref.read(playersProvider).players) p.id],
-    );
+          text: guess,
+          playerId: ref.read(playersProvider).currentId,
+          now: DateTime.now(),
+          word: word,
+          playerIds: _ids,
+        );
     if (right) {
       claimFamilyCoins(ref, context);
     } else {
       showWordlerDialog<void>(
         context,
         title: 'Not that one',
-        bodyText: 'Good try! Finish more puzzles to find more letters, then guess again.',
+        bodyText: 'Good try! That used one of your guesses. Pass the phone on and let the next person try.',
         actions: [WordlerDialogAction('OK', () {})],
       );
     }
@@ -102,7 +108,6 @@ class _FamilyWordScreenState extends ConsumerState<FamilyWordScreen> {
     }
     final players = ref.watch(playersProvider);
     ref.watch(familyWordProvider);
-    ref.watch(dailyChallengeProvider);
     final now = DateTime.now();
     final data = ref.read(familyWordProvider.notifier).today(now);
     final words = ref.watch(wordsOfTheDayProvider).valueOrNull;
@@ -111,11 +116,10 @@ class _FamilyWordScreenState extends ConsumerState<FamilyWordScreen> {
     }
     final entry = familyWordFor(now, words);
     final word = entry.word;
-    final mePlayed = ref.read(dailyChallengeProvider.notifier).hasPlayedToday(now);
 
     if (data.solved) return _Solved(entry: entry, data: data, players: players);
 
-    final stillToPlay = players.players.where((p) => !data.found.containsKey(p.id)).length;
+    final me = players.currentId;
     return WordlerScaffold(
       title: "Today's family word",
       body: ListView(
@@ -150,7 +154,7 @@ class _FamilyWordScreenState extends ConsumerState<FamilyWordScreen> {
                     player: p,
                     isMe: p.id == players.currentId,
                     lettersFound: data.found[p.id]?.map((i) => word[i]).toList(),
-                    playedToday: p.id == players.currentId ? mePlayed : (_summaries[p.id]?.playedToday ?? false),
+                    playedToday: (data.guesses[p.id] ?? 0) > 0,
                     onPass: p.id == players.currentId
                         ? null
                         : () => Navigator.of(context).push(MaterialPageRoute<void>(
@@ -161,27 +165,24 @@ class _FamilyWordScreenState extends ConsumerState<FamilyWordScreen> {
             ),
           ),
           const SizedBox(height: WSize.gap3),
-          Text(
-            'Guess early and everyone gets +$kFamilyWordEarlyCoins coins. If all the letters come out first, '
-            'everyone still gets +$kFamilyWordCoins.',
-            style: WText.label,
+          WordGuessPanel(
+            found: {for (final i in data.revealed) word[i].toUpperCase()},
+            missed: data.missed,
+            guessesLeft: data.guessesLeft(me),
+            who: players.players.length > 1 ? players.current.name : null,
+            onLetter: (l) => _letter(word, l),
+            onWord: () => _guess(word),
           ),
           const SizedBox(height: WSize.gap3),
-          if (!mePlayed)
-            ChunkyButton(label: 'Play my puzzle', size: ChunkySize.big, expand: true, onPressed: _play)
-          else
-            Text(
-              stillToPlay == 0 ? '' : 'You have played. Pass the phone on to find more letters.',
-              style: WText.bodyBold,
-              textAlign: TextAlign.center,
-            ),
-          const SizedBox(height: WSize.gap2),
-          ChunkyButton(
-            label: 'We know it! Guess',
-            kind: ChunkyKind.secondary,
-            expand: true,
-            onPressed: () => _guess(word),
+          Text(
+            'Everyone has 2 guesses a day, a letter or the whole word. Guess the word early and everyone gets '
+            '+$kFamilyWordEarlyCoins coins. If all the letters come out first, everyone still gets +$kFamilyWordCoins.',
+            style: WText.label,
           ),
+          if (data.guessesLeft(me) == 0 && players.players.length > 1) ...[
+            const SizedBox(height: WSize.gap2),
+            const Text('Pass the phone on to let the next person guess.', style: WText.bodyBold, textAlign: TextAlign.center),
+          ],
         ],
       ),
     );
@@ -211,9 +212,9 @@ class _MemberRow extends StatelessWidget {
     if (found != null && found.isNotEmpty) {
       status = 'Found ${found.join(' and ')}';
     } else if (playedToday) {
-      status = 'Played today';
+      status = 'Guessed today';
     } else {
-      status = isMe ? 'Your puzzle is ready' : 'Not played yet';
+      status = isMe ? 'Your guesses are ready' : 'No guess yet';
     }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),

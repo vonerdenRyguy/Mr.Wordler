@@ -14,7 +14,7 @@ rules_version = '2';
 //                                  Since spec-09 also their buildings (word -> count) and which
 //                                  are new today.
 //                                  Since spec-10 also a letter they asked the family for today.
-//   families/{fid}/days/{day}      the family word that day: who uncovered which letter
+//   families/{fid}/days/{day}      the family word that day: who found which letter, missed letters, guesses used
 //                                  positions, and whether it was found. Members only.
 //   families/{fid}/notes/{id}      gifts (one letter) and cheers (a sticker) between members.
 //                                  Members only; nothing typed. Since spec-26 also bottles
@@ -86,8 +86,11 @@ service cloud.firestore {
         && b.word is string && b.word.matches('^[A-Z]{4,5}$');
     }
     function dayFields() {
-      return request.resource.data.keys().hasOnly(['found', 'solved', 'solvedEarly', 'solvedBy', 'streak'])
+      return request.resource.data.keys().hasOnly(['found', 'solved', 'solvedEarly', 'solvedBy', 'streak', 'missed', 'guesses'])
         && request.resource.data.found is map
+        && (!('missed' in request.resource.data) || (request.resource.data.missed is list
+                                                      && request.resource.data.missed.size() <= 26))
+        && (!('guesses' in request.resource.data) || request.resource.data.guesses is map)
         && request.resource.data.solved is bool
         && request.resource.data.streak is int;
     }
@@ -159,6 +162,8 @@ service cloud.firestore {
           && request.resource.data.found.keys().hasOnly([me()]);
         allow update: if isMember(fid) && dayFields()
           && request.resource.data.found.diff(resource.data.found).affectedKeys().hasOnly([me()])
+          && (!('guesses' in request.resource.data) || !('guesses' in resource.data)
+              || request.resource.data.guesses.diff(resource.data.guesses).affectedKeys().hasOnly([me()]))
           && !(resource.data.solved == true && request.resource.data.solved == false);
         // Only while closing the family, by its last member.
         allow delete: if isMember(fid);

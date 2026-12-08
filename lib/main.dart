@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:app_links/app_links.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart' show LicenseEntryWithLineBreaks, LicenseRegistry;
@@ -6,6 +8,8 @@ import 'package:flutter/services.dart';
 // ChangeNotifierProvider is defined by both riverpod and provider; this
 // app uses provider's version for ThemeNotifier, so hide riverpod's.
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide ChangeNotifierProvider;
+import 'package:namer_app/letterra/globe_art.dart';
+import 'package:namer_app/letterra/planet.dart' show kAllHarbors;
 import 'package:namer_app/online/family_online_controller.dart';
 import 'package:namer_app/online/firebase_family_backend.dart';
 import 'package:namer_app/players/family_widgets.dart';
@@ -14,6 +18,7 @@ import 'package:namer_app/screens/home_screen.dart';
 import 'package:namer_app/screens/players_screens.dart';
 import 'package:namer_app/settings/settings_controller.dart';
 import 'package:namer_app/sound/sound_service.dart';
+import 'package:namer_app/ui/loading_screen.dart';
 import 'package:namer_app/ui/tokens.dart';
 import 'package:namer_app/util/theme_notifier.dart';
 import 'package:provider/provider.dart' hide Consumer;
@@ -118,11 +123,33 @@ class MyApp extends StatelessWidget {
 
 /// The first screen: Home, or "Who's playing?" when two or more players
 /// share this phone and nobody has said who is holding it yet.
-class AppRoot extends ConsumerWidget {
+class AppRoot extends ConsumerStatefulWidget {
   const AppRoot({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AppRoot> createState() => _AppRootState();
+}
+
+class _AppRootState extends ConsumerState<AppRoot> {
+  // The planet's painted art takes a moment to read. Wait for it here, behind
+  // a loading screen, so Home never opens on a bare planet.
+  late bool _ready = GlobeArt.loaded != null || Platform.environment.containsKey('FLUTTER_TEST');
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_ready) {
+      GlobeArt.load().then((art) {
+        art.mapFor(kAllHarbors); // build the map once, before anyone looks
+      }).catchError((_) {}).whenComplete(() {
+        if (mounted) setState(() => _ready = true);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_ready) return const LoadingScreen();
     final isFamily = ref.watch(playersProvider.select((s) => s.isFamily));
     final picked = ref.watch(playerPickedProvider);
     if (isFamily && !picked) return const WhoIsPlayingScreen();

@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../daily/daily_seed.dart';
 import '../daily/word_of_the_day.dart';
+import '../online/family_online_models.dart' show FamilyDay, guessLetterOn, guessWordOn, kWordGuessesPerDay;
 
 // The family word (spec-07): one hidden word a day for everyone on this
 // phone, with its meaning as the hint. Each player who finishes their
@@ -40,7 +41,16 @@ class FamilyWordData {
     this.streak = 0,
     this.lastSolvedDateKey,
     this.total = 0,
+    this.missed = const [],
+    this.guesses = const {},
   });
+
+  /// Wrong letters guessed today, and the guesses each player has used
+  /// (spec-38: [kWordGuessesPerDay] a day each).
+  final List<String> missed;
+  final Map<String, int> guesses;
+
+  int guessesLeft(String playerId) => (kWordGuessesPerDay - (guesses[playerId] ?? 0)).clamp(0, kWordGuessesPerDay);
 
   /// The day [found] and [solved] are about.
   final String? dateKey;
@@ -78,8 +88,12 @@ class FamilyWordData {
     int? streak,
     String? lastSolvedDateKey,
     int? total,
+    List<String>? missed,
+    Map<String, int>? guesses,
   }) =>
       FamilyWordData(
+        missed: missed ?? this.missed,
+        guesses: guesses ?? this.guesses,
         dateKey: dateKey ?? this.dateKey,
         found: found ?? this.found,
         solved: solved ?? this.solved,
@@ -99,6 +113,8 @@ class FamilyWordData {
         'streak': streak,
         'lastSolvedDateKey': lastSolvedDateKey,
         'total': total,
+        'missed': missed,
+        'guesses': guesses,
       };
 
   factory FamilyWordData.fromJson(Map<String, dynamic> json) => FamilyWordData(
@@ -115,6 +131,10 @@ class FamilyWordData {
         streak: json['streak'] as int? ?? 0,
         lastSolvedDateKey: json['lastSolvedDateKey'] as String?,
         total: json['total'] as int? ?? 0,
+        missed: [for (final l in (json['missed'] as List? ?? const [])) l as String],
+        guesses: {
+          for (final e in (json['guesses'] as Map<String, dynamic>? ?? const {}).entries) e.key: e.value as int,
+        },
       );
 }
 
@@ -188,19 +208,57 @@ class FamilyWordController extends StateNotifier<FamilyWordData> {
     return share;
   }
 
-  /// A guess at the word. Right = the family has found it early.
-  bool guess({
-    required String text,
+  FamilyDay _asDay(FamilyWordData d) => FamilyDay(
+        found: d.found,
+        solved: d.solved,
+        solvedEarly: d.solvedEarly,
+        missed: d.missed,
+        guesses: d.guesses,
+      );
+
+  /// Takes the day's change (a guess) into the saved data; the first time the
+  /// word is found it pays out as before.
+  void _take(FamilyWordData before, FamilyDay after, DateTime now, List<String> playerIds) {
+    state = before.copyWith(found: after.found, missed: after.missed, guesses: after.guesses);
+    if (after.solved && !before.solved) {
+      _solve(now: now, early: after.solvedEarly, playerIds: playerIds);
+    } else {
+      _save();
+    }
+  }
+
+  /// [playerId] guesses a letter (spec-38). Returns the positions it filled
+  /// (empty: a miss, a letter already tried, or no guesses left).
+  List<int> guessLetter({
+    required String playerId,
+    required String letter,
     required DateTime now,
     required String word,
     required List<String> playerIds,
   }) {
-    final data = today(now);
-    if (data.solved) return true;
-    if (text.trim().toUpperCase() != word.toUpperCase()) return false;
-    state = data;
-    _solve(now: now, early: true, playerIds: playerIds);
-    return true;
+    final before = today(now);
+    final after = guessLetterOn(_asDay(before), uid: playerId, letter: letter, word: word);
+    final gained = (after.found[playerId] ?? const <int>[]).where((i) => !(before.found[playerId]?.contains(i) ?? false)).toList();
+    if (identical(after.guesses, before.guesses)) return const [];
+    _take(before, after, now, playerIds);
+    return gained;
+  }
+
+  /// A guess at the whole word. Right = the family has found it early; wrong
+  /// still uses one of [playerId]'s guesses.
+  bool guess({
+    required String text,
+    required String playerId,
+    required DateTime now,
+    required String word,
+    required List<String> playerIds,
+  }) {
+    final before = today(now);
+    if (before.solved) return true;
+    if (before.guessesLeft(playerId) == 0) return false;
+    final after = guessWordOn(_asDay(before), uid: playerId, text: text, word: word);
+    _take(before, after, now, playerIds);
+    return after.solved;
   }
 
   void _solve({required DateTime now, required bool early, required List<String> playerIds}) {

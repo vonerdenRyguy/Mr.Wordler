@@ -185,7 +185,16 @@ class FamilyDay {
     this.solvedEarly = false,
     this.solvedBy,
     this.streak = 0,
+    this.missed = const [],
+    this.guesses = const {},
   });
+
+  /// Letters guessed today that are not in the word (spec-38).
+  final List<String> missed;
+
+  /// Guesses used today by each member, by uid; each person has
+  /// [kWordGuessesPerDay] a day (spec-38).
+  final Map<String, int> guesses;
 
   /// Letter positions uncovered, by the uid of the member who found them.
   final Map<String, List<int>> found;
@@ -215,6 +224,8 @@ class FamilyDay {
         'solvedEarly': solvedEarly,
         if (solvedBy != null) 'solvedBy': solvedBy,
         'streak': streak,
+        'missed': missed,
+        'guesses': guesses,
       };
 
   factory FamilyDay.fromData(Map<String, dynamic>? data) {
@@ -228,8 +239,91 @@ class FamilyDay {
       solvedEarly: data['solvedEarly'] as bool? ?? false,
       solvedBy: data['solvedBy'] as String?,
       streak: (data['streak'] as num?)?.toInt() ?? 0,
+      missed: [for (final l in (data['missed'] as List? ?? const [])) l as String],
+      guesses: {
+        for (final e in (data['guesses'] as Map? ?? const {}).entries) e.key as String: (e.value as num).toInt(),
+      },
     );
   }
+
+  /// How many guesses [uid] has left today.
+  int guessesLeft(String uid) => (kWordGuessesPerDay - (guesses[uid] ?? 0)).clamp(0, kWordGuessesPerDay);
+
+  FamilyDay copyWith({
+    Map<String, List<int>>? found,
+    bool? solved,
+    bool? solvedEarly,
+    String? solvedBy,
+    int? streak,
+    List<String>? missed,
+    Map<String, int>? guesses,
+  }) =>
+      FamilyDay(
+        found: found ?? this.found,
+        solved: solved ?? this.solved,
+        solvedEarly: solvedEarly ?? this.solvedEarly,
+        solvedBy: solvedBy ?? this.solvedBy,
+        streak: streak ?? this.streak,
+        missed: missed ?? this.missed,
+        guesses: guesses ?? this.guesses,
+      );
+}
+
+/// Guesses each person has a day at the family word (spec-38).
+const int kWordGuessesPerDay = 2;
+
+/// Every letter already tried today, right or wrong.
+Set<String> lettersTried(FamilyDay day, String word) =>
+    {...day.missed, for (final i in day.revealed) word[i].toUpperCase()};
+
+/// [uid] guesses the letter [letter] (spec-38). A right letter fills every
+/// slot it belongs in, found by [uid]; a wrong one is listed as missed. Costs
+/// one of their guesses; a letter already tried, or no guesses left, changes
+/// nothing. The last letter solves the day, and [yesterday] carries the streak.
+FamilyDay guessLetterOn(
+  FamilyDay day, {
+  required String uid,
+  required String letter,
+  required String word,
+  FamilyDay? yesterday,
+}) {
+  final l = letter.trim().toUpperCase();
+  if (day.solved || day.guessesLeft(uid) == 0 || l.length != 1) return day;
+  if (lettersTried(day, word).contains(l)) return day;
+  final spots = [
+    for (var i = 0; i < word.length; i++)
+      if (word[i].toUpperCase() == l && !day.revealed.contains(i)) i,
+  ];
+  final guesses = {...day.guesses, uid: (day.guesses[uid] ?? 0) + 1};
+  if (spots.isEmpty) return day.copyWith(missed: [...day.missed, l], guesses: guesses);
+  final found = {
+    ...day.found,
+    uid: [...(day.found[uid] ?? const <int>[]), ...spots],
+  };
+  final done = {for (final list in found.values) ...list}.length >= word.length;
+  return day.copyWith(
+    found: found,
+    guesses: guesses,
+    solved: done,
+    solvedBy: done ? uid : null,
+    streak: done ? _streakAfter(yesterday) : 0,
+  );
+}
+
+/// [uid] guesses the whole word (spec-38): right solves it early, wrong just
+/// uses the guess.
+FamilyDay guessWordOn(
+  FamilyDay day, {
+  required String uid,
+  required String text,
+  required String word,
+  FamilyDay? yesterday,
+}) {
+  if (day.solved || day.guessesLeft(uid) == 0) return day;
+  final guesses = {...day.guesses, uid: (day.guesses[uid] ?? 0) + 1};
+  if (text.trim().toUpperCase() != word.toUpperCase()) return day.copyWith(guesses: guesses);
+  final solved = solveByGuess(day, uid: uid, yesterday: yesterday);
+  return solved.copyWith(guesses: guesses, missed: day.missed);
 }
 
 /// [uid] finishes their Daily: the day as it is afterwards. Their share is
@@ -260,6 +354,8 @@ FamilyDay uncoverShare(
     solved: done,
     solvedBy: done ? uid : null,
     streak: done ? _streakAfter(yesterday) : 0,
+    missed: day.missed,
+    guesses: day.guesses,
   );
 }
 
@@ -272,6 +368,8 @@ FamilyDay solveByGuess(FamilyDay day, {required String uid, FamilyDay? yesterday
     solvedEarly: true,
     solvedBy: uid,
     streak: _streakAfter(yesterday),
+    missed: day.missed,
+    guesses: day.guesses,
   );
 }
 

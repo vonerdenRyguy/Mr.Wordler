@@ -277,7 +277,7 @@ void main() {
       expect(find.text('4 of 7 letters found. The colored edge shows who found each one.'), findsOneWidget);
       expect(find.textContaining('Found '), findsOneWidget); // Sam's row
       expect(find.text('Any time today'), findsOneWidget); // Nana's
-      expect(find.text('Play my puzzle'), findsOneWidget);
+      expect(find.text('Pick a letter'), findsOneWidget);
     });
 
     testWidgets('the map shows each plot with its count; a plot lists the buildings', (tester) async {

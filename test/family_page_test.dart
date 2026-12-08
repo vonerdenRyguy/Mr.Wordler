@@ -173,16 +173,16 @@ void main() {
 
   testWidgets('title, word, a line each and this week; nothing from the old page', (tester) async {
     await family(tester, more: () async {
-      await changeDay(1, FamilyDay(found: {f.uid(1): [0, 2]}));
+      await changeDay(1, FamilyDay(found: {f.uid(1): [0, 2]}, guesses: {f.uid(1): 1}));
     });
     await pumpHome(tester);
     expect(find.text('The Rivera family'), findsOneWidget);
     expect(find.text("TODAY'S FAMILY WORD"), findsOneWidget);
-    expect(find.text('Ryan found 2 letters. Your turn!'), findsOneWidget);
-    expect(inPage(find.text('Play')), findsOneWidget);
+    expect(find.textContaining('guesses left. 2 of'), findsOneWidget);
+    expect(inPage(find.text('Guess')), findsOneWidget);
     expect(find.text('Me'), findsNWidgets(2)); // the tab and your line
-    expect(find.text('Meadow · not played yet'), findsNWidgets(2));
-    expect(find.text('Meadow · played today'), findsOneWidget);
+    expect(find.text('Meadow · no guess yet'), findsNWidgets(2));
+    expect(find.text('Meadow · guessed today'), findsOneWidget);
     expect(tester.getRect(person(0)).top, lessThan(tester.getRect(person(1)).top));
     expect(tester.getRect(person(1)).top, lessThan(tester.getRect(person(2)).top));
     expect(find.text('Pick our family goal'), findsOneWidget);
@@ -336,19 +336,20 @@ void main() {
     expect(find.textContaining('needs an'), findsNothing);
   });
 
-  testWidgets('Play starts the Daily', (tester) async {
+  testWidgets('Guess opens the family word game', (tester) async {
     await family(tester);
     await pumpHome(tester);
-    expect(find.text('Play your puzzle to find your letters.'), findsOneWidget);
-    await tester.tap(inPage(find.text('Play')));
+    expect(find.text('2 guesses left. 0 of', skipOffstage: false).evaluate().isEmpty, isTrue);
+    expect(find.textContaining('2 guesses left'), findsOneWidget);
+    await tester.tap(inPage(find.text('Guess')));
     await tester.pumpAndSettle();
-    expect(find.text('Clue'), findsOneWidget);
+    expect(find.byType(OnlineFamilyWordScreen), findsOneWidget);
+    expect(find.text('Pick a letter'), findsOneWidget);
   });
 
-  testWidgets('after playing: Guess and the card open the family word page', (tester) async {
+  testWidgets('Guess and the card open the family word page', (tester) async {
     await family(tester, played: true);
     await pumpHome(tester);
-    expect(find.text('Waiting for the family to play.'), findsOneWidget);
     await tester.tap(find.text('Guess'));
     await tester.pumpAndSettle();
     expect(find.byType(OnlineFamilyWordScreen), findsOneWidget);
@@ -369,7 +370,7 @@ void main() {
     expect(find.text('Found together!'), findsOneWidget);
     expect(find.text('3 days in a row'), findsOneWidget);
     expect(find.text('Guess'), findsNothing);
-    expect(inPage(find.text('Play')), findsNothing);
+    expect(inPage(find.text('Guess')), findsNothing);
   });
 
   testWidgets('this week: vote, then the goal', (tester) async {

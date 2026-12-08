@@ -9,10 +9,7 @@ import '../daily/daily_puzzle.dart';
 import '../daily/daily_seed.dart';
 import '../daily/daily_tier.dart';
 import '../daily/share_card.dart';
-import '../daily/word_of_the_day.dart';
 import '../online/family_online_controller.dart';
-import '../players/family_word.dart';
-import '../players/players.dart';
 import '../dictionary/definition_service.dart';
 import '../dictionary/word_speaker.dart';
 import '../game/grid_config.dart';
@@ -482,26 +479,8 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
           levelName: _info.name,
         );
 
-    // With a family on this phone, a finished Daily uncovers this player's
-    // share of today's family word (spec-07).
-    // In an online family, it uncovers their share of the online family's
-    // word instead (spec-09).
-    final players = ref.read(playersProvider);
-    final familyWords = ref.read(wordsOfTheDayProvider).valueOrNull;
-    final online = ref.read(familyOnlineProvider);
-    if (online.stage == OnlineStage.member && familyWords != null && familyWords.isNotEmpty) {
-      ref.read(familyOnlineProvider.notifier).recordPlayed(
-            now: widget.today,
-            word: familyWordFor(widget.today, familyWords).word,
-          );
-    } else if (players.isFamily && familyWords != null && familyWords.isNotEmpty) {
-      ref.read(familyWordProvider.notifier).recordPlayed(
-        playerId: players.currentId,
-        now: widget.today,
-        word: familyWordFor(widget.today, familyWords).word,
-        playerIds: [for (final p in players.players) p.id],
-      );
-    }
+    // The family word is its own game now (spec-38): a finished Daily no
+    // longer uncovers its letters.
 
     // With a family online, everyone sees this player has played today
     // (spec-08). Does nothing when this player isn't in one.

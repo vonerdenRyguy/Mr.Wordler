@@ -118,7 +118,7 @@ PersonLine personLine({
   String? wants,
   bool canSend = true,
 }) {
-  var status = played ? 'played today' : 'not played yet';
+  var status = played ? 'guessed today' : 'no guess yet';
   var button = PersonButton.none;
   var waiting = false;
   if (isMe) {
@@ -167,7 +167,7 @@ List<PersonLine> familyLines({
         isMe: m.uid == me,
         name: m.name,
         region: regions[m.uid],
-        played: m.playedOn(dayKey) || day.found.containsKey(m.uid) || (m.uid == me && playedHere),
+        played: (day.guesses[m.uid] ?? 0) > 0,
         news: [
           for (final n in notes)
             if (n.to == me && n.from == m.uid && !seen.contains(n.id)) n,
@@ -182,31 +182,24 @@ List<PersonLine> familyLines({
 
 enum WordButton { none, play, guess, pass }
 
-/// The one line under the family word, and its button. [found] is who has
-/// uncovered which letters today; [played] is whether the person holding the
-/// phone has played.
+/// The one line under the family word, and its button (spec-38: a shared
+/// guessing game). [guessesLeft] is the person holding the phone's; [found] and
+/// [total] count the letters showing.
 ({String line, WordButton button}) familyWordCard({
   required bool solved,
-  required bool played,
-  required Map<String, List<int>> found,
-  required String me,
-  required String? Function(String id) nameOf,
+  required int guessesLeft,
+  required int found,
+  required int total,
   bool onePhone = false,
 }) {
   if (solved) return (line: 'Found together!', button: WordButton.none);
-  if (played) {
+  if (guessesLeft <= 0) {
     return onePhone
-        ? (line: 'Pass the phone on to find more letters.', button: WordButton.pass)
-        : (line: 'Waiting for the family to play.', button: WordButton.guess);
+        ? (line: 'Pass the phone on for more guesses.', button: WordButton.pass)
+        : (line: 'Out of guesses today. Waiting for the family.', button: WordButton.none);
   }
-  final others = {
-    for (final e in found.entries)
-      if (e.key != me && e.value.isNotEmpty) e.key: e.value,
-  };
-  if (others.isEmpty) return (line: 'Play your puzzle to find your letters.', button: WordButton.play);
-  final count = {for (final letters in others.values) ...letters}.length;
-  final who = (others.length == 1 ? nameOf(others.keys.single) : null) ?? 'Your family';
-  return (line: '$who found $count letter${count == 1 ? '' : 's'}. Your turn!', button: WordButton.play);
+  final left = '$guessesLeft guess${guessesLeft == 1 ? '' : 'es'} left';
+  return (line: '$left. $found of $total letters found.', button: WordButton.guess);
 }
 
 // ---- Someone asking to join --------------------------------------------------

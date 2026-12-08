@@ -134,10 +134,9 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
             solved: day.solved,
             card: familyWordCard(
               solved: day.solved,
-              played: played || day.found.containsKey(me),
-              found: day.found,
-              me: me,
-              nameOf: (uid) => family.member(uid)?.name,
+              guessesLeft: day.guessesLeft(me),
+              found: day.revealed.length,
+              total: entry.word.length,
             ),
           );
 
@@ -182,8 +181,7 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
     ref.watch(familyWordProvider);
     final data = ref.read(familyWordProvider.notifier).today(now);
     final me = players.currentId;
-    bool playedBy(String id) =>
-        data.found.containsKey(id) || (id == me ? played : (_summaries[id]?.playedToday ?? false));
+    bool playedBy(String id) => (data.guesses[id] ?? 0) > 0;
     final lines = [
       for (final p in [players.current, ...players.players.where((p) => p.id != me)])
         personLine(
@@ -210,10 +208,9 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
               solved: data.solved,
               card: familyWordCard(
                 solved: data.solved,
-                played: playedBy(me),
-                found: data.found,
-                me: me,
-                nameOf: (id) => players.byId(id)?.name,
+                guessesLeft: data.guessesLeft(me),
+                found: data.revealed.length,
+                total: word.length,
                 onePhone: true,
               ),
             ),

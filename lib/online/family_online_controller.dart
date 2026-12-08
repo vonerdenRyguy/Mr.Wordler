@@ -1300,22 +1300,39 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     }
   }
 
-  /// A guess at today's [word]. True if it was right and the family has
-  /// it now. Throws if the server can't be reached.
+  /// A guess at today's [word] (spec-38). True if it was right and the family
+  /// has it now; a wrong guess still uses one of this person's guesses. Throws
+  /// if the server can't be reached.
   Future<bool> guess({required String text, required DateTime now, required String word}) async {
     await _ready;
     if (!_inFamily) return false;
-    if (text.trim().toUpperCase() != word.toUpperCase()) return false;
     final me = state.account!.uid;
     final key = dailyDateKey(now);
     final day = await _backend!.changeDay(
       state.familyId!,
       key,
       yesterdayKey: _yesterdayKey(now),
-      change: (today, yesterday) => solveByGuess(today, uid: me, yesterday: yesterday),
+      change: (today, yesterday) => guessWordOn(today, uid: me, text: text, word: word, yesterday: yesterday),
     );
     if (mounted && key == _dayKey) state = state.copyWith(day: day);
-    return true;
+    return day.solved && day.solvedBy == me && day.solvedEarly;
+  }
+
+  /// A letter guess at today's [word] (spec-38). Returns the day afterwards.
+  /// Throws if the server can't be reached.
+  Future<FamilyDay> guessLetter({required String letter, required DateTime now, required String word}) async {
+    await _ready;
+    if (!_inFamily) return state.day ?? const FamilyDay();
+    final me = state.account!.uid;
+    final key = dailyDateKey(now);
+    final day = await _backend!.changeDay(
+      state.familyId!,
+      key,
+      yesterdayKey: _yesterdayKey(now),
+      change: (today, yesterday) => guessLetterOn(today, uid: me, letter: letter, word: word, yesterday: yesterday),
+    );
+    if (mounted && key == _dayKey) state = state.copyWith(day: day);
+    return day;
   }
 
   /// Coins for family words found today or yesterday that this player

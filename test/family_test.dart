@@ -89,36 +89,42 @@ void main() {
     expect(familyRevealOrder(word, _day), order);
   });
 
-  test('each finished Daily uncovers a fair share, and the last player uncovers the rest', () async {
+  test('letter guesses fill the word for everyone; the last letter pays the whole phone', () async {
     final family = FamilyWordController();
     await family.ready;
-    const word = 'LANTERN'; // 7 letters, 4 players: 2 + 2 + 2 + 1
+    const word = 'LANTERN'; // L A N T E R N
 
-    List<int> play(String id) => family.recordPlayed(playerId: id, now: _day, word: word, playerIds: _four);
+    List<int> g(String id, String l) => family.guessLetter(playerId: id, letter: l, now: _day, word: word, playerIds: _four);
 
-    expect(play('p1').length, 2);
-    expect(play('p1'), isEmpty, reason: 'playing twice finds nothing new');
-    expect(play('p3').length, 2);
+    expect(g('p1', 'N'), [2, 6], reason: 'a letter fills every slot it belongs in');
+    expect(g('p1', 'Z'), isEmpty);
+    expect(family.state.missed, ['Z']);
+    expect(g('p1', 'L'), isEmpty, reason: 'two guesses a day each');
+    expect(family.state.guessesLeft('p1'), 0);
+    expect(g('p2', 'N'), isEmpty, reason: 'a letter already showing costs nothing');
+    expect(family.state.guessesLeft('p2'), 2);
+    expect(g('p2', 'L'), [0]);
+    expect(g('p2', 'A'), [1]);
+    for (final l in ['T', 'E']) {
+      g('p3', l);
+    }
     expect(family.state.solved, isFalse);
-    expect(play('p2').length, 2);
-    expect(family.state.revealed.length, 6);
-    expect(play('p4').length, 1);
-
+    expect(g('p4', 'R'), [5]);
     expect(family.state.revealed.length, 7);
     expect(family.state.solved, isTrue);
     expect(family.state.solvedEarly, isFalse);
     expect(family.state.owed, {for (final id in _four) id: kFamilyWordCoins});
-    expect(family.state.finderOf(family.state.found['p3']!.first), 'p3');
+    expect(family.state.finderOf(2), 'p1');
   });
 
   test('a right guess finds it early for more coins; a wrong one changes nothing', () async {
     final family = FamilyWordController();
     await family.ready;
-    family.recordPlayed(playerId: 'p1', now: _day, word: 'LANTERN', playerIds: _four);
+    family.guessLetter(playerId: 'p1', letter: 'N', now: _day, word: 'LANTERN', playerIds: _four);
 
-    expect(family.guess(text: 'candle', now: _day, word: 'LANTERN', playerIds: _four), isFalse);
+    expect(family.guess(text: 'candle', playerId: 'p2', now: _day, word: 'LANTERN', playerIds: _four), isFalse);
     expect(family.state.solved, isFalse);
-    expect(family.guess(text: ' lantern ', now: _day, word: 'LANTERN', playerIds: _four), isTrue);
+    expect(family.guess(text: ' lantern ', playerId: 'p2', now: _day, word: 'LANTERN', playerIds: _four), isTrue);
     expect(family.state.solvedEarly, isTrue);
     expect(family.state.owed, {for (final id in _four) id: kFamilyWordEarlyCoins});
     expect(family.state.streak, 1);
@@ -137,7 +143,7 @@ void main() {
     expect(next.solved, isFalse);
     expect(next.found, isEmpty);
     expect(next.owed.keys.toSet(), {'p1', 'p3', 'p4'});
-    reopened.guess(text: 'kettle', now: tomorrow, word: 'KETTLE', playerIds: _four);
+    reopened.guess(text: 'kettle', playerId: 'p2', now: tomorrow, word: 'KETTLE', playerIds: _four);
     expect(reopened.state.streak, 2);
     expect(reopened.state.total, 2);
   });
@@ -272,8 +278,8 @@ void main() {
             ['p${i + 1}', const ['Nana', 'Leo', 'Sam', 'Ada', 'Max', 'Ivy'][i], i],
         ], current: current),
         if (played)
-          '${current == 'p1' ? '' : '${current}_'}dailyChallengeData':
-              jsonEncode({'lastPlayedDateKey': dailyDateKey(DateTime.now()), 'streak': 1}),
+          FamilyWordController.prefsKey: jsonEncode(
+              FamilyWordData(dateKey: dailyDateKey(DateTime.now()), guesses: {current: 2}).toJson()),
         // Leo's village has climbed into the Whisper Woods.
         'p2_infiniteEstateVillageSave': jsonEncode(VillageSaveData(
           boardCells: List<String?>.filled(kPlanetBoard * kPlanetBoard, null),
@@ -301,9 +307,9 @@ void main() {
     await pumpApp(tester);
     await openFamily(tester, 'Nana');
     expect(tester.takeException(), isNull);
-    expect(find.text('Play your puzzle to find your letters.'), findsOneWidget);
-    expect(find.text('Whisper Woods \u00b7 not played yet'), findsOneWidget);
-    expect(find.text('Not played yet'), findsNWidgets(2));
+    expect(find.textContaining('2 guesses left'), findsOneWidget);
+    expect(find.text('Whisper Woods \u00b7 no guess yet'), findsOneWidget);
+    expect(find.text('No guess yet'), findsNWidgets(2));
     expect(tester.getRect(find.byKey(const ValueKey('person-p1'))).top,
         lessThan(tester.getRect(find.byKey(const ValueKey('person-p2'))).top));
     for (final online in ['THIS WEEK', 'TOWARD THE LANTERN', 'Invite your family']) {
@@ -319,12 +325,12 @@ void main() {
     expect(find.byType(FamilyScreen), findsOneWidget);
   });
 
-  testWidgets('one phone: after playing, Pass goes to Who is playing', (tester) async {
+  testWidgets('one phone: out of guesses, Pass goes to Who is playing', (tester) async {
     SharedPreferences.setMockInitialValues(phone(2, current: 'p2', played: true));
     await pumpApp(tester);
     await openFamily(tester, 'Leo');
-    expect(find.text('Pass the phone on to find more letters.'), findsOneWidget);
-    expect(find.text('Whisper Woods \u00b7 played today'), findsOneWidget);
+    expect(find.text('Pass the phone on for more guesses.'), findsOneWidget);
+    expect(find.text('Whisper Woods · guessed today'), findsOneWidget);
     await tester.tap(find.text('Pass'));
     await tester.pumpAndSettle();
     expect(find.text("Who's playing?"), findsOneWidget);
@@ -366,7 +372,7 @@ void main() {
     }
   }
 
-  testWidgets('finishing a Daily finds family letters; a right guess pays everyone', (tester) async {
+  testWidgets('a letter guess fills the word; a right guess at the word pays everyone', (tester) async {
     SharedPreferences.setMockInitialValues({
       PlayersController.prefsKey: _playersJson([
         ['p1', 'Nana', 0],
@@ -383,36 +389,26 @@ void main() {
     final now = DateTime.now();
     final familyWord = familyWordFor(now, _words).word;
 
-    // Leo plays his Sprout puzzle from the family word screen.
+    // Leo guesses the first letter from the family word screen.
     await tester.tap(find.text("TODAY'S FAMILY WORD"));
     await tester.pumpAndSettle();
     expect(find.text("Today's family word"), findsOneWidget);
     expect(find.text('Pass to Nana'), findsOneWidget);
-    await tester.tap(find.text('Play my puzzle'));
-    await _pumpFor(tester, 8);
-    final secret = dailyPuzzleFor(now, WordLevel.sprout).secretWord;
-    final grid = ProviderScope.containerOf(tester.element(find.byType(GameLayout))).read(gridGameControllerProvider.notifier);
-    for (int i = 0; i < secret.length; i++) {
-      grid.moveTile(TileLocation(TileZone.rack, grid.state.rackCells.indexOf(secret[i])), TileLocation(TileZone.board, 12 + i));
-      await _pumpFor(tester, 2);
-    }
-    await _pumpFor(tester, 12);
-    expect(find.text('You found it!'), findsOneWidget);
-
-    // Half the letters (two players), credited to Leo.
+    await tester.ensureVisible(find.bySemanticsLabel('Letter ${familyWord[0]}'));
+    await tester.tap(find.bySemanticsLabel('Letter ${familyWord[0]}'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Guess the letter ${familyWord[0]}'));
+    await tester.pumpAndSettle();
     final family = container.read(familyWordProvider);
     expect(family.found.keys, ['p2']);
-    expect(family.found['p2']!.length, (familyWord.length / 2).ceil());
+    expect(family.found['p2'], isNotEmpty);
+    expect(family.guesses['p2'], 1);
     expect(family.solved, isFalse);
-
-    await tester.tap(find.text('Done'));
-    await tester.pumpAndSettle();
     final coinsBefore = container.read(portfolioProvider).currency;
 
-    // Guess it from the family word screen.
-    await tester.tap(find.text("TODAY'S FAMILY WORD"));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('We know it! Guess'));
+    // Guess the whole word.
+    await tester.ensureVisible(find.text('We know it! Guess the word'));
+    await tester.tap(find.text('We know it! Guess the word'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), familyWord.toLowerCase());
     await tester.tap(find.text('Guess'));
