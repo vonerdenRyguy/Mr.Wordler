@@ -72,12 +72,12 @@ class ShopController extends StateNotifier<ShopData> {
   /// Tries to buy [item], paying from [portfolio]. Null when it worked, else why not.
   ShopRefusal? buy(ShopItem item, PortfolioController portfolio) {
     if (item.kind == ShopKind.unlock && state.owned.contains(item.id)) return ShopRefusal.alreadyOwned;
-    if (item.kind == ShopKind.stock && state.heldOf(item.id) >= item.maxHeld) return ShopRefusal.holdingMax;
+    if (item.kind == ShopKind.stock && state.heldOf(item.id) + item.grant > item.maxHeld) return ShopRefusal.holdingMax;
     if (!portfolio.spendCurrency(item.cost)) return ShopRefusal.cantAfford;
     if (item.kind == ShopKind.unlock) {
       state = state.copyWith(owned: {...state.owned, item.id}, tile: item.id);
     } else {
-      state = state.copyWith(held: {...state.held, item.id: state.heldOf(item.id) + 1});
+      state = state.copyWith(held: {...state.held, item.id: state.heldOf(item.id) + item.grant});
     }
     _applyTile();
     _save();
@@ -92,13 +92,19 @@ class ShopController extends StateNotifier<ShopData> {
     _save();
   }
 
-  /// Uses one streak freeze; false when there is none.
-  bool useStreakFreeze() {
-    if (state.heldOf(kStreakFreeze) <= 0) return false;
-    state = state.copyWith(held: {...state.held, kStreakFreeze: state.heldOf(kStreakFreeze) - 1});
+  /// Uses one of a held item; false when there is none.
+  bool useHeld(String id) {
+    if (state.heldOf(id) <= 0) return false;
+    state = state.copyWith(held: {...state.held, id: state.heldOf(id) - 1});
     _save();
     return true;
   }
+
+  /// Uses one streak freeze; false when there is none.
+  bool useStreakFreeze() => useHeld(kStreakFreeze);
+
+  /// Uses one bought Swap; false when there is none.
+  bool useSwap() => useHeld(kSwapPack);
 }
 
 final shopProvider = StateNotifierProvider<ShopController, ShopData>((ref) {

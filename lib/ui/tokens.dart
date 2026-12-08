@@ -36,6 +36,7 @@ class WColors {
   static const boardCell = Color(0xFFE3D3B0); // empty board cell, disabled fill
   static const grassField = Color(0xFF9BC86B); // Estate board background
   static const grassFieldCell = Color(0xFFAED47E); // empty Estate cell
+  static const flame = Color(0xFFE8731A); // streak flame
   static const brick = Color(0xFFC8432F); // End, Leave, Give up
   static const white = Color(0xFFFFFFFF);
   // Wallpapers (spec-14): the faint pattern, the sky, the hills.

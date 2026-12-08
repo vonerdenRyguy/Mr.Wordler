@@ -68,6 +68,8 @@ import 'villagers_screens.dart';
 
 import '../ui/chunky_button.dart';
 import '../ui/letter_bag.dart';
+import '../shop/shop_controller.dart';
+import '../shop/shop_items.dart';
 import '../sound/sound_service.dart';
 import '../ui/pill_chip.dart';
 import '../ui/reward_moment.dart';
@@ -1409,6 +1411,14 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     ));
   }
 
+  // Mixes up the rack; pinned and gifted letters stay where they are.
+  void _shuffleRack() {
+    playSfx(context, Sfx.tap);
+    ref.read(gridGameControllerProvider.notifier).shuffleRack(
+          keepIndices: {..._pinnedRackIndices, ..._giftRackIndices},
+        );
+  }
+
   void _togglePin(int rackIndex) {
     setState(() {
       if (_pinnedRackIndices.contains(rackIndex)) {
@@ -1862,11 +1872,14 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   // costs swapCost coins, spent only once the swap actually happened.
   void _swapRack() {
     final free = _freeSwapsLeft > 0;
-    if (!free && ref.read(portfolioProvider).currency < InfiniteEstateScreen.swapCost) return;
+    final packs = ref.read(shopProvider).heldOf(kSwapPack);
+    if (!free && packs == 0 && ref.read(portfolioProvider).currency < InfiniteEstateScreen.swapCost) return;
     final swapped = ref.read(gridGameControllerProvider.notifier).swapRack(keepIndices: _pinnedRackIndices);
     if (!swapped) return;
     if (free) {
       setState(() => _freeSwapsUsed++);
+    } else if (packs > 0) {
+      ref.read(shopProvider.notifier).useSwap();
     } else {
       ref.read(portfolioProvider.notifier).spendCurrency(InfiniteEstateScreen.swapCost);
     }
@@ -2602,9 +2615,11 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                                     allPinned: _allBaseSlotsPinned(
                                         ref.watch(gridGameControllerProvider.select((s) => s.rackCells))),
                                     freeLeft: _freeSwapsLeft,
+                                    packs: ref.watch(shopProvider.select((s) => s.heldOf(kSwapPack))),
                                     canAfford: ref.watch(portfolioProvider.select((p) => p.currency)) >=
                                         InfiniteEstateScreen.swapCost,
                                     onSwap: _swapRack,
+                                    onShuffle: _shuffleRack,
                                   ),
                                 ),
                               ],
@@ -2750,24 +2765,61 @@ class _SwapColumn extends StatelessWidget {
   const _SwapColumn({
     required this.allPinned,
     required this.freeLeft,
+    required this.packs,
     required this.canAfford,
     required this.onSwap,
+    required this.onShuffle,
   });
 
+  /// Swaps bought in the Shop.
+  final int packs;
   final bool allPinned;
   final int freeLeft;
   final bool canAfford;
   final VoidCallback onSwap;
+  final VoidCallback onShuffle;
 
   @override
   Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Expanded(child: _swapButton()),
+        const SizedBox(height: 2),
+        Semantics(
+          button: true,
+          label: 'Shuffle the rack',
+          excludeSemantics: true,
+          child: GestureDetector(
+            key: const ValueKey('shuffle-rack'),
+            behavior: HitTestBehavior.opaque,
+            onTap: onShuffle,
+            child: Container(
+              height: 34,
+              margin: const EdgeInsets.only(bottom: WSize.lip),
+              decoration: BoxDecoration(
+                color: WColors.card,
+                border: Border.all(color: WColors.ink, width: WSize.outline),
+                borderRadius: BorderRadius.circular(WSize.radiusButton),
+                boxShadow: wLip(WSize.lip),
+              ),
+              child: const Icon(Icons.shuffle, color: WColors.ink, size: 22),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _swapButton() {
     const cost = InfiniteEstateScreen.swapCost;
     final free = freeLeft > 0;
-    final enabled = !allPinned && (free || canAfford);
+    final enabled = !allPinned && (free || packs > 0 || canAfford);
     final String chip = allPinned
         ? 'All letters pinned'
-        : (free ? (freeLeft > 1 ? 'Free x2' : 'Free') : (canAfford ? '$cost coins' : 'Need $cost coins'));
-    final chipColor = !enabled ? WColors.boardCell : (free ? WColors.leaf : WColors.sun);
+        : (free
+            ? (freeLeft > 1 ? 'Free x2' : 'Free')
+            : (packs > 0 ? 'Pack x$packs' : (canAfford ? '$cost coins' : 'Need $cost coins')));
+    final chipColor = !enabled ? WColors.boardCell : ((free || packs > 0) ? WColors.leaf : WColors.sun);
     final ink = enabled ? WColors.ink : WColors.muted;
     return Semantics(
       button: true,
@@ -2786,7 +2838,9 @@ class _SwapColumn extends StatelessWidget {
             borderRadius: BorderRadius.circular(WSize.radiusButton),
             boxShadow: enabled ? wLip(WSize.lip) : null,
           ),
-          child: Column(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(allPinned ? Icons.push_pin : Icons.swap_horiz, color: ink, size: 26),
@@ -2802,6 +2856,7 @@ class _SwapColumn extends StatelessWidget {
                 child: Text(chip, textAlign: TextAlign.center, style: WText.label.copyWith(color: ink, height: 1.1)),
               ),
             ],
+          ),
           ),
         ),
       ),

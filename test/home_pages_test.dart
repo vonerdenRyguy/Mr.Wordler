@@ -40,10 +40,26 @@ void main() {
 
   const playTip = 'Visit your village and spell FARM to raise your first building.';
 
-  testWidgets('the first time, a card says to swipe; Got it hides it for good', (tester) async {
+  testWidgets('the first time, a welcome walks through the game; Skip hides it for good', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await pumpHome(tester);
-    expect(find.text('Swipe to look around'), findsOneWidget);
+    expect(find.text('Welcome to Mr. Wordler!'), findsOneWidget);
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome to Mr. Wordler!'), findsNothing);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(SettingsController.homeIntroSeenKey), isTrue);
+  });
+
+  testWidgets('the welcome ends on how to swipe around; Got it hides it', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await pumpHome(tester);
+    for (final title in ['Make words', 'Build your village', 'Come back every day', 'Swipe to look around']) {
+      await tester.tap(find.text('Next').evaluate().isNotEmpty ? find.text('Next') : find.text('Got it'));
+      await tester.pumpAndSettle();
+      expect(find.text(title), findsOneWidget);
+    }
+    expect(find.text('Skip'), findsNothing);
 
     await tester.tap(find.text('Got it'));
     await tester.pumpAndSettle();

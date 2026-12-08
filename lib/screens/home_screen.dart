@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../game/word_runs.dart' show WordRun;
 import '../daily/daily_challenge_controller.dart';
+import '../daily/daily_seed.dart' show isConsecutiveDay;
 import '../daily/word_of_the_day.dart';
 import '../daily/word_of_the_day_controller.dart';
 import '../dictionary/definition_service.dart';
@@ -576,6 +577,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     final daily = ref.watch(dailyChallengeProvider);
     final now = DateTime.now();
     final playedToday = ref.read(dailyChallengeProvider.notifier).hasPlayedToday(now);
+    // The streak counts only while it is alive: played today or yesterday.
+    final liveStreak = (playedToday || isConsecutiveDay(daily.lastPlayedDateKey, now)) ? daily.streak : 0;
     final words = ref.watch(wordsOfTheDayProvider).valueOrNull;
     final wordOfDay = (words == null || words.isEmpty) ? null : wordOfDayFor(now, words);
     ref.watch(wordOfDayProvider);
@@ -631,7 +634,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         wordClaimed: wordClaimed,
         wordLevel: wordLevel,
         playedToday: playedToday,
-        streak: daily.streak,
+        streak: liveStreak,
         now: now,
         onDaily: () => _openDaily(playedToday),
         onLevel: () => _open(const PortfolioScreen()),
@@ -644,6 +647,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       ),
       _PlayPage(
         planet: _planet,
+        playedToday: playedToday,
+        wordDone: wordClaimed || wordOfDay == null,
+        streak: liveStreak,
+        onDaily: () => _openDaily(playedToday),
         onPlanet: _openPlanet,
         onVisit: () => _open(InfiniteEstateScreen(planet: _planet)),
         onGames: () => _open(const FairScreen()),
@@ -894,12 +901,22 @@ class _RenderReportSize extends RenderProxyBox {
 class _PlayPage extends ConsumerStatefulWidget {
   const _PlayPage({
     required this.planet,
+    required this.playedToday,
+    required this.wordDone,
+    required this.streak,
+    required this.onDaily,
     required this.onPlanet,
     required this.onVisit,
     required this.onGames,
   });
 
   final ValueNotifier<PlanetData?> planet;
+
+  /// For the Today strip: what is done today and the Daily streak.
+  final bool playedToday;
+  final bool wordDone;
+  final int streak;
+  final VoidCallback onDaily;
   final VoidCallback onPlanet;
   final VoidCallback onVisit;
 
@@ -960,9 +977,23 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: _GamesBadge(waiting: ref.watch(fairWaitingProvider), onTap: widget.onGames),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.bottomLeft,
+                          child: _TodayStrip(
+                            playedToday: widget.playedToday,
+                            wordDone: widget.wordDone,
+                            streak: widget.streak,
+                            onDaily: widget.onDaily,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: WSize.gap2),
+                      _GamesBadge(waiting: ref.watch(fairWaitingProvider), onTap: widget.onGames),
+                    ],
                   ),
                   const SizedBox(height: WSize.gap2),
                   ChunkyButton(
@@ -981,6 +1012,71 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
         ],
       );
     });
+  }
+}
+
+/// What today holds, at a glance: the streak flame, then a tick or a dot for
+/// the Daily and the word of the day. Tapping it opens the Daily.
+class _TodayStrip extends StatelessWidget {
+  const _TodayStrip({
+    required this.playedToday,
+    required this.wordDone,
+    required this.streak,
+    required this.onDaily,
+  });
+
+  final bool playedToday;
+  final bool wordDone;
+  final int streak;
+  final VoidCallback onDaily;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget mark(bool done, String label) => Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(done ? Icons.check_circle : Icons.circle_outlined,
+              size: 20, color: done ? WColors.grass : WColors.muted),
+          const SizedBox(width: 3),
+          Text(label, textScaler: TextScaler.noScaling, style: WText.label.copyWith(color: WColors.ink)),
+        ]);
+    final label = 'Today. ${streak > 0 ? '$streak-day streak. ' : ''}'
+        'Daily puzzle ${playedToday ? 'done' : 'not played yet'}. '
+        'Word of the day ${wordDone ? 'done' : 'waiting'}.';
+    return Semantics(
+      button: !playedToday,
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: const ValueKey('home-today'),
+        onTap: playedToday
+            ? null
+            : () {
+                playSfx(context, Sfx.tap);
+                onDaily();
+              },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          decoration: BoxDecoration(
+            color: WColors.card,
+            border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
+            borderRadius: BorderRadius.circular(WSize.radiusChip),
+            boxShadow: wLip(WSize.lipSmall),
+          ),
+          child: Wrap(
+            spacing: 10,
+            runSpacing: 2,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.local_fire_department, size: 24, color: streak > 0 ? WColors.flame : WColors.boardBed),
+                Text('$streak', textScaler: TextScaler.noScaling, style: WText.button.copyWith(fontSize: 17)),
+              ]),
+              mark(playedToday, 'Daily'),
+              mark(wordDone, 'Word'),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

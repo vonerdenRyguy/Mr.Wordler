@@ -182,6 +182,38 @@ class GridGameController extends StateNotifier<GridGameState> {
     return true;
   }
 
+  // Mixes up the order of the rack's base letters, leaving the `keepIndices`
+  // (pinned or gifted letters) where they are. Free; no letters change.
+  // Returns false if there is nothing to mix.
+  bool shuffleRack({Set<int> keepIndices = const {}, Random? random}) {
+    final base = state.config.rackSize;
+    final rack = List<String?>.from(state.rackCells);
+    final slots = [
+      for (int i = 0; i < base && i < rack.length; i++)
+        if (rack[i] != null && !keepIndices.contains(i)) i,
+    ];
+    if (slots.length < 2) return false;
+    final letters = [for (final i in slots) rack[i]!];
+    final before = List<String>.from(letters);
+    // A few tries so a mix never leaves the rack looking untouched.
+    for (int attempt = 0; attempt < 5; attempt++) {
+      letters.shuffle(random);
+      if (!_sameOrder(letters, before)) break;
+    }
+    for (int k = 0; k < slots.length; k++) {
+      rack[slots[k]] = letters[k];
+    }
+    state = state.copyWith(rackCells: rack);
+    return true;
+  }
+
+  bool _sameOrder(List<String> a, List<String> b) {
+    for (int i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
   // Fills any empty base rack slot (index < rackSize) from the pool, e.g.
   // right after a migrated save that held fewer letters than the rack
   // size, so the player opens to a full rack. No-op if nothing is empty.

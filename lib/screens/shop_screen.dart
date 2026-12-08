@@ -70,7 +70,7 @@ class ShopScreen extends ConsumerWidget {
           ? const Text('In use', style: WText.label)
           : ChunkyButton(
               label: 'Use', size: ChunkySize.small, onPressed: () => ref.read(shopProvider.notifier).equipTile(item.id));
-    } else if (!isUnlock && held >= item.maxHeld) {
+    } else if (!isUnlock && held + item.grant > item.maxHeld) {
       trailing = const Text('Full', style: WText.label);
     } else {
       trailing = ChunkyButton(
@@ -84,7 +84,7 @@ class ShopScreen extends ConsumerWidget {
     return _Row(
       key: ValueKey('shop-${item.id}'),
       swatch: item.color,
-      icon: isUnlock ? null : Icons.ac_unit,
+      icon: isUnlock ? null : (item.icon ?? Icons.ac_unit),
       title: isUnlock ? item.name : '${item.name} ($held of ${item.maxHeld})',
       blurb: item.blurb,
       trailing: trailing,

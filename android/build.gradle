@@ -13,6 +13,17 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
+// Release builds: AGP 7.3's bundled aapt2 cannot read Android 35's resource
+// table ("RES_TABLE_TYPE_TYPE entry offsets overlap"). This only affects the
+// libraries' check-only step, never the APK itself, so skip it.
+subprojects {
+    tasks.configureEach { task ->
+        if (task.name.startsWith("verify") && task.name.endsWith("Resources")) {
+            task.enabled = false
+        }
+    }
+}
+
 tasks.register("clean", Delete) {
     delete rootProject.buildDir
 }

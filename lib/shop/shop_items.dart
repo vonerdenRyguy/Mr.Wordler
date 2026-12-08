@@ -21,6 +21,8 @@ class ShopItem {
     required this.kind,
     this.color,
     this.maxHeld = 1,
+    this.grant = 1,
+    this.icon,
   });
 
   final String id;
@@ -34,10 +36,19 @@ class ShopItem {
 
   /// For stock: the most you can hold at once.
   final int maxHeld;
+
+  /// For stock: how many you get for one purchase.
+  final int grant;
+
+  /// For stock: the picture beside it.
+  final IconData? icon;
 }
 
 /// The streak freeze's id.
 const String kStreakFreeze = 'streak_freeze';
+
+/// The Swap pack's id.
+const String kSwapPack = 'swap_pack';
 
 /// The classic cream tile (free, always owned).
 const String kClassicTile = 'tile_classic';
@@ -50,6 +61,17 @@ const List<ShopItem> kShopItems = [
     cost: 40,
     kind: ShopKind.stock,
     maxHeld: 2,
+    icon: Icons.ac_unit,
+  ),
+  ShopItem(
+    id: kSwapPack,
+    name: 'Swap pack',
+    blurb: 'Five Swaps for your village rack. They are used after your free Swap and before any coins.',
+    cost: 20,
+    kind: ShopKind.stock,
+    maxHeld: 10,
+    grant: 5,
+    icon: Icons.swap_horiz,
   ),
   ShopItem(
     id: 'tile_mint',

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../game/letter_tile.dart';
 import 'chunky_button.dart';
 import 'tokens.dart';
 
@@ -216,41 +217,131 @@ class TipBar extends StatelessWidget {
   }
 }
 
-/// The first-time card: swipe to look around, and what each page holds.
-class HomeIntroCard extends StatelessWidget {
+/// The first-time welcome: five short pages (swipe or Next) on how the game
+/// works, ending with how Home's pages are laid out. Replayable from
+/// Settings > How to play.
+class HomeIntroCard extends StatefulWidget {
   const HomeIntroCard({super.key, required this.onDone});
 
   final VoidCallback onDone;
 
   @override
-  Widget build(BuildContext context) {
-    Widget line(IconData icon, String name, String what) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Row(children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: WColors.sun,
-                shape: BoxShape.circle,
-                border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
-              ),
-              child: Icon(icon, size: 18, color: WColors.ink),
+  State<HomeIntroCard> createState() => _HomeIntroCardState();
+}
+
+class _WelcomePage {
+  const _WelcomePage(this.title, this.tiles, this.text);
+
+  final String title;
+
+  /// Letters drawn as tiles under the title ('' for none).
+  final String tiles;
+  final String text;
+}
+
+const _welcomePages = [
+  _WelcomePage('Welcome to Mr. Wordler!', 'WORDLER',
+      'Spell words, build a village and explore a whole planet. Play on your own or with your family.'),
+  _WelcomePage('Make words', 'CAT',
+      'Drag letters from your rack onto the board. Words go across or down, every word must be real, and each one must touch another.'),
+  _WelcomePage('Build your village', 'WELL',
+      'Magic words like WELL and FARM turn into buildings. Longer words clear the fog so you can explore farther from home.'),
+  _WelcomePage('Come back every day', 'DAILY',
+      'The Daily puzzle hides a secret word. Playing earns coins and XP. Spend coins in Mr. W\'s Shop, and keep your streak going.'),
+];
+
+class _HomeIntroCardState extends State<HomeIntroCard> {
+  final _controller = PageController();
+  int _page = 0;
+
+  static const _lastPage = 4; // four story pages, then the tab guide
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _next() {
+    if (_page >= _lastPage) {
+      widget.onDone();
+      return;
+    }
+    _controller.nextPage(duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+  }
+
+  Widget _line(IconData icon, String name, String what) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(children: [
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: WColors.sun,
+              shape: BoxShape.circle,
+              border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text.rich(TextSpan(style: WText.body, children: [
-                TextSpan(text: name, style: WText.bodyBold),
-                TextSpan(text: ': $what'),
-              ])),
+            child: Icon(icon, size: 18, color: WColors.ink),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text.rich(TextSpan(style: WText.body, children: [
+              TextSpan(text: name, style: WText.bodyBold),
+              TextSpan(text: ': $what'),
+            ])),
+          ),
+        ]),
+      );
+
+  Widget _storyPage(_WelcomePage p) => SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const MrW(size: 44),
+          const SizedBox(height: 12),
+          Semantics(
+            header: true,
+            child: Text(p.title, textAlign: TextAlign.center, style: WText.heading.copyWith(fontSize: 28)),
+          ),
+          const SizedBox(height: 12),
+          ExcludeSemantics(
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 4,
+              runSpacing: 4,
+              children: [for (final l in p.tiles.split('')) SizedBox(width: 36, height: 36, child: LetterTile(letter: l))],
             ),
+          ),
+          const SizedBox(height: 12),
+          Text(p.text, textAlign: TextAlign.center, style: WText.body),
+        ]),
+      );
+
+  Widget _guidePage() => SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(Icons.swipe, size: 48, color: WColors.ink),
+            SizedBox(width: 10),
+            MrW(size: 44),
           ]),
-        );
+          const SizedBox(height: 10),
+          Semantics(
+            header: true,
+            child: Text('Swipe to look around', textAlign: TextAlign.center, style: WText.heading.copyWith(fontSize: 28)),
+          ),
+          const SizedBox(height: 10),
+          _line(Icons.person, 'Me', 'your level, words, coins and Shop'),
+          _line(Icons.home, 'Play', 'your village and games (you start here)'),
+          _line(Icons.groups, 'Family', 'play together and see each other\'s progress'),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final last = _page >= _lastPage;
     return Material(
       color: WColors.ink.withOpacity(0.55),
       child: SafeArea(
         child: Center(
-          child: SingleChildScrollView(
+          child: Padding(
             padding: const EdgeInsets.all(24),
             child: Container(
               padding: const EdgeInsets.all(18),
@@ -261,22 +352,23 @@ class HomeIntroCard extends StatelessWidget {
                 boxShadow: wLip(WSize.lipHero),
               ),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Icon(Icons.swipe, size: 48, color: WColors.ink),
-                  SizedBox(width: 10),
-                  MrW(size: 44),
-                ]),
-                const SizedBox(height: 10),
-                Semantics(
-                  header: true,
-                  child: Text('Swipe to look around', textAlign: TextAlign.center, style: WText.heading.copyWith(fontSize: 28)),
+                SizedBox(
+                  height: MediaQuery.sizeOf(context).height * 0.5,
+                  child: PageView(
+                    controller: _controller,
+                    onPageChanged: (i) => setState(() => _page = i),
+                    children: [for (final p in _welcomePages) _storyPage(p), _guidePage()],
+                  ),
                 ),
+                const SizedBox(height: 8),
+                PageDots(count: _lastPage + 1, index: _page),
                 const SizedBox(height: 10),
-                line(Icons.person, 'Me', 'your level, words and stats'),
-                line(Icons.home, 'Play', 'your village and games (you are here)'),
-                line(Icons.groups, 'Family', 'play together'),
-                const SizedBox(height: 14),
-                ChunkyButton(label: 'Got it', expand: true, size: ChunkySize.big, onPressed: onDone),
+                ChunkyButton(label: last ? 'Got it' : 'Next', expand: true, size: ChunkySize.big, onPressed: _next),
+                if (!last)
+                  TextButton(
+                    onPressed: widget.onDone,
+                    child: Text('Skip', style: WText.body.copyWith(color: WColors.muted)),
+                  ),
               ]),
             ),
           ),

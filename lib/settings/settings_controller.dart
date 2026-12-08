@@ -8,7 +8,7 @@ import 'word_level.dart';
 // shared_preferences under their own keys. (Dark mode stays in
 // ThemeNotifier, untouched.)
 
-const kAppVersion = '0.0.1'; // keep in step with pubspec.yaml
+const kAppVersion = '0.1.0'; // keep in step with pubspec.yaml
 
 class SettingsData {
   const SettingsData({

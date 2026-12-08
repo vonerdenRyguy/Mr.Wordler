@@ -1,6 +1,8 @@
+import 'dart:io' show Platform;
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../game/letter_tile.dart';
@@ -190,6 +192,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ],
                     ),
                   ),
+                  const SizedBox(height: WSize.gap3),
+                  ChunkyCard(
+                    key: const ValueKey('settings-feedback'),
+                    onTap: () => showFeedbackSheet(context, ref),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.rate_review_outlined, color: WColors.ink, size: 28),
+                        const SizedBox(width: WSize.gap3),
+                        Expanded(child: Text('Send feedback', style: WText.heading.copyWith(fontSize: 22))),
+                        const Icon(Icons.chevron_right, color: WColors.ink),
+                      ],
+                    ),
+                  ),
                   const SizedBox(height: WSize.gap5),
                   const Text('Mr. Wordler · version $kAppVersion', style: WText.label, textAlign: TextAlign.center),
                 ],
@@ -325,7 +340,7 @@ class _ThreeWayToggle extends StatelessWidget {
   }
 }
 
-/// The 5-step "How to play" sheet.
+/// The "How to play" sheet.
 Future<void> showHowToPlay(BuildContext context) {
   const steps = [
     ('CAT', 'Drag letters from your rack onto the board.'),
@@ -334,6 +349,7 @@ Future<void> showHowToPlay(BuildContext context) {
     ('TAP', 'Tap any word on the planet, up close, to learn what it means.'),
     ('CLUE', "The Daily puzzle has a theme and a secret word. Tap Clue if you'd like help."),
     ('EASY', 'Pick a word level in Settings to make the Daily puzzle smaller or bigger.'),
+    ('COIN', "Words, the Daily and the games earn coins and XP. Spend coins in Mr. W's Shop (Me > Shop)."),
   ];
   return showModalBottomSheet<void>(
     context: context,
@@ -386,6 +402,91 @@ Future<void> showHowToPlay(BuildContext context) {
                   ),
                 ),
               ChunkyButton(label: 'Got it', expand: true, onPressed: () => Navigator.of(sheetContext).pop()),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// The note a tester copies and pastes into a message: what is running and
+/// how it is set up. Pure, so a test can read it.
+String feedbackDetails({
+  required String version,
+  required String phone,
+  required String textSize,
+  required String wordLevel,
+  required bool reduceMotion,
+}) =>
+    'Mr. Wordler $version\n'
+    'Phone: $phone\n'
+    'Text size: $textSize, word level: $wordLevel, reduce motion: ${reduceMotion ? 'on' : 'off'}\n'
+    '\n'
+    'What I was doing:\n'
+    '\n'
+    'What happened (or what I wish it did):\n';
+
+/// "Send feedback": copies a ready note for the tester to paste to whoever
+/// sent them the game. No account, no address, nothing leaves the phone.
+Future<void> showFeedbackSheet(BuildContext context, WidgetRef ref) {
+  final settings = ref.read(settingsProvider);
+  final note = feedbackDetails(
+    version: kAppVersion,
+    phone: Platform.operatingSystemVersion,
+    textSize: SettingsData.textSizeLabels[settings.textSizeStep],
+    wordLevel: settings.wordLevel.name,
+    reduceMotion: settings.reduceMotion,
+  );
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (sheetContext) => Container(
+      decoration: const BoxDecoration(
+        color: WColors.card,
+        border: Border(top: BorderSide(color: WColors.ink, width: WSize.outline)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(WSize.radiusHero)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(WSize.screenPadding),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(header: true, child: const Text('Send feedback', style: WText.heading)),
+              const SizedBox(height: WSize.gap3),
+              const Text(
+                'Tell the person who sent you this game what you liked, what confused you and what broke. '
+                'Tap Copy, then paste the note into a message to them.',
+                style: WText.body,
+              ),
+              const SizedBox(height: WSize.gap3),
+              Container(
+                padding: const EdgeInsets.all(WSize.gap3),
+                decoration: BoxDecoration(
+                  color: WColors.white,
+                  border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(note, style: WText.body.copyWith(fontSize: 15)),
+              ),
+              const SizedBox(height: WSize.gap3),
+              ChunkyButton(
+                key: const ValueKey('feedback-copy'),
+                label: 'Copy note',
+                icon: Icons.copy,
+                expand: true,
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: note));
+                  if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(const SnackBar(content: Text('Copied. Paste it into a message.')));
+                  }
+                },
+              ),
             ],
           ),
         ),
