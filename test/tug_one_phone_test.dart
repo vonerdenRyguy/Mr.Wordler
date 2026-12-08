@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'fair_test_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/dictionary/definition_service.dart';
 import 'package:namer_app/fair/fair_controller.dart';
@@ -88,6 +89,7 @@ void main() {
 
   testWidgets('Start a match offers the other player; each keeps their own level and clock', (tester) async {
     final container = await pump(tester);
+    await openTent(tester, 'tug', 'tug-start');
     await tester.ensureVisible(find.byKey(const ValueKey('tug-start')));
     await tester.tap(find.byKey(const ValueKey('tug-start')));
     await tester.pumpAndSettle();
@@ -104,6 +106,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Tug with Leo · your round'), findsOneWidget);
     // Leo already has a match with Ana.
+    await openTent(tester, 'tug', 'tug-start');
     await tester.ensureVisible(find.byKey(const ValueKey('tug-start')));
     await tester.tap(find.byKey(const ValueKey('tug-start')));
     await tester.pumpAndSettle();
@@ -117,6 +120,7 @@ void main() {
     await tester.ensureVisible(find.text('Play').first);
     await tester.tap(find.text('Play').first);
     await tester.pumpAndSettle();
+    await openTent(tester, 'tug', 'tug-start');
     await tester.ensureVisible(find.byKey(const ValueKey('tug-start')));
     await tester.tap(find.byKey(const ValueKey('tug-start')));
     await tester.pump(const Duration(milliseconds: 200));
@@ -148,6 +152,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Your round: 90 seconds'), findsOneWidget);
     expect(find.text("Ana has played. You'll see Ana's pulls on the rope as you play."), findsOneWidget);
+    await openTent(tester, 'tug', 'tug-start');
     await tester.ensureVisible(find.byKey(const ValueKey('tug-start')));
     await tester.tap(find.byKey(const ValueKey('tug-start')));
     await tester.pump(const Duration(milliseconds: 200));

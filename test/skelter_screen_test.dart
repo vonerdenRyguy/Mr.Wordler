@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'fair_test_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/dictionary/definition_service.dart';
 import 'package:namer_app/fair/fair_controller.dart';
@@ -79,6 +80,7 @@ void main() {
   }
 
   Future<void> open(WidgetTester tester) async {
+    await openTent(tester, 'skelter', 'skelter-open');
     await tester.ensureVisible(find.byKey(const ValueKey('skelter-open')));
     await tester.tap(find.byKey(const ValueKey('skelter-open')));
     await tester.pumpAndSettle();
@@ -100,6 +102,7 @@ void main() {
   testWidgets('a whole slide with Mr. W: steps, refusals, hints, the end, coins once', (tester) async {
     final container = await pump(tester, _saved(slide: _slide()));
     expect(find.text('Helter Skelter'), findsOneWidget);
+    await lookAt(tester, 'skelter');
     expect(find.text('CAT to DOG, 3 steps to go. Your turn!'), findsOneWidget);
     expect(container.read(slideWaitingProvider), 1);
     await open(tester);
@@ -176,7 +179,9 @@ void main() {
     // Back at the fair: the card; the same page again pays nothing more.
     await tester.tap(find.byKey(const ValueKey('skelter-back')));
     await tester.pumpAndSettle();
+    await lookAt(tester, 'skelter');
     expect(find.text('Next slide'), findsOneWidget);
+    await openTent(tester, 'skelter', 'skelter-open');
     await tester.tap(find.byKey(const ValueKey('skelter-open')));
     await tester.pumpAndSettle();
     expect(find.text('+5 coins'), findsNothing);
@@ -207,6 +212,7 @@ void main() {
     });
     expect(container.read(fairProvider).mrWSlide, isNull);
     expect(container.read(slideWaitingProvider), 1, reason: 'a slide to start');
+    await lookAt(tester, 'skelter');
     expect(find.text('A new slide is ready.'), findsOneWidget);
     await open(tester);
     final started = container.read(fairProvider).mrWSlide!;
@@ -225,6 +231,7 @@ void main() {
     final done = _slide(steps: [('COT', 'p1'), ('DOT', _mrw), ('DOG', 'p1')]);
     final container = await pump(tester, _saved(slide: done));
     expect(container.read(slideWaitingProvider), 1);
+    await lookAt(tester, 'skelter');
     expect(find.text('Down together! See the slide.'), findsOneWidget);
     await open(tester);
     expect(find.text('Down together, on par!'), findsOneWidget);

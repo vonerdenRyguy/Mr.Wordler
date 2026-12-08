@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'fair_test_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/fair/bottle_save.dart';
 import 'package:namer_app/fair/bottle_screen.dart';
@@ -41,6 +42,7 @@ void main() {
   }
 
   Future<void> openIt(WidgetTester tester) async {
+    await openTent(tester, 'bottle', 'bottle-open');
     await tester.tap(find.byKey(const ValueKey('bottle-open')));
     await tester.pumpAndSettle();
   }
@@ -63,6 +65,7 @@ void main() {
   testWidgets('the fair card and red number, then a non-word costs nothing, then solving pays', (tester) async {
     final container = await pumpFair(tester, {});
     expect(find.text('Bottle Words'), findsOneWidget);
+    await lookAt(tester, 'bottle');
     expect(find.text("Gulp brought today's bottle."), findsOneWidget);
     expect(container.read(bottleWaitingProvider), 1);
     await openIt(tester);
@@ -98,6 +101,7 @@ void main() {
     // Back at the fair: how it went, and the same page again, paid once.
     await tester.tap(find.byKey(const ValueKey('bottle-back')));
     await tester.pumpAndSettle();
+    await lookAt(tester, 'bottle');
     expect(find.text('Opened in 2. Next one tomorrow.'), findsOneWidget);
     expect(find.textContaining('Bottles opened: 1'), findsOneWidget);
     await openIt(tester);
@@ -113,6 +117,7 @@ void main() {
         bottle: BottleSave(day: today(), letters: 5, guesses: const ['CRANE', 'STONE']),
       ).toJson()),
     });
+    await lookAt(tester, 'bottle');
     expect(find.text('Keep going'), findsOneWidget);
     await openIt(tester);
     expect(find.text('4 tries left'), findsOneWidget);
@@ -134,6 +139,7 @@ void main() {
     expect(container.read(portfolioProvider).currency, before + 5);
     await tester.tap(find.byKey(const ValueKey('bottle-back')));
     await tester.pumpAndSettle();
+    await lookAt(tester, 'bottle');
     expect(find.text('The bottle opened itself. Next one tomorrow.'), findsOneWidget);
   });
 
@@ -178,6 +184,7 @@ void main() {
         bottle: const BottleSave(day: '2020-01-01', letters: 5, guesses: ['CRANE'], done: true, found: false),
       ).toJson()),
     });
+    await lookAt(tester, 'bottle');
     expect(find.text("Gulp brought today's bottle."), findsOneWidget);
     expect(container.read(bottleWaitingProvider), 1);
     await openIt(tester);

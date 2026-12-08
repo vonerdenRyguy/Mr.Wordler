@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'fair_test_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/dictionary/definition_service.dart';
 import 'package:namer_app/fair/balloon_screen.dart';
@@ -93,6 +94,7 @@ void main() {
   }
 
   Future<void> open(WidgetTester tester) async {
+    await openTent(tester, 'balloon', 'balloon-open');
     await tester.ensureVisible(find.byKey(const ValueKey('balloon-open')));
     await tester.tap(find.byKey(const ValueKey('balloon-open')));
     await tester.pumpAndSettle();
@@ -128,6 +130,7 @@ void main() {
   testWidgets('the card, a theme word of 2 sandbags, Mr. W adds one, the card says back tomorrow', (tester) async {
     final c = await pump(tester, _saved());
     expect(find.text('Big Balloon'), findsOneWidget);
+    await lookAt(tester, 'balloon');
     expect(find.text('0 of 8 sandbags. Your word starts with $_l.'), findsOneWidget);
     expect(c.read(balloonWaitingProvider), 1);
     await open(tester);
@@ -158,6 +161,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('balloon-back-fair')));
     await tester.pumpAndSettle();
+    await lookAt(tester, 'balloon');
     expect(find.text("You've added today's link. Back tomorrow."), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -264,6 +268,7 @@ void main() {
       tester,
       _saved(goal: 2, done: true, links: [_link(_tail, 'game', day: _week, bags: 0), _link(_w, me, day: _today, bags: 2)]),
     );
+    await lookAt(tester, 'balloon');
     expect(find.text('Up, up and away! See it go.'), findsOneWidget);
     expect(c.read(balloonWaitingProvider), 1);
     await open(tester);
@@ -276,6 +281,7 @@ void main() {
   testWidgets('an old fairData with no balloon still loads and starts a first balloon', (tester) async {
     final c = await pump(tester, {'fairData': jsonEncode({'claimed': <String>[]}), 'wordLevel': 'sprout'});
     expect(c.read(fairProvider).mrWBalloon, isNull);
+    await lookAt(tester, 'balloon');
     expect(find.text('A balloon is ready for its first link.'), findsOneWidget);
     await open(tester);
     final b = c.read(fairProvider).mrWBalloon!;

@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'fair_test_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/fair/fair_controller.dart';
 import 'package:namer_app/fair/fair_screen.dart';
@@ -115,6 +116,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.text('Letter Fair'), findsOneWidget);
+    await openTent(tester, 'bridge', 'fair-start-mrw');
     await tester.ensureVisible(find.byKey(const ValueKey('fair-start-mrw')));
     await tester.tap(find.byKey(const ValueKey('fair-start-mrw')));
     await tester.pumpAndSettle();

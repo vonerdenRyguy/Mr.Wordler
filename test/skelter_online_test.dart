@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'fair_test_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/dictionary/definition_service.dart';
 import 'package:namer_app/fair/fair_controller.dart';
@@ -136,6 +137,7 @@ void main() {
     }
 
     Future<void> open(WidgetTester tester) async {
+      await openTent(tester, 'skelter', 'skelter-open');
       await tester.ensureVisible(find.byKey(const ValueKey('skelter-open')));
       await tester.tap(find.byKey(const ValueKey('skelter-open')));
       await tester.pumpAndSettle();
@@ -144,6 +146,7 @@ void main() {
     testWidgets("Sam steps, Nana steps, Sam finishes and collects 10 once; the slide is the family's", (tester) async {
       final (c, nana, fid) = await asSam(tester);
       expect(c.read(skelterTableProvider).mode, SkelterMode.online);
+      await lookAt(tester, 'skelter');
       expect(find.text('CAT to DOG, 3 steps to go. Your turn!'), findsOneWidget);
       expect(c.read(slideWaitingProvider), 1);
       final nanaUid = nana.account!.uid;
@@ -159,6 +162,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('skelter-back-fair')));
       await tester.pumpAndSettle();
+      await lookAt(tester, 'skelter');
       expect(find.text("Sam added COT. Wait for someone else's step."), findsOneWidget);
 
       // Nana steps from her phone.
@@ -167,6 +171,7 @@ void main() {
         await _settle();
       });
       await tester.pumpAndSettle();
+      await lookAt(tester, 'skelter');
       expect(find.text('DOT to DOG, 1 step to go. Your turn!'), findsOneWidget);
       expect(c.read(slideWaitingProvider), 1);
 

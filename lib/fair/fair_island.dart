@@ -1,0 +1,298 @@
+import 'package:flutter/material.dart';
+
+import '../ui/chunky_card.dart';
+import '../ui/tokens.dart';
+
+// spec-37: the Letter Fair island is the menu. Every game is a place on the
+// picture with a flag over it; tapping the flag opens that game's sheet.
+
+const kFairPicture = 'assets/fair/fair.jpg';
+const double _pictureW = 780, _pictureH = 1688;
+
+/// A game's place on the picture, as fractions of the picture's size.
+class IslandFlag {
+  const IslandFlag({
+    required this.id,
+    required this.title,
+    required this.fx,
+    required this.fy,
+    required this.color,
+    required this.onTap,
+    this.waiting = 0,
+    this.dailyStar = false,
+  });
+
+  /// Short id for keys: bridge, tug, post, pond, skelter, balloon, bottle.
+  final String id;
+  final String title;
+  final double fx, fy;
+  final Color color;
+  final VoidCallback onTap;
+
+  /// Things waiting for you here (a red number).
+  final int waiting;
+
+  /// A daily game not played yet today (a gold star).
+  final bool dailyStar;
+}
+
+/// Where each game stands on the picture (measured on `fair.jpg`).
+const kFlagPlaces = <String, ({double fx, double fy})>{
+  'balloon': (fx: 0.50, fy: 0.215), // the ferris wheel
+  'tug': (fx: 0.17, fy: 0.335), // the red tent
+  'bridge': (fx: 0.84, fy: 0.345), // the blue tent
+  'pond': (fx: 0.31, fy: 0.455), // the yellow tent
+  'post': (fx: 0.70, fy: 0.455), // the purple tent
+  'skelter': (fx: 0.86, fy: 0.545), // the slide on the right hill
+  'bottle': (fx: 0.50, fy: 0.64), // the dock
+};
+
+/// The picture's placement for a box: filled to the box when it nearly fits
+/// (a phone), otherwise whole and centred, so no flag is ever cut off.
+Rect islandRect(Size box) {
+  final byHeight = box.height / _pictureH;
+  final byWidth = box.width / _pictureW;
+  final cover = byWidth > byHeight ? byWidth : byHeight;
+  // Cover when it crops no more than about a sixth of the height.
+  final scale = (_pictureH * cover <= box.height * 1.18) ? cover : byHeight;
+  final w = _pictureW * scale, h = _pictureH * scale;
+  return Rect.fromLTWH((box.width - w) / 2, 0, w, h);
+}
+
+class FairIsland extends StatelessWidget {
+  const FairIsland({
+    super.key,
+    required this.flags,
+    required this.prizesUsed,
+    required this.prizesPerDay,
+    this.strip,
+  });
+
+  final List<IslandFlag> flags;
+  final int prizesUsed;
+  final int prizesPerDay;
+
+  /// Open games and bottles, a slim strip over the sea.
+  final Widget? strip;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, c) {
+      final box = Size(c.maxWidth, c.maxHeight);
+      final r = islandRect(box);
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          const ColoredBox(color: Color(0xFF4AA8E0)),
+          Positioned.fromRect(
+            rect: r,
+            child: Image.asset(kFairPicture, fit: BoxFit.fill, excludeFromSemantics: true),
+          ),
+          for (final f in flags)
+            Positioned(
+              left: (r.left + f.fx * r.width - 52).clamp(4.0, box.width - 108),
+              top: r.top + f.fy * r.height - 22,
+              width: 104,
+              child: _Flag(flag: f),
+            ),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: r.top + 0.745 * r.height,
+            child: Center(child: _Tickets(used: prizesUsed, total: prizesPerDay)),
+          ),
+          if (strip != null)
+            Positioned(
+              left: WSize.screenPadding,
+              right: WSize.screenPadding,
+              bottom: 8,
+              child: SafeArea(
+                top: false,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: box.height * 0.2),
+                  child: strip!,
+                ),
+              ),
+            ),
+        ],
+      );
+    });
+  }
+}
+
+/// A pennant on a pole: the game's name on a chunky label, a red number when
+/// something waits and a gold star for a daily not played yet.
+class _Flag extends StatelessWidget {
+  const _Flag({required this.flag});
+  final IslandFlag flag;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: '${flag.title}${flag.waiting > 0 ? ', ${flag.waiting} waiting' : ''}${flag.dailyStar ? ', daily not played' : ''}',
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: ValueKey('flag-${flag.id}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: flag.onTap,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  constraints: const BoxConstraints(minHeight: 36),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: flag.color,
+                    border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
+                    borderRadius: BorderRadius.circular(WSize.radiusChip),
+                    boxShadow: wLip(WSize.lipSmall),
+                  ),
+                  child: Text(
+                    flag.title,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    style: WText.buttonSmall.copyWith(color: WColors.ink, fontSize: 13, height: 1.0),
+                  ),
+                ),
+                if (flag.waiting > 0)
+                  Positioned(
+                    right: -8,
+                    top: -10,
+                    child: Container(
+                      key: ValueKey('flag-waiting-${flag.id}'),
+                      width: 24,
+                      height: 24,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: WColors.coral,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2),
+                      ),
+                      child: Text('${flag.waiting > 9 ? '9+' : flag.waiting}',
+                          style: WText.label.copyWith(color: Colors.white, fontSize: 14, height: 1)),
+                    ),
+                  ),
+                if (flag.dailyStar)
+                  const Positioned(
+                    left: -10,
+                    top: -12,
+                    child: Icon(Icons.star_rounded, key: ValueKey('flag-star'), color: Color(0xFFFFC53D), size: 26),
+                  ),
+              ],
+            ),
+            Container(width: 3, height: 10, color: WColors.ink),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Today's prizes: three ticket stubs, filled in as games are finished.
+class _Tickets extends StatelessWidget {
+  const _Tickets({required this.used, required this.total});
+  final int used;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final left = (total - used).clamp(0, total);
+    return Semantics(
+      label: left == 0 ? 'No prizes left today' : '$left of $total prizes left today',
+      excludeSemantics: true,
+      child: Container(
+        key: const ValueKey('fair-tickets'),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.88),
+          borderRadius: BorderRadius.circular(WSize.radiusChip),
+          border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text('Prizes today', style: WText.label.copyWith(color: WColors.ink)),
+          const SizedBox(width: 8),
+          for (var i = 0; i < total; i++)
+            Padding(
+              padding: const EdgeInsets.only(left: 4),
+              child: Icon(
+                Icons.confirmation_number_rounded,
+                size: 26,
+                color: i < used ? WColors.ink.withOpacity(0.25) : const Color(0xFFFFB300),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// One game's sheet: a short how-to, the prize line, then the game's own
+/// buttons (the same for every game).
+class FairGameSheet extends StatelessWidget {
+  const FairGameSheet({
+    super.key,
+    required this.title,
+    required this.howTo,
+    required this.prize,
+    required this.status,
+    required this.actions,
+    this.foot,
+  });
+
+  final String title;
+  final List<String> howTo;
+  final String prize;
+
+  /// Where this game stands now ("Your turn", "Today's pond is ready.").
+  final String status;
+  final List<Widget> actions;
+  final String? foot;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(WSize.gap3, WSize.gap2, WSize.gap3, WSize.gap3),
+        child: Column(
+          key: ValueKey('fair-sheet-$title'),
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title, style: WText.heading.copyWith(fontSize: 26), textAlign: TextAlign.center),
+            const SizedBox(height: 6),
+            for (var i = 0; i < howTo.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text('${i + 1}. ${howTo[i]}', style: WText.body.copyWith(fontSize: 16, height: 1.25)),
+              ),
+            const SizedBox(height: 8),
+            ChunkyCard(
+              color: WColors.sunTint,
+              padding: const EdgeInsets.all(10),
+              child: Text(status, style: WText.bodyBold.copyWith(fontSize: 16)),
+            ),
+            const SizedBox(height: 4),
+            Text(prize, style: WText.label),
+            if (foot != null) Text(foot!, style: WText.label),
+            const SizedBox(height: 10),
+            for (final a in actions) ...[a, const SizedBox(height: 8)],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A game sheet over the island.
+Future<void> showFairSheet(BuildContext context, Widget sheet) => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: WColors.card,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => sheet,
+    );

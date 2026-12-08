@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'fair_test_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/dictionary/definition_service.dart';
 import 'package:namer_app/fair/fair_controller.dart';
@@ -59,6 +60,7 @@ void main() {
       await container.read(portfolioProvider.notifier).ready;
       final coins = container.read(portfolioProvider).currency;
 
+      await openTent(tester, 'tug', 'tug-start');
       await tester.tap(find.byKey(const ValueKey('tug-start')));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const ValueKey('tug-clock')), findsOneWidget);
@@ -167,6 +169,7 @@ void main() {
         two: const [TugPlay(6, 'TRAIN', 2)],
         done1: true);
     await pump(tester, g);
+    await openTent(tester, 'tug', 'tug-start');
     await tester.tap(find.byKey(const ValueKey('tug-start')));
     await tester.pump(const Duration(milliseconds: 200));
     await pullWord(tester, 'STAIN');
@@ -178,6 +181,7 @@ void main() {
 
   testWidgets('leaving mid-round asks first; keep playing carries on; leave drops the round', (tester) async {
     final container = await pump(tester, _mine());
+    await openTent(tester, 'tug', 'tug-start');
     await tester.tap(find.byKey(const ValueKey('tug-start')));
     await tester.pump(const Duration(seconds: 3));
     await pullWord(tester, 'TRAIN');
@@ -208,6 +212,7 @@ void main() {
     await pump(tester, _mine(level: WordLevel.sprout), size: const Size(390, 844));
     expect(find.text('Your round: 90 seconds'), findsOneWidget);
     expect(find.text('2 letters 1 pull · 3 letters 2 · 4 or more 3'), findsOneWidget);
+    await openTent(tester, 'tug', 'tug-start');
     await tester.tap(find.byKey(const ValueKey('tug-start')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('1:29'), findsOneWidget);

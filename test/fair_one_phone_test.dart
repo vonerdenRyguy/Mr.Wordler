@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'fair_test_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/fair/fair_controller.dart';
 import 'package:namer_app/fair/fair_screen.dart';
@@ -179,6 +180,7 @@ void main() {
     final container = ProviderScope.containerOf(tester.element(find.byType(FairScreen)));
     await container.read(playersProvider.notifier).ready;
     await tester.pumpAndSettle();
+    await openTent(tester, 'bridge', 'fair-start');
     await tester.ensureVisible(find.byKey(const ValueKey('fair-start')));
     await tester.tap(find.byKey(const ValueKey('fair-start')));
     await tester.pumpAndSettle();
@@ -195,6 +197,7 @@ void main() {
     await tester.pumpAndSettle();
     // The open bridge is listed; Leo is no longer offered.
     expect(find.text('With Leo · _ _ _ _'), findsOneWidget);
+    await openTent(tester, 'bridge', 'fair-start');
     await tester.ensureVisible(find.byKey(const ValueKey('fair-start')));
     await tester.tap(find.byKey(const ValueKey('fair-start')));
     await tester.pumpAndSettle();

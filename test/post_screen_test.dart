@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'fair_test_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/fair/fair_controller.dart';
 import 'package:namer_app/fair/fair_screen.dart';
@@ -72,6 +73,7 @@ void main() {
   }
 
   Future<void> openCard(WidgetTester tester) async {
+    await openTent(tester, 'post', 'post-open');
     await tester.ensureVisible(find.byKey(const ValueKey('post-open')));
     await tester.tap(find.byKey(const ValueKey('post-open')));
     await tester.pumpAndSettle();
@@ -79,6 +81,7 @@ void main() {
 
   testWidgets('Mr. W sends a post; spell it first time: +5 coins, 3 stars, one picture', (tester) async {
     final c = await pump(tester, {});
+    await lookAt(tester, 'post');
     expect(find.text('Mr. W sent you a post.'), findsOneWidget);
     expect(c.read(postWaitingProvider), 1);
     await c.read(portfolioProvider.notifier).ready;

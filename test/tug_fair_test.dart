@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'fair_test_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/dictionary/definition_service.dart';
 import 'package:namer_app/fair/fair_controller.dart';
@@ -42,8 +43,10 @@ void main() {
     final container = await pump(tester, {});
     expect(find.text('Tug of Words'), findsOneWidget);
     expect(find.text('Word Bridge'), findsOneWidget);
+    await lookAt(tester, 'tug');
     expect(find.text('Race the clock: your words pull the rope.'), findsOneWidget);
     expect(container.read(fairWaitingGamesProvider).length, 0);
+    await openTent(tester, 'tug', 'tug-start-mrw');
     await tester.ensureVisible(find.byKey(const ValueKey('tug-start-mrw')));
     await tester.tap(find.byKey(const ValueKey('tug-start-mrw')));
     await tester.pumpAndSettle();
@@ -53,10 +56,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Your turn'), findsOneWidget);
     expect(find.text('Tug with Mr. W · your round'), findsOneWidget);
+    await lookAt(tester, 'tug');
     expect(find.byKey(const ValueKey('tug-start-mrw')), findsNothing, reason: 'one match with Mr. W at a time');
+    await lookAt(tester, 'bridge');
     expect(find.byKey(const ValueKey('fair-start-mrw')), findsOneWidget);
     expect(container.read(fairWaitingGamesProvider).length, 0, reason: 'started, not played');
     // Open it again from the list.
+    await tester.tapAt(const Offset(4, 4)); // close the sheet
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Play').first);
     await tester.tap(find.text('Play').first);
     await tester.pumpAndSettle();
@@ -104,7 +111,10 @@ void main() {
       }),
     });
     await tester.pumpAndSettle();
-    expect(find.text('Six games going. Finish one to start another.'), findsNWidgets(2));
+    await lookAt(tester, 'bridge');
+    expect(find.text('Six games going. Finish one to start another.'), findsOneWidget);
+    await lookAt(tester, 'tug');
+    expect(find.text('Six games going. Finish one to start another.'), findsOneWidget);
     expect(find.byKey(const ValueKey('tug-start')), findsNothing);
     expect(find.byKey(const ValueKey('fair-start')), findsNothing);
     expect(tester.takeException(), isNull);
@@ -135,6 +145,7 @@ void main() {
     });
     expect(find.text('Letter Fair'), findsOneWidget);
     expect(find.textContaining('Tug with'), findsNothing);
+    await lookAt(tester, 'tug');
     expect(find.byKey(const ValueKey('tug-start-mrw')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

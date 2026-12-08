@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'fair_test_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/dictionary/definition_service.dart';
 import 'package:namer_app/fair/balloon_screen.dart';
@@ -105,6 +106,7 @@ void main() {
   }
 
   Future<void> open(WidgetTester tester) async {
+    await openTent(tester, 'balloon', 'balloon-open');
     await tester.ensureVisible(find.byKey(const ValueKey('balloon-open')));
     await tester.tap(find.byKey(const ValueKey('balloon-open')));
     await tester.pumpAndSettle();
@@ -121,6 +123,7 @@ void main() {
       FairPhoneBalloonController.prefsKey: _phoneBalloon(goal: 3),
     });
     expect(c.read(balloonTableProvider).mode, BalloonMode.phone);
+    await lookAt(tester, 'balloon');
     expect(find.text('0 of 3 sandbags. Your word starts with $_l.'), findsOneWidget);
     await open(tester);
 
@@ -141,6 +144,7 @@ void main() {
     // Later: the fair says Ana has added today's link.
     await tester.tap(find.byKey(const ValueKey('balloon-later')));
     await tester.pumpAndSettle();
+    await lookAt(tester, 'balloon');
     await tester.ensureVisible(find.text("You've added today's link. Back tomorrow."));
     expect(find.text("You've added today's link. Back tomorrow."), findsOneWidget);
 
@@ -152,6 +156,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(c.read(currentPlayerIdProvider), 'p2');
     expect(c.read(balloonWaitingProvider), 1);
+    await lookAt(tester, 'balloon');
     await tester.ensureVisible(find.text('Ana added ${b.links.last.word}, +2 sandbags.'));
     expect(find.text('Ana added ${b.links.last.word}, +2 sandbags.'), findsOneWidget, reason: 'the family feed on the card');
     await tester.ensureVisible(find.text('2 of 3 sandbags. Your word starts with ${b.startLetter}.'));
@@ -180,6 +185,7 @@ void main() {
     await c.read(playersProvider.notifier).select('p1');
     await tester.pumpAndSettle();
     final anaBefore = await coins(c);
+    await lookAt(tester, 'balloon');
     await tester.ensureVisible(find.text('Up, up and away! See it go.'));
     expect(find.text('Up, up and away! See it go.'), findsOneWidget);
     expect(c.read(balloonWaitingProvider), 1);
@@ -214,6 +220,7 @@ void main() {
           _phoneBalloon(links: [_link(_tail, 'game', day: _week, bags: 0), _link(_w, 'p1', day: _today, bags: 2)]),
     });
     expect(c.read(fairPhoneBalloonProvider).balloon!.links.last.word, _w);
+    await lookAt(tester, 'balloon');
     await tester.ensureVisible(find.text("You've added today's link. Back tomorrow."));
     expect(find.text("You've added today's link. Back tomorrow."), findsOneWidget);
     expect(c.read(balloonWaitingProvider), 0, reason: 'Ana already added today');

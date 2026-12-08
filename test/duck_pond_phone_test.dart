@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'fair_test_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/fair/duck_pond.dart';
 import 'package:namer_app/fair/duck_pond_screen.dart';
@@ -63,6 +64,7 @@ void main() {
   }
 
   Future<void> playThree(WidgetTester tester, List<String> words) async {
+    await openTent(tester, 'pond', 'pond-open');
     await tester.ensureVisible(find.byKey(const ValueKey('pond-open')));
     await tester.tap(find.byKey(const ValueKey('pond-open')));
     await tester.pumpAndSettle();
@@ -124,8 +126,10 @@ void main() {
         'pondSeen': 0,
       }),
     });
+    await lookAt(tester, 'pond');
     expect(find.text('Leo has picked. See the pond.'), findsOneWidget);
     expect(container.read(pondWaitingProvider), 1, reason: 'Leo picked since Ana looked');
+    await openTent(tester, 'pond', 'pond-open');
     await tester.ensureVisible(find.byKey(const ValueKey('pond-open')));
     await tester.tap(find.byKey(const ValueKey('pond-open')));
     await tester.pumpAndSettle();

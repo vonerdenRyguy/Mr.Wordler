@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'fair_test_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/fair/bottle_save.dart';
 import 'package:namer_app/fair/bottle_words.dart';
@@ -100,6 +101,7 @@ void main() {
       await tester.pumpAndSettle();
       await ProviderScope.containerOf(tester.element(find.byType(MaterialApp))).read(playersProvider.notifier).ready;
       await tester.pumpAndSettle();
+      await openTent(tester, 'bottle', 'bottle-open');
       await tester.tap(find.byKey(const ValueKey('bottle-open')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('bottle-send')), findsOneWidget);

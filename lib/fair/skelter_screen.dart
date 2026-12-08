@@ -1,3 +1,4 @@
+import 'fair_scenes.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -25,7 +26,6 @@ import 'helter_skelter.dart';
 // nothing is typed; a refused word costs nothing.
 
 /// The slide picture (look A, cropped).
-const kSkelterPicture = 'assets/fair/skelter.jpg';
 
 const String _kAZ = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
@@ -412,7 +412,7 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
               border: Border.all(color: WColors.ink, width: WSize.outline),
             ),
             clipBehavior: Clip.antiAlias,
-            child: Image.asset(kSkelterPicture, fit: BoxFit.cover, excludeFromSemantics: true),
+            child: const FairSceneView(scene: FairScene.slide),
           ),
         );
       });

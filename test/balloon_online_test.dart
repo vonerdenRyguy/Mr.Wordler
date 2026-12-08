@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'fair_test_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/dictionary/definition_service.dart';
 import 'package:namer_app/fair/big_balloon.dart';
@@ -177,6 +178,7 @@ void main() {
       await c.read(portfolioProvider.notifier).ready;
       final before = c.read(portfolioProvider).currency;
 
+      await openTent(tester, 'balloon', 'balloon-open');
       await tester.ensureVisible(find.byKey(const ValueKey('balloon-open')));
       await tester.tap(find.byKey(const ValueKey('balloon-open')));
       await tester.pumpAndSettle();

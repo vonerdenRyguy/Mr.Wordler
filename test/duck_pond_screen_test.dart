@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'fair_test_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/dictionary/definition_service.dart';
 import 'package:namer_app/fair/duck_pond.dart';
@@ -47,6 +48,7 @@ void main() {
   }
 
   Future<void> openPond(WidgetTester tester) async {
+    await openTent(tester, 'pond', 'pond-open');
     await tester.ensureVisible(find.byKey(const ValueKey('pond-open')));
     await tester.tap(find.byKey(const ValueKey('pond-open')));
     await tester.pumpAndSettle();
@@ -75,6 +77,7 @@ void main() {
   testWidgets('the card and red number, picking, refusals, three words, the reveal and coins', (tester) async {
     final container = await pumpFair(tester, {});
     expect(find.text('Duck Pond'), findsOneWidget);
+    await lookAt(tester, 'pond');
     expect(find.text("Today's pond is ready."), findsOneWidget);
     expect(container.read(pondWaitingProvider), 1);
     await openPond(tester);
@@ -139,7 +142,9 @@ void main() {
     // Back at the fair: its line, and the same reveal again, paid once.
     await tester.tap(find.byKey(const ValueKey('pond-back')));
     await tester.pumpAndSettle();
+    await lookAt(tester, 'pond');
     expect(find.text('See the pond'), findsOneWidget);
+    await openTent(tester, 'pond', 'pond-open');
     await tester.tap(find.byKey(const ValueKey('pond-open')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('pond-headline')), findsOneWidget);

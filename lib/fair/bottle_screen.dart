@@ -1,3 +1,4 @@
+import 'fair_scenes.dart';
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
@@ -23,7 +24,6 @@ import 'fair_controller.dart';
 // the coins.
 
 /// The bottle picture (Gulp the whale beside a floating bottle).
-const kBottlePicture = 'assets/fair/bottle.jpg';
 
 /// Whose bottle this is: today's own, or one a family member sent (by id).
 class BottleScreen extends ConsumerStatefulWidget {
@@ -217,8 +217,7 @@ class _BottleScreenState extends ConsumerState<BottleScreen> with SingleTickerPr
             animation: _bob,
             builder: (context, child) =>
                 Transform.translate(offset: Offset(0, reduce ? 0 : (_bob.value - 0.5) * 4), child: child),
-            child: Image.asset(kBottlePicture,
-                fit: BoxFit.cover, alignment: Alignment.topCenter, excludeFromSemantics: true),
+            child: const FairSceneView(scene: FairScene.bottle),
           ),
           Positioned(
             left: WSize.screenPadding,

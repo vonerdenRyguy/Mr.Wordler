@@ -1,3 +1,4 @@
+import 'fair_scenes.dart';
 import 'dart:io' show Platform;
 import 'dart:math';
 
@@ -25,7 +26,6 @@ import 'fair_widgets.dart';
 // typed; a word that isn't kept costs nothing.
 
 /// The pond picture (look A, no letters: the app draws them).
-const kPondPicture = 'assets/fair/duck_pond.jpg';
 
 /// Where each duck's letter sits on the picture, as fractions of its width
 /// and height.
@@ -322,8 +322,7 @@ class _DuckPondScreenState extends ConsumerState<DuckPondScreen>
           clipBehavior: Clip.antiAlias,
           child: Stack(children: [
             Positioned.fill(
-                child: Image.asset(kPondPicture,
-                    fit: BoxFit.cover, excludeFromSemantics: true)),
+                child: const FairSceneView(scene: FairScene.pond)),
             for (var i = 0; i < pond.letters.length; i++)
               Positioned(
                 left: kDuckSpots[i].dx * w - 24,

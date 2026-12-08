@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'fair_test_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/fair/fair_controller.dart';
 import 'package:namer_app/fair/fair_screen.dart';
@@ -63,6 +64,7 @@ void main() {
   }
 
   Future<void> tapKey(WidgetTester tester, String key) async {
+    if (key == 'post-open') await openTent(tester, 'post', key);
     await tester.ensureVisible(find.byKey(ValueKey(key)));
     await tester.tap(find.byKey(ValueKey(key)));
     await tester.pumpAndSettle();
@@ -99,6 +101,7 @@ void main() {
     await c.read(playersProvider.notifier).select('p2');
     await tester.pumpAndSettle();
     expect(c.read(postWaitingProvider), 1);
+    await lookAt(tester, 'post');
     expect(find.text('Ana sent you a post.'), findsOneWidget);
     final leoBefore = await coins(c);
     await tapKey(tester, 'post-open');
@@ -125,6 +128,7 @@ void main() {
     await c.read(playersProvider.notifier).select('p1');
     await tester.pumpAndSettle();
     expect(c.read(postWaitingProvider), 1);
+    await lookAt(tester, 'post');
     expect(find.text('Your post with Leo is spelled! See it.'), findsOneWidget);
     final anaBefore = await coins(c);
     await tapKey(tester, 'post-open');

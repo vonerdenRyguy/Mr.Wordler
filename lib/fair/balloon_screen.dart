@@ -1,3 +1,4 @@
+import 'fair_scenes.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -25,7 +26,6 @@ import 'skelter_screen.dart' show SkelterTile;
 // tile to take it back. No timer; nothing is typed; nothing is lost.
 
 /// The balloon picture (look A, cropped to the balloon and its basket).
-const kBalloonPicture = 'assets/fair/balloon.jpg';
 
 const List<Color> _kPins = [WColors.sky, WColors.coral, WColors.leaf, WColors.lilac, WColors.sun];
 
@@ -392,7 +392,7 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(fit: StackFit.expand, children: [
-        Image.asset(kBalloonPicture, fit: BoxFit.cover, excludeFromSemantics: true),
+        const FairSceneView(scene: FairScene.balloon),
         CustomPaint(painter: _SandbagPainter(rising ? b.goal : (bags ?? b.bags))),
       ]),
     );

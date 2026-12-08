@@ -15,6 +15,7 @@ import '../ui/tokens.dart';
 import 'bottle_screen.dart';
 import 'duck_pond.dart';
 import 'duck_pond_screen.dart';
+import 'fair_island.dart';
 import 'fair_controller.dart';
 import 'balloon_screen.dart';
 import 'picture_post.dart';
@@ -31,7 +32,6 @@ import 'word_bridge_screen.dart';
 // others, then Word Bridge and Tug of Words (spec-25) to start one.
 
 /// The fair picture.
-const kFairPicture = 'assets/fair/fair.jpg';
 
 class FairScreen extends ConsumerStatefulWidget {
   const FairScreen({super.key});
@@ -50,7 +50,10 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       await ref.read(fairProvider.notifier).ready;
       if (mounted) await receiveOnlineBottles(ref);
       if (mounted) unawaited(ensureMrWPosts(ref));
-      if (mounted) await _collect();
+      if (mounted) {
+      _closeSheet();
+      await _collect();
+    }
     });
   }
 
@@ -221,14 +224,20 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       return;
     }
     await openTug(context, id, kind);
-    if (mounted) await _collect();
+    if (mounted) {
+      _closeSheet();
+      await _collect();
+    }
   }
 
   Future<void> _startTugWithMrW() async {
     final id = await startTugWithMrW(ref);
     if (!mounted) return;
     await openTug(context, id);
-    if (mounted) await _collect();
+    if (mounted) {
+      _closeSheet();
+      await _collect();
+    }
   }
 
   Future<void> _start() async {
@@ -247,12 +256,15 @@ class _FairScreenState extends ConsumerState<FairScreen> {
     } else {
       await openBridgeWithPlayer(context, ref, choice);
     }
-    if (mounted) await _collect();
+    if (mounted) {
+      _closeSheet();
+      await _collect();
+    }
   }
 
   /// One tent's tile: a picture, its name, what it is, and the way to start.
   /// Two to a row (2026-12-07); a tile is as tall as its neighbour.
-  Widget _tent(String title, String line, {required bool full, Widget? start, String? foot}) => _TentTile(
+  _TentTile _tent(String title, String line, {required bool full, Widget? start, String? foot}) => _TentTile(
         title: title,
         line: line,
         full: full,
@@ -261,7 +273,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       );
 
   /// The Duck Pond card: today's pond, or who has picked.
-  Widget _pondTent(FairData fair) {
+  _TentTile _pondTent(FairData fair) {
     final today = fair.pond?.day == pondDayNumber(DateTime.now()) ? fair.pond : null;
     final done = today != null && today.done;
     final crowd = ref.watch(pondCrowdProvider);
@@ -286,7 +298,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
   }
 
   /// The Helter Skelter card: your turn, who stepped last, or a finished slide.
-  Widget _slideTent(FairData fair) {
+  _TentTile _slideTent(FairData fair) {
     final table = ref.watch(skelterTableProvider);
     final slide = table.slide;
     final String line;
@@ -326,7 +338,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
   }
 
   /// The Big Balloon card: sandbags so far, or a lift-off to see.
-  Widget _balloonTent(FairData fair) {
+  _TentTile _balloonTent(FairData fair) {
     final table = ref.watch(balloonTableProvider);
     final b = table.balloon;
     final String line;
@@ -367,7 +379,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
 
   /// The Picture Post card: a post to spell, a result to see, one waiting for
   /// someone else to spell, or Send a post.
-  Widget _postTent(FairData fair) {
+  _TentTile _postTent(FairData fair) {
     final table = ref.watch(postTableProvider);
     final claimed = fair.claimed.toSet();
     Post? incoming, result, draft, outgoing;
@@ -443,7 +455,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
   }
 
   /// The Bottle Words card: Open it, or how today's went.
-  Widget _bottleTent(FairData fair) {
+  _TentTile _bottleTent(FairData fair) {
     final today = fair.bottle?.day == utcDayKey(DateTime.now()) ? fair.bottle : null;
     final done = today != null && today.done;
     final line = !done
@@ -468,7 +480,10 @@ class _FairScreenState extends ConsumerState<FairScreen> {
 
   Future<void> _open(Widget screen) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
-    if (mounted) await _collect();
+    if (mounted) {
+      _closeSheet();
+      await _collect();
+    }
   }
 
   @override
@@ -513,12 +528,14 @@ class _FairScreenState extends ConsumerState<FairScreen> {
     final rows = <_Row>[
       for (final b in mrW)
         _Row(
+            game: 'bridge',
             partner: null,
             line: _bridgeLine('Mr. W', b.game),
             yourTurn: b.game.turn == 0,
             open: () => _open(WordBridgeScreen(bridgeId: b.id))),
       for (final b in phone)
         _Row(
+          game: 'bridge',
           partner: players.byId(b.partnerOf(me)),
           line: _bridgeLine(players.byId(b.partnerOf(me))!.name, b.game),
           yourTurn: b.game.turn == b.seatOf(me),
@@ -527,6 +544,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
         ),
       for (final b in onlineOpen)
         _Row(
+          game: 'bridge',
           partner: _asPlayer(online.family?.member(b.partnerOf(uid!))),
           line: _bridgeLine(_asPlayer(online.family?.member(b.partnerOf(uid!))).name, b.game),
           yourTurn: b.game.turn == b.seatOf(uid!),
@@ -534,6 +552,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
         ),
       for (final g in mrWTugs)
         _Row(
+            game: 'tug',
             partner: null,
             line: _tugLine('Mr. W', g, 0, mrW: true),
             yourTurn: g.roundOf == 0,
@@ -542,6 +561,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
             canLook: true),
       for (final t in phoneTugs)
         _Row(
+          game: 'tug',
           partner: players.byId(t.partnerOf(me)),
           line: _tugLine(players.byId(t.partnerOf(me))!.name, t.game, t.game.seatOf(me)),
           yourTurn: t.game.roundOf == t.game.seatOf(me),
@@ -552,6 +572,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
         for (final t in online.tugs)
           if (!t.game.done && t.has(uid))
             _Row(
+              game: 'tug',
               partner: _asPlayer(online.family?.member(t.partnerOf(uid))),
               line: _tugLine(_asPlayer(online.family?.member(t.partnerOf(uid))).name, t.game, t.seatOf(uid)),
               yourTurn: t.game.roundOf == t.seatOf(uid),
@@ -566,133 +587,169 @@ class _FairScreenState extends ConsumerState<FairScreen> {
     final choosing = players.isFamily || _inOnlineFamily(online);
     final anyTugOther = _tugPartners().isNotEmpty;
     final canStartTugMrW = mrWTugs.isEmpty;
+    final now = DateTime.now();
+    final pondToday = fair.pond?.day == pondDayNumber(now) ? fair.pond : null;
+    final bottleToday = fair.bottle?.day == utcDayKey(now) ? fair.bottle : null;
+    final tents = <String, _TentTile>{
+      'bridge': _tent(
+        'Word Bridge',
+        'Build one word across the river, taking turns.',
+        full: full,
+        start: choosing && (anyOther || canStartMrW)
+            ? ChunkyButton(
+                key: const ValueKey('fair-start'),
+                label: 'Start a bridge',
+                expand: true,
+                onPressed: _start,
+              )
+            : canStartMrW
+                ? ChunkyButton(
+                    key: const ValueKey('fair-start-mrw'),
+                    label: 'Start a bridge with Mr. W',
+                    expand: true,
+                    onPressed: () async {
+                      await openBridgeWithMrW(context, ref);
+                      if (mounted) {
+                        _closeSheet();
+                        await _collect();
+                      }
+                    },
+                  )
+                : null,
+      ),
+      'tug': _tent(
+        'Tug of Words',
+        'Race the clock: your words pull the rope.',
+        full: full,
+        start: choosing && (anyTugOther || canStartTugMrW)
+            ? ChunkyButton(
+                key: const ValueKey('tug-start'),
+                label: 'Start a match',
+                expand: true,
+                onPressed: _startTug,
+              )
+            : canStartTugMrW
+                ? ChunkyButton(
+                    key: const ValueKey('tug-start-mrw'),
+                    label: 'Start a match with Mr. W',
+                    expand: true,
+                    onPressed: _startTugWithMrW,
+                  )
+                : null,
+      ),
+      'pond': _pondTent(fair),
+      'skelter': _slideTent(fair),
+      'balloon': _balloonTent(fair),
+      'post': _postTent(fair),
+      'bottle': _bottleTent(fair),
+    };
+    int yourTurns(String game) => rows.where((r) => r.game == game && r.yourTurn).length;
+    final waiting = <String, int>{
+      'bridge': yourTurns('bridge'),
+      'tug': yourTurns('tug'),
+      'pond': ref.watch(pondWaitingProvider),
+      'skelter': ref.watch(slideWaitingProvider),
+      'balloon': ref.watch(balloonWaitingProvider),
+      'post': ref.watch(postWaitingProvider),
+      'bottle': ref.watch(bottleWaitingProvider) + fair.fromFamily.length,
+    };
+    const flagColors = {
+      'bridge': WColors.skyTint,
+      'tug': WColors.coralTint,
+      'pond': WColors.sunTint,
+      'post': Color(0xFFE6D5F5),
+      'skelter': WColors.leafTint,
+      'balloon': WColors.sunTint,
+      'bottle': WColors.skyTint,
+    };
+    final used = fair.coinsDay == utcDayKey(now) ? fair.coinsCount : 0;
+    final strip = rows.isEmpty && fair.fromFamily.isEmpty
+        ? null
+        : SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final r in rows)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: WSize.gap2),
+                    child: _GameRow(
+                      partner: r.partner?.name ?? 'Mr. W',
+                      line: r.line,
+                      yourTurn: r.yourTurn,
+                      onPlay: r.open,
+                      onLook: !r.canLook || r.yourTurn ? null : r.open,
+                      onPass: !r.canPass || r.yourTurn
+                          ? null
+                          : () => Navigator.of(context)
+                              .push(MaterialPageRoute<void>(builder: (_) => PassPhoneScreen(player: r.partner!))),
+                    ),
+                  ),
+                for (final b in fair.fromFamily)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: WSize.gap2),
+                    child: ChunkyCard(
+                      key: ValueKey('bottle-from-${b.id}'),
+                      color: WColors.sunTint,
+                      child: Row(children: [
+                        Expanded(
+                          child: Text('A bottle from ${b.fromName}', style: WText.bodyBold),
+                        ),
+                        ChunkyButton(
+                          label: 'Open',
+                          size: ChunkySize.small,
+                          onPressed: () => _open(BottleScreen(familyId: b.id)),
+                        ),
+                      ]),
+                    ),
+                  ),
+              ],
+            ),
+          );
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: wordlerOverlayStyle,
       child: Scaffold(
-        backgroundColor: WColors.skyTint,
+        backgroundColor: const Color(0xFF4AA8E0),
         body: Stack(
           fit: StackFit.expand,
           children: [
-            // Cut at the sides, never squeezed.
-            Image.asset(kFairPicture, fit: BoxFit.cover, alignment: Alignment.topCenter, excludeFromSemantics: true),
+            FairIsland(
+              prizesUsed: used,
+              prizesPerDay: kPaidBridgesPerDay,
+              strip: strip,
+              flags: [
+                for (final e in tents.entries)
+                  IslandFlag(
+                    id: e.key,
+                    title: e.value.title,
+                    fx: kFlagPlaces[e.key]!.fx,
+                    fy: kFlagPlaces[e.key]!.fy,
+                    color: flagColors[e.key]!,
+                    waiting: waiting[e.key] ?? 0,
+                    dailyStar: (e.key == 'pond' && !(pondToday?.done ?? false)) ||
+                        (e.key == 'bottle' && !(bottleToday?.done ?? false)),
+                    onTap: () => _showSheet(e.key, e.value),
+                  ),
+              ],
+            ),
             SafeArea(
               child: Padding(
                 padding: const EdgeInsets.all(WSize.screenPadding),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(children: [
-                      ChunkyIconButton(
-                        icon: Icons.arrow_back,
-                        tooltip: 'Back',
-                        onPressed: () => Navigator.of(context).pop(),
-                      ),
-                      Expanded(
-                        child: Text(
-                          'Letter Fair',
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          style: WText.heading.copyWith(fontSize: 28, color: WColors.ink),
-                        ),
-                      ),
-                      const SizedBox(width: WSize.tapTarget),
-                    ]),
-                    const SizedBox(height: WSize.gap3),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        reverse: true,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (final r in rows)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: WSize.gap2),
-                                child: _GameRow(
-                                  partner: r.partner?.name ?? 'Mr. W',
-                                  line: r.line,
-                                  yourTurn: r.yourTurn,
-                                  onPlay: r.open,
-                                  onLook: !r.canLook || r.yourTurn ? null : r.open,
-                                  onPass: !r.canPass || r.yourTurn
-                                      ? null
-                                      : () => Navigator.of(context).push(
-                                          MaterialPageRoute<void>(builder: (_) => PassPhoneScreen(player: r.partner!))),
-                                ),
-                              ),
-                            for (final b in fair.fromFamily)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: WSize.gap2),
-                                child: ChunkyCard(
-                                  key: ValueKey('bottle-from-${b.id}'),
-                                  color: WColors.sunTint,
-                                  child: Row(children: [
-                                    Expanded(
-                                      child: Text('A bottle from ${b.fromName}', style: WText.bodyBold),
-                                    ),
-                                    ChunkyButton(
-                                      label: 'Open',
-                                      size: ChunkySize.small,
-                                      onPressed: () => _open(BottleScreen(familyId: b.id)),
-                                    ),
-                                  ]),
-                                ),
-                              ),
-                            _TentGrid(tiles: [
-                            _tent(
-                                'Word Bridge',
-                                'Build one word across the river, taking turns.',
-                                full: full,
-                                start: choosing && (anyOther || canStartMrW)
-                                    ? ChunkyButton(
-                                        key: const ValueKey('fair-start'),
-                                        label: 'Start a bridge',
-                                        expand: true,
-                                        onPressed: _start,
-                                      )
-                                    : canStartMrW
-                                        ? ChunkyButton(
-                                            key: const ValueKey('fair-start-mrw'),
-                                            label: 'Start a bridge with Mr. W',
-                                            expand: true,
-                                            onPressed: () async {
-                                              await openBridgeWithMrW(context, ref);
-                                              if (mounted) await _collect();
-                                            },
-                                          )
-                                        : null,
-                              ),
-                              _tent(
-                                'Tug of Words',
-                                'Race the clock: your words pull the rope.',
-                                full: full,
-                                start: choosing && (anyTugOther || canStartTugMrW)
-                                    ? ChunkyButton(
-                                        key: const ValueKey('tug-start'),
-                                        label: 'Start a match',
-                                        expand: true,
-                                        onPressed: _startTug,
-                                      )
-                                    : canStartTugMrW
-                                        ? ChunkyButton(
-                                            key: const ValueKey('tug-start-mrw'),
-                                            label: 'Start a match with Mr. W',
-                                            expand: true,
-                                            onPressed: _startTugWithMrW,
-                                          )
-                                        : null,
-                              ),
-                              _pondTent(fair),
-                              _slideTent(fair),
-                              _balloonTent(fair),
-                              _postTent(fair),
-                              _bottleTent(fair),
-                            ]),
-                          ],
-                        ),
-                      ),
+                child: Row(children: [
+                  ChunkyIconButton(
+                    icon: Icons.arrow_back,
+                    tooltip: 'Back',
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                  Expanded(
+                    child: Text(
+                      'Letter Fair',
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      style: WText.heading.copyWith(fontSize: 28, color: WColors.ink),
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: WSize.tapTarget),
+                ]),
               ),
             ),
           ],
@@ -700,44 +757,56 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       ),
     );
   }
-}
 
-/// What a tile shows above its name: the tent's painting, or an icon on a colour.
-({String? asset, IconData icon, Color color}) _tentLook(String title) => switch (title) {
-      'Duck Pond' => (asset: kPondPicture, icon: Icons.water, color: WColors.skyTint),
-      'Helter Skelter' => (asset: kSkelterPicture, icon: Icons.trending_down, color: WColors.sunTint),
-      'Big Balloon' => (asset: kBalloonPicture, icon: Icons.air, color: WColors.skyTint),
-      'Bottle Words' => (asset: kBottlePicture, icon: Icons.local_drink, color: WColors.skyTint),
-      'Picture Post' => (asset: null, icon: Icons.mail, color: WColors.coralTint),
-      'Tug of Words' => (asset: null, icon: Icons.timer, color: WColors.leafTint),
-      _ => (asset: null, icon: Icons.add_road, color: WColors.sunTint),
-    };
+  // ── spec-37: a game's sheet over the island ──────────────────────────────
 
-/// The tents, two to a row.
-class _TentGrid extends StatelessWidget {
-  const _TentGrid({required this.tiles});
+  bool _sheetUp = false;
 
-  final List<Widget> tiles;
+  void _closeSheet() {
+    if (!_sheetUp || !mounted) return;
+    _sheetUp = false;
+    Navigator.of(context).popUntil((r) => r == ModalRoute.of(context));
+  }
 
-  @override
-  Widget build(BuildContext context) {
-    return Column(children: [
-      for (var i = 0; i < tiles.length; i += 2)
-        Padding(
-          padding: const EdgeInsets.only(bottom: WSize.gap2),
-          child: IntrinsicHeight(
-            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Expanded(child: tiles[i]),
-              const SizedBox(width: WSize.gap2),
-              Expanded(child: i + 1 < tiles.length ? tiles[i + 1] : const SizedBox.shrink()),
-            ]),
-          ),
-        ),
-    ]);
+  Future<void> _showSheet(String id, _TentTile t) async {
+    _sheetUp = true;
+    await showFairSheet(
+      context,
+      FairGameSheet(
+        title: t.title,
+        howTo: _howTo[id]!,
+        prize: _prize[id]!,
+        status: t.full ? 'Six games going. Finish one to start another.' : t.line,
+        foot: t.foot,
+        actions: [if (!t.full && t.start != null) t.start!],
+      ),
+    );
+    _sheetUp = false;
   }
 }
 
-class _TentTile extends StatelessWidget {
+const _howTo = <String, List<String>>{
+  'bridge': ['You and a friend share a secret word.', 'Take turns laying 1 to 3 letters as planks.', 'Any real word that fits finishes the bridge.'],
+  'tug': ['You both get the same 7 letters.', 'Spell words before the clock runs out; each pulls the rope.', 'Most pulls wins.'],
+  'pond': ['Eight ducks each carry a letter.', 'Keep exactly three words of 3 or more letters.', 'A word nobody else picked is gold.'],
+  'skelter': ['Slide from the top word to the bottom word.', 'Change one letter each step.', 'Every step must be a real word.'],
+  'balloon': ['The family builds one word chain all week.', 'Each word starts with the last letter before it.', 'Enough sandbags and the balloon lifts off.'],
+  'post': ['One of you gets a secret word.', 'Send one or two pictures as the clue.', 'The other taps letters to spell it.'],
+  'bottle': ['Gulp brings one secret word a day.', 'Guess it in the number of tries shown.', 'Green is right, yellow is in the wrong place.'],
+};
+
+const _prize = <String, String>{
+  'bridge': 'Finish for 10 coins (5 with Mr. W). 3 prizes a day.',
+  'tug': 'Finish for 10 coins (5 with Mr. W). 3 prizes a day.',
+  'pond': '10 coins once a day for today\'s pond.',
+  'skelter': 'Finish for 10 coins (5 with Mr. W). 3 prizes a day.',
+  'balloon': '15 coins to everyone who added a link when it lifts off.',
+  'post': 'Spell together and earn stars.',
+  'bottle': '10 coins once a day.',
+};
+
+/// A game's name, where it stands and its buttons (shown in its sheet).
+class _TentTile {
   const _TentTile({required this.title, required this.line, required this.full, this.start, this.foot});
 
   final String title;
@@ -745,46 +814,6 @@ class _TentTile extends StatelessWidget {
   final bool full;
   final Widget? start;
   final String? foot;
-
-  @override
-  Widget build(BuildContext context) {
-    final look = _tentLook(title);
-    return ChunkyCard(
-      padding: const EdgeInsets.all(10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: SizedBox(
-              height: 78,
-              child: look.asset != null
-                  ? Image.asset(look.asset!, fit: BoxFit.cover, alignment: Alignment.center, excludeFromSemantics: true)
-                  : ColoredBox(color: look.color, child: Icon(look.icon, size: 40, color: WColors.ink)),
-            ),
-          ),
-          const SizedBox(height: 8),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(title, maxLines: 1, style: WText.heading.copyWith(fontSize: 20)),
-          ),
-          const SizedBox(height: 2),
-          Text(full ? 'Six games going. Finish one to start another.' : line,
-              style: WText.body.copyWith(fontSize: 15, height: 1.25)),
-          if (foot != null) ...[
-            const SizedBox(height: 4),
-            Text(foot!, style: WText.label.copyWith(fontSize: 14)),
-          ],
-          const Spacer(),
-          if (!full && start != null) ...[
-            const SizedBox(height: 8),
-            start!,
-          ],
-        ],
-      ),
-    );
-  }
 }
 
 Player _asPlayer(OnlineMember? m) => m == null
@@ -807,12 +836,14 @@ String _tugLine(String partner, TugGame g, int seat, {bool mrW = false}) {
 
 class _Row {
   _Row(
-      {required this.partner,
+      {required this.game,
+      required this.partner,
       required this.line,
       required this.yourTurn,
       required this.open,
       this.canPass = false,
       this.canLook = false});
+  final String game; // bridge or tug
   final Player? partner; // null: Mr. W
   final String line;
   final bool yourTurn;

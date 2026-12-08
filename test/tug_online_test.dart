@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'fair_test_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/dictionary/definition_service.dart';
 import 'package:namer_app/fair/fair_controller.dart';
@@ -251,6 +252,7 @@ void main() {
     expect(find.text('Your round: 90 seconds'), findsOneWidget);
     expect(find.text("Nana has played. You'll see Nana's pulls on the rope as you play."), findsOneWidget);
     fitsOneScreen(tester, 'online, ready');
+    await openTent(tester, 'tug', 'tug-start');
     await tester.tap(find.byKey(const ValueKey('tug-start')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Nana 0'), findsOneWidget);

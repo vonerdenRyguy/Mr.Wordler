@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'fair_test_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/fair/fair_controller.dart';
 import 'package:namer_app/fair/fair_screen.dart';
@@ -168,11 +169,13 @@ void main() {
       await tester.runAsync(_settle);
       await tester.pumpAndSettle();
       expect(c.read(postTableProvider).mode, PostMode.online);
+      await lookAt(tester, 'post');
       expect(find.text('Nana sent you a post.'), findsOneWidget);
       expect(c.read(postWaitingProvider), 1);
       await c.read(portfolioProvider.notifier).ready;
       final before = c.read(portfolioProvider).currency;
 
+      await openTent(tester, 'post', 'post-open');
       await tester.ensureVisible(find.byKey(const ValueKey('post-open')));
       await tester.tap(find.byKey(const ValueKey('post-open')));
       await tester.pumpAndSettle();
@@ -219,7 +222,9 @@ void main() {
       await tester.runAsync(() => sam.createPost(fid, OnlinePost(post: _post(onlinePostId(nanaId, samId, 1), samId, nanaId))));
       await tester.runAsync(_settle);
       await tester.pumpAndSettle();
+      await lookAt(tester, 'post');
       expect(find.text('Waiting for Nana to spell it.'), findsOneWidget);
+      await openTent(tester, 'post', 'post-open');
       await tester.ensureVisible(find.byKey(const ValueKey('post-open')));
       await tester.tap(find.byKey(const ValueKey('post-open')));
       await tester.pumpAndSettle();
@@ -247,6 +252,7 @@ void main() {
       clock = now;
       await tester.runAsync(_settle);
       await tester.pumpAndSettle();
+      await openTent(tester, 'post', 'post-open');
       await tester.ensureVisible(find.byKey(const ValueKey('post-open')));
       await tester.tap(find.byKey(const ValueKey('post-open')));
       await tester.pumpAndSettle();
