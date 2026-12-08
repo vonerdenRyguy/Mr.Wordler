@@ -1932,13 +1932,6 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     );
   }
 
-  // The same in one line, for Words.
-  String _firstBuildingText() {
-    final grid = ref.watch(gridGameControllerProvider);
-    final closest = closestBuilding(grid.rackCells, grid.boardCells);
-    return 'Build ${closest.def.word}: ${closest.have} of ${closest.def.word.length} letters';
-  }
-
   void _drawFromWell() {
     if (_wellUsedThisVisit) return;
     // Only spend the once-per-visit draw if a letter actually arrived
@@ -2525,10 +2518,6 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                   onWell: _drawFromWell,
                   showBridge: _hasStructure('BRIDGE') && _foundPlaces().isNotEmpty,
                   onBridge: _openBridgeJumpMenu,
-                  firstBuilding: _structures.isEmpty && !_starActive ? _firstBuildingText() : null,
-                  // Explains the stripes until there are a few buildings.
-                  // Worked out from the live structures, not saved.
-                  showStripeHint: _structures.length == 1,
                 ),
               ),
               Expanded(
@@ -2723,8 +2712,6 @@ class _VillageActionBar extends StatelessWidget {
     required this.onWell,
     required this.showBridge,
     required this.onBridge,
-    this.firstBuilding,
-    this.showStripeHint = false,
   });
 
   final int score;
@@ -2745,8 +2732,6 @@ class _VillageActionBar extends StatelessWidget {
   final bool showBridge;
   final VoidCallback onBridge;
   // Until there's a building: the one you are nearest to.
-  final String? firstBuilding;
-  final bool showStripeHint;
 
   @override
   Widget build(BuildContext context) {
@@ -2784,9 +2769,6 @@ class _VillageActionBar extends StatelessWidget {
             tooltip: 'Your villagers',
             onTap: onVillagers,
           ),
-        if (firstBuilding != null) PillChip(icon: Icons.construction, value: firstBuilding!, badgeColor: WColors.leaf),
-        if (showStripeHint)
-          const PillChip(icon: Icons.horizontal_rule, value: 'Stripe = building', badgeColor: WColors.leaf),
         if (showWell)
           PillChip(
             icon: Icons.water_drop,

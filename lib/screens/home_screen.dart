@@ -1028,49 +1028,6 @@ class _PlayPage extends ConsumerStatefulWidget {
   ConsumerState<_PlayPage> createState() => _PlayPageState();
 }
 
-/// spec-34: the next goal of the climb, one tap from the whole Journey.
-class _JourneyBanner extends StatelessWidget {
-  const _JourneyBanner({required this.goal, required this.onTap});
-
-  final String goal;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Next goal. $goal. Open the Journey.',
-      excludeSemantics: true,
-      child: GestureDetector(
-        key: const ValueKey('home-journey-banner'),
-        onTap: () {
-          playSfx(context, Sfx.tap);
-          onTap();
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: WColors.sun,
-            border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
-            borderRadius: BorderRadius.circular(WSize.radiusChip),
-            boxShadow: wLip(WSize.lipSmall),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.flag_rounded, size: 22, color: WColors.ink),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(goal, maxLines: 2, overflow: TextOverflow.ellipsis, style: WText.label.copyWith(color: WColors.ink, fontSize: 14)),
-              ),
-              const Icon(Icons.chevron_right, size: 22, color: WColors.ink),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _PlayPageState extends ConsumerState<_PlayPage> {
   @override
   Widget build(BuildContext context) {
@@ -1081,7 +1038,7 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
     return LayoutBuilder(builder: (context, constraints) {
       // The planet's picture runs to the edges; its middle sits between the
       // top bar and the button (a little low, for the Lantern on top).
-      final banner = widget.journeyGoal == null ? 0.0 : 58.0;
+      const banner = 0.0; // the goal banner and Today strip live on Me now
       final controlsTop = constraints.maxHeight - pad.bottom - 78 - 12 * scale - banner;
       final skyHeight = math.max(300.0, pad.top + controlsTop + 76);
       return Stack(
@@ -1122,27 +1079,9 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (widget.journeyGoal case final goal?) ...[
-                    _JourneyBanner(goal: goal, onTap: widget.onJourney),
-                    const SizedBox(height: WSize.gap2),
-                  ],
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.bottomLeft,
-                          child: _TodayStrip(
-                            playedToday: widget.playedToday,
-                            wordDone: widget.wordDone,
-                            streak: widget.streak,
-                            onDaily: widget.onDaily,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: WSize.gap2),
-                      _GamesBadge(waiting: ref.watch(fairWaitingProvider), onTap: widget.onGames),
-                    ],
+                  Align(
+                    alignment: Alignment.bottomRight,
+                    child: _GamesBadge(waiting: ref.watch(fairWaitingProvider), onTap: widget.onGames),
                   ),
                   const SizedBox(height: WSize.gap2),
                   ChunkyButton(
@@ -1161,72 +1100,6 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
         ],
       );
     });
-  }
-}
-
-/// What today holds, at a glance: the streak flame, then a tick or a dot for
-/// the Daily and the word of the day. Tapping it opens the Daily.
-class _TodayStrip extends StatelessWidget {
-  const _TodayStrip({
-    required this.playedToday,
-    required this.wordDone,
-    required this.streak,
-    required this.onDaily,
-  });
-
-  final bool playedToday;
-  final bool wordDone;
-  final int streak;
-  final VoidCallback onDaily;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget mark(bool done, String label) => Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(done ? Icons.check_circle : Icons.circle_outlined,
-              size: 20, color: done ? WColors.grass : WColors.muted),
-          const SizedBox(width: 3),
-          Text(label, textScaler: TextScaler.noScaling, style: WText.label.copyWith(color: WColors.ink)),
-        ]);
-    final label = 'Today. ${streak > 0 ? '$streak-day streak. ' : ''}'
-        'Daily puzzle ${playedToday ? 'done, next one at midnight' : 'not played yet'}. '
-        'Word of the day ${wordDone ? 'done' : 'waiting'}.';
-    return Semantics(
-      button: !playedToday,
-      label: label,
-      excludeSemantics: true,
-      child: GestureDetector(
-        key: const ValueKey('home-today'),
-        onTap: playedToday
-            ? null
-            : () {
-                playSfx(context, Sfx.tap);
-                onDaily();
-              },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-          decoration: BoxDecoration(
-            color: WColors.card,
-            border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
-            borderRadius: BorderRadius.circular(WSize.radiusChip),
-            boxShadow: wLip(WSize.lipSmall),
-          ),
-          child: Wrap(
-            spacing: 10,
-            runSpacing: 2,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.local_fire_department, size: 24, color: streak > 0 ? WColors.flame : WColors.boardBed),
-                Text('$streak', textScaler: TextScaler.noScaling, style: WText.button.copyWith(fontSize: 17)),
-              ]),
-              mark(playedToday, 'Daily'),
-              mark(wordDone, 'Word'),
-              if (playedToday) const NextDailyText(),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }
 
@@ -1675,6 +1548,12 @@ class _MePage extends StatelessWidget {
       if (playedToday) ...[
         const SizedBox(height: WSize.gap2),
         _DailyDone(streak: streak, onTap: onDaily),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(Icons.local_fire_department, size: 22, color: streak > 0 ? WColors.flame : WColors.boardBed),
+          Text(' $streak', textScaler: TextScaler.noScaling, style: WText.button.copyWith(fontSize: 17)),
+          const SizedBox(width: 10),
+          const NextDailyText(),
+        ]),
       ],
       const Spacer(),
       Row(

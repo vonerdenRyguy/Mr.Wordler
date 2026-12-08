@@ -99,15 +99,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Play shows the Journey banner with the next goal; tapping opens The Journey', (tester) async {
+  testWidgets('Play has no goal banner or Today strip (they moved to Me)', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await skipHomeIntro();
     await pumpHome(tester);
-    expect(find.byKey(const ValueKey('home-journey-banner')), findsOneWidget);
-    expect(find.textContaining('Spell'), findsWidgets);
-    await tester.tap(find.byKey(const ValueKey('home-journey-banner')));
-    await tester.pumpAndSettle();
-    expect(find.text('The Journey'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-journey-banner')), findsNothing);
+    expect(find.byKey(const ValueKey('home-today')), findsNothing);
+    expect(find.byKey(const ValueKey('home-my-village')), findsOneWidget);
   });
 
   testWidgets('Me > Villagers goes straight to the Villager Album, not into the village', (tester) async {
