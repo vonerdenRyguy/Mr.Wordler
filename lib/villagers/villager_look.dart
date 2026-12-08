@@ -1,12 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../ui/tokens.dart';
 
-// How a villager looks (spec-16). Placeholder art, drawn in code: a round
-// head with their first letter on a coloured body. The colour comes from
-// their id, so it never changes. Swapped for real art in the art pass.
+// How a villager looks (spec-16, redrawn in spec-34). A little person drawn in
+// code: hair or a hat, a face, arms, legs and an outfit. Everything comes from
+// their id, so a villager never changes and neighbours rarely match.
 
-const _bodyColors = <Color>[
+const _outfits = <Color>[
   Color(0xFF7FB8E0),
   Color(0xFFE3A6C8),
   Color(0xFF9BCB6E),
@@ -17,71 +19,316 @@ const _bodyColors = <Color>[
   Color(0xFF4DB6AC),
 ];
 
+const _skins = <Color>[
+  Color(0xFFF8D9B8),
+  Color(0xFFEBC09A),
+  Color(0xFFD29B72),
+  Color(0xFFA9714B),
+  Color(0xFF8E5C3A),
+];
+
+const _hairs = <Color>[
+  Color(0xFF3B2A20),
+  Color(0xFF6B4226),
+  Color(0xFFC98B3B),
+  Color(0xFFE8C46A),
+  Color(0xFFB5472F),
+  Color(0xFF555555),
+  Color(0xFF2B3A67),
+];
+
+const _pants = <Color>[
+  Color(0xFF5B6C8F),
+  Color(0xFF6B5B4A),
+  Color(0xFF4F7A5A),
+  Color(0xFF7A5C7A),
+];
+
+/// The hair or hat on top.
+enum VillagerHair { short, tuft, long, bun, cap, strawHat, beanie, bald }
+
 const villagerSkin = Color(0xFFF8D9B8);
 
-Color villagerColor(String id) {
-  var h = 0;
+int _hash(String id, [int salt = 0]) {
+  var h = salt * 7919;
   for (final c in id.codeUnits) {
     h = (h * 31 + c) & 0x7fffffff;
   }
-  return _bodyColors[h % _bodyColors.length];
+  return h;
 }
+
+/// What one villager looks like, worked out from their id.
+class VillagerLook {
+  const VillagerLook({
+    required this.hair,
+    required this.hairColor,
+    required this.skin,
+    required this.outfit,
+    required this.pants,
+  });
+
+  final VillagerHair hair;
+  final Color hairColor;
+  final Color skin;
+  final Color outfit;
+  final Color pants;
+
+  factory VillagerLook.of(String id) => VillagerLook(
+        hair: VillagerHair.values[_hash(id, 1) % VillagerHair.values.length],
+        hairColor: _hairs[_hash(id, 2) % _hairs.length],
+        skin: _skins[_hash(id, 3) % _skins.length],
+        outfit: _outfits[_hash(id, 4) % _outfits.length],
+        pants: _pants[_hash(id, 5) % _pants.length],
+      );
+
+  /// A string that is the same for two villagers only if they look alike.
+  String get key => '${hair.name}-${hairColor.value}-${skin.value}-${outfit.value}-${pants.value}';
+}
+
+Color villagerColor(String id) => VillagerLook.of(id).outfit;
 
 String villagerInitial(String name) => name.isEmpty ? '?' : name.characters.first.toUpperCase();
 
-/// A villager's face and body, [size] tall-ish (the head is size * 0.62).
+/// Draws a villager standing with their feet at [base], about 44 units tall.
+///
+/// [walk] is 0 while standing, otherwise the walk cycle position (any number;
+/// one whole step is 1.0). [facing] is 1 for right, -1 for left. [wave] is 0-1
+/// and lifts an arm. [best] adds a gold scarf. [faded] draws a ghost.
+void paintVillager(
+  Canvas canvas,
+  Offset base,
+  VillagerLook look, {
+  double walk = 0,
+  double facing = 1,
+  double wave = 0,
+  double bob = 0,
+  bool best = false,
+  bool faded = false,
+}) {
+  final o = faded ? 0.55 : 1.0;
+  Color c(Color x) => faded ? Color.lerp(x, const Color(0xFFD7D0C4), 0.6)!.withOpacity(o) : x;
+  final ink = WColors.ink.withOpacity(o);
+  final line = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.8
+    ..strokeCap = StrokeCap.round
+    ..strokeJoin = StrokeJoin.round
+    ..color = ink;
+  Paint fill(Color x) => Paint()..color = c(x);
+
+  final swing = walk == 0 ? 0.0 : math.sin(walk * math.pi * 2);
+  final hop = walk == 0 ? bob : (math.sin(walk * math.pi * 4)).abs() * 2.2;
+  final f = facing >= 0 ? 1.0 : -1.0;
+  canvas.save();
+  canvas.translate(base.dx, base.dy);
+  canvas.scale(f, 1);
+
+  // Shadow.
+  canvas.drawOval(Rect.fromCenter(center: const Offset(0, 1), width: 24, height: 8), Paint()..color = const Color(0x33000000));
+
+  // Legs.
+  void leg(double dx, double lift) {
+    final foot = Offset(dx + lift * 5, -(lift > 0 ? lift * 2.5 : 0.0));
+    final hip = Offset(dx, -13 - hop);
+    final p = Path()
+      ..moveTo(hip.dx, hip.dy)
+      ..lineTo(foot.dx, foot.dy - 1);
+    canvas.drawPath(p, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5.6
+      ..strokeCap = StrokeCap.round
+      ..color = ink);
+    canvas.drawPath(p, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.6
+      ..strokeCap = StrokeCap.round
+      ..color = c(look.pants));
+    canvas.drawCircle(foot, 2.4, Paint()..color = ink);
+  }
+
+  leg(-3.2, -swing);
+  leg(3.2, swing);
+
+  // Back arm (opposite swing), then body, then front arm.
+  void arm(double sx, double swingAmt, {bool up = false}) {
+    final shoulder = Offset(sx, -26 - hop);
+    final hand = up ? Offset(sx + 6, -38 - hop - 2 * math.sin(wave * math.pi * 6)) : Offset(sx + swingAmt * 4, -15 - hop);
+    final p = Path()
+      ..moveTo(shoulder.dx, shoulder.dy)
+      ..lineTo(hand.dx, hand.dy);
+    canvas.drawPath(p, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round
+      ..color = ink);
+    canvas.drawPath(p, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round
+      ..color = c(look.outfit));
+    canvas.drawCircle(hand, 2.4, Paint()..color = c(look.skin));
+  }
+
+  arm(-8, swing);
+
+  final torso = RRect.fromRectAndCorners(
+    Rect.fromLTWH(-8, -27 - hop, 16, 16),
+    topLeft: const Radius.circular(7),
+    topRight: const Radius.circular(7),
+    bottomLeft: const Radius.circular(3),
+    bottomRight: const Radius.circular(3),
+  );
+  canvas.drawRRect(torso, fill(look.outfit));
+  canvas.drawRRect(torso, line);
+  if (best) {
+    final scarf = RRect.fromRectAndRadius(Rect.fromLTWH(-8, -28 - hop, 16, 4), const Radius.circular(2));
+    canvas.drawRRect(scarf, fill(const Color(0xFFF2B01E)));
+    canvas.drawRRect(scarf, line);
+  }
+
+  arm(8, -swing, up: wave > 0);
+
+  // Head.
+  final head = Offset(0, -35 - hop);
+  const r = 9.0;
+  _hairBack(canvas, head, r, look, c, line);
+  canvas.drawCircle(head, r, fill(look.skin));
+  canvas.drawCircle(head, r, line);
+  _hairFront(canvas, head, r, look, c, line);
+
+  // Face: two eyes and a smile, nudged towards the way they face.
+  final eye = Paint()..color = ink;
+  canvas.drawCircle(head + const Offset(-2.6, 0.5), 1.3, eye);
+  canvas.drawCircle(head + const Offset(3.2, 0.5), 1.3, eye);
+  final smile = Path()
+    ..moveTo(head.dx - 2, head.dy + 4)
+    ..quadraticBezierTo(head.dx + 0.8, head.dy + 6.4, head.dx + 3.6, head.dy + 4);
+  canvas.drawPath(smile, Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.3
+    ..strokeCap = StrokeCap.round
+    ..color = ink);
+  canvas.drawCircle(head + const Offset(-4.6, 3), 1.6, Paint()..color = const Color(0x33E2557A));
+
+  canvas.restore();
+}
+
+void _hairBack(Canvas canvas, Offset head, double r, VillagerLook look, Color Function(Color) c, Paint line) {
+  final fill = Paint()..color = c(look.hairColor);
+  switch (look.hair) {
+    case VillagerHair.long:
+      final rr = RRect.fromRectAndRadius(Rect.fromLTWH(head.dx - r - 1.5, head.dy - 3, r * 2 + 3, r + 9), const Radius.circular(6));
+      canvas.drawRRect(rr, fill);
+      canvas.drawRRect(rr, line);
+    case VillagerHair.bun:
+      canvas.drawCircle(head + Offset(0, -r - 2), 4.5, fill);
+      canvas.drawCircle(head + Offset(0, -r - 2), 4.5, line);
+    default:
+      break;
+  }
+}
+
+void _hairFront(Canvas canvas, Offset head, double r, VillagerLook look, Color Function(Color) c, Paint line) {
+  final hair = Paint()..color = c(look.hairColor);
+  final cap = Paint()..color = c(look.outfit);
+  Path crown(double bottom) => Path()
+    ..moveTo(head.dx - r, head.dy - 1)
+    ..arcToPoint(Offset(head.dx + r, head.dy - 1), radius: Radius.circular(r), clockwise: true)
+    ..lineTo(head.dx + r - 2, head.dy - bottom)
+    ..quadraticBezierTo(head.dx, head.dy - bottom - 3, head.dx - r + 2, head.dy - bottom)
+    ..close();
+  switch (look.hair) {
+    case VillagerHair.short:
+    case VillagerHair.long:
+    case VillagerHair.bun:
+      final p = crown(r * 0.35);
+      canvas.drawPath(p, hair);
+      canvas.drawPath(p, line);
+    case VillagerHair.tuft:
+      final p = crown(r * 0.2);
+      canvas.drawPath(p, hair);
+      canvas.drawPath(p, line);
+      final tuft = Path()
+        ..moveTo(head.dx - 2, head.dy - r + 0.5)
+        ..quadraticBezierTo(head.dx, head.dy - r - 7, head.dx + 3, head.dy - r - 4)
+        ..quadraticBezierTo(head.dx + 2, head.dy - r - 1, head.dx + 2, head.dy - r + 1)
+        ..close();
+      canvas.drawPath(tuft, hair);
+      canvas.drawPath(tuft, line);
+    case VillagerHair.cap:
+      final p = crown(r * 0.2);
+      canvas.drawPath(p, cap);
+      canvas.drawPath(p, line);
+      final peak = RRect.fromRectAndRadius(Rect.fromLTWH(head.dx - 1, head.dy - 4, r + 4, 3.6), const Radius.circular(2));
+      canvas.drawRRect(peak, cap);
+      canvas.drawRRect(peak, line);
+    case VillagerHair.strawHat:
+      final brim = Rect.fromCenter(center: Offset(head.dx, head.dy - 4), width: r * 2 + 10, height: 5);
+      final straw = Paint()..color = c(const Color(0xFFE8C46A));
+      canvas.drawOval(brim, straw);
+      canvas.drawOval(brim, line);
+      final dome = Path()
+        ..moveTo(head.dx - r + 1.5, head.dy - 5)
+        ..quadraticBezierTo(head.dx, head.dy - r - 9, head.dx + r - 1.5, head.dy - 5)
+        ..close();
+      canvas.drawPath(dome, straw);
+      canvas.drawPath(dome, line);
+    case VillagerHair.beanie:
+      final p = crown(r * 0.3);
+      canvas.drawPath(p, cap);
+      canvas.drawPath(p, line);
+      canvas.drawCircle(head + Offset(0, -r - 1.5), 2.6, Paint()..color = c(Colors.white));
+      canvas.drawCircle(head + Offset(0, -r - 1.5), 2.6, line);
+    case VillagerHair.bald:
+      break;
+  }
+}
+
+/// A villager as a widget: head-to-toe or, with [portrait], head and
+/// shoulders cropped for cards. [size] is the height.
 class VillagerFace extends StatelessWidget {
-  const VillagerFace({super.key, required this.id, required this.name, this.size = 56, this.happy = false});
+  const VillagerFace({super.key, required this.id, required this.name, this.size = 56, this.happy = false, this.wave = 0});
 
   final String id;
   final String name;
   final double size;
 
-  /// A best friend wears a pink body.
+  /// A best friend wears a gold scarf.
   final bool happy;
+
+  /// 0-1: lifts an arm in a wave (the move-in moment).
+  final double wave;
 
   @override
   Widget build(BuildContext context) {
-    final head = size * 0.62;
+    final look = VillagerLook.of(id);
     return ExcludeSemantics(
       child: SizedBox(
         width: size * 0.9,
         height: size,
-        child: Stack(
-          alignment: Alignment.bottomCenter,
-          children: [
-            Container(
-              width: size * 0.9,
-              height: size * 0.48,
-              decoration: BoxDecoration(
-                color: happy ? const Color(0xFFE3A6C8) : villagerColor(id),
-                border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(size * 0.3), bottom: const Radius.circular(6)),
-              ),
-            ),
-            Positioned(
-              top: 0,
-              child: Container(
-                width: head,
-                height: head,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: villagerSkin,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
-                ),
-                child: Text(
-                  villagerInitial(name),
-                  textScaler: TextScaler.noScaling,
-                  style: TextStyle(fontFamily: WFonts.display, fontSize: head * 0.55, color: WColors.ink, height: 1.0),
-                ),
-              ),
-            ),
-          ],
-        ),
+        child: CustomPaint(painter: _FacePainter(look, happy, wave)),
       ),
     );
   }
+}
+
+class _FacePainter extends CustomPainter {
+  _FacePainter(this.look, this.best, this.wave);
+  final VillagerLook look;
+  final bool best;
+  final double wave;
+
+  // The figure is about 56 units tall (hat included) and 30 wide.
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.height / 56;
+    canvas.translate(size.width / 2, size.height - 3 * s);
+    canvas.scale(s);
+    paintVillager(canvas, Offset.zero, look, best: best, wave: wave, bob: 0);
+  }
+
+  @override
+  bool shouldRepaint(_FacePainter old) => old.look.key != look.key || old.best != best || old.wave != wave;
 }
 
 /// 5 hearts, [filled] of them pink.

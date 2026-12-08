@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../explore/island_map.dart';
-import '../ui/tokens.dart';
 import '../villagers/villager_look.dart';
 import 'structures.dart';
 
@@ -67,36 +66,6 @@ Color specialMarkerColor(SpecialKind kind) => switch (kind) {
 
 /// A small villager standing with their feet at [base] (placeholder art).
 void paintVillagerFigure(Canvas canvas, Offset base, String id, String name,
-    {bool best = false, bool faded = false}) {
-  final opacity = faded ? 0.55 : 1.0;
-  final body = (best ? const Color(0xFFE3A6C8) : (faded ? const Color(0xFFD7D0C4) : villagerColor(id))).withOpacity(opacity);
-  final outline = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = 2
-    ..color = WColors.ink.withOpacity(opacity);
-  canvas.drawOval(
-    Rect.fromCenter(center: base + const Offset(0, 1), width: 26, height: 9),
-    Paint()..color = const Color(0x33000000),
-  );
-  final torso = RRect.fromRectAndCorners(
-    Rect.fromLTWH(base.dx - 10, base.dy - 22, 20, 22),
-    topLeft: const Radius.circular(10),
-    topRight: const Radius.circular(10),
-    bottomLeft: const Radius.circular(4),
-    bottomRight: const Radius.circular(4),
-  );
-  canvas.drawRRect(torso, Paint()..color = body);
-  canvas.drawRRect(torso, outline);
-  final head = Offset(base.dx, base.dy - 31);
-  canvas.drawCircle(head, 10, Paint()..color = villagerSkin.withOpacity(opacity));
-  canvas.drawCircle(head, 10, outline);
-  final tp = TextPainter(
-    text: TextSpan(
-      text: villagerInitial(name),
-      style: TextStyle(fontFamily: WFonts.display, fontSize: 13, color: WColors.ink.withOpacity(opacity), height: 1.0),
-    ),
-    textDirection: TextDirection.ltr,
-    textScaler: TextScaler.noScaling,
-  )..layout();
-  tp.paint(canvas, head - Offset(tp.width / 2, tp.height / 2));
+    {bool best = false, bool faded = false, double walk = 0, double facing = 1, double bob = 0}) {
+  paintVillager(canvas, base, VillagerLook.of(id), best: best, faded: faded, walk: walk, facing: facing, bob: bob);
 }
