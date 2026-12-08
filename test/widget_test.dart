@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:namer_app/screens/portfolio_screen.dart';
 // Basic smoke tests: the app boots, and navigating into each built mode
 // renders without error.
 
@@ -192,8 +194,8 @@ void main() {
 
     await pumpApp(tester);
 
-    await goToHomePage(tester, 'Me');
-    await tester.tap(find.text('Homes'));
+    // No button leads here any more (spec-35); the screen itself still works.
+    unawaited(tester.state<NavigatorState>(find.byType(Navigator).first).push(MaterialPageRoute<void>(builder: (_) => const PortfolioScreen())));
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
