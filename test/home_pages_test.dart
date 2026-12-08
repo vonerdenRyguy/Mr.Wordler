@@ -82,6 +82,17 @@ void main() {
     expect(find.text('Shop'), findsNothing);
   });
 
+  testWidgets('Play shows the Journey banner with the next goal; tapping opens The Journey', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await skipHomeIntro();
+    await pumpHome(tester);
+    expect(find.byKey(const ValueKey('home-journey-banner')), findsOneWidget);
+    expect(find.textContaining('Spell'), findsWidgets);
+    await tester.tap(find.byKey(const ValueKey('home-journey-banner')));
+    await tester.pumpAndSettle();
+    expect(find.text('The Journey'), findsOneWidget);
+  });
+
   testWidgets('swiping moves between Me, Play and Family; the tabs follow', (tester) async {
     SharedPreferences.setMockInitialValues({SettingsController.homeIntroSeenKey: true});
     await pumpHome(tester);

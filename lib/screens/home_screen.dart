@@ -104,6 +104,9 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProviderStateMixin {
   _Village? _village;
 
+  /// spec-34: the Journey's next goal, for the banner on Play.
+  String? _journeyGoal;
+
   /// The slow loop behind Me and Family (clouds, drifting pattern). It only
   /// runs while one of those pages is showing and Reduce motion is off.
   late final AnimationController _clock = AnimationController(vsync: this, duration: const Duration(seconds: 90));
@@ -297,6 +300,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         ? null
         : migrateVillageSave(raw, rackSize: InfiniteEstateScreen.rackSize, planetSlot: raw.planetSlot ?? 0);
     _find = _findIn(saved);
+    _journeyGoal = goalFromSave(
+      saved,
+      cloudsOpen: (saved?.wallSeen ?? false) || kCloudsTestOpen || (ref.read(familyOnlineProvider).planet?.wallOpen ?? false),
+      level: ref.read(settingsProvider).wordLevel,
+    )?.text;
     if (saved == null || saved.boardCells.every((c) => c == null)) {
       setState(() => _village = (
             hasSave: saved != null,
@@ -665,6 +673,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         onPlanet: _openPlanet,
         onVisit: () => _open(InfiniteEstateScreen(planet: _planet)),
         onGames: () => _open(const FairScreen()),
+        journeyGoal: _journeyGoal,
+        onJourney: _openJourney,
       ),
       if (!hasFamily)
         Wallpaper(
@@ -921,7 +931,13 @@ class _PlayPage extends ConsumerStatefulWidget {
     required this.onPlanet,
     required this.onVisit,
     required this.onGames,
+    this.journeyGoal,
+    required this.onJourney,
   });
+
+  /// spec-34: the next goal, shown as a banner above the Today strip.
+  final String? journeyGoal;
+  final VoidCallback onJourney;
 
   final ValueNotifier<PlanetData?> planet;
 
@@ -940,6 +956,49 @@ class _PlayPage extends ConsumerStatefulWidget {
   ConsumerState<_PlayPage> createState() => _PlayPageState();
 }
 
+/// spec-34: the next goal of the climb, one tap from the whole Journey.
+class _JourneyBanner extends StatelessWidget {
+  const _JourneyBanner({required this.goal, required this.onTap});
+
+  final String goal;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Next goal. $goal. Open the Journey.',
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: const ValueKey('home-journey-banner'),
+        onTap: () {
+          playSfx(context, Sfx.tap);
+          onTap();
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: WColors.sun,
+            border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
+            borderRadius: BorderRadius.circular(WSize.radiusChip),
+            boxShadow: wLip(WSize.lipSmall),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.flag_rounded, size: 22, color: WColors.ink),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(goal, maxLines: 2, overflow: TextOverflow.ellipsis, style: WText.label.copyWith(color: WColors.ink, fontSize: 14)),
+              ),
+              const Icon(Icons.chevron_right, size: 22, color: WColors.ink),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _PlayPageState extends ConsumerState<_PlayPage> {
   @override
   Widget build(BuildContext context) {
@@ -950,7 +1009,8 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
     return LayoutBuilder(builder: (context, constraints) {
       // The planet's picture runs to the edges; its middle sits between the
       // top bar and the button (a little low, for the Lantern on top).
-      final controlsTop = constraints.maxHeight - pad.bottom - 78 - 12 * scale;
+      final banner = widget.journeyGoal == null ? 0.0 : 58.0;
+      final controlsTop = constraints.maxHeight - pad.bottom - 78 - 12 * scale - banner;
       final skyHeight = math.max(300.0, pad.top + controlsTop + 76);
       return Stack(
         fit: StackFit.expand,
@@ -990,6 +1050,10 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (widget.journeyGoal case final goal?) ...[
+                    _JourneyBanner(goal: goal, onTap: widget.onJourney),
+                    const SizedBox(height: WSize.gap2),
+                  ],
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
