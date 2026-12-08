@@ -884,10 +884,7 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   (pure rules), `post_screen.dart`; 183 Fluent-emoji pictures in
   `assets/fair/pictures/` (MIT; keep the license in About before going
   public). Modes: Mr. W, one phone (Pass to X), online
-  (`families/{fid}/posts/{id}`). **The online rules are written in
-  `firebase/firestore.rules` but NOT published**: publish (on Ryan's say-so)
-  before an online family plays Picture Post, or it fails with permission
-  errors. `tool/family_server` checks them.
+  (`families/{fid}/posts/{id}`). The online rules are **published** (checked 2026-12-07: the live rules' SHA-256 equals `firebase/firestore.rules`, so every game's rules are live). `tool/family_server` checks them.
 - **spec-32 coins, XP and Mr. W's Shop** (merged 2026-12-07; spec
   `specs\spec-32-coins-xp-shop.md`). The "day" is now the phone's **local**
   calendar day (Daily, word of the day, family word, Fair daily limits; server
