@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -185,7 +186,11 @@ class _VillagersPainter extends CustomPainter {
       canvas.save();
       canvas.translate(at.at.dx, at.at.dy);
       canvas.scale(at.cell / 40);
-      paintVillagerFigure(canvas, Offset.zero, s.id, s.name, best: s.best);
+      final phase = walkers.walkPhaseOf(s.id);
+      // A gentle bob while standing, so nobody looks frozen.
+      final idle = phase == 0 ? (math.sin(DateTime.now().millisecondsSinceEpoch / 450 + s.id.hashCode % 7) * 0.5 + 0.5) * 1.2 : 0.0;
+      paintVillagerFigure(canvas, Offset.zero, s.id, s.name,
+          best: s.best, walk: phase, facing: walkers.facingOf(s.id), bob: idle);
       canvas.restore();
     }
   }

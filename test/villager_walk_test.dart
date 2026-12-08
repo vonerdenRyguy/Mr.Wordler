@@ -54,6 +54,37 @@ void main() {
     walkers.tick(5);
     expect(walkers.positionOf('v0').r, 10.0);
   });
+  test('two villagers never share a square or swap through each other', () {
+    final walkers = VillagerWalkers(seed: 5);
+    walkers.sync({'a': _i(100, 100), 'b': _i(100, 105)}, slabs);
+    for (var i = 0; i < 3000; i++) {
+      walkers.tick(0.1);
+      expect(walkers.cellOf('a'), isNot(walkers.cellOf('b')));
+    }
+  });
+
+  test('legs only swing while walking, and they face the way they go', () {
+    final walkers = VillagerWalkers(seed: 1);
+    walkers.sync({'v0': _i(100, 103)}, slabs);
+    expect(walkers.walkPhaseOf('v0'), 0);
+    var moving = false;
+    var sawLeft = false, sawRight = false;
+    for (var i = 0; i < 3000; i++) {
+      walkers.tick(0.1);
+      if (walkers.walkPhaseOf('v0') > 0) moving = true;
+      final c = walkers.positionOf('v0').c;
+      expect(walkers.facingOf('v0').abs(), 1);
+      if (walkers.facingOf('v0') < 0) {
+        sawLeft = true;
+      } else {
+        sawRight = true;
+      }
+      expect(c, inInclusiveRange(100, 105));
+    }
+    expect(moving, isTrue);
+    expect(sawLeft && sawRight, isTrue);
+  });
+
   // Walking on the planet's streets, and standing still with Reduce motion:
   // close_up_test.dart.
 }

@@ -21,6 +21,15 @@ class _Walker {
   int? next;
   double t = 0;
   double wait = 0;
+
+  /// Squares walked so far (the walk cycle is one per square).
+  int steps = 0;
+
+  /// The last direction walked, (row, col).
+  int dr = 0, dc = 1;
+
+  /// 1 = facing right on screen, -1 = left. Kept while walking up or down.
+  double facing = 1;
 }
 
 class VillagerWalkers extends ChangeNotifier {
@@ -82,51 +91,85 @@ class VillagerWalkers extends ChangeNotifier {
     final r0 = (cur ~/ boardWidth).toDouble(), c0 = (cur % boardWidth).toDouble();
     if (n == null) return (r: r0, c: c0);
     final r1 = (n ~/ boardWidth).toDouble(), c1 = (n % boardWidth).toDouble();
-    final t = _ease(w.t);
+    final t = w.t;
     return (r: r0 + (r1 - r0) * t, c: c0 + (c1 - c0) * t);
   }
 
   Iterable<String> get ids => _walkers.keys;
 
+  /// Where [id] is in the walk cycle: 0 while standing, else a number that
+  /// grows by one per square (legs swing once per square).
+  double walkPhaseOf(String id) {
+    final w = _walkers[id];
+    if (w == null || w.next == null) return 0;
+    return w.steps + w.t;
+  }
+
+  /// 1 if [id] is facing right on screen, -1 left (columns count as east).
+  double facingOf(String id) => _walkers[id]?.facing ?? 1;
+
   /// Moves everyone on by [dt] seconds.
   void tick(double dt) {
-    var moved = false;
     for (final w in _walkers.values) {
       if (w.cur == null) continue;
       if (w.next != null) {
         w.t += dt / kSecondsPerStep;
-        moved = true;
         if (w.t >= 1) {
           w.cur = w.next;
           w.next = null;
           w.t = 0;
-          w.wait = w.rng.nextDouble() * 2.5; // a breather now and then
+          w.steps++;
+          // Mostly keep walking; now and then stop for a breather.
+          w.wait = w.rng.nextDouble() < 0.3 ? 0.4 + w.rng.nextDouble() * 2.0 : 0;
         }
       } else {
         w.wait -= dt;
         if (w.wait <= 0) {
-          final options = _neighbours(w.cur!);
+          final options = _neighbours(w.cur!, except: w);
           if (options.isEmpty) {
             w.wait = 2; // nowhere to go; look again later
           } else {
-            w.next = options[w.rng.nextInt(options.length)];
+            w.next = _pick(w, options);
+            final n = w.next!;
+            w.dr = n ~/ boardWidth - w.cur! ~/ boardWidth;
+            w.dc = n % boardWidth - w.cur! % boardWidth;
+            if (w.dc != 0) w.facing = w.dc > 0 ? 1 : -1;
             w.t = 0;
           }
         }
       }
     }
-    if (moved) notifyListeners();
+    notifyListeners(); // every frame: standing villagers bob too
   }
 
-  List<int> _neighbours(int cell) {
+  /// Mostly straight on, sometimes a turn, going back only at a dead end.
+  int _pick(_Walker w, List<int> options) {
+    final cur = w.cur!;
+    final ahead = cur + w.dr * boardWidth + w.dc;
+    final back = cur - w.dr * boardWidth - w.dc;
+    final others = options.where((o) => o != back).toList();
+    if (others.isEmpty) return options.first;
+    if (others.contains(ahead) && w.rng.nextDouble() < 0.65) return ahead;
+    return others[w.rng.nextInt(others.length)];
+  }
+
+  // Squares nobody else stands on or is walking to, so villagers never overlap.
+  List<int> _neighbours(int cell, {_Walker? except}) {
+    final taken = <int>{
+      for (final o in _walkers.values)
+        if (!identical(o, except)) ...[if (o.cur != null) o.cur!, if (o.next != null) o.next!],
+    };
     final r = cell ~/ boardWidth, c = cell % boardWidth;
     return [
       for (final (dr, dc) in const [(0, 1), (1, 0), (0, -1), (-1, 0)])
-        if (r + dr >= 0 && c + dc >= 0 && c + dc < boardWidth && _walkable.contains((r + dr) * boardWidth + c + dc))
+        if (r + dr >= 0 &&
+            c + dc >= 0 &&
+            c + dc < boardWidth &&
+            _walkable.contains((r + dr) * boardWidth + c + dc) &&
+            !taken.contains((r + dr) * boardWidth + c + dc))
           (r + dr) * boardWidth + c + dc,
     ];
   }
 }
 
 // A smooth ease without importing the widgets library into this pure file.
-double _ease(double t) => t * t * (3 - 2 * t);
