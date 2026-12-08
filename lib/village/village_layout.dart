@@ -62,6 +62,7 @@ Color specialMarkerColor(SpecialKind kind) => switch (kind) {
       SpecialKind.shrine => const Color(0xFFB06FFF),
       SpecialKind.landmark => const Color(0xFFFF8C42),
       SpecialKind.villager => const Color(0xFFE2557A),
+      SpecialKind.lore => const Color(0xFF3FA7A0),
     };
 
 /// A small villager standing with their feet at [base] (placeholder art).

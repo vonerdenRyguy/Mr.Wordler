@@ -156,6 +156,8 @@ void main() {
         case SpecialKind.villager:
           expect(ring, isNot(Ring.coast));
           expect(ring, isNot(Ring.river));
+        case SpecialKind.lore:
+          break;
       }
     }
   });

@@ -34,6 +34,9 @@ enum SpecialKind {
 
   /// A villager waiting to be brought home (spec-16). Their id is `v0`..`v11` (`v19` on Letterra).
   villager,
+
+  /// spec-36: a riddle stone (`t0`..`t13`); spell its answer over it.
+  lore,
 }
 
 /// Which shrine a [SpecialKind.shrine] tile represents.
@@ -459,6 +462,7 @@ class IslandMap {
       placeGolden(Ring.mountains, 12);
       _placeMoreVillagers(result, used);
       _placeMeadowPath(result, used);
+      _placeLoreTablets(result, used);
     }
 
     return result;
@@ -496,6 +500,41 @@ class IslandMap {
       final cell = options[rng.nextInt(options.length)];
       used.add(cell);
       result.add(SpecialTile(id: 'm$k', kind: k.isEven ? SpecialKind.chest : SpecialKind.goldenSquare, cell: cell));
+    }
+  }
+
+  /// spec-36: two riddle stones in each of the seven regions (14), from their
+  /// own random stream so nothing else ever moves. Ids `t0`..`t13`.
+  void _placeLoreTablets(List<SpecialTile> result, Set<int> used) {
+    final rng = math.Random(seed ^ 0x36A);
+    const bands = [
+      Band.sunnyShore,
+      Band.meadow,
+      Band.whisperWoods,
+      Band.ribbonRiver,
+      Band.ruinHills,
+      Band.echoMountains,
+      Band.cloudCap,
+    ];
+    const lo = kLanternRow - kShoreEdge, hi = kLanternRow + kShoreEdge;
+    for (var b = 0; b < bands.length; b++) {
+      final cells = <int>[];
+      for (var r = lo; r <= hi; r++) {
+        for (var c = lo; c <= hi; c++) {
+          if (bandAt(r, c) != bands[b] || inAnyWedge(r, c) || isBay(r, c, takenSlots)) continue;
+          cells.add(r * boardWidth + c);
+        }
+      }
+      for (var k = 0; k < 2 && cells.isNotEmpty; k++) {
+        final cell = cells[rng.nextInt(cells.length)];
+        cells.remove(cell);
+        if (used.contains(cell)) {
+          k--;
+          continue;
+        }
+        used.add(cell);
+        result.add(SpecialTile(id: 't${b * 2 + k}', kind: SpecialKind.lore, cell: cell));
+      }
     }
   }
 

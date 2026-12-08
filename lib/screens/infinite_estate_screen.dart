@@ -77,6 +77,8 @@ import '../ui/pill_chip.dart';
 import '../ui/reward_moment.dart';
 import '../ui/tokens.dart';
 import '../ui/wordler_scaffold.dart';
+import '../lore/chapter_card.dart';
+import '../lore/lore_data.dart';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
@@ -721,6 +723,20 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       // your word does reach what lies under it.
       final reached = run.positions.where((p) => !_everUsed.contains(p)).toList();
       final theirs = {for (final p in run.positions) if (board[p] == null) p};
+
+      // spec-36: a riddle stone opens when its answer is spelled over it.
+      for (final cell in run.positions) {
+        final tablet = _islandMap.specialAt(cell);
+        if (tablet == null || tablet.kind != SpecialKind.lore) continue;
+        final lore = loreTabletById(tablet.id);
+        if (lore == null || _foundSpecials.contains(tablet.id)) continue;
+        if (run.word.toUpperCase() != lore.answer) continue;
+        _foundSpecials = {..._foundSpecials, tablet.id};
+        newlyActivated.add(tablet.id);
+        newCoins += kLoreCoins;
+        newXp += kLoreXp;
+        _newLore.add(lore);
+      }
       final newCells = reached.where((p) => !theirs.contains(p)).toList();
       if (newCells.isEmpty) continue;
 
@@ -750,7 +766,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       for (final cell in reached) {
         final special = _islandMap.specialAt(cell);
         if (special == null) continue;
-        if (special.kind == SpecialKind.villager) continue; // spec-16: the villager book handles them
+        if (special.kind == SpecialKind.villager || special.kind == SpecialKind.lore) continue; // villagers: their book; tablets: above
         if (_foundSpecials.contains(special.id)) continue;
         _foundSpecials = {..._foundSpecials, special.id};
         newlyActivated.add(special.id);
@@ -767,6 +783,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
             final kind = special.shrine!;
             _shrines = {..._shrines, kind};
           case SpecialKind.villager:
+          case SpecialKind.lore:
             break;
         }
       }
@@ -805,6 +822,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     await _saveVillage();
     if (celebrate) await _celebrateRegion(reached);
     if (!mounted) return;
+    await _showNewLore();
+    if (!mounted) return;
 
     // Level-up treats (fire at most once per level, in order).
     if (newXp > 0) {
@@ -839,16 +858,37 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   // The first time cleared land reaches a region (spec-18b); already paid.
   Future<void> _celebrateRegion(Set<int> reached) async {
     final furthest = reached.reduce(math.max);
+    final shapes = furthest < kBuildingBands.length ? buildingsOf(kBuildingBands[furthest]).length : 0;
+    final keeper = kKeepers[furthest.clamp(0, kKeepers.length - 1)];
     await _inTurn(() => showRewardMoment(
           context,
           ribbon: 'New region!',
           title: 'You reached ${reachName(furthest)}!',
-          message: furthest < kBuildingBands.length
-              ? 'New land, and ${buildingsOf(kBuildingBands[furthest]).length} new buildings to find here. '
-                  'Their clues are in your Journal.'
-              : 'New land, and new things to find.',
+          message: shapes > 0
+              ? 'New land, and $shapes new buildings to find here. See The Journey.'
+              : '${keeper.name} is glad you came.',
+          picture: ChapterBanner(reach: furthest, shapes: shapes),
           coins: kRegionCoins * reached.length,
         ));
+  }
+
+  // spec-36: riddle stones solved by the last word; coins and XP are paid.
+  final List<LoreTablet> _newLore = [];
+
+  Future<void> _showNewLore() async {
+    if (_newLore.isEmpty) return;
+    final pages = List<LoreTablet>.of(_newLore);
+    _newLore.clear();
+    for (final t in pages) {
+      await _inTurn(() => showRewardMoment(
+            context,
+            ribbon: 'Riddle solved!',
+            title: t.answer,
+            message: t.page,
+            coins: kLoreCoins,
+          ));
+      if (!mounted) return;
+    }
   }
 
   // ── spec-16 villagers ────────────────────────────────────────────────────

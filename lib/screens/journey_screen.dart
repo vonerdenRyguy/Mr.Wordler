@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../explore/fog.dart';
 import '../explore/island_map.dart';
 import '../journey/journey.dart';
+import '../lore/lore_data.dart';
+import 'lore_book_screen.dart';
 import '../letterra/globe_art.dart';
 import '../letterra/planet.dart' show Band;
 import '../letterra/globe_painter.dart' show GlobePainter, reachFromFog;
@@ -122,6 +124,13 @@ class _JourneyScreenState extends ConsumerState<JourneyScreen> {
               padding: const EdgeInsets.fromLTRB(WSize.gap3, WSize.gap2, WSize.gap3, 32),
               children: [
                 if (goal != null) _GoalCard(goal: goal),
+                const SizedBox(height: WSize.gap2),
+                _LoreCard(
+                  pages: kLoreTablets.where((t) => (save?.foundSpecials ?? const <String>{}).contains(t.id)).length,
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => LoreBookScreen(stops: stops, found: save?.foundSpecials ?? const <String>{}),
+                  )),
+                ),
                 const SizedBox(height: WSize.gap3),
                 for (var i = 0; i < stops.length; i++)
                   _StopRow(stop: stops[i], first: i == 0, isCurrent: _isCurrent(stops, i), onMeaning: _showMeaning),
@@ -143,6 +152,37 @@ class _JourneyScreenState extends ConsumerState<JourneyScreen> {
       if (stops[k].state == StopState.here || stops[k].state == StopState.done) last = k;
     }
     return i == last;
+  }
+}
+
+class _LoreCard extends StatelessWidget {
+  const _LoreCard({required this.pages, required this.onTap});
+  final int pages;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      key: const ValueKey('journey-lore'),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: WColors.card,
+          border: Border.all(color: WColors.ink, width: WSize.outline),
+          borderRadius: BorderRadius.circular(WSize.radiusCard),
+          boxShadow: wLip(4),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.menu_book_rounded, color: WColors.ink, size: 28),
+            const SizedBox(width: 12),
+            Expanded(child: Text('Lore Book: $pages of ${kLoreTablets.length} riddle pages', style: WText.bodyBold)),
+            const Icon(Icons.chevron_right_rounded, color: WColors.ink),
+          ],
+        ),
+      ),
+    );
   }
 }
 

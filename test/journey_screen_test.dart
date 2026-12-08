@@ -27,6 +27,7 @@ Future<void> _open(WidgetTester tester, VillageSaveData save) async {
 }
 
 void main() {
+  loreBookTests();
   testWidgets('a new village: goal, open Shore and Meadow, Woods peek, locked Hills', (tester) async {
     await _open(tester, _save({}));
     expect(find.byKey(const ValueKey('journey-goal')), findsOneWidget);
@@ -42,5 +43,29 @@ void main() {
     final shore = {for (final d in buildingsOf(Band.sunnyShore)) d.word};
     await _open(tester, _save(shore));
     expect(find.text('All built!'), findsOneWidget);
+  });
+}
+
+void loreBookTests() {
+  testWidgets('the Lore Book shows a found page and hides what is ahead', (tester) async {
+    final save = _save({});
+    final withPage = VillageSaveData(
+      boardCells: save.boardCells,
+      rackCells: const [],
+      pool: const [],
+      dealtLetters: const [],
+      lastCashedOutScore: 0,
+      discoveredWords: const {},
+      planetSlot: 0,
+      foundSpecials: const {'t0'},
+    );
+    await _open(tester, withPage);
+    await tester.tap(find.byKey(const ValueKey('journey-lore')));
+    await tester.pumpAndSettle();
+    expect(find.text('Lore Book'), findsOneWidget);
+    expect(find.byKey(const ValueKey('lore-page-t0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('lore-riddle-t1')), findsOneWidget);
+    // The Peak chapter is not open yet.
+    expect(find.text('?'), findsWidgets);
   });
 }
