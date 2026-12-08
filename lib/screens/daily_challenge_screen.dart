@@ -215,6 +215,7 @@ class _DailyChallengeBody extends ConsumerStatefulWidget {
 
 class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
   late StopwatchManager _stopwatchManager;
+  CountdownManager? _countdown;
   bool _roundEnded = false;
   // Set the first time the secret word is spelled on the board. It stays
   // set if the word is broken up again (the player knows it now); the bonus
@@ -239,11 +240,18 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
     super.initState();
     _stopwatchManager = StopwatchManager(context);
     _stopwatchManager.start();
+    // Builder and Wordsmith race a countdown; Sprout and Explorer have none.
+    final limit = _info.dailyLimit;
+    if (limit != null) {
+      _countdown = CountdownManager(context, duration: limit, onExpired: _timeUp);
+      _countdown!.start();
+    }
   }
 
   @override
   void dispose() {
     _stopwatchManager.stop();
+    _countdown?.stop();
     super.dispose();
   }
 
@@ -252,6 +260,33 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
     final minutes = int.tryParse(parts[0]) ?? 0;
     final seconds = int.tryParse(parts.length > 1 ? parts[1] : '0') ?? 0;
     return minutes * 60 + seconds;
+  }
+
+  // The countdown reached zero: the round ends like a give-up, after a
+  // friendly note.
+  Future<void> _timeUp() async {
+    if (_roundEnded || !mounted) return;
+    _roundEnded = true;
+    _stopwatchManager.stop();
+    ref.read(dailyChallengeProvider.notifier).recordAttempt(
+          now: widget.today,
+          completed: false,
+          timeSeconds: _elapsedSeconds,
+          bonusWordFound: false,
+          tierAwarded: PropertyTier.empty,
+          themeName: widget.puzzle.theme.name,
+          secretWord: _secret,
+          cluesUsed: _cluesUsed,
+          levelName: _info.name,
+        );
+    await showWordlerDialog<void>(
+      context,
+      title: "Time's up!",
+      bodyText: "Today's puzzle is over. The secret word was $_secret. A new puzzle comes at midnight.",
+      actions: [WordlerDialogAction('OK', () {})],
+    );
+    if (!mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
   int get _cluesUsed => ref.read(dailyChallengeProvider.notifier).cluesUsedToday(widget.today);
@@ -271,6 +306,7 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
     if (_roundEnded) return;
     _roundEnded = true;
     _stopwatchManager.stop();
+    _countdown?.stop();
     ref.read(dailyChallengeProvider.notifier).recordAttempt(
           now: widget.today,
           completed: false,
@@ -415,6 +451,7 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
     if (_roundEnded) return;
     _roundEnded = true;
     _stopwatchManager.stop();
+    _countdown?.stop();
     final timeSeconds = _elapsedSeconds;
     final cluesUsed = _cluesUsed;
     final tier = tierForDailyResult(
@@ -605,7 +642,10 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
       context,
       title: "Leave today's puzzle?",
       body: 'You can come back later today and start again with the same letters.',
-      onLeave: _stopwatchManager.stop,
+      onLeave: () {
+        _stopwatchManager.stop();
+        _countdown?.stop();
+      },
     );
   }
 
@@ -658,8 +698,13 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
       child: GameLayout(
         onLeave: _confirmLeave,
         // No clock on screen at Sprout and Explorer; the time is still saved.
-        pill: info.showClock
-            ? GamePill(label: 'Time', value: _stopwatchManager.elapsedTime, color: WModeColors.daily)
+        pill: _countdown != null
+            ? GamePill(
+                label: 'Time left',
+                value: _countdown!.remainingTime,
+                color: WModeColors.daily,
+                alert: _countdown!.remainingSeconds <= 30,
+              )
             : GamePill(label: '', value: info.name, color: info.color),
         showLettersLeft: !info.finishOnSecretWord,
         // Sprout has clues without limit, so nothing to give up on.

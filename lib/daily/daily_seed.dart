@@ -41,3 +41,19 @@ bool isConsecutiveDay(String? previousDateKey, DateTime date) {
   if (previousDateKey == null) return false;
   return previousDateKey == dailyDateKey(addCalendarDays(date, -1));
 }
+
+/// Time left until the next Daily puzzle: the phone's next local midnight.
+Duration timeUntilNextDaily(DateTime now) {
+  final next = DateTime(now.year, now.month, now.day + 1);
+  return next.difference(now);
+}
+
+/// "3h 12m" (an hour or more) or "42m 10s" (under an hour), for the Play
+/// page; "0m 5s" at the very end.
+String formatUntilNextDaily(Duration d) {
+  final total = d.isNegative ? 0 : d.inSeconds;
+  final h = total ~/ 3600;
+  final m = (total % 3600) ~/ 60;
+  final sec = total % 60;
+  return h >= 1 ? '${h}h ${m}m' : '${m}m ${sec}s';
+}

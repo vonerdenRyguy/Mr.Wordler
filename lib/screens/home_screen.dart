@@ -62,6 +62,7 @@ import 'settings_screen.dart';
 import 'shop_screen.dart';
 import '../shop/shop_controller.dart';
 import 'word_level_screen.dart';
+import '../ui/next_daily.dart';
 
 typedef _Village = ({
   bool hasSave,
@@ -1039,7 +1040,7 @@ class _TodayStrip extends StatelessWidget {
           Text(label, textScaler: TextScaler.noScaling, style: WText.label.copyWith(color: WColors.ink)),
         ]);
     final label = 'Today. ${streak > 0 ? '$streak-day streak. ' : ''}'
-        'Daily puzzle ${playedToday ? 'done' : 'not played yet'}. '
+        'Daily puzzle ${playedToday ? 'done, next one at midnight' : 'not played yet'}. '
         'Word of the day ${wordDone ? 'done' : 'waiting'}.';
     return Semantics(
       button: !playedToday,
@@ -1072,6 +1073,7 @@ class _TodayStrip extends StatelessWidget {
               ]),
               mark(playedToday, 'Daily'),
               mark(wordDone, 'Word'),
+              if (playedToday) const NextDailyText(),
             ],
           ),
         ),

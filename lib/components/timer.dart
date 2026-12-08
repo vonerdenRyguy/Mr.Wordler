@@ -64,6 +64,7 @@ class CountdownManager {
 
   String get remainingTime => _formatDuration(_remaining);
   bool get isExpired => _remaining <= Duration.zero;
+  int get remainingSeconds => _remaining.inSeconds;
 
   void start() {
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
