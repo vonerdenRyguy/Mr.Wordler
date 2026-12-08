@@ -68,6 +68,20 @@ void main() {
     expect(prefs.getBool(SettingsController.homeIntroSeenKey), isTrue);
   });
 
+  testWidgets('tapping the coins opens the Shop, and Me no longer has a Shop button', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await skipHomeIntro();
+    await pumpHome(tester);
+    await tester.tap(find.byKey(const ValueKey('home-coins')));
+    await tester.pumpAndSettle();
+    expect(find.text("Mr. W's Shop"), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await goToHomePage(tester, 'Me');
+    expect(find.text('Journal'), findsOneWidget);
+    expect(find.text('Shop'), findsNothing);
+  });
+
   testWidgets('swiping moves between Me, Play and Family; the tabs follow', (tester) async {
     SharedPreferences.setMockInitialValues({SettingsController.homeIntroSeenKey: true});
     await pumpHome(tester);

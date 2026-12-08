@@ -122,6 +122,9 @@ double _latForZoom(double zoom) {
   return 0.46 + (0.04 - 0.46) * t;
 }
 
+/// One clock for the Home planet's turn (see [GlobeViewState._planTurn]).
+final Stopwatch _homeTurnClock = Stopwatch()..start();
+
 class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
   AnimationController? _turn;
   late HomeTurn _turnPlan;
@@ -206,12 +209,17 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
     final duration = Duration(milliseconds: (_turnPlan.totalSeconds * 1000).round());
     if (_turn?.duration == duration) return;
     _turn?.dispose();
-    _turn = AnimationController(vsync: this, duration: duration)
+    // The turn follows one app-wide clock, so a planet rebuilt after you
+    // swipe to another tab carries on from where it would have been instead
+    // of starting again from its resting pose.
+    final phase = ((_homeTurnClock.elapsedMicroseconds / 1e6) % _turnPlan.totalSeconds) / _turnPlan.totalSeconds;
+    _turn = AnimationController(vsync: this, duration: duration, value: phase)
       ..addListener(() {
         final lon = _turnPlan.lonAt(_turn!.value * _turnPlan.totalSeconds);
         if (lon != _lon) setState(() => _lon = lon);
       })
       ..repeat();
+    _lon = _turnPlan.lonAt(phase * _turnPlan.totalSeconds);
   }
 
   /// Flies down to the village at [slot]; done when the camera is there.

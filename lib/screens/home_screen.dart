@@ -63,6 +63,7 @@ import 'shop_screen.dart';
 import '../shop/shop_controller.dart';
 import 'word_level_screen.dart';
 import '../ui/next_daily.dart';
+import '../ui/xp_pop.dart';
 
 typedef _Village = ({
   bool hasSave,
@@ -643,7 +644,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         onJournal: _openJournal,
         onVillagers: () => _open(InfiniteEstateScreen(openVillagers: true, planet: _planet)),
         onProperties: () => _open(const PortfolioScreen()),
-        onShop: () => _open(const ShopScreen()),
       ),
       ),
       _PlayPage(
@@ -721,7 +721,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                         level: level,
                         coins: portfolio.currency,
                         reduceMotion: settings.reduceMotion,
+                        xp: portfolio.totalXp,
                         onLevel: () => _goTo(HomePage.me.index),
+                        onCoins: () => _open(const ShopScreen()),
                         player: players.isFamily ? players.current : null,
                         onSwitch: () => ref.read(playerPickedProvider.notifier).state = false,
                         onSettings: () => _open(const SettingsScreen()),
@@ -1387,7 +1389,6 @@ class _MePage extends StatelessWidget {
     required this.onJournal,
     required this.onVillagers,
     required this.onProperties,
-    required this.onShop,
     this.lanternLighter = false,
   });
 
@@ -1409,7 +1410,6 @@ class _MePage extends StatelessWidget {
   final VoidCallback onJournal;
   final VoidCallback onVillagers;
   final VoidCallback onProperties;
-  final VoidCallback onShop;
 
   @override
   Widget build(BuildContext context) {
@@ -1526,7 +1526,6 @@ class _MePage extends StatelessWidget {
           _RoundButton(icon: Icons.menu_book, color: WColors.skyTint, label: 'Journal', onTap: onJournal),
           _RoundButton(icon: Icons.people, color: WColors.sunTint, label: 'Villagers', onTap: onVillagers),
           _RoundButton(icon: Icons.home_work, color: WColors.leafTint, label: 'Homes', onTap: onProperties),
-          _RoundButton(icon: Icons.storefront, color: WColors.coralTint, label: 'Shop', onTap: onShop),
         ],
       ),
       const Spacer(),
@@ -1747,7 +1746,9 @@ class _TopBar extends StatelessWidget {
     required this.level,
     required this.coins,
     required this.reduceMotion,
+    required this.xp,
     required this.onLevel,
+    required this.onCoins,
     required this.onSettings,
     this.player,
     this.onSwitch,
@@ -1761,7 +1762,9 @@ class _TopBar extends StatelessWidget {
   final LevelInfo level;
   final int coins;
   final bool reduceMotion;
+  final int xp;
   final VoidCallback onLevel;
+  final VoidCallback onCoins;
   final VoidCallback onSettings;
 
   @override
@@ -1769,7 +1772,10 @@ class _TopBar extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: Semantics(
+          child: XpGainPop(
+            xp: xp,
+            reduceMotion: reduceMotion,
+            child: Semantics(
             button: true,
             label: player != null
                 ? '${player!.name} is playing. Switch player'
@@ -1832,12 +1838,21 @@ class _TopBar extends StatelessWidget {
               ),
             ),
           ),
+          ),
         ),
         const SizedBox(width: WSize.gap2),
         Semantics(
-          label: '$coins coins',
+          button: true,
+          label: '$coins coins. Open the shop',
           excludeSemantics: true,
-          child: Container(
+          child: GestureDetector(
+            key: const ValueKey('home-coins'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              playSfx(context, Sfx.tap);
+              onCoins();
+            },
+            child: Container(
             height: 50,
             margin: const EdgeInsets.only(bottom: WSize.lipSmall),
             padding: const EdgeInsets.only(left: 6, right: 12),
@@ -1859,6 +1874,7 @@ class _TopBar extends StatelessWidget {
                   builder: (_, v, __) => Text('${v.round()}', style: WText.button),
                 ),
               ],
+            ),
             ),
           ),
         ),

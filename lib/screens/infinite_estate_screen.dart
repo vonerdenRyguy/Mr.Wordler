@@ -70,6 +70,7 @@ import '../ui/chunky_button.dart';
 import '../ui/letter_bag.dart';
 import '../shop/shop_controller.dart';
 import '../shop/shop_items.dart';
+import '../ui/xp_pop.dart';
 import '../sound/sound_service.dart';
 import '../ui/pill_chip.dart';
 import '../ui/reward_moment.dart';
@@ -2470,6 +2471,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                   score: _score,
                   onScoreTap: _refreshScore,
                   totalXp: ref.watch(portfolioProvider.select((p) => p.totalXp)),
+                  reduceMotion: ref.watch(settingsProvider.select((s) => s.reduceMotion)),
                   discoveredCount: _discoveredWords.length,
                   totalMagicWords: kMagicWords.length,
                   onJournal: _openJournal,
@@ -2667,6 +2669,7 @@ class _VillageActionBar extends StatelessWidget {
     required this.score,
     required this.onScoreTap,
     required this.totalXp,
+    required this.reduceMotion,
     required this.discoveredCount,
     required this.totalMagicWords,
     required this.onJournal,
@@ -2686,6 +2689,7 @@ class _VillageActionBar extends StatelessWidget {
   final VoidCallback onScoreTap;
   // spec-15: total XP for the XP chip (replaces the score chip).
   final int totalXp;
+  final bool reduceMotion;
   final int discoveredCount;
   final int totalMagicWords;
   final VoidCallback onJournal;
@@ -2709,12 +2713,16 @@ class _VillageActionBar extends StatelessWidget {
       spacing: WSize.gap2,
       runSpacing: WSize.gap1,
       children: [
-        PillChip(
-          icon: Icons.star,
-          value: 'Lv ${lvInfo.level}',
-          label: '${lvInfo.xpIntoLevel}/${lvInfo.xpForNextLevel}',
-          badgeColor: WColors.sun,
-          tooltip: 'Level ${lvInfo.level}: ${lvInfo.xpIntoLevel} of ${lvInfo.xpForNextLevel} XP',
+        XpGainPop(
+          xp: totalXp,
+          reduceMotion: reduceMotion,
+          child: PillChip(
+            icon: Icons.star,
+            value: 'Lv ${lvInfo.level}',
+            label: '${lvInfo.xpIntoLevel}/${lvInfo.xpForNextLevel}',
+            badgeColor: WColors.sun,
+            tooltip: 'Level ${lvInfo.level}: ${lvInfo.xpIntoLevel} of ${lvInfo.xpForNextLevel} XP',
+          ),
         ),
         // The letter bag lives up here (not under the rack), so the rack and
         // Swap stay put however full the bag is.
