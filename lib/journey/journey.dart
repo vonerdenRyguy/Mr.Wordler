@@ -34,6 +34,7 @@ class RegionStop {
     required this.findsFound,
     required this.findsTotal,
     required this.minLetters,
+    this.foundNames = const [],
   });
 
   final Band band;
@@ -52,6 +53,9 @@ class RegionStop {
 
   /// The shortest word that clears fog here for the player's word level.
   final int minLetters;
+
+  /// Names of the landmarks and shrines found here.
+  final List<String> foundNames;
 
   bool isBuilt(MagicWordDef d) => built.contains(d.word);
 
@@ -94,6 +98,7 @@ List<RegionStop> journeyStops({
     final buildings = buildingsOf(band);
     final built = {for (final d in buildings) if (discoveredWords.contains(d.word)) d.word};
     var vTotal = 0, vFound = 0, fTotal = 0, fFound = 0;
+    final names = <String>[];
     for (final s in map.specials) {
       if (map.bandAtIndex(s.cell) != band) continue;
       if (s.kind == SpecialKind.villager) {
@@ -101,7 +106,11 @@ List<RegionStop> journeyStops({
         if (metVillagers.contains(s.id)) vFound++;
       } else if (s.kind != SpecialKind.boulder) {
         fTotal++;
-        if (foundSpecials.contains(s.id)) fFound++;
+        if (foundSpecials.contains(s.id)) {
+          fFound++;
+          if (s.landmark case final lk?) names.add(lk.displayName);
+          if (s.shrine case final sh?) names.add(sh.displayName);
+        }
       }
     }
     final isDone = buildings.isNotEmpty && built.length == buildings.length;
@@ -120,6 +129,7 @@ List<RegionStop> journeyStops({
       findsFound: fFound,
       findsTotal: fTotal,
       minLetters: minLength(IslandMap.ringForBand(band), level),
+      foundNames: names,
     ));
   }
   return stops;

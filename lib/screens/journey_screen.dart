@@ -14,7 +14,9 @@ import '../settings/settings_controller.dart';
 import '../settings/word_level.dart';
 import '../ui/tokens.dart';
 import '../ui/wordler_scaffold.dart';
+import '../dictionary/definition_service.dart';
 import '../village/magic_word.dart';
+import '../village/village_cards.dart' show MeaningCard, showVillageSheet;
 import '../village/village_save.dart';
 import '../village/village_save_migration.dart';
 
@@ -122,11 +124,16 @@ class _JourneyScreenState extends ConsumerState<JourneyScreen> {
                 if (goal != null) _GoalCard(goal: goal),
                 const SizedBox(height: WSize.gap3),
                 for (var i = 0; i < stops.length; i++)
-                  _StopRow(stop: stops[i], first: i == 0, isCurrent: _isCurrent(stops, i)),
+                  _StopRow(stop: stops[i], first: i == 0, isCurrent: _isCurrent(stops, i), onMeaning: _showMeaning),
                 const _PeakRow(),
               ],
             ),
     );
+  }
+
+  // A built building: what its word means.
+  void _showMeaning(String word) {
+    showVillageSheet<void>(context, MeaningCard(word: word, loadDefinition: ref.read(definitionServiceProvider).getDefinition));
   }
 
   /// The furthest open region: the one you are climbing now.
@@ -186,11 +193,12 @@ Color _stopColor(Band b) => switch (b) {
 
 /// One stop: a node on the path and its card.
 class _StopRow extends StatelessWidget {
-  const _StopRow({required this.stop, required this.first, required this.isCurrent});
+  const _StopRow({required this.stop, required this.first, required this.isCurrent, required this.onMeaning});
 
   final RegionStop stop;
   final bool first;
   final bool isCurrent;
+  final void Function(String word) onMeaning;
 
   @override
   Widget build(BuildContext context) {
@@ -218,7 +226,7 @@ class _StopRow extends StatelessWidget {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
-              child: _StopCard(stop: stop, isCurrent: isCurrent),
+              child: _StopCard(stop: stop, isCurrent: isCurrent, onMeaning: onMeaning),
             ),
           ),
         ],
@@ -228,10 +236,11 @@ class _StopRow extends StatelessWidget {
 }
 
 class _StopCard extends StatelessWidget {
-  const _StopCard({required this.stop, required this.isCurrent});
+  const _StopCard({required this.stop, required this.isCurrent, required this.onMeaning});
 
   final RegionStop stop;
   final bool isCurrent;
+  final void Function(String word) onMeaning;
 
   @override
   Widget build(BuildContext context) {
@@ -265,7 +274,7 @@ class _StopCard extends StatelessWidget {
             const SizedBox(height: 6),
             _Bar(value: stop.progress, done: stop.state == StopState.done),
             const SizedBox(height: 10),
-            for (final d in stop.buildings) _BuildingLine(def: d, built: stop.isBuilt(d)),
+            for (final d in stop.buildings) _BuildingLine(def: d, built: stop.isBuilt(d), onMeaning: onMeaning),
             const SizedBox(height: 4),
             if (stop.villagersTotal > 0)
               _CountLine(
@@ -282,6 +291,16 @@ class _StopCard extends StatelessWidget {
                 text: 'Treasures and shrines',
                 found: stop.findsFound,
                 total: stop.findsTotal,
+              ),
+            for (final n in stop.foundNames)
+              Padding(
+                key: ValueKey('found-$n'),
+                padding: const EdgeInsets.only(left: 30, top: 1),
+                child: Row(children: [
+                  const Icon(Icons.check, size: 16, color: WColors.grass),
+                  const SizedBox(width: 4),
+                  Text(n, style: WText.body.copyWith(fontSize: 15)),
+                ]),
               ),
             const SizedBox(height: 4),
             Text('Words of ${stop.minLetters}+ letters clear the fog here', style: WText.label),
@@ -345,16 +364,20 @@ class _Bar extends StatelessWidget {
 
 /// A building on the checklist: its picture (grey until built), name or boxes.
 class _BuildingLine extends StatelessWidget {
-  const _BuildingLine({required this.def, required this.built});
+  const _BuildingLine({required this.def, required this.built, required this.onMeaning});
   final MagicWordDef def;
   final bool built;
+  final void Function(String word) onMeaning;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       key: ValueKey('b-${def.word}'),
       padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: built ? () => onMeaning(def.word) : null,
+        child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           SizedBox(
@@ -396,6 +419,7 @@ class _BuildingLine extends StatelessWidget {
           ),
           Icon(built ? Icons.check_circle : Icons.radio_button_unchecked, color: built ? WColors.grass : WColors.muted),
         ],
+      ),
       ),
     );
   }
