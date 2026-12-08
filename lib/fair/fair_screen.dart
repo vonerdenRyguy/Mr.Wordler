@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../online/family_online_controller.dart';
 import '../online/family_online_models.dart';
@@ -34,7 +36,10 @@ import 'word_bridge_screen.dart';
 /// The fair picture.
 
 class FairScreen extends ConsumerStatefulWidget {
-  const FairScreen({super.key});
+  const FairScreen({super.key, this.forceTour = false});
+
+  /// Show Mr. W's first-visit tour even under tests.
+  final bool forceTour;
 
   @override
   ConsumerState<FairScreen> createState() => _FairScreenState();
@@ -43,9 +48,26 @@ class FairScreen extends ConsumerStatefulWidget {
 class _FairScreenState extends ConsumerState<FairScreen> {
   bool _collecting = false;
 
+  // spec-37: Mr. W greets a first visit once per phone.
+  bool _tour = false;
+
+  Future<void> _loadTour() async {
+    if (!widget.forceTour && Platform.environment.containsKey('FLUTTER_TEST')) return;
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted || prefs.getBool('fairTourSeen') == true) return;
+    setState(() => _tour = true);
+  }
+
+  Future<void> _endTour() async {
+    setState(() => _tour = false);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('fairTourSeen', true);
+  }
+
   @override
   void initState() {
     super.initState();
+    _loadTour();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await ref.read(fairProvider.notifier).ready;
       if (mounted) await receiveOnlineBottles(ref);
@@ -264,8 +286,9 @@ class _FairScreenState extends ConsumerState<FairScreen> {
 
   /// One tent's tile: a picture, its name, what it is, and the way to start.
   /// Two to a row (2026-12-07); a tile is as tall as its neighbour.
-  _TentTile _tent(String title, String line, {required bool full, Widget? start, String? foot}) => _TentTile(
+  _TentTile _tent(String title, String line, {required bool full, Widget? start, Widget? quick, String? foot}) => _TentTile(
         title: title,
+        quick: quick,
         line: line,
         full: full,
         start: start,
@@ -327,6 +350,15 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       'Helter Skelter',
       line,
       full: false,
+      quick: (slide == null || slide.done) && table.mode == SkelterMode.mrW
+          ? ChunkyButton(
+              key: const ValueKey('skelter-quick'),
+              label: 'Quick slide (3 letters)',
+              kind: ChunkyKind.secondary,
+              expand: true,
+              onPressed: () => _open(const SkelterScreen(quick: true)),
+            )
+          : null,
       start: ChunkyButton(
         key: const ValueKey('skelter-open'),
         label: button,
@@ -595,6 +627,21 @@ class _FairScreenState extends ConsumerState<FairScreen> {
         'Word Bridge',
         'Build one word across the river, taking turns.',
         full: full,
+        quick: canStartMrW
+            ? ChunkyButton(
+                key: const ValueKey('bridge-quick'),
+                label: 'Quick bridge with Mr. W',
+                kind: ChunkyKind.secondary,
+                expand: true,
+                onPressed: () async {
+                  await openBridgeWithMrW(context, ref, quick: true);
+                  if (mounted) {
+                    _closeSheet();
+                    await _collect();
+                  }
+                },
+              )
+            : null,
         start: choosing && (anyOther || canStartMrW)
             ? ChunkyButton(
                 key: const ValueKey('fair-start'),
@@ -731,6 +778,26 @@ class _FairScreenState extends ConsumerState<FairScreen> {
                   ),
               ],
             ),
+            if (_tour)
+              Positioned(
+                left: WSize.screenPadding,
+                right: WSize.screenPadding,
+                top: MediaQuery.paddingOf(context).top + 70,
+                child: ChunkyCard(
+                  key: const ValueKey('fair-tour'),
+                  color: WColors.sunTint,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Text('Pick a tent!', style: WText.heading.copyWith(fontSize: 22)),
+                    const SizedBox(height: 4),
+                    Text(
+                      "Hi, I'm Mr. W. Tap a flag to see how that game works. A red number means something is waiting for you, and a gold star is a daily game you haven't played yet. The tickets by the dock show your prizes for today.",
+                      style: WText.body.copyWith(fontSize: 16, height: 1.25),
+                    ),
+                    const SizedBox(height: 8),
+                    ChunkyButton(key: const ValueKey('fair-tour-done'), label: 'Got it', onPressed: _endTour),
+                  ]),
+                ),
+              ),
             SafeArea(
               child: Padding(
                 padding: const EdgeInsets.all(WSize.screenPadding),
@@ -778,7 +845,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
         prize: _prize[id]!,
         status: t.full ? 'Six games going. Finish one to start another.' : t.line,
         foot: t.foot,
-        actions: [if (!t.full && t.start != null) t.start!],
+        actions: [if (!t.full && t.start != null) t.start!, if (!t.full && t.quick != null) t.quick!],
       ),
     );
     _sheetUp = false;
@@ -807,12 +874,15 @@ const _prize = <String, String>{
 
 /// A game's name, where it stands and its buttons (shown in its sheet).
 class _TentTile {
-  const _TentTile({required this.title, required this.line, required this.full, this.start, this.foot});
+  const _TentTile({required this.title, required this.line, required this.full, this.start, this.quick, this.foot});
 
   final String title;
   final String line;
   final bool full;
   final Widget? start;
+
+  /// A short game with Mr. W (Word Bridge, Helter Skelter).
+  final Widget? quick;
   final String? foot;
 }
 

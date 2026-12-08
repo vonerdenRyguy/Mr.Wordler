@@ -34,10 +34,11 @@ const _mrWColor = WColors.sun;
 const _mrWName = 'Mr. W';
 
 /// Starts (or reopens) your bridge with Mr. W and opens it.
-Future<void> openBridgeWithMrW(BuildContext context, WidgetRef ref) async {
+/// [quick]: a short 4-letter bridge that takes about a minute (spec-37).
+Future<void> openBridgeWithMrW(BuildContext context, WidgetRef ref, {bool quick = false}) async {
   final rules = await ref.read(bridgeRulesProvider.future);
   final level = ref.read(settingsProvider).wordLevel;
-  final length = bridgeLengthFor(level, level);
+  final length = quick ? 4 : bridgeLengthFor(level, level);
   final bridge = await ref
       .read(fairProvider.notifier)
       .startWithMrW(rules.deal(length, Random(DateTime.now().microsecondsSinceEpoch)), DateTime.now());

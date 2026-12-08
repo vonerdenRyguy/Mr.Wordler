@@ -43,7 +43,10 @@ String changeNote(String before, String after) {
 
 /// The slide in play, or [Slide] finished and its end page.
 class SkelterScreen extends ConsumerStatefulWidget {
-  const SkelterScreen({super.key});
+  const SkelterScreen({super.key, this.quick = false});
+
+  /// A short 3-letter slide with Mr. W (spec-37).
+  final bool quick;
 
   @override
   ConsumerState<SkelterScreen> createState() => _SkelterScreenState();
@@ -96,7 +99,7 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
   Future<void> _startNext() async {
     final data = _data!;
     final table = ref.read(skelterTableProvider);
-    final size = slideSizeFor(await _levelsFor(table));
+    final size = widget.quick && table.mode == SkelterMode.mrW ? const SlideSize(3, 3) : slideSizeFor(await _levelsFor(table));
     final graph = data.graph(size.letters);
     final rng = Random();
     final id = ref.read(skelterActionsProvider).newId();

@@ -8,6 +8,7 @@ import 'package:namer_app/fair/fair_island.dart';
 import 'package:namer_app/fair/fair_screen.dart';
 import 'package:namer_app/fair/fair_controller.dart';
 import 'package:namer_app/fair/word_bridge.dart';
+import 'package:namer_app/fair/word_bridge_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'tug_helpers.dart';
@@ -49,6 +50,35 @@ void main() {
     expect(find.textContaining('1. You both get the same 7 letters.'), findsOneWidget);
     expect(find.textContaining('3 prizes a day'), findsOneWidget);
     expect(find.byKey(const ValueKey('tug-start-mrw')), findsOneWidget);
+  });
+
+  testWidgets('Quick bridge with Mr. W starts a 4-letter bridge from the sheet', (tester) async {
+    await pump(tester);
+    await tester.tap(find.byKey(const ValueKey('flag-bridge')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('bridge-quick')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('bridge-quick')));
+    await tester.pumpAndSettle();
+    expect(find.byType(WordBridgeScreen), findsOneWidget);
+  });
+
+  testWidgets('Mr. W greets a first visit once', (tester) async {
+    tugPhone(tester);
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        tugRulesProvider.overrideWith((ref) async => tugRules),
+        bridgeRulesProvider.overrideWith((ref) async => BridgeRules(BridgeWords(['CATS']))),
+        definitionServiceProvider.overrideWithValue(tugMeanings),
+      ],
+      child: const MaterialApp(home: FairScreen(forceTour: true)),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('fair-tour')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('fair-tour-done')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('fair-tour')), findsNothing);
+    expect((await SharedPreferences.getInstance()).getBool('fairTourSeen'), isTrue);
   });
 
   test('the picture fills a phone and never crops a wide box', () {
