@@ -698,7 +698,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       'skelter': ref.watch(slideWaitingProvider),
       'balloon': ref.watch(balloonWaitingProvider),
       'post': ref.watch(postWaitingProvider),
-      'bottle': ref.watch(bottleWaitingProvider) + fair.fromFamily.length,
+      'bottle': ref.watch(bottleWaitingProvider),
     };
     const flagColors = {
       'bridge': WColors.skyTint,
@@ -798,25 +798,31 @@ class _FairScreenState extends ConsumerState<FairScreen> {
                   ]),
                 ),
               ),
-            SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(WSize.screenPadding),
-                child: Row(children: [
-                  ChunkyIconButton(
-                    icon: Icons.arrow_back,
-                    tooltip: 'Back',
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                  Expanded(
-                    child: Text(
-                      'Letter Fair',
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      style: WText.heading.copyWith(fontSize: 28, color: WColors.ink),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(WSize.screenPadding),
+                  child: Row(children: [
+                    ChunkyIconButton(
+                      icon: Icons.arrow_back,
+                      tooltip: 'Back',
+                      onPressed: () => Navigator.of(context).pop(),
                     ),
-                  ),
-                  const SizedBox(width: WSize.tapTarget),
-                ]),
+                    Expanded(
+                      child: Text(
+                        'Letter Fair',
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        style: WText.heading.copyWith(fontSize: 28, color: WColors.ink),
+                      ),
+                    ),
+                    const SizedBox(width: WSize.tapTarget),
+                  ]),
+                ),
               ),
             ),
           ],

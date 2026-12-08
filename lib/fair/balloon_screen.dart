@@ -95,7 +95,19 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
 
   /// Today's letters: the saved hand when it was dealt today for this chain,
   /// else a new deal (also saved).
+  bool _dealing = false;
+
   Future<void> _loadHand({bool fresh = false}) async {
+    if (_dealing) return;
+    _dealing = true;
+    try {
+      await _loadHandOnce(fresh: fresh);
+    } finally {
+      _dealing = false;
+    }
+  }
+
+  Future<void> _loadHandOnce({bool fresh = false}) async {
     final table = ref.read(balloonTableProvider);
     final b = table.balloon;
     if (b == null || b.done || _data == null) return;
@@ -342,6 +354,13 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
     final table = ref.watch(balloonTableProvider);
     final fair = ref.watch(fairProvider);
     final b = table.balloon;
+    // Online, the balloon can arrive after the first deal was skipped:
+    // deal as soon as there is one and no hand yet.
+    if (_hand.isEmpty && _data != null && b != null && !b.done && !_dealing) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _hand.isEmpty) _loadHand();
+      });
+    }
     final lift = unseenLiftOff(b, table.me, fair.balloonSeen);
     if (lift != null && _data != null && !_paid) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
