@@ -62,6 +62,8 @@ import '../shop/shop_controller.dart';
 import 'word_level_screen.dart';
 import '../ui/next_daily.dart';
 import 'journey_screen.dart';
+import 'saved_villagers_host.dart';
+import 'villager_album.dart';
 import '../ui/xp_pop.dart';
 
 typedef _Village = ({
@@ -521,6 +523,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     }
   }
 
+  // The Villager Album, straight from the saved village (no village first).
+  Future<void> _openVillagers() async {
+    final raw = await VillageSaveController().load();
+    if (!mounted) return;
+    if (raw == null) {
+      await _open(InfiniteEstateScreen(openVillagers: true, planet: _planet));
+      return;
+    }
+    final host = SavedVillagersHost(
+      save: raw,
+      level: ref.read(settingsProvider).wordLevel,
+      context: context,
+      onFind: (cell) {
+        Navigator.of(context).popUntil((r) => r.isFirst);
+        _open(InfiniteEstateScreen(focusCell: cell, planet: _planet));
+      },
+    );
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => VillagerAlbumPage(host: host)));
+  }
+
   void _openJourney() {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const JourneyScreen()));
   }
@@ -634,7 +656,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         onLevel: () => _open(const PortfolioScreen()),
         onWordOfDay: wordOfDay == null ? null : () => _openWordOfDay(wordOfDay, wordClaimed),
         onJourney: _openJourney,
-        onVillagers: () => _open(InfiniteEstateScreen(openVillagers: true, planet: _planet)),
+        onVillagers: _openVillagers,
       ),
       ),
       _PlayPage(

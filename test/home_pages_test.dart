@@ -1,3 +1,5 @@
+import 'package:namer_app/villagers/village_book.dart';
+import 'package:namer_app/village/village_save.dart';
 // spec-11: Home is three pages you swipe between (Me | Play | Family), with
 // a first-time intro card and Mr. W's tips.
 
@@ -91,6 +93,30 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('home-journey-banner')));
     await tester.pumpAndSettle();
     expect(find.text('The Journey'), findsOneWidget);
+  });
+
+  testWidgets('Me > Villagers goes straight to the Villager Album, not into the village', (tester) async {
+    final save = VillageSaveData(
+      boardCells: List<String?>.filled(250000, null),
+      rackCells: const [],
+      pool: const [],
+      dealtLetters: const [],
+      lastCashedOutScore: 0,
+      planetSlot: 0,
+      villagers: const VillagerBook([Villager(id: 'v0', name: 'Pip', cell: 1000, hearts: 2)]),
+    );
+    SharedPreferences.setMockInitialValues({
+      SettingsController.homeIntroSeenKey: true,
+      'infiniteEstateVillageSave': jsonEncode(save.toJson()),
+    });
+    await pumpHome(tester);
+    await goToHomePage(tester, 'Me');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Villagers'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('album-green')), findsOneWidget);
+    expect(find.text('Pip'), findsWidgets);
+    expect(find.byKey(const ValueKey('album-v0')), findsOneWidget);
   });
 
   testWidgets('swiping moves between Me, Play and Family; the tabs follow', (tester) async {
