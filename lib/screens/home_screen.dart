@@ -562,6 +562,44 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => VillagerAlbumPage(host: host)));
   }
 
+  // Your name, shown to the family too: a short name, then the family's copy
+  // is brought up to date.
+  Future<void> _renameMe() async {
+    final players = ref.read(playersProvider.notifier);
+    final me = ref.read(playersProvider).current;
+    final controller = TextEditingController(text: me.name == 'Me' ? '' : me.name);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Your name'),
+        content: TextField(
+          key: const ValueKey('me-name-field'),
+          controller: controller,
+          autofocus: true,
+          maxLength: 12,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(hintText: 'First name'),
+          onSubmitted: (v) => Navigator.of(ctx).pop(v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+          TextButton(
+            key: const ValueKey('me-name-save'),
+            onPressed: () => Navigator.of(ctx).pop(controller.text),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    final clean = name?.trim() ?? '';
+    if (clean.isEmpty || clean == me.name || !mounted) return;
+    await players.update(me.id, name: clean);
+    if (!mounted) return;
+    if (ref.read(familyOnlineProvider).family != null) {
+      await ref.read(familyOnlineProvider.notifier).syncMe(currentMemberInfo(ref));
+    }
+  }
+
   void _openJourney() {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const JourneyScreen()));
   }
@@ -673,6 +711,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         now: now,
         onDaily: () => _openDaily(playedToday),
         onLevel: () => _open(const PortfolioScreen()),
+        onRename: _renameMe,
         onWordOfDay: wordOfDay == null ? null : () => _openWordOfDay(wordOfDay, wordClaimed),
         onJourney: _openJourney,
         onVillagers: _openVillagers,
@@ -1473,6 +1512,7 @@ class _MePage extends StatelessWidget {
     required this.now,
     required this.onDaily,
     required this.onLevel,
+    required this.onRename,
     required this.onWordOfDay,
     required this.onJourney,
     required this.onVillagers,
@@ -1493,6 +1533,7 @@ class _MePage extends StatelessWidget {
   final DateTime now;
   final VoidCallback onDaily;
   final VoidCallback onLevel;
+  final VoidCallback onRename;
   final VoidCallback? onWordOfDay;
   final VoidCallback onJourney;
   final VoidCallback onVillagers;
@@ -1556,6 +1597,18 @@ class _MePage extends StatelessWidget {
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: WText.heading.copyWith(fontSize: 30)),
             Text('$toNext points to Level ${level.level + 1}', style: WText.label),
           ]),
+        ),
+      ),
+      // spec-37b: your name, in your own words (the family sees it too).
+      Semantics(
+        button: true,
+        label: 'Change your name',
+        excludeSemantics: true,
+        child: TextButton.icon(
+          key: const ValueKey('me-rename'),
+          onPressed: onRename,
+          icon: const Icon(Icons.edit, size: 18, color: WColors.ink),
+          label: Text('Change name', style: WText.label.copyWith(color: WColors.ink)),
         ),
       ),
       const Spacer(),

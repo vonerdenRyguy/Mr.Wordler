@@ -84,6 +84,21 @@ void main() {
     expect(find.text('Shop'), findsNothing);
   });
 
+  testWidgets('Me: Change name renames the player everywhere', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await skipHomeIntro();
+    await pumpHome(tester);
+    await goToHomePage(tester, 'Me');
+    expect(find.text('Me'), findsWidgets);
+    await tester.tap(find.byKey(const ValueKey('me-rename')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('me-name-field')), 'Ryan');
+    await tester.tap(find.byKey(const ValueKey('me-name-save')));
+    await tester.pumpAndSettle();
+    expect(find.text('Ryan'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Play shows the Journey banner with the next goal; tapping opens The Journey', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await skipHomeIntro();
