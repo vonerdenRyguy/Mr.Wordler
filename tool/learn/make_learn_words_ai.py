@@ -36,14 +36,19 @@ endings (list of 3 short endings for that starter, each ending with a period).
 Everything must be safe, kind and simple. No brand names, no violence."""
 
 def check(word, e):
-    ok = (isinstance(e.get('pos'), str) and isinstance(e.get('meaning'), str)
-          and isinstance(e.get('wrong'), list) and len(e['wrong']) == 2
-          and isinstance(e.get('decoys'), list) and len(e['decoys']) == 2
-          and isinstance(e.get('endings'), list) and len(e['endings']) == 3
-          and '____' in e.get('fits', '') and all('____' in d for d in e['decoys'])
-          and e['meaning'] not in e['wrong'] and word not in ' '.join(e['wrong']).lower()
-          and all(isinstance(e.get(k), str) and e[k] for k in ('hook', 'origin', 'cousin', 'starter')))
-    return ok
+    """None when the card is good, else the reason it is not."""
+    if not isinstance(e.get('pos'), str): return 'pos'
+    if not isinstance(e.get('meaning'), str): return 'meaning'
+    if not (isinstance(e.get('wrong'), list) and len(e['wrong']) == 2): return 'wrong must be 2 items'
+    if not (isinstance(e.get('decoys'), list) and len(e['decoys']) == 2): return 'decoys must be 2 items'
+    if not (isinstance(e.get('endings'), list) and len(e['endings']) == 3): return 'endings must be 3 items'
+    if '____' not in e.get('fits', ''): return 'fits has no ____'
+    if not all('____' in d for d in e['decoys']): return 'a decoy has no ____'
+    if e['meaning'] in e['wrong']: return 'a wrong meaning equals the right one'
+    if word in ' '.join(e['wrong']).lower(): return 'a wrong meaning contains the word'
+    for k in ('hook', 'origin', 'cousin', 'starter'):
+        if not (isinstance(e.get(k), str) and e[k]): return 'missing ' + k
+    return None
 
 def main():
     import anthropic
@@ -72,8 +77,9 @@ def main():
         except Exception as ex:  # one bad word never stops the run
             print('failed:', w, ex)
             continue
-        if not check(w, e):
-            print('rejected:', w)
+        why = check(w, e)
+        if why:
+            print('rejected:', w, '-', why)
             continue
         e.update({'word': w, 'level': lvl, 'theme': theme})
         have.append({k: e[k] for k in ('word', 'pos', 'level', 'theme', 'meaning', 'wrong', 'hook', 'origin',
