@@ -65,9 +65,9 @@ def main():
     added = 0
     for w, lvl, theme in todo[:limit]:
         try:
-            msg = client.messages.create(model=MODEL, max_tokens=900,
+            msg = client.messages.create(model=MODEL, max_tokens=4000,
                 messages=[{'role': 'user', 'content': PROMPT.format(word=w, level=lvl, theme=theme)}])
-            text = msg.content[0].text
+            text = ''.join(b.text for b in msg.content if getattr(b, 'type', '') == 'text')
             e = json.loads(text[text.index('{'):text.rindex('}') + 1])
         except Exception as ex:  # one bad word never stops the run
             print('failed:', w, ex)
