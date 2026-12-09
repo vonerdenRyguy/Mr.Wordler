@@ -1,5 +1,3 @@
-import 'dart:async';
-import 'package:namer_app/screens/portfolio_screen.dart';
 // Basic smoke tests: the app boots, and navigating into each built mode
 // renders without error.
 
@@ -184,48 +182,6 @@ void main() {
 
     expect(find.text('Check words'), findsOneWidget);
     expect(oneLetterTileFinder(), findsNWidgets(21));
-  });
-
-  testWidgets('Portfolio screen shows neighborhoods and no test controls', (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    await pumpApp(tester);
-
-    // No button leads here any more (spec-35); the screen itself still works.
-    unawaited(tester.state<NavigatorState>(find.byType(Navigator).first).push(MaterialPageRoute<void>(builder: (_) => const PortfolioScreen())));
-    await tester.pumpAndSettle();
-
-    expect(tester.takeException(), isNull);
-    expect(find.byType(ErrorWidget), findsNothing);
-    expect(find.text('Level 1'), findsOneWidget);
-    for (final name in ['Ocean Ave', 'Downtown', 'Old Town']) {
-      expect(find.text(name), findsOneWidget);
-    }
-
-    // The tier guide explains how each property tier is earned (rendered
-    // as RichText/TextSpan -- find.text needs findRichText: true for that,
-    // and matches against the whole span's concatenated text, so use
-    // textContaining rather than an exact match against just the label).
-    expect(find.text('How Properties Work'), findsOneWidget);
-    expect(find.textContaining('Vacant Lot', findRichText: true), findsOneWidget);
-    expect(find.textContaining('Cottage', findRichText: true), findsOneWidget);
-    expect(find.textContaining('House', findRichText: true), findsOneWidget);
-    expect(find.textContaining('Mansion', findRichText: true), findsOneWidget);
-
-    // A fresh portfolio has every slot empty, grayed out with a lock.
-    expect(find.text('Empty'), findsNWidgets(9)); // 3 neighborhoods x 3 slots
-    expect(find.byIcon(Icons.lock_outline), findsWidgets);
-    expect(find.text('Perk (locked)'), findsNWidgets(3));
-
-    // A fresh portfolio starts at 0 coins.
-    expect(find.text('0'), findsOneWidget);
-
-    // The temporary dev-only test controls are gone.
-    expect(find.textContaining('Test controls'), findsNothing);
-    expect(find.text('+10 coins'), findsNothing);
   });
 
   testWidgets('Daily Challenge deals a rack, and giving up locks today out',

@@ -474,6 +474,20 @@ String feedbackDetails({
     '\n'
     'What happened (or what I wish it did):\n';
 
+/// Opens the phone's share sheet with the note. False when it can't (tests,
+/// an old phone), so the caller can copy instead.
+Future<bool> shareFeedbackNote(String note) async {
+  try {
+    final ok = await const MethodChannel('mrwordler/share')
+        .invokeMethod<bool>('text', {'subject': 'Mr. Wordler feedback', 'text': note});
+    return ok ?? false;
+  } on PlatformException {
+    return false;
+  } on MissingPluginException {
+    return false;
+  }
+}
+
 /// "Send feedback": copies a ready note for the tester to paste to whoever
 /// sent them the game. No account, no address, nothing leaves the phone.
 Future<void> showFeedbackSheet(BuildContext context, WidgetRef ref) {
@@ -506,7 +520,7 @@ Future<void> showFeedbackSheet(BuildContext context, WidgetRef ref) {
               const SizedBox(height: WSize.gap3),
               const Text(
                 'Tell the person who sent you this game what you liked, what confused you and what broke. '
-                'Tap Copy, then paste the note into a message to them.',
+                'Tap Send it to pick how (a message, email, anything), or Copy to paste it yourself.',
                 style: WText.body,
               ),
               const SizedBox(height: WSize.gap3),
@@ -521,9 +535,29 @@ Future<void> showFeedbackSheet(BuildContext context, WidgetRef ref) {
               ),
               const SizedBox(height: WSize.gap3),
               ChunkyButton(
+                key: const ValueKey('feedback-share'),
+                label: 'Send it',
+                icon: Icons.send_rounded,
+                expand: true,
+                onPressed: () async {
+                  final shared = await shareFeedbackNote(note);
+                  if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+                  if (!shared) {
+                    // No share sheet (or it failed): fall back to copying.
+                    await Clipboard.setData(ClipboardData(text: note));
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context)
+                          .showSnackBar(const SnackBar(content: Text('Copied. Paste it into a message.')));
+                    }
+                  }
+                },
+              ),
+              const SizedBox(height: WSize.gap2),
+              ChunkyButton(
                 key: const ValueKey('feedback-copy'),
                 label: 'Copy note',
                 icon: Icons.copy,
+                kind: ChunkyKind.secondary,
                 expand: true,
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: note));

@@ -78,6 +78,11 @@ void main() {
     expect(prefs.getBool(SettingsController.homeIntroSeenKey), isFalse);
   });
 
+  test('sharing feedback says false when the phone has no share sheet', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    expect(await shareFeedbackNote('hello'), isFalse);
+  });
+
   test('the feedback note says what is running and leaves room to write', () {
     final note = feedbackDetails(
       version: '0.1.0',

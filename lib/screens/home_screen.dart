@@ -62,7 +62,6 @@ import 'lantern_screens.dart';
 import 'home_tips.dart';
 import 'infinite_estate_screen.dart';
 import 'planet_moments.dart';
-import 'portfolio_screen.dart';
 import 'settings_screen.dart';
 import 'shop_screen.dart';
 import '../shop/shop_controller.dart';
@@ -731,7 +730,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         streak: liveStreak,
         now: now,
         onDaily: () => _openDaily(playedToday),
-        onLevel: () => _open(const PortfolioScreen()),
         onRename: _renameMe,
         onWordOfDay: wordOfDay == null ? null : () => _openWordOfDay(wordOfDay, wordClaimed),
         onJourney: _openJourney,
@@ -1412,7 +1410,6 @@ class _MePage extends StatelessWidget {
     required this.streak,
     required this.now,
     required this.onDaily,
-    required this.onLevel,
     required this.onRename,
     required this.onWordOfDay,
     required this.onJourney,
@@ -1443,7 +1440,6 @@ class _MePage extends StatelessWidget {
   final int streak;
   final DateTime now;
   final VoidCallback onDaily;
-  final VoidCallback onLevel;
   final VoidCallback onRename;
   final VoidCallback? onWordOfDay;
   final VoidCallback onJourney;
@@ -1459,13 +1455,10 @@ class _MePage extends StatelessWidget {
       if (!playedToday) _DailyCard(now: now, streak: streak, onTap: onDaily),
       Spacer(flex: playedToday ? 2 : 1),
       Semantics(
-        button: true,
-        label: '${player.name}. Level ${level.level}. $toNext points to Level ${level.level + 1}. '
-            '${lanternLighter ? 'Lantern lighter. ' : ''}Open My properties',
+        label: '${player.name}. Level ${level.level}. $toNext points to Level ${level.level + 1}.'
+            '${lanternLighter ? ' Lantern lighter.' : ''}',
         excludeSemantics: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onLevel,
+        child: ExcludeSemantics(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             SizedBox(
               width: 150,
