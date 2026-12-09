@@ -315,8 +315,8 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byType(ErrorWidget), findsNothing);
-    // The XP chip is always present in the action bar (spec-15).
-    expect(find.byIcon(Icons.star), findsOneWidget);
+    // The village bar is one row: bag, Journey, villagers (no level chip).
+    expect(find.byIcon(Icons.landscape_rounded), findsOneWidget);
     expect(find.text('End'), findsNothing);
     expect(oneLetterTileFinder(), findsNWidgets(10));
 
@@ -383,7 +383,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byType(ErrorWidget), findsNothing);
-    expect(find.byIcon(Icons.star), findsOneWidget);
+    expect(find.byIcon(Icons.landscape_rounded), findsOneWidget);
     expect(find.text('End'), findsNothing);
   });
 

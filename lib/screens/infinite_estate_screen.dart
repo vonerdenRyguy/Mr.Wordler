@@ -71,7 +71,6 @@ import '../ui/chunky_button.dart';
 import '../ui/letter_bag.dart';
 import '../shop/shop_controller.dart';
 import '../shop/shop_items.dart';
-import '../ui/xp_pop.dart';
 import '../sound/sound_service.dart';
 import '../ui/pill_chip.dart';
 import '../ui/reward_moment.dart';
@@ -2735,22 +2734,9 @@ class _VillageActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lvInfo = levelInfoForXp(totalXp);
-    return Wrap(
-      spacing: WSize.gap2,
-      runSpacing: WSize.gap1,
-      children: [
-        XpGainPop(
-          xp: totalXp,
-          reduceMotion: reduceMotion,
-          child: PillChip(
-            icon: Icons.star,
-            value: 'Lv ${lvInfo.level}',
-            label: '${lvInfo.xpIntoLevel}/${lvInfo.xpForNextLevel}',
-            badgeColor: WColors.sun,
-            tooltip: 'Level ${lvInfo.level}: ${lvInfo.xpIntoLevel} of ${lvInfo.xpForNextLevel} XP',
-          ),
-        ),
+    // One row only (it never grows taller): bag, journey, villagers, and the
+    // Well / Jump chips when you have them. Shrinks to fit rather than wrapping.
+    final chips = <Widget>[
         // The letter bag lives up here (not under the rack), so the rack and
         // Swap stay put however full the bag is.
         const LetterBagChip(compact: true),
@@ -2761,8 +2747,7 @@ class _VillageActionBar extends StatelessWidget {
           tooltip: 'The Journey',
           onTap: onJournal,
         ),
-        if (villagersMet > 0)
-          PillChip(
+        PillChip(
             icon: Icons.people,
             value: '$villagersMet/$villagersTotal',
             badgeColor: const Color(0xFFF2A0B8),
@@ -2787,7 +2772,16 @@ class _VillageActionBar extends StatelessWidget {
             badgeColor: WColors.wood,
             onTap: onBridge,
           ),
-      ],
+    ];
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        for (var i = 0; i < chips.length; i++) ...[
+          if (i > 0) const SizedBox(width: WSize.gap2),
+          chips[i],
+        ],
+      ]),
     );
   }
 }
