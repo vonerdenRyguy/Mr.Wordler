@@ -923,5 +923,3055 @@
    "the room is very quiet.",
    "I am not sure what to say."
   ]
+ },
+ {
+  "word": "sultry",
+  "pos": "adjective",
+  "level": 3,
+  "theme": "Weather",
+  "meaning": "hot and damp, with air that feels heavy and still",
+  "wrong": [
+   "icy cold, with snow falling all day long",
+   "bright and breezy, with cool wind blowing"
+  ],
+  "hook": "Picture a sticky summer afternoon when the air is so thick and still that you want to sit by a fan.",
+  "origin": "Sultry is thought to come from an older English word for sweltering, which is a close cousin of the word 'swelter'.",
+  "cousin": "sweltering",
+  "fits": "On a ____ summer night, everyone wanted to sit right in front of the fan.",
+  "decoys": [
+   "The ____ snowman stood tall in the yard all winter.",
+   "We pulled on our warm mittens and ran to catch the ____ bus."
+  ],
+  "starter": "The air gets sultry when",
+  "endings": [
+   "the sun is high and the wind stops blowing.",
+   "we all sit by the fan and drink cold lemonade.",
+   "far-off thunder rumbles and the sky turns gray."
+  ]
+ },
+ {
+  "word": "nimbus",
+  "pos": "noun",
+  "level": 4,
+  "theme": "Weather",
+  "meaning": "a big dark cloud that brings rain",
+  "wrong": [
+   "a small sandy hill by the sea",
+   "a loud sound made by a ringing bell"
+  ],
+  "hook": "Picture a dark rain cloud riding a bus, because nimbus sounds like 'nim bus'.",
+  "origin": "Nimbus comes from a Latin word meaning rain cloud or storm.",
+  "cousin": "cumulus",
+  "fits": "The sky turned gray as a dark ____ spread overhead, and soon the rain began to fall.",
+  "decoys": [
+   "We ate a warm ____ sandwich for lunch while we sat in the park.",
+   "The puppy wagged its tail and gave a happy ____ when we came home."
+  ],
+  "starter": "When the sky turns gray, I spot a",
+  "endings": [
+   "nimbus cloud.",
+   "nimbus rolling in.",
+   "dark nimbus overhead."
+  ]
+ },
+ {
+  "word": "gust",
+  "pos": "noun",
+  "level": 2,
+  "theme": "Weather",
+  "meaning": "a sudden, strong rush of wind",
+  "wrong": [
+   "a little bird that sings at night",
+   "a tall tower made of sand"
+  ],
+  "hook": "Picture a gust as a big puff of air that goes WHOOSH and tips your hat right off your head.",
+  "origin": "Gust comes from an older word in Old Norse, the language of the Vikings, that meant a blast of wind.",
+  "cousin": "gusty",
+  "fits": "The kite zoomed high in the sky when a strong ____ blew across the hill.",
+  "decoys": [
+   "My little sister poured a big bowl of ____ on her cereal this morning.",
+   "Please wash your hands with a bar of ____ before you eat lunch."
+  ],
+  "starter": "I hold my hat tight when",
+  "endings": [
+   "a sudden gust pushes it off.",
+   "a gust of wind rushes past.",
+   "a gust flips my umbrella inside out."
+  ]
+ },
+ {
+  "word": "sleet",
+  "pos": "noun",
+  "level": 2,
+  "theme": "Weather",
+  "meaning": "rain that freezes into tiny ice pellets as it falls",
+  "wrong": [
+   "a warm breeze that smells like flowers",
+   "a small hill of soft sand at the beach"
+  ],
+  "hook": "Sleet makes the sidewalk slippery, so picture slipping on sleet.",
+  "origin": "Sleet comes from an older English word that was used for wet, icy snow or rain.",
+  "cousin": "hail",
+  "fits": "Rain and snow mixed together and fell as ____ on the cold street.",
+  "decoys": [
+   "We ate a big bowl of ____ with honey for breakfast.",
+   "The kitten curled up in a ____ on the sunny rug."
+  ],
+  "starter": "I pull on my boots when",
+  "endings": [
+   "it starts to sleet.",
+   "the wind blows cold and wet.",
+   "I need my warm hat."
+  ]
+ },
+ {
+  "word": "deluge",
+  "pos": "noun",
+  "level": 4,
+  "theme": "Weather",
+  "meaning": "a huge flood of water or a very big rush of things all at once",
+  "wrong": [
+   "a soft, gentle breeze that tickles your face on a sunny day",
+   "a tiny bug that hides under a big green leaf"
+  ],
+  "hook": "Say 'de-LUGE' and picture a heavy sled rushing down a hill, which is how a deluge of water comes pouring down.",
+  "origin": "Deluge comes from an older Latin word, diluvium, which is linked to a Latin word meaning 'to wash away'.",
+  "cousin": "flood",
+  "fits": "After the storm, a ____ of rain filled the streets.",
+  "decoys": [
+   "Before breakfast, I brushed my ____ and put on my socks.",
+   "The little bird sang a ____ song from the tall tree."
+  ],
+  "starter": "I grab my raincoat when",
+  "endings": [
+   "the sky opens up in a deluge.",
+   "a deluge of rain starts falling outside.",
+   "the rain comes down in a sudden deluge."
+  ]
+ },
+ {
+  "word": "thaw",
+  "pos": "verb",
+  "level": 2,
+  "theme": "Weather",
+  "meaning": "to become warm enough to melt after being frozen",
+  "wrong": [
+   "to blow up a balloon with lots of air",
+   "to count all the stars in the night sky"
+  ],
+  "hook": "Picture an ice cube on a sunny windowsill: the warm sun makes it thaw, so it becomes soft and wet.",
+  "origin": "It comes from an older word that meant to melt or become soft, and it has been used for a very long time.",
+  "cousin": "melt",
+  "fits": "The frozen peas will ____ on the counter before we cook them for dinner.",
+  "decoys": [
+   "The bird will ____ a big red apple for its lunch.",
+   "After I brush my teeth, I always ____ my shoes by the door."
+  ],
+  "starter": "When the sun comes out in spring, the snow will",
+  "endings": [
+   "thaw into puddles.",
+   "thaw by lunchtime.",
+   "thaw while we play outside."
+  ]
+ },
+ {
+  "word": "bewildered",
+  "pos": "adjective",
+  "level": 3,
+  "theme": "Feelings",
+  "meaning": "feeling confused and not sure what is going on",
+  "wrong": [
+   "feeling very sleepy after a long nap",
+   "moving very quickly in a straight line"
+  ],
+  "hook": "Picture a lost puppy in a big, wild maze, looking left and right and not knowing which way home is.",
+  "origin": "It comes from an older word, bewilder, which was built from a word linked to wild places, so the idea of being lost in them came along with it.",
+  "cousin": "confused",
+  "fits": "The new student looked ____ on the first day, lost in the huge school building.",
+  "decoys": [
+   "We ate a ____ bowl of warm soup for lunch.",
+   "The sun was ____ and bright over the sandy beach."
+  ],
+  "starter": "I feel bewildered when",
+  "endings": [
+   "someone changes the rules of the game fast.",
+   "the map has too many twisty turns.",
+   "I cannot find my way back to my seat."
+  ]
+ },
+ {
+  "word": "serene",
+  "pos": "adjective",
+  "level": 3,
+  "theme": "Feelings",
+  "meaning": "calm and peaceful",
+  "wrong": [
+   "very loud and bouncy",
+   "wet and sticky and sweet"
+  ],
+  "hook": "Picture a calm sea on a sunny day: serene starts with the same 's' sound as sea, and both are still and quiet.",
+  "origin": "It comes from the Latin word serenus, which meant clear, calm, or bright.",
+  "cousin": "peaceful",
+  "fits": "After the rain stopped, the lake looked ____ and still.",
+  "decoys": [
+   "The noisy drummer made the whole party feel ____ and wild.",
+   "The hungry puppy ate its dinner in one ____ gulp."
+  ],
+  "starter": "I feel most serene when",
+  "endings": [
+   "I lie in the soft grass and watch the clouds drift by.",
+   "I hear the birds singing softly in the early morning.",
+   "I sit by a warm window with a good book and a cup of tea."
+  ]
+ },
+ {
+  "word": "buoyant",
+  "pos": "adjective",
+  "level": 3,
+  "theme": "Feelings",
+  "meaning": "cheerful and full of hope, or able to float",
+  "wrong": [
+   "feeling very sleepy and tired",
+   "being hard to see through"
+  ],
+  "hook": "Think of a buoy bobbing on the water, so a buoyant mood bounces back up like a happy float.",
+  "origin": "It comes from the word buoy, an older word for a floating marker that bobs on the water.",
+  "cousin": "float",
+  "fits": "Even after the rainy picnic, Sam stayed ____ and sang all afternoon.",
+  "decoys": [
+   "The heavy rock was ____ and sank right to the bottom of the pond.",
+   "Grandma put the ____ cookies in the oven to bake for a while."
+  ],
+  "starter": "I feel most buoyant when",
+  "endings": [
+   "my friends make me laugh.",
+   "I splash in the warm lake.",
+   "the sun is shining bright."
+  ]
+ },
+ {
+  "word": "glum",
+  "pos": "adjective",
+  "level": 2,
+  "theme": "Feelings",
+  "meaning": "feeling sad and quiet",
+  "wrong": [
+   "bouncing with happy energy",
+   "wearing a bright red hat"
+  ],
+  "hook": "Glum sounds like gloom, so a glum face looks like a cloudy, gloomy day.",
+  "origin": "Glum is thought to come from an older English word for frowning, so it is very close in meaning to gloom.",
+  "cousin": "gloomy",
+  "fits": "After his team lost the game, Sam sat on the bench looking ____.",
+  "decoys": [
+   "We ran through the park with so much fun that everyone felt ____ and giggly.",
+   "The sun was shining, and the kids ran outside with ____ cheers."
+  ],
+  "starter": "I look glum when",
+  "endings": [
+   "it rains on my picnic.",
+   "I lose my favorite toy.",
+   "I have to say goodbye to a friend."
+  ]
+ },
+ {
+  "word": "mischievous",
+  "pos": "adjective",
+  "level": 3,
+  "theme": "Feelings",
+  "meaning": "playfully naughty and fond of small pranks",
+  "wrong": [
+   "very sleepy and yawning at bedtime",
+   "good at counting big numbers quickly"
+  ],
+  "hook": "Mischievous sounds like mischief, and a mischievous kid is full of sneaky, playful fun.",
+  "origin": "The word mischief comes from an older French word meaning misfortune or bad luck, and over time it came to mean playful trouble.",
+  "cousin": "naughty",
+  "fits": "The ____ puppy hid my shoe under the rug and then looked very pleased with itself.",
+  "decoys": [
+   "We put on our ____ coats because it was snowing outside.",
+   "The baby fell asleep in her ____ crib after her warm bath."
+  ],
+  "starter": "I feel mischievous when",
+  "endings": [
+   "I hide my sister's socks in the laundry basket.",
+   "I wink at Dad before I tell a silly joke.",
+   "I tiptoe to the kitchen for one tiny cookie."
+  ]
+ },
+ {
+  "word": "indignant",
+  "pos": "adjective",
+  "level": 4,
+  "theme": "Feelings",
+  "meaning": "feeling angry because something feels unfair",
+  "wrong": [
+   "very sleepy after a big lunch",
+   "happy to share toys with a friend"
+  ],
+  "hook": "Picture a kid stomping their foot and saying \"That is NOT fair!\" - that stomp is indignant.",
+  "origin": "It comes from an older Latin word that meant to think something is not deserved or is unworthy.",
+  "cousin": "indignation",
+  "fits": "I was ____ when the teacher blamed me for a mess I did not make.",
+  "decoys": [
+   "The soup was so ____ that we finished the whole pot in one bite.",
+   "The puppy was ____ after its long nap in the sunshine."
+  ],
+  "starter": "The kids were indignant when",
+  "endings": [
+   "someone cut in front of them in the line.",
+   "they were told to share the last slice of cake.",
+   "their turn was skipped without any reason given."
+  ]
+ },
+ {
+  "word": "apprehensive",
+  "pos": "adjective",
+  "level": 4,
+  "theme": "Feelings",
+  "meaning": "worried or nervous about something that might happen",
+  "wrong": [
+   "happy and excited about a big surprise",
+   "tired and sleepy after a long walk"
+  ],
+  "hook": "Picture a kid gripping the rail at the top of a tall slide, feeling nervous about what comes next.",
+  "origin": "It comes from an older Latin word meaning to seize or grasp, which is also the root of the word apprehend.",
+  "cousin": "anxious",
+  "fits": "When the big dog started barking, the little kitten felt ____ and hid under the bed.",
+  "decoys": [
+   "After the birthday party, we all felt ____ and ate a big slice of cake.",
+   "The sandwich tasted so ____ that we asked for another one."
+  ],
+  "starter": "On the first day of a new school, I feel",
+  "endings": [
+   "apprehensive but also excited.",
+   "apprehensive, so I hold my mom's hand.",
+   "apprehensive until I make a new friend."
+  ]
+ },
+ {
+  "word": "exuberant",
+  "pos": "adjective",
+  "level": 4,
+  "theme": "Feelings",
+  "meaning": "full of happy energy and excitement",
+  "wrong": [
+   "very quiet and careful about every move",
+   "cold and grumpy on a rainy day"
+  ],
+  "hook": "Picture an exuberant kid bursting out of a big berry patch, bouncing with joy, so the word feels like a bubbling, overflowing happy feeling.",
+  "origin": "It comes from an older Latin word meaning to be plentiful or overflowing, which is why it suggests feelings spilling over.",
+  "cousin": "enthusiastic",
+  "fits": "The ____ puppy wagged its tail and jumped up to greet us at the door.",
+  "decoys": [
+   "We spent a ____ silent afternoon reading quietly in the cozy corner.",
+   "The ____ rock sat on the shelf all day without moving at all."
+  ],
+  "starter": "I cheer loudly when",
+  "endings": [
+   "my team scores a goal.",
+   "it is time for recess.",
+   "my best friend comes to visit."
+  ]
+ },
+ {
+  "word": "forlorn",
+  "pos": "adjective",
+  "level": 3,
+  "theme": "Feelings",
+  "meaning": "sad and lonely, as if nobody is near",
+  "wrong": [
+   "very fast and bouncy",
+   "full of yummy crumbs"
+  ],
+  "hook": "Picture a forlorn puppy left alone at the gate, feeling sad and lonely, with no one to play with.",
+  "origin": "It comes from an old English word meaning 'lost' or 'left behind,' which is why it still feels a little lonely today.",
+  "cousin": "forsaken",
+  "fits": "The ____ kitten sat alone in the rain, waiting for someone to notice it.",
+  "decoys": [
+   "We ate ____ pancakes with syrup and berries for breakfast.",
+   "The ____ soccer ball flew into the net and our team cheered."
+  ],
+  "starter": "I feel forlorn when",
+  "endings": [
+   "I lose my favorite toy.",
+   "my best friend is away on a trip.",
+   "it rains on the day of our picnic."
+  ]
+ },
+ {
+  "word": "bashful",
+  "pos": "adjective",
+  "level": 2,
+  "theme": "Feelings",
+  "meaning": "shy and easily embarrassed",
+  "wrong": [
+   "very loud and bouncy all day",
+   "always hungry and sleepy at night"
+  ],
+  "hook": "Picture a bashful kid peeking out from behind a bush, with cheeks as pink as a bash of blush.",
+  "origin": "It comes from an older word, abash, which meant to make someone feel embarrassed or ashamed.",
+  "cousin": "shy",
+  "fits": "The ____ kitten hid behind the sofa when the visitors arrived.",
+  "decoys": [
+   "We ate a ____ sandwich with jam for lunch.",
+   "The ____ rain soaked the picnic blanket."
+  ],
+  "starter": "I whisper when",
+  "endings": [
+   "I feel shy and want to be quiet.",
+   "I do not want the whole class to hear me.",
+   "I talk to my pet hamster at bedtime."
+  ]
+ },
+ {
+  "word": "giddy",
+  "pos": "adjective",
+  "level": 2,
+  "theme": "Feelings",
+  "meaning": "very happy and bouncy, sometimes a little silly",
+  "wrong": [
+   "very sleepy and slow after a long day",
+   "grumpy and cross when things go wrong"
+  ],
+  "hook": "Giddy sounds like giggly, and when you feel giddy you giggle a lot.",
+  "origin": "Giddy comes from an old English word that long ago meant being wild or out of your mind, and over time it came to mean happy and silly.",
+  "cousin": "dizzy",
+  "fits": "After the surprise party, the kids were ____ and could not stop laughing.",
+  "decoys": [
+   "The heavy rock sat on the hill and did not move at all, so it was ____.",
+   "The soup on the table was cold, so we put it in the fridge to keep it ____."
+  ],
+  "starter": "I jump up and down when",
+  "endings": [
+   "I win a game.",
+   "my best friend visits.",
+   "it is snowing outside."
+  ]
+ },
+ {
+  "word": "sullen",
+  "pos": "adjective",
+  "level": 3,
+  "theme": "Feelings",
+  "meaning": "quiet and grumpy, not wanting to talk or play",
+  "wrong": [
+   "bouncy and happy, like a puppy at play",
+   "tiny and soft, like a small fluffy cloud"
+  ],
+  "hook": "A sulky face is a sullen face, and both words start with the same sound.",
+  "origin": "Sullen comes from an older English word, and long ago it could describe someone who wanted to be left alone.",
+  "cousin": "sulky",
+  "fits": "After losing the game, Sam sat in the corner with a ____ face and would not say a word.",
+  "decoys": [
+   "The sunny sky was ____ and bright, with birds singing in the trees.",
+   "We baked a ____ cake and shared it with a big smile."
+  ],
+  "starter": "I feel sullen when",
+  "endings": [
+   "I have to clean my room before I can play.",
+   "my little brother takes my favorite toy.",
+   "it is time to stop playing and go to bed."
+  ]
+ },
+ {
+  "word": "dismayed",
+  "pos": "adjective",
+  "level": 3,
+  "theme": "Feelings",
+  "meaning": "feeling upset and worried because something bad happened",
+  "wrong": [
+   "feeling very sleepy after a long day",
+   "jumping up and down because you won a prize"
+  ],
+  "hook": "Say dis-MAYED and picture a face that says oh no, because dis can sound like not and a dismayed face is not a happy face.",
+  "origin": "It comes from an older word that meant to lose courage or to be frightened.",
+  "cousin": "upset",
+  "fits": "When the rain washed out our picnic, we felt ____ and sat down with sad faces.",
+  "decoys": [
+   "The baby was ____ with giggles all morning long.",
+   "We ____ the bright sunny sky with our new blue blanket."
+  ],
+  "starter": "When my tower falls down, I feel",
+  "endings": [
+   "dismayed for a minute.",
+   "like building it again right away.",
+   "happy because I get to try again."
+  ]
+ },
+ {
+  "word": "tranquil",
+  "pos": "adjective",
+  "level": 3,
+  "theme": "Feelings",
+  "meaning": "calm and peaceful",
+  "wrong": [
+   "very loud and bouncy",
+   "sticky like wet gum"
+  ],
+  "hook": "Say it slowly, tran-QUIL, and let your breath go quiet like a still lake.",
+  "origin": "It comes from an old Latin word, tranquillus, which meant calm or quiet.",
+  "cousin": "peaceful",
+  "fits": "The lake was ____ at sunrise, with not a single ripple.",
+  "decoys": [
+   "We shouted ____ at the top of the playground.",
+   "The fireworks made a ____ bang over the park."
+  ],
+  "starter": "I feel most tranquil when",
+  "endings": [
+   "the house is quiet and I can read a book.",
+   "I float on my back in calm, still water.",
+   "the sun sets and the sky turns soft pink."
+  ]
+ },
+ {
+  "word": "jovial",
+  "pos": "adjective",
+  "level": 3,
+  "theme": "Feelings",
+  "meaning": "cheerful and friendly",
+  "wrong": [
+   "sleepy and slow",
+   "very quiet and shy"
+  ],
+  "hook": "Jovial sounds like jolly, and a jolly person is always jovial.",
+  "origin": "Jovial comes from the Latin word for Jupiter, the Roman god, because long ago people believed that those born under the planet Jupiter would be cheerful.",
+  "cousin": "jolly",
+  "fits": "Grandpa is always ____ at family dinners, telling silly jokes and making everyone smile.",
+  "decoys": [
+   "The sleepy cat was too ____ to chase the ball across the yard.",
+   "We walked through the dark, ____ tunnel without saying a single word."
+  ],
+  "starter": "I laugh out loud when",
+  "endings": [
+   "my little brother tickles me.",
+   "someone tells a silly joke.",
+   "the dog does a funny trick."
+  ]
+ },
+ {
+  "word": "morose",
+  "pos": "adjective",
+  "level": 4,
+  "theme": "Feelings",
+  "meaning": "feeling sad and gloomy and not wanting to talk much",
+  "wrong": [
+   "feeling very silly and giggly all over",
+   "moving very fast like a race car"
+  ],
+  "hook": "A morose mood feels like a gray, rainy cloud hanging over you, and morose sounds a bit like 'more rain.'",
+  "origin": "It comes from the Latin word morosus, which meant having a fussy or stubborn temper.",
+  "cousin": "gloomy",
+  "fits": "After losing the game, Sam sat alone in the corner, looking ____ and quiet.",
+  "decoys": [
+   "The sunny picnic made everyone feel ____ and full of giggles.",
+   "We baked cookies, and the kitchen smelled ____ and warm."
+  ],
+  "starter": "I might look morose when",
+  "endings": [
+   "my favorite toy is lost for good.",
+   "it rains on the day of the picnic.",
+   "no one wants to play with me."
+  ]
+ },
+ {
+  "word": "bramble",
+  "pos": "noun",
+  "level": 2,
+  "theme": "Nature",
+  "meaning": "a prickly bush with thorny stems",
+  "wrong": [
+   "a small fish that swims in ponds",
+   "a soft blanket used for naps"
+  ],
+  "hook": "Bramble sounds like ramble, and if you ramble into a prickly bush, you'll get stuck.",
+  "origin": "It comes from an older English word for prickly plants, so it has been used for thorny bushes for a very long time.",
+  "cousin": "blackberry",
+  "fits": "We got scratched on our legs when we walked through the ____ on the way to the pond.",
+  "decoys": [
+   "Dad poured warm ____ into our cups for breakfast.",
+   "The baby fell asleep snuggled under a soft ____."
+  ],
+  "starter": "The path was blocked because a",
+  "endings": [
+   "bramble had grown right across it.",
+   "bramble had sharp, scratchy thorns.",
+   "bramble was covered in ripe purple berries."
+  ]
+ },
+ {
+  "word": "lichen",
+  "pos": "noun",
+  "level": 3,
+  "theme": "Nature",
+  "meaning": "a crusty, flat growth that clings to rocks, tree bark, and fences",
+  "wrong": [
+   "a soft blanket that keeps your toes warm at night",
+   "a small bird that sings loudly before the sun comes up"
+  ],
+  "hook": "Picture lichen as a crusty patchwork quilt that rocks wear to keep warm, since the word sounds like 'lie chin' and you can lie down to spot it on a stone.",
+  "origin": "Lichen comes from an old Greek word, and it was used for the crusty growths that cover rocks and trees.",
+  "cousin": "fungus",
+  "fits": "The gray ____ grew in a crusty patch on the old stone wall.",
+  "decoys": [
+   "I poured ____ on my cereal for breakfast this morning.",
+   "The puppy curled up in its ____ and fell fast asleep."
+  ],
+  "starter": "On our hike, I stopped when",
+  "endings": [
+   "I spotted a crusty green-gray patch of lichen on a rock.",
+   "I saw bright orange lichen spreading across an old log.",
+   "I noticed tiny patches of lichen covering the bark of a tree."
+  ]
+ },
+ {
+  "word": "fern",
+  "pos": "noun",
+  "level": 1,
+  "theme": "Nature",
+  "meaning": "a green plant with feathery leaves that likes shady, damp places",
+  "wrong": [
+   "a small bird with a long tail that sings at dawn",
+   "a soft blanket that keeps your feet warm in winter"
+  ],
+  "hook": "Picture a fern's leaves as green feathers, and the word fern feels soft like a feather.",
+  "origin": "Fern comes from an old English word, fearn, that people used for these plants a very long time ago.",
+  "cousin": "moss",
+  "fits": "In the shady forest, a tall green ____ unrolled its leaves beside the stream.",
+  "decoys": [
+   "I opened the ____ to read my favorite story before bed.",
+   "We poured warm milk into a cup and added a spoonful of ____ for sweetness."
+  ],
+  "starter": "In the shady woods, I like to find",
+  "endings": [
+   "a green fern near the stream.",
+   "a soft moss pillow.",
+   "a tiny frog on a rock."
+  ]
+ },
+ {
+  "word": "tundra",
+  "pos": "noun",
+  "level": 3,
+  "theme": "Nature",
+  "meaning": "a cold, flat land with no tall trees and ground that stays frozen underneath",
+  "wrong": [
+   "a soft bag that you carry on your back when you go hiking",
+   "a small bird that sings loudly in the trees at night"
+  ],
+  "hook": "Say it as TUN-dra and picture a wide, bare, frozen land where no tall trees can grow.",
+  "origin": "The word came into English from Russian, and it probably grew from an older word in a northern language that described a treeless land.",
+  "cousin": "arctic",
+  "fits": "In winter, caribou walk slowly across the ____ to find moss to eat.",
+  "decoys": [
+   "My little sister wants a ____ with sprinkles on top for her birthday.",
+   "The baby giggled when the ____ tickled her tiny toes."
+  ],
+  "starter": "I shiver when",
+  "endings": [
+   "the cold wind blows off the snow.",
+   "I put on my warmest hat and mittens.",
+   "I see my breath puff out in the frosty air."
+  ]
+ },
+ {
+  "word": "estuary",
+  "pos": "noun",
+  "level": 4,
+  "theme": "Nature",
+  "meaning": "where a river meets the sea and the fresh and salt water mix",
+  "wrong": [
+   "a big hill covered in snow",
+   "a small bird that sings at night"
+  ],
+  "hook": "Picture a river and the sea holding hands in one wide, watery place.",
+  "origin": "It comes from an old Latin word, aestuarium, meaning a tidal inlet, which is linked to aestus, meaning tide or surge.",
+  "cousin": "lagoon",
+  "fits": "Crabs and fish live in the ____ where the river flows into the sea.",
+  "decoys": [
+   "We climbed the ____ to see the snowy mountain top.",
+   "The baker put the ____ in the oven to bake fresh bread."
+  ],
+  "starter": "I always look for crabs when",
+  "endings": [
+   "I always look for crabs when the tide is low.",
+   "I always look for crabs when we walk along the shore.",
+   "I always look for crabs when I play in the sand."
+  ]
+ },
+ {
+  "word": "nocturnal",
+  "pos": "adjective",
+  "level": 3,
+  "theme": "Nature",
+  "meaning": "active at night and sleeping during the day",
+  "wrong": [
+   "fond of cold, snowy weather",
+   "good at painting bright pictures"
+  ],
+  "hook": "Think of a night owl: a nocturnal animal is busy when the night turns on.",
+  "origin": "It comes from a Latin word, nocturnus, which is linked to the Latin word for night.",
+  "cousin": "nocturne",
+  "fits": "Owls are ____ animals, so they hunt in the dark.",
+  "decoys": [
+   "After breakfast, we went to the ____ playground to swing on the slide.",
+   "My little brother loves to eat a ____ bowl of cereal every morning."
+  ],
+  "starter": "A nocturnal animal is one that",
+  "endings": [
+   "sleeps all day and plays all night.",
+   "is busy hunting after the sun goes down.",
+   "wakes up at sunset and sleeps in the morning."
+  ]
+ },
+ {
+  "word": "plumage",
+  "pos": "noun",
+  "level": 3,
+  "theme": "Nature",
+  "meaning": "the feathers that cover a bird",
+  "wrong": [
+   "the hard shell that covers a turtle",
+   "the soft stuffing inside a pillow"
+  ],
+  "hook": "Plumage has 'plume' inside it, and a plume is a big, fluffy feather, so plumage is all the feathers together.",
+  "origin": "It comes from an older French word for feathers, which came from the Latin word for feather.",
+  "cousin": "plume",
+  "fits": "The peacock spread its bright blue ____ to show off for the crowd.",
+  "decoys": [
+   "The baker set the warm loaves on the ____ to cool down.",
+   "After the rain, the puppy shook the water out of its ____."
+  ],
+  "starter": "The bird fluffed up its",
+  "endings": [
+   "plumage to keep warm on a cold morning.",
+   "plumage and hopped away with a happy chirp.",
+   "plumage so it looked big and bright."
+  ]
+ },
+ {
+  "word": "sapling",
+  "pos": "noun",
+  "level": 2,
+  "theme": "Nature",
+  "meaning": "a young tree",
+  "wrong": [
+   "a small bird that sings at night",
+   "a soft pillow for a bed"
+  ],
+  "hook": "Sapling sounds like 'sap' plus 'ling', and a sapling is a little tree that is still full of sap and growing.",
+  "origin": "The word comes from an older word for sap, the juice inside plants, with an ending added that makes a word mean something small or young.",
+  "cousin": "seedling",
+  "fits": "We planted a ____ in the garden, and after ten years it was taller than the fence.",
+  "decoys": [
+   "At breakfast I poured cold milk into my ____.",
+   "The ____ wore a red hat and waved to the bus driver."
+  ],
+  "starter": "In the park I like to check on the",
+  "endings": [
+   "sapling we planted together.",
+   "sapling and see how much it has grown.",
+   "sapling every single week."
+  ]
+ },
+ {
+  "word": "crevice",
+  "pos": "noun",
+  "level": 3,
+  "theme": "Nature",
+  "meaning": "a narrow crack or gap in rock or a wall",
+  "wrong": [
+   "a round pond in a park where ducks swim",
+   "a soft blanket that keeps you warm at night"
+  ],
+  "hook": "Picture a tiny beetle tucking itself into a crack, so a crevice is a cozy little hiding spot.",
+  "origin": "It comes from an older French word for a crack, which grew from a Latin word meaning to crack or split.",
+  "cousin": "crevasse",
+  "fits": "A little lizard hid deep inside a ____ in the sunny rock wall.",
+  "decoys": [
+   "We poured sweet milk into our bowl of ____ at breakfast.",
+   "After the game, she put on her ____ and ran to the park."
+  ],
+  "starter": "I shine my flashlight into the",
+  "endings": [
+   "crevice and find a sleepy beetle.",
+   "crevice in the rock wall.",
+   "crevice and see nothing but dark."
+  ]
+ },
+ {
+  "word": "verdant",
+  "pos": "adjective",
+  "level": 4,
+  "theme": "Nature",
+  "meaning": "green with fresh grass and plants",
+  "wrong": [
+   "very cold and covered in snow",
+   "dry and dusty like a desert"
+  ],
+  "hook": "Picture a tiny green ant walking across a lush green lawn, and you will remember verdant means green and full of plants.",
+  "origin": "Verdant comes from an old French word meaning green, which came from the Latin word viridis, also meaning green.",
+  "cousin": "verdure",
+  "fits": "After the spring rain, the hills looked ____ and full of fresh grass.",
+  "decoys": [
+   "The ____ clock ticked loudly on the kitchen wall.",
+   "We put on our ____ boots before the big puddle jump."
+  ],
+  "starter": "In spring, the hills look",
+  "endings": [
+   "verdant and full of new leaves.",
+   "verdant after the warm rain.",
+   "verdant with tiny green sprouts."
+  ]
+ },
+ {
+  "word": "glade",
+  "pos": "noun",
+  "level": 2,
+  "theme": "Nature",
+  "meaning": "a small open space in a forest",
+  "wrong": [
+   "a tiny bird that sings at night",
+   "a small stream that runs over rocks"
+  ],
+  "hook": "Picture sunshine pouring down into a open patch of trees, like a spotlight just for you.",
+  "origin": "The word glade is thought to come from an older word that meant bright or shining, which fits a sunny spot in the woods.",
+  "cousin": "clearing",
+  "fits": "Deer walked quietly across the sunny ____ at dawn.",
+  "decoys": [
+   "I wore a warm ____ on my head to keep my ears cozy.",
+   "She poured milk into her ____ at breakfast."
+  ],
+  "starter": "On our hike, we stopped in a",
+  "endings": [
+   "sunny glade to eat our lunch.",
+   "quiet glade full of butterflies.",
+   "glade by the river to rest our feet."
+  ]
+ },
+ {
+  "word": "crag",
+  "pos": "noun",
+  "level": 3,
+  "theme": "Nature",
+  "meaning": "a steep, rough rock that sticks up high",
+  "wrong": [
+   "a soft blanket for a sleepy cat",
+   "a small bird that sings at midnight"
+  ],
+  "hook": "Picture a crab climbing up a big, rough rock, and you'll remember crag.",
+  "origin": "The word crag comes from older words for rock in Welsh and Scottish Gaelic.",
+  "cousin": "cliff",
+  "fits": "We climbed up the rough ____ to see the whole valley below.",
+  "decoys": [
+   "After dinner we washed the ____ in warm, soapy water.",
+   "I poured cold milk into my ____ before breakfast."
+  ],
+  "starter": "Our hike stopped at a",
+  "endings": [
+   "crag with a wide view.",
+   "crag where the wind felt cool.",
+   "crag covered in soft green moss."
+  ]
+ },
+ {
+  "word": "bough",
+  "pos": "noun",
+  "level": 3,
+  "theme": "Nature",
+  "meaning": "a large branch of a tree",
+  "wrong": [
+   "a small pond with fish swimming in it",
+   "a soft blanket for keeping warm in bed"
+  ],
+  "hook": "Picture bowing your head to walk under a low tree branch, and bough sounds just like bow.",
+  "origin": "Bough comes from an old English word, bōg, that once meant shoulder or arm, which is a nice way to think of a tree's big branches reaching out.",
+  "cousin": "branch",
+  "fits": "The birds sang from the top of the tall ____.",
+  "decoys": [
+   "We poured warm milk into a cup before bed, and then we read a ____.",
+   "The puppy chased the red ball across the yard and brought it back to the ____."
+  ],
+  "starter": "When the storm came, the old tree",
+  "endings": [
+   "swayed its leafy bough.",
+   "dropped a heavy bough onto the grass.",
+   "held a robin's nest high on its bough."
+  ]
+ },
+ {
+  "word": "thistle",
+  "pos": "noun",
+  "level": 2,
+  "theme": "Nature",
+  "meaning": "a spiky plant with purple flowers",
+  "wrong": [
+   "a soft cloud that drifts across the sky",
+   "a small fish that swims in ponds"
+  ],
+  "hook": "A thistle is a prickly plant, so say 'this thistle pricks' to remember it.",
+  "origin": "Thistle comes from an old English word, thistel, that people used long ago for this prickly plant.",
+  "cousin": "prickle",
+  "fits": "Ouch, I sat on a ____ with purple flowers and sharp, spiky leaves.",
+  "decoys": [
+   "After school we ate a warm ____ with melted cheese.",
+   "The baby fell asleep under a soft ____ by the window."
+  ],
+  "starter": "On a windy hill, I walk slowly because",
+  "endings": [
+   "I might step on a thistle.",
+   "the grass is very tall.",
+   "I want to see the birds."
+  ]
+ },
+ {
+  "word": "kelp",
+  "pos": "noun",
+  "level": 2,
+  "theme": "Nature",
+  "meaning": "a large brown seaweed that grows in cold, deep sea water",
+  "wrong": [
+   "a small bird that sings at night in the trees",
+   "a soft blanket that keeps your feet warm in bed"
+  ],
+  "hook": "Kelp sounds like help, and a big sea plant can help fish hide in its tall, swaying leaves.",
+  "origin": "The word kelp comes from an older word, and people have used it for a long time to name big seaweeds that grow in the sea.",
+  "cousin": "seaweed",
+  "fits": "Under the waves, the tall, swaying ____ made a cozy home for the little fish.",
+  "decoys": [
+   "We rode our bikes to the park and ate ____ for a picnic lunch.",
+   "The sleepy cat curled up on the ____ right next to the warm fire."
+  ],
+  "starter": "At the beach I always look for",
+  "endings": [
+   "shells and tiny crabs.",
+   "a big ball of sand.",
+   "____ floating in the waves."
+  ]
+ },
+ {
+  "word": "driftwood",
+  "pos": "noun",
+  "level": 2,
+  "theme": "Nature",
+  "meaning": "wood that water has carried and left on a beach or riverbank",
+  "wrong": [
+   "a sweet drink made from ripe berries",
+   "a loud bell that rings at noon"
+  ],
+  "hook": "Think of wood that drifts along on the water until it washes up on the sand.",
+  "origin": "The word joins drift, an older word for something pushed along by wind or water, with wood.",
+  "cousin": "flotsam",
+  "fits": "After the big storm, we built a little fort out of ____ on the beach.",
+  "decoys": [
+   "We poured ____ on our pancakes at breakfast.",
+   "The kids counted the ____ stars before bed."
+  ],
+  "starter": "I walk along the beach when",
+  "endings": [
+   "the tide goes out.",
+   "I spot shells and sea glass.",
+   "my friends are ready to explore."
+  ]
+ },
+ {
+  "word": "brackish",
+  "pos": "adjective",
+  "level": 4,
+  "theme": "Nature",
+  "meaning": "a little bit salty, like river water mixed with sea water",
+  "wrong": [
+   "very sweet and sticky, like warm honey on toast",
+   "soft and fluffy, like a cloud on a sunny day"
+  ],
+  "hook": "Picture a river hugging the sea, where the water is part fresh and part salty, so it is brackish.",
+  "origin": "The word comes from an older Dutch word that meant salty, and it was first used for water that is neither fresh nor fully salty.",
+  "cousin": "saline",
+  "fits": "The little crabs scuttled along the muddy riverbank where the ____ water flowed out to the sea.",
+  "decoys": [
+   "We wrapped the birthday present in shiny ____ paper and tied a big red bow.",
+   "After the long run, she drank a cold glass of ____ milk to feel better."
+  ],
+  "starter": "I taste the water when",
+  "endings": [
+   "the tide is coming in from the sea.",
+   "we visit the river where it meets the ocean.",
+   "it tastes a little salty but not like the sea."
+  ]
+ },
+ {
+  "word": "casserole",
+  "pos": "noun",
+  "level": 2,
+  "theme": "Food & Home",
+  "meaning": "food that is baked slowly in a deep dish",
+  "wrong": [
+   "a small hat worn in the rain",
+   "a tall tower built for birds to nest in"
+  ],
+  "hook": "Picture a casserole as a cozy blanket for dinner, with the food tucked in snug under a lid.",
+  "origin": "The word comes from French, where a casserole first meant a cooking pan, and later it came to mean the food cooked in that pan.",
+  "cousin": "hotpot",
+  "fits": "For dinner we ate a warm ____ with cheese and rice on top.",
+  "decoys": [
+   "I put on my ____ before I went out to play in the snow.",
+   "The bird flew up to the ____ to find a quiet place to sleep."
+  ],
+  "starter": "On cold nights, our family loves to eat",
+  "endings": [
+   "a bubbling casserole for dinner.",
+   "soup and bread by the fire.",
+   "pancakes with berries for breakfast."
+  ]
+ },
+ {
+  "word": "sizzle",
+  "pos": "verb",
+  "level": 1,
+  "theme": "Food & Home",
+  "meaning": "to make a crackling hissing sound when cooking in hot oil",
+  "wrong": [
+   "to paint a picture with very bright colors",
+   "to count the stairs one step at a time"
+  ],
+  "hook": "Say it slowly, ssss-izzle, like the hissing sound bacon makes in a hot frying pan.",
+  "origin": "It is thought to come from an older word that copied the hissing sound itself.",
+  "cousin": "hiss",
+  "fits": "The bacon began to ____ in the hot frying pan.",
+  "decoys": [
+   "The baby began to ____ softly until she fell asleep.",
+   "We put on our coats so we could ____ in the snow."
+  ],
+  "starter": "The butter in the hot pan starts to",
+  "endings": [
+   "sizzle softly.",
+   "sizzle when it gets hot.",
+   "sizzle and smell yummy."
+  ]
+ },
+ {
+  "word": "tangy",
+  "pos": "adjective",
+  "level": 2,
+  "theme": "Food & Home",
+  "meaning": "tasting sharp and sour, like a lemon",
+  "wrong": [
+   "feeling very sleepy after a long day",
+   "soft and fluffy like a pillow"
+  ],
+  "hook": "Tangy sounds like tang, and a tangy lemon makes your mouth tingle.",
+  "origin": "It comes from an older word, tang, that meant a sharp taste or smell.",
+  "cousin": "sour",
+  "fits": "The lemonade was really ____, so I added a spoonful of honey.",
+  "decoys": [
+   "My teddy bear feels very ____ when I give him a hug.",
+   "The kitten was ____ and curled up under the blanket for a nap."
+  ],
+  "starter": "I pucker my face when",
+  "endings": [
+   "I take a bite of a lemon wedge.",
+   "I eat a green apple that is very sour.",
+   "I sip some pickle juice by mistake."
+  ]
+ },
+ {
+  "word": "hearth",
+  "pos": "noun",
+  "level": 3,
+  "theme": "Food & Home",
+  "meaning": "the stone or brick floor in front of a fireplace where the fire sits",
+  "wrong": [
+   "a small bird that sings loudly at night",
+   "a soft pillow you rest your feet on in bed"
+  ],
+  "hook": "Hearth sounds like heart, and the hearth is the warm heart of a home where the fire glows.",
+  "origin": "It comes from an old English word, heorth, which was used for the floor under a fire for a very long time.",
+  "cousin": "fireside",
+  "fits": "On cold nights, we sat close to the ____ and drank warm cocoa.",
+  "decoys": [
+   "Our dog likes to chase the ____ across the park.",
+   "The fish swam fast through the blue ____ of the sea."
+  ],
+  "starter": "I feel warm and cozy when",
+  "endings": [
+   "we sit close to the fire.",
+   "it snows outside.",
+   "the soup is hot and smells good."
+  ]
+ },
+ {
+  "word": "whisk",
+  "pos": "verb",
+  "level": 1,
+  "theme": "Food & Home",
+  "meaning": "to mix something quickly by stirring it round and round",
+  "wrong": [
+   "to hide something under a soft blanket",
+   "to walk slowly through tall green grass"
+  ],
+  "hook": "Picture a little wire tool swishing round and round, and you will remember that whisk means to stir fast.",
+  "origin": "It comes from an older word, and the kitchen tool got its name because its thin wires look a bit like a bundle of twigs.",
+  "cousin": "whip",
+  "fits": "To make pancakes, first ____ the eggs and milk together until they are light and bubbly.",
+  "decoys": [
+   "At bedtime I ____ my shoes off and put my pyjamas on.",
+   "The sleepy cat will ____ under the blanket for a long nap."
+  ],
+  "starter": "I whisk when",
+  "endings": [
+   "I make pancakes with Grandma on Sunday.",
+   "I help bake a cake for my little sister.",
+   "I want the cream to get soft and fluffy."
+  ]
+ },
+ {
+  "word": "knead",
+  "pos": "verb",
+  "level": 2,
+  "theme": "Food & Home",
+  "meaning": "to press and fold dough with your hands",
+  "wrong": [
+   "to paint a picture on the wall",
+   "to count the stars in the sky"
+  ],
+  "hook": "The K is silent, so whisper it, and remember that kneading is hands-on work for your fingers.",
+  "origin": "It comes from an old English word, cnedan, which meant to press or squeeze something soft.",
+  "cousin": "dough",
+  "fits": "Each morning we ____ the bread dough until it feels soft and smooth.",
+  "decoys": [
+   "The sun will ____ over the hills at noon.",
+   "Please ____ your shoes before you go outside."
+  ],
+  "starter": "On baking day I love to",
+  "endings": [
+   "knead the dough with my own hands.",
+   "stir the cake batter in a big bowl.",
+   "lick the spoon when everything is done."
+  ]
+ },
+ {
+  "word": "succulent",
+  "pos": "adjective",
+  "level": 4,
+  "theme": "Food & Home",
+  "meaning": "juicy and full of tasty liquid",
+  "wrong": [
+   "very quiet and hard to hear",
+   "a tiny bug that lives in trees"
+  ],
+  "hook": "Say SUCK-yoo-lent and picture juice running down your chin as you bite into a ripe peach.",
+  "origin": "Succulent comes from the Latin word succus, which means juice.",
+  "cousin": "juicy",
+  "fits": "The ripe peach was so ____ that juice dripped down my chin.",
+  "decoys": [
+   "After the long walk, my dog took a nap under the ____ tree.",
+   "The sky looked gray, so we put on our ____ boots and coats."
+  ],
+  "starter": "At summer picnics, I always eat",
+  "endings": [
+   "a succulent watermelon slice.",
+   "a cold, juicy orange.",
+   "the sweetest peach I can find."
+  ]
+ },
+ {
+  "word": "ferment",
+  "pos": "verb",
+  "level": 4,
+  "theme": "Food & Home",
+  "meaning": "to change slowly because tiny living things like yeast work on food or drink",
+  "wrong": [
+   "to freeze food quickly in a very cold box",
+   "to wash dishes with hot soapy water until they shine"
+  ],
+  "hook": "Picture bread dough puffing up with bubbles as the tiny yeast gets busy inside it.",
+  "origin": "It comes from the Latin word fermentum, which meant yeast or leaven, and that word is linked to a Latin word meaning to boil.",
+  "cousin": "yeast",
+  "fits": "The bakers let the dough ____ overnight so it would puff up.",
+  "decoys": [
+   "We will ____ the stars from the park bench tonight.",
+   "The kids ____ their shoes on the bus to school."
+  ],
+  "starter": "Bread dough can ferment when",
+  "endings": [
+   "it sits in a warm bowl with yeast.",
+   "the yeast gets busy and makes tiny bubbles.",
+   "we leave it out for a whole night."
+  ]
+ },
+ {
+  "word": "mantel",
+  "pos": "noun",
+  "level": 3,
+  "theme": "Food & Home",
+  "meaning": "the shelf above a fireplace",
+  "wrong": [
+   "a small tool for stirring soup",
+   "a soft pillow for a pet cat"
+  ],
+  "hook": "Picture a man (MAN-tel) standing tall on the shelf above the fire, holding a teapot.",
+  "origin": "It comes from an older word for a cloak or covering, and it is related to the word mantle.",
+  "cousin": "mantle",
+  "fits": "We put a clock and two candles on the ____ above the fireplace.",
+  "decoys": [
+   "We drank warm milk from a big ____ before bed.",
+   "The dog wagged its tail and ran to fetch the ____."
+  ],
+  "starter": "I smile when",
+  "endings": [
+   "my little sister makes me laugh.",
+   "we eat warm cookies after dinner.",
+   "the sun comes up over the hill."
+  ]
+ },
+ {
+  "word": "tureen",
+  "pos": "noun",
+  "level": 4,
+  "theme": "Food & Home",
+  "meaning": "a deep bowl with a lid for serving soup",
+  "wrong": [
+   "a soft cushion for sitting on outside",
+   "a small wheel that turns on a bike"
+  ],
+  "hook": "Picture a tureen as a soup pot wearing a lid like a hat to keep the soup warm.",
+  "origin": "It comes from an older French word for an earthen dish, which is linked to the Latin word for earth.",
+  "cousin": "terrine",
+  "fits": "At dinner, Grandma filled the big ____ with hot vegetable soup.",
+  "decoys": [
+   "We put on our ____ before we went out to play in the snow.",
+   "The bird sang a happy song from the top of the ____."
+  ],
+  "starter": "At supper, my favorite moment is when",
+  "endings": [
+   "Grandma lifts the lid off the tureen.",
+   "everyone holds out their bowls for soup.",
+   "warm steam curls up from the tureen."
+  ]
+ },
+ {
+  "word": "pungent",
+  "pos": "adjective",
+  "level": 3,
+  "theme": "Food & Home",
+  "meaning": "having a strong, sharp smell or taste",
+  "wrong": [
+   "being very soft and quiet to touch",
+   "a small toy made of wood"
+  ],
+  "hook": "Pungent sounds like 'pong,' and a pungent smell really makes your nose go pong!",
+  "origin": "It comes from an older Latin word, pungere, which meant 'to prick' or 'to sting.'",
+  "cousin": "pungency",
+  "fits": "The cheese had a ____ smell, so we opened a window.",
+  "decoys": [
+   "The kitten purred ____ on my lap all afternoon.",
+   "The sunny sky stayed ____ and blue all day."
+  ],
+  "starter": "I hold my nose when",
+  "endings": [
+   "the garlic bread is baking.",
+   "someone opens the bin.",
+   "the onions are chopped."
+  ]
+ },
+ {
+  "word": "crumpet",
+  "pos": "noun",
+  "level": 3,
+  "theme": "Food & Home",
+  "meaning": "a soft, round, flat cake with holes in the top that is toasted and eaten with butter",
+  "wrong": [
+   "a tiny bird that sings at night in the tall trees",
+   "a small wooden boat that floats on a quiet pond"
+  ],
+  "hook": "Crumpet starts with CRUMB, and a toasted crumpet has lots of little crumbly holes for butter to melt into.",
+  "origin": "Crumpet is a very old English word, and it probably comes from an even older word, though experts are not completely sure which one.",
+  "cousin": "muffin",
+  "fits": "The warm, holey ____ soaked up the melted butter.",
+  "decoys": [
+   "After the rain, we put on our wellies and jumped in the ____.",
+   "On the snowy day, we pulled on our warm ____ before we went outside."
+  ],
+  "starter": "At teatime I always want a warm crumpet with",
+  "endings": [
+   "butter melting into all the holes.",
+   "a little jam on the top.",
+   "a cup of milk on the side."
+  ]
+ },
+ {
+  "word": "rickety",
+  "pos": "adjective",
+  "level": 3,
+  "theme": "Food & Home",
+  "meaning": "shaky and likely to fall apart because it is weak or badly made",
+  "wrong": [
+   "very sweet and sticky, like warm syrup",
+   "quick to laugh at silly jokes"
+  ],
+  "hook": "Say it slowly: the rickety rocking chair goes rick, rick, rick, like it might tip over.",
+  "origin": "Rickety is thought to come from an older English word for something that sways or totters, and it has been used for a few hundred years.",
+  "cousin": "wobbly",
+  "fits": "The old wooden bridge was ____, so we walked across it very slowly.",
+  "decoys": [
+   "After my bath, the towel felt ____ and warm, so I wrapped up tight.",
+   "The sunny afternoon was ____ and bright, so we played outside all day."
+  ],
+  "starter": "I hold the kitchen stool steady because it feels",
+  "endings": [
+   "rickety under my hands.",
+   "rickety when I lean on it.",
+   "rickety, so I sit very still."
+  ]
+ },
+ {
+  "word": "cobbled",
+  "pos": "adjective",
+  "level": 3,
+  "theme": "Food & Home",
+  "meaning": "covered with round stones pressed into the ground",
+  "wrong": [
+   "made of soft, fluffy clouds",
+   "sung very quietly at bedtime"
+  ],
+  "hook": "Say cob-bled and picture a bumpy road covered in round stones, like a cobbled street.",
+  "origin": "It comes from an older English word, cobble, which was used for a rounded stone.",
+  "cousin": "cobblestone",
+  "fits": "We walked slowly down the ____ lane toward the little bakery.",
+  "decoys": [
+   "I poured the ____ milk into my cup for breakfast.",
+   "We put on our ____ pajamas before going to bed."
+  ],
+  "starter": "My shoes click loudly when",
+  "endings": [
+   "I walk on a cobbled street.",
+   "the path outside is cobbled.",
+   "I hop across the cobbled square."
+  ]
+ },
+ {
+  "word": "larder",
+  "pos": "noun",
+  "level": 3,
+  "theme": "Food & Home",
+  "meaning": "a cool room or cupboard where food is kept",
+  "wrong": [
+   "a small boat used for fishing on quiet lakes",
+   "a soft blanket for keeping babies warm"
+  ],
+  "hook": "Think of a larder as a LARGE store of food, with the L for lots of lovely things to eat.",
+  "origin": "It comes from an older word for a room where meat and bacon were kept, and it is linked to the word lard, which means fat from pork.",
+  "cousin": "pantry",
+  "fits": "We keep the jam, flour and potatoes in the ____ so they stay fresh.",
+  "decoys": [
+   "After our long walk, we sat on the ____ and watched the stars come out.",
+   "The little bird flew over the ____ and landed on the garden fence."
+  ],
+  "starter": "When I am hungry, I walk to the",
+  "endings": [
+   "larder to find some crackers.",
+   "larder and count the apples in the basket.",
+   "larder, where the cheese is kept cool."
+  ]
+ },
+ {
+  "word": "tankard",
+  "pos": "noun",
+  "level": 4,
+  "theme": "Food & Home",
+  "meaning": "a large cup with a handle for drinking",
+  "wrong": [
+   "a tall bird that lives near lakes",
+   "a soft rug for sitting on the floor"
+  ],
+  "hook": "Picture a tank of water poured into a mug, and you have a tankard.",
+  "origin": "The word comes from an older word from long ago, and people have been drinking from tankards for many hundreds of years.",
+  "cousin": "mug",
+  "fits": "Grandpa filled his ____ with cold apple juice before dinner.",
+  "decoys": [
+   "We put on our ____ before we went outside to play in the snow.",
+   "The baby took her first ____ across the grass."
+  ],
+  "starter": "At the feast, the king lifted his",
+  "endings": [
+   "tankard high.",
+   "tankard and cheered.",
+   "tankard for a happy toast."
+  ]
+ },
+ {
+  "word": "savor",
+  "pos": "verb",
+  "level": 2,
+  "theme": "Food & Home",
+  "meaning": "to enjoy something slowly, tasting every bit of it",
+  "wrong": [
+   "to throw something away quickly without looking at it",
+   "to cook food until it turns black and hard"
+  ],
+  "hook": "Say it slowly, sa-vor, and take a slow little bite each time you say it.",
+  "origin": "Savor comes from an old French word, savour, which came from the Latin word sapor, meaning taste.",
+  "cousin": "taste",
+  "fits": "After a long day, I like to ____ each bite of my warm soup.",
+  "decoys": [
+   "The loud dog will ____ the mail carrier at the front door every morning.",
+   "We ____ the wet socks into the laundry basket after the rain."
+  ],
+  "starter": "I like to savor",
+  "endings": [
+   "the last bite of my favorite cookie.",
+   "the sweet smell of fresh bread.",
+   "a quiet moment with my family at dinner."
+  ]
+ },
+ {
+  "word": "stammer",
+  "pos": "verb",
+  "level": 3,
+  "theme": "Talking & Sounds",
+  "meaning": "to talk with pauses or repeated sounds because words get stuck",
+  "wrong": [
+   "to hide a small toy under a soft pillow",
+   "to bake a big cake in a warm oven"
+  ],
+  "hook": "Say 'st-st-stammer' out loud and the sound gets stuck and repeats, just like the word does.",
+  "origin": "It comes from an older English word that also meant to stumble over words.",
+  "cousin": "stutter",
+  "fits": "When she felt nervous, her words began to ____ at the very start.",
+  "decoys": [
+   "The sleepy puppy likes to ____ on the soft rug by the window.",
+   "We will ____ a big birthday cake for Grandma tomorrow."
+  ],
+  "starter": "When I feel nervous, I",
+  "endings": [
+   "stammer a little on my very first words.",
+   "take a deep breath and speak slowly.",
+   "find that my friends wait patiently for me to finish."
+  ]
+ },
+ {
+  "word": "shriek",
+  "pos": "verb",
+  "level": 2,
+  "theme": "Talking & Sounds",
+  "meaning": "to let out a high, sharp, loud cry",
+  "wrong": [
+   "to whisper very softly so no one can hear",
+   "to fall asleep in a warm bed for a long time"
+  ],
+  "hook": "Shriek starts with 'sh', which is the sign for quiet, but a shriek is the opposite: it is very loud!",
+  "origin": "Shriek comes from an older English word and has been used for a very long time to describe a sharp, high cry.",
+  "cousin": "screech",
+  "fits": "When the bright red balloon popped, the little girl let out a loud ____.",
+  "decoys": [
+   "Before bed, we ____ our teeth and put on our pajamas.",
+   "The gentle wind began to ____ the leaves on the tree."
+  ],
+  "starter": "I might shriek when",
+  "endings": [
+   "I see a big spider.",
+   "I ride a very fast roller coaster.",
+   "my friend jumps out to surprise me."
+  ]
+ },
+ {
+  "word": "babble",
+  "pos": "verb",
+  "level": 2,
+  "theme": "Talking & Sounds",
+  "meaning": "talk in soft, silly sounds that are hard to understand",
+  "wrong": [
+   "to draw bright pictures with big crayons",
+   "to jump very high over a tall fence"
+  ],
+  "hook": "Little babies babble 'ba-ba-ba,' so think of a baby's bubbly chatter when you babble.",
+  "origin": "It comes from an older word, and its sound copies the bubbly, rushing noise of many voices talking at once.",
+  "cousin": "chatter",
+  "fits": "The brook began to ____ happily over the smooth stones.",
+  "decoys": [
+   "We ____ our sandwiches under the big tree at lunch.",
+   "Please ____ your shoes before you go to bed tonight."
+  ],
+  "starter": "I talk in silly sounds when",
+  "endings": [
+   "I am very happy and playful.",
+   "I am trying to say my first words.",
+   "I am sleepy and want a hug."
+  ]
+ },
+ {
+  "word": "resonate",
+  "pos": "verb",
+  "level": 4,
+  "theme": "Talking & Sounds",
+  "meaning": "to ring or echo with a deep, full sound that lasts for a while",
+  "wrong": [
+   "to tiptoe very quietly across a room",
+   "to wrap a present up tight in shiny paper"
+  ],
+  "hook": "Picture a big bell: when it RESONATES, its sound rolls on and on, like a song that won't stop echoing.",
+  "origin": "It comes from a Latin word, resonare, which meant to echo back.",
+  "cousin": "resound",
+  "fits": "When the big bell rang in the village square, its low note began to ____ through every street.",
+  "decoys": [
+   "After breakfast, I like to ____ my socks into the fridge.",
+   "The puppy was so happy that it started to ____ a red balloon."
+  ],
+  "starter": "When the bell rings, the sound starts to",
+  "endings": [
+   "fill the whole room.",
+   "hum in my ears.",
+   "ring for a long time."
+  ]
+ },
+ {
+  "word": "cacophony",
+  "pos": "noun",
+  "level": 4,
+  "theme": "Talking & Sounds",
+  "meaning": "a harsh, jumbled mix of loud noises",
+  "wrong": [
+   "a soft, sleepy song sung at bedtime",
+   "a small furry animal that hides under beds"
+  ],
+  "hook": "Say 'ka-KOFF-uh-nee' and picture a kitchen where pots, pans, and a squeaky door all bang at once.",
+  "origin": "It comes from the Greek word kakophōnia, which joins kakos (bad) and phōnē (sound), so it means 'bad sound.'",
+  "cousin": "symphony",
+  "fits": "The marching band tuned up all at once, and the ____ made everyone cover their ears.",
+  "decoys": [
+   "Grandma's ____ was a sweet, soft hug on the couch.",
+   "The kitten curled up in the sunny spot for a long, peaceful ____."
+  ],
+  "starter": "I cover my ears when",
+  "endings": [
+   "the whole class bangs pots and pans at the same time.",
+   "the marching band tunes up all at once.",
+   "everyone talks loudly at lunch and nobody can hear."
+  ]
+ },
+ {
+  "word": "lullaby",
+  "pos": "noun",
+  "level": 2,
+  "theme": "Talking & Sounds",
+  "meaning": "a soft song that helps a baby fall asleep",
+  "wrong": [
+   "a loud game played with a big red ball",
+   "a tall plant that grows in the sunny garden"
+  ],
+  "hook": "Say it slowly: 'lull a baby,' because a lullaby is the song that lulls a baby to sleep.",
+  "origin": "The first part comes from the old English word 'lull,' which means to calm someone down, and the word has been used in English for hundreds of years.",
+  "cousin": "lull",
+  "fits": "Mom sang a soft ____ to help the baby fall asleep.",
+  "decoys": [
+   "We ate a big ____ for lunch with a glass of milk.",
+   "The bike had a flat ____ so we walked home."
+  ],
+  "starter": "Every night at bedtime, Dad sings me a",
+  "endings": [
+   "sweet lullaby.",
+   "quiet lullaby.",
+   "lullaby that makes me yawn."
+  ]
+ },
+ {
+  "word": "proclaim",
+  "pos": "verb",
+  "level": 3,
+  "theme": "Talking & Sounds",
+  "meaning": "to announce something loudly and publicly so everyone can hear",
+  "wrong": [
+   "to hide a secret so nobody can find it",
+   "to fall asleep in a soft warm bed"
+  ],
+  "hook": "Picture a town crier with a big bell shouting the news so the whole town can hear, and remember that is how you proclaim.",
+  "origin": "It comes from the Latin word proclamare, which meant to cry out or shout forth.",
+  "cousin": "exclaim",
+  "fits": "The king will ____ a holiday so that everyone in the village can celebrate.",
+  "decoys": [
+   "I ____ my soup with a big spoon at dinner.",
+   "The puppy will ____ under the blanket when it is cold."
+  ],
+  "starter": "Our class captain will proclaim",
+  "endings": [
+   "that there is no homework tonight.",
+   "the winner of the reading contest.",
+   "that lunch is ready early today."
+  ]
+ },
+ {
+  "word": "jabber",
+  "pos": "verb",
+  "level": 2,
+  "theme": "Talking & Sounds",
+  "meaning": "talk quickly in a way that is hard to understand",
+  "wrong": [
+   "wrap a present in shiny paper",
+   "stay very still for a long time"
+  ],
+  "hook": "Say jabber fast and it sounds like a bunch of bouncy words tumbling out of your mouth.",
+  "origin": "The word is thought to come from an older word that copied the quick, bubbling sound of fast talk.",
+  "cousin": "chatter",
+  "fits": "The excited puppies began to ____ all at once.",
+  "decoys": [
+   "We ____ the cake carefully into the warm oven.",
+   "The sleepy cat will ____ quietly on the sunny rug."
+  ],
+  "starter": "I jabber when",
+  "endings": [
+   "I am very excited.",
+   "I have so much to tell my friends.",
+   "I want everyone to hear my news."
+  ]
+ },
+ {
+  "word": "eloquence",
+  "pos": "noun",
+  "level": 4,
+  "theme": "Talking & Sounds",
+  "meaning": "the skill of speaking or writing in a clear, smooth, and moving way",
+  "wrong": [
+   "a loud drum that is played at parades",
+   "a small bird that sings at night in the trees"
+  ],
+  "hook": "Eloquence sounds like 'elegant' speech, and an elegant speaker is one who makes words sound beautiful.",
+  "origin": "Eloquence comes from an old Latin word, eloquentia, which is linked to words meaning 'to speak out.'",
+  "cousin": "elocution",
+  "fits": "The poet's ____ made the whole crowd fall silent as she read.",
+  "decoys": [
+   "We put on our boots because the garden was muddy and full of ____.",
+   "The sleepy cat curled up under the blanket and let out a soft ____ on the bed."
+  ],
+  "starter": "The best storyteller I know speaks with",
+  "endings": [
+   "great eloquence that holds everyone still.",
+   "eloquence that makes even the quietest kids want to talk.",
+   "eloquence when she tells stories about the sea."
+  ]
+ },
+ {
+  "word": "melodious",
+  "pos": "adjective",
+  "level": 4,
+  "theme": "Talking & Sounds",
+  "meaning": "pleasant and sweet to listen to",
+  "wrong": [
+   "very quiet and hard to hear at all",
+   "slow and heavy like a big rock"
+  ],
+  "hook": "Melodious sounds like melody, and a melody is a tune that makes music sweet to hear.",
+  "origin": "It is built from the word melody, which comes from an older Greek word for song.",
+  "cousin": "melody",
+  "fits": "The birds sang a ____ tune that made everyone smile.",
+  "decoys": [
+   "I dropped my lunch tray and it made a ____ crash on the floor.",
+   "We climbed the hill carrying ____ stones in our backpacks."
+  ],
+  "starter": "Grandma's singing voice is",
+  "endings": [
+   "very melodious.",
+   "soft and melodious.",
+   "warm and melodious."
+  ]
+ },
+ {
+  "word": "bellow",
+  "pos": "verb",
+  "level": 3,
+  "theme": "Talking & Sounds",
+  "meaning": "make a deep, loud roar or shout",
+  "wrong": [
+   "give a soft, quiet hum while you eat",
+   "fold a paper into a small, neat shape"
+  ],
+  "hook": "Bellow has a 'bell' inside it, and a bell is loud, so a bellow is a loud, deep sound.",
+  "origin": "Bellow comes from an older English word that long ago meant to roar or make a loud, deep cry.",
+  "cousin": "roar",
+  "fits": "When the cow was hungry, it began to ____ across the field.",
+  "decoys": [
+   "I ____ my shoelaces before I went to school.",
+   "I ____ a sandwich for lunch at noon."
+  ],
+  "starter": "I bellow when",
+  "endings": [
+   "the cheering fans see our team win.",
+   "I need help fast from far away.",
+   "I want the whole field to hear me."
+  ]
+ },
+ {
+  "word": "orator",
+  "pos": "noun",
+  "level": 4,
+  "theme": "Talking & Sounds",
+  "meaning": "a person who gives speeches very well",
+  "wrong": [
+   "a small bug that buzzes near lamps",
+   "a soft pillow for a tiny dog"
+  ],
+  "hook": "Orator has the word 'oral' hiding inside it, and an orator uses their mouth to speak to a crowd.",
+  "origin": "It comes from an older Latin word, orare, which meant to speak, plead, or pray.",
+  "cousin": "oral",
+  "fits": "The ____ gave a speech so clear and strong that everyone clapped.",
+  "decoys": [
+   "The ____ ate a crunchy apple for lunch.",
+   "The ____ fell asleep on the soft sofa."
+  ],
+  "starter": "I would sound like an orator when",
+  "endings": [
+   "I give a speech at school.",
+   "I tell my best ideas to the whole class.",
+   "I practice my talk in front of the mirror."
+  ]
+ },
+ {
+  "word": "whimper",
+  "pos": "verb",
+  "level": 2,
+  "theme": "Talking & Sounds",
+  "meaning": "to make small, weak crying sounds",
+  "wrong": [
+   "to shout very loudly while dancing and singing",
+   "to jump high into the air over a fence"
+  ],
+  "hook": "Whimper sounds like a little whine: say it softly and you can almost hear a puppy crying.",
+  "origin": "It comes from an older word, and it sounds like the small, soft crying noise it describes.",
+  "cousin": "whine",
+  "fits": "When the puppy got lost, it began to ____ softly by the door.",
+  "decoys": [
+   "We ____ the cookies in the oven for ten minutes.",
+   "The bright sun will ____ over the hills at noon."
+  ],
+  "starter": "I whimper when",
+  "endings": [
+   "I bump my knee.",
+   "I feel tired and sad.",
+   "I get a splinter that really hurts."
+  ]
+ },
+ {
+  "word": "chortle",
+  "pos": "verb",
+  "level": 3,
+  "theme": "Talking & Sounds",
+  "meaning": "laugh in a loud, happy way",
+  "wrong": [
+   "walk slowly through deep snow",
+   "put on shoes before going outside"
+  ],
+  "hook": "Chortle sounds like a chuckle and a snort mixed together, so say it with a happy snort.",
+  "origin": "Lewis Carroll invented the word chortle in 1871 for his poem Jabberwocky by blending the words chuckle and snort.",
+  "cousin": "chuckle",
+  "fits": "Grandpa gave a loud, happy ____ when the puppet fell off the table.",
+  "decoys": [
+   "We ____ our soup with a big spoon every night.",
+   "The baby likes to ____ in her cozy bed before a nap."
+  ],
+  "starter": "I chortle when",
+  "endings": [
+   "my dog wears a silly hat.",
+   "someone tells a funny joke.",
+   "the cat chases its own tail."
+  ]
+ },
+ {
+  "word": "guffaw",
+  "pos": "noun",
+  "level": 3,
+  "theme": "Talking & Sounds",
+  "meaning": "a loud, deep burst of laughter",
+  "wrong": [
+   "a soft, quiet sigh when someone feels tired",
+   "a small bird that sings a sweet song at dawn"
+  ],
+  "hook": "Picture a big AW-HAW laugh that bursts out of you like a sneeze of giggles.",
+  "origin": "It is thought to have come from an older word that copies the loud sound of a big laugh.",
+  "cousin": "chortle",
+  "fits": "The whole room filled with a loud ____ when the clown slipped on a banana peel.",
+  "decoys": [
+   "The cat curled up in the warm sun and let out a soft ____.",
+   "It started to rain, so we all opened our ____."
+  ],
+  "starter": "I guffaw when",
+  "endings": [
+   "my big brother trips over his own shoes.",
+   "someone tells a silly joke that makes no sense.",
+   "the dog wears a funny hat to the park."
+  ]
+ },
+ {
+  "word": "grumble",
+  "pos": "verb",
+  "level": 2,
+  "theme": "Talking & Sounds",
+  "meaning": "to complain in a low, grumpy voice",
+  "wrong": [
+   "to giggle at a funny joke for a long time",
+   "to splash water with both hands"
+  ],
+  "hook": "A grumble sounds like a grumpy rumble coming from a cloudy face.",
+  "origin": "It comes from an older word that sounded like a low, rumbling noise, though experts are not completely sure which one.",
+  "cousin": "mumble",
+  "fits": "When the rain spoiled our picnic, Dad began to ____ quietly under his breath.",
+  "decoys": [
+   "We ____ bright paint onto the big sheet of paper.",
+   "The baby ____ with delight when she saw the bubbles."
+  ],
+  "starter": "I grumble when",
+  "endings": [
+   "I have to wait too long for lunch.",
+   "it is time to tidy my room.",
+   "my socks feel wet and cold."
+  ]
+ },
+ {
+  "word": "stutter",
+  "pos": "verb",
+  "level": 2,
+  "theme": "Talking & Sounds",
+  "meaning": "to repeat the first sounds of words or get stuck while talking",
+  "wrong": [
+   "to hop across a puddle with both feet",
+   "to paint a picture with a very big brush"
+  ],
+  "hook": "Say st-st-stutter out loud and you can hear the bumpy repeated sounds the word describes.",
+  "origin": "It comes from an older word that meant to stumble or bump, which fits how stuttered words get stuck and bumpy.",
+  "cousin": "stammer",
+  "fits": "When I was nervous, my voice began to ____ on the first sound.",
+  "decoys": [
+   "Please ____ the crayons back into the box before dinner.",
+   "The birds began to ____ their songs as the sun came up."
+  ],
+  "starter": "I whisper when",
+  "endings": [
+   "I feel shy about talking loudly.",
+   "I want to tell a secret to my friend.",
+   "I am trying not to wake up my baby sister."
+  ]
+ },
+ {
+  "word": "bicker",
+  "pos": "verb",
+  "level": 2,
+  "theme": "Talking & Sounds",
+  "meaning": "argue about small, silly things",
+  "wrong": [
+   "sing a soft song to a sleepy baby",
+   "grow tall and green in the garden"
+  ],
+  "hook": "Say it fast, bick-bick-bicker, like two tiny birds going back and forth over one seed.",
+  "origin": "It comes from an older English word that meant to fight or skirmish in a small way, and over time it came to mean arguing about little things.",
+  "cousin": "squabble",
+  "fits": "The two puppies began to ____ over the last biscuit.",
+  "decoys": [
+   "The baker will ____ a warm loaf of bread for the market.",
+   "The sleepy owl began to ____ quietly beside the silver moon."
+  ],
+  "starter": "My brother and I tend to bicker when",
+  "endings": [
+   "we are tired and hungry.",
+   "we both want the last cookie.",
+   "we play a board game together."
+  ]
+ },
+ {
+  "word": "retort",
+  "pos": "noun",
+  "level": 3,
+  "theme": "Talking & Sounds",
+  "meaning": "a quick, clever reply, often to someone who was rude or teasing",
+  "wrong": [
+   "a soft blanket you wrap up in on a cold day",
+   "a small bird that sings loudly at night"
+  ],
+  "hook": "A retort sends your words right back to someone, like a bouncy ball bouncing off a wall.",
+  "origin": "It comes from an old Latin word meaning to twist or bend back, which fits a reply that comes straight back at someone.",
+  "cousin": "reply",
+  "fits": "When Sam teased Mia about her drawing, she had a clever ____ ready for him.",
+  "decoys": [
+   "After the rain, we put on our boots and took a long ____ through the park.",
+   "The tired baby fell fast asleep in her cozy ____."
+  ],
+  "starter": "When someone teases me, I like to share a",
+  "endings": [
+   "clever retort, just for fun.",
+   "quick retort that makes everyone giggle.",
+   "retort that is kind but still funny."
+  ]
+ },
+ {
+  "word": "mellifluous",
+  "pos": "adjective",
+  "level": 4,
+  "theme": "Talking & Sounds",
+  "meaning": "sweet and smooth to hear",
+  "wrong": [
+   "loud and bumpy to hear",
+   "fast and sticky to touch"
+  ],
+  "hook": "Think of mel-lo-fluous as a voice that flows smoothly, like honey pouring out of a jar.",
+  "origin": "It comes from old Latin words for honey and flowing, which fits a sound that pours out sweetly.",
+  "cousin": "melodious",
+  "fits": "Grandma's ____ voice made the whole class sit still while she read the story.",
+  "decoys": [
+   "The muddy puddle was ____ after the big rainstorm.",
+   "I packed a ____ lunch with an apple and a sandwich."
+  ],
+  "starter": "I hum softly when",
+  "endings": [
+   "I feel happy and calm.",
+   "the room is quiet and cozy.",
+   "I want to take a nap."
+  ]
+ },
+ {
+  "word": "soliloquy",
+  "pos": "noun",
+  "level": 4,
+  "theme": "Talking & Sounds",
+  "meaning": "talking out loud to yourself, when no one is answering",
+  "wrong": [
+   "a small boat that floats on a quiet pond",
+   "a sweet snack made of honey and oats"
+  ],
+  "hook": "Think of SOLO (alone) and LOQUY sounds like 'lokey', so a soliloquy is one person talking alone, like a solo singer.",
+  "origin": "It comes from two Latin words, solus, meaning alone, and loqui, meaning to speak.",
+  "cousin": "monologue",
+  "fits": "When Maya practiced her big speech alone in her room, she gave a long ____ about all her dreams.",
+  "decoys": [
+   "We wrapped the birthday present with a red bow and a ____ of shiny paper.",
+   "The cat curled up by the warm fire and took a long ____ in the sun."
+  ],
+  "starter": "In a soliloquy, the speaker",
+  "endings": [
+   "talks to themselves out loud.",
+   "shares secret thoughts with the audience.",
+   "pretends that nobody else can hear."
+  ]
+ },
+ {
+  "word": "raucous",
+  "pos": "adjective",
+  "level": 3,
+  "theme": "Talking & Sounds",
+  "meaning": "loud, harsh and noisy",
+  "wrong": [
+   "soft and quiet like a whisper",
+   "tiny and hard to see"
+  ],
+  "hook": "Say it as RAW-cus, like a raw, rowdy crowd roaring at a game.",
+  "origin": "It comes from the Latin word raucus, which meant hoarse or rough-sounding.",
+  "cousin": "rowdy",
+  "fits": "The ____ cheering from the school sports day could be heard across the field.",
+  "decoys": [
+   "The ____ blanket kept us warm on the cold winter night.",
+   "The ____ moon shone softly over the sleeping lake."
+  ],
+  "starter": "The gulls at the beach were",
+  "endings": [
+   "raucous, squawking loudly over our sandwiches.",
+   "so raucous that we could not hear the waves.",
+   "raucous and busy, calling to their friends."
+  ]
+ },
+ {
+  "word": "cackle",
+  "pos": "verb",
+  "level": 2,
+  "theme": "Talking & Sounds",
+  "meaning": "to laugh in a loud, sharp, squawky way",
+  "wrong": [
+   "to tiptoe very quietly across a floor",
+   "to pile up blocks into a tall tower"
+  ],
+  "hook": "Picture a hen laughing 'cack, cack, cackle!' as she runs around the yard.",
+  "origin": "It is from an older word that probably copies the sound a hen makes.",
+  "cousin": "cluck",
+  "fits": "The hens let out a loud ____ as they ran across the yard.",
+  "decoys": [
+   "I ____ softly to my teddy at bedtime.",
+   "She ____ the sleepy puppy under a warm blanket."
+  ],
+  "starter": "I cackle when",
+  "endings": [
+   "someone tells a really silly joke.",
+   "the hens run around the yard.",
+   "my best friend makes a funny face."
+  ]
+ },
+ {
+  "word": "intrepid",
+  "pos": "adjective",
+  "level": 4,
+  "theme": "Adventure",
+  "meaning": "not afraid of danger or new, scary things",
+  "wrong": [
+   "feeling sleepy and slow after a big lunch",
+   "very quiet and shy around people you do not know"
+  ],
+  "hook": "Picture an intrepid explorer walking into a dark jungle with a big grin and no shiver at all.",
+  "origin": "It comes from a Latin word, intrepidus, that meant 'not alarmed,' which is a neat clue for being fearless.",
+  "cousin": "fearless",
+  "fits": "The ____ explorer walked into the dark cave with a flashlight and a big smile.",
+  "decoys": [
+   "After the big dinner, I felt ____ and wanted to take a long nap.",
+   "The soup was too hot, so I waited for it to cool before I took a ____ sip."
+  ],
+  "starter": "I feel most intrepid when",
+  "endings": [
+   "I try a new climbing wall at the park.",
+   "I ask a new kid to play with me.",
+   "I walk up the big hill with my dog."
+  ]
+ },
+ {
+  "word": "uncharted",
+  "pos": "adjective",
+  "level": 4,
+  "theme": "Adventure",
+  "meaning": "not yet mapped or explored",
+  "wrong": [
+   "loud and full of music and noise",
+   "very old and made of soft wood"
+  ],
+  "hook": "Un means not and charted means put on a map, so uncharted means not on a map yet.",
+  "origin": "It is built from the prefix un-, meaning not, and charted, which comes from an older word for a map or paper.",
+  "cousin": "unexplored",
+  "fits": "We sailed toward ____ waters, hoping to find new islands.",
+  "decoys": [
+   "The puppy wagged its ____ tail happily.",
+   "She poured ____ milk into her cereal bowl."
+  ],
+  "starter": "Our boat sailed into",
+  "endings": [
+   "uncharted waters.",
+   "an uncharted cave.",
+   "uncharted hills."
+  ]
+ },
+ {
+  "word": "ravine",
+  "pos": "noun",
+  "level": 3,
+  "theme": "Adventure",
+  "meaning": "a deep, narrow valley with steep sides",
+  "wrong": [
+   "a tall tower made of soft ice",
+   "a sweet drink made from ripe berries"
+  ],
+  "hook": "Picture a rushing stream carving a deep, narrow gap in the land, and you have a ravine.",
+  "origin": "It comes from an older French word, and it is linked to a rushing flood that cuts a channel into the ground.",
+  "cousin": "gorge",
+  "fits": "We hiked carefully down into the ____ where a stream splashed far below the steep rocks.",
+  "decoys": [
+   "We ate a warm ____ with butter and jam at breakfast.",
+   "The sleepy ____ hummed a soft tune while the baby drifted off."
+  ],
+  "starter": "On our hike, we stopped at the top of the",
+  "endings": [
+   "ravine and peeked carefully over the edge.",
+   "ravine where a little stream splashed below us.",
+   "ravine and listened to the water rushing past."
+  ]
+ },
+ {
+  "word": "nomad",
+  "pos": "noun",
+  "level": 3,
+  "theme": "Adventure",
+  "meaning": "a person who moves from place to place and does not have one permanent home",
+  "wrong": [
+   "a small bird that sings loudly before the sun rises",
+   "a tool used for cutting paper into neat shapes"
+  ],
+  "hook": "Say nomad slowly and it sounds like 'no mad': a nomad is happy to move on and never gets stuck in one spot.",
+  "origin": "It comes from an old Greek word that described people who wandered from place to place to find grass for their animals.",
+  "cousin": "wanderer",
+  "fits": "Every year the ____ packed up his tent and walked to a new grassland with his animals.",
+  "decoys": [
+   "I ate a ____ sandwich for lunch and it was delicious.",
+   "The ____ bought a new bed and stayed in the same house for thirty years."
+  ],
+  "starter": "I would love to be a nomad because",
+  "endings": [
+   "I could see new places every single week.",
+   "I could meet new friends in every town I visit.",
+   "I could carry only my favorite things in a small bag."
+  ]
+ },
+ {
+  "word": "trailblazer",
+  "pos": "noun",
+  "level": 4,
+  "theme": "Adventure",
+  "meaning": "someone who goes first and clears a new path for others to follow",
+  "wrong": [
+   "a soft blanket that keeps campers warm at night",
+   "a small bird that sings loudly before the rain"
+  ],
+  "hook": "Picture a hiker who blazes a trail through the woods, so everyone behind can find the way.",
+  "origin": "It comes from an older idea of marking a trail by cutting a mark, called a blaze, into tree bark so travelers could find their way.",
+  "cousin": "pioneer",
+  "fits": "When the hikers reached the hidden lake, Aunt Lou was the ____ who had cut the first path through the ferns.",
+  "decoys": [
+   "After dinner, the cat wanted a big bowl of warm ____ before bed.",
+   "The rain made the puddles grow, so we put on our ____ boots and splashed outside."
+  ],
+  "starter": "I want to be a trailblazer when",
+  "endings": [
+   "I try something new for the very first time.",
+   "I show my friends a path they have never walked.",
+   "I help others find their way somewhere new."
+  ]
+ },
+ {
+  "word": "perilous",
+  "pos": "adjective",
+  "level": 3,
+  "theme": "Adventure",
+  "meaning": "full of danger and risk",
+  "wrong": [
+   "very quiet and calm like a sleepy cat",
+   "soft and sweet like warm bread"
+  ],
+  "hook": "Perilous has the word peril hiding inside it, and peril means danger, so a perilous path is one full of peril.",
+  "origin": "Perilous comes from an older word, peril, which came into English from Old French and goes back to the Latin word periculum, meaning danger or trial.",
+  "cousin": "peril",
+  "fits": "The path across the icy mountain was ____, so we crossed it slowly and carefully.",
+  "decoys": [
+   "The soft, warm blanket felt ____ and cozy on my lap.",
+   "We ate a big bowl of ____ oatmeal with bananas for breakfast."
+  ],
+  "starter": "I hold my breath when",
+  "endings": [
+   "the bridge creaks over the river.",
+   "I see a bird in the tall tree.",
+   "my grandma starts to sing a song."
+  ]
+ },
+ {
+  "word": "marooned",
+  "pos": "verb",
+  "level": 3,
+  "theme": "Adventure",
+  "meaning": "left alone on an island or far away, with no way to leave",
+  "wrong": [
+   "to fill a bowl right up to the very top",
+   "to hide a toy under a soft blanket"
+  ],
+  "hook": "Picture a sailor waving a big flag from a tiny island, because being marooned means stuck and alone with no boat home.",
+  "origin": "It comes from an old Spanish word, cimarrón, that meant 'wild' or 'untamed,' and later sailors used the idea for being left alone on an island.",
+  "cousin": "stranded",
+  "fits": "The pirates left the sailor ____ on a tiny island with only a coconut and a water bottle.",
+  "decoys": [
+   "After the rain stopped, we ____ our bikes in the garage to keep them dry.",
+   "My little sister ____ her cereal with a big smile and a glass of milk."
+  ],
+  "starter": "If I were ever",
+  "endings": [
+   "marooned on an island, I would build a sandcastle.",
+   "marooned on a boat with my dog, I would tell lots of jokes.",
+   "marooned somewhere quiet, I would sing my favorite song."
+  ]
+ },
+ {
+  "word": "trudge",
+  "pos": "verb",
+  "level": 2,
+  "theme": "Adventure",
+  "meaning": "walk slowly and with heavy steps",
+  "wrong": [
+   "jump high over a fence for fun",
+   "sing a happy song very loudly"
+  ],
+  "hook": "Picture tired feet dragging through deep mud, going trudge, trudge, trudge.",
+  "origin": "Its exact beginnings are unclear, but it likely came from an older word and has been used in English for several hundred years.",
+  "cousin": "plod",
+  "fits": "After the long hike, we had to ____ up the last steep hill.",
+  "decoys": [
+   "The bird began to ____ across the blue sky.",
+   "Max will ____ the bubbles into the bright sunny air."
+  ],
+  "starter": "I trudge when",
+  "endings": [
+   "I am very tired after a long day.",
+   "the hill is steep and my backpack feels heavy.",
+   "the snow is deep and every step is hard."
+  ]
+ },
+ {
+  "word": "meander",
+  "pos": "verb",
+  "level": 3,
+  "theme": "Adventure",
+  "meaning": "wander slowly with no set path, taking a winding route",
+  "wrong": [
+   "jump high over a tall fence",
+   "sleep under a warm blanket"
+  ],
+  "hook": "Picture a winding river that bends and turns all the way to the sea, because meander sounds like the path a river takes.",
+  "origin": "It comes from the Maeander, a river in Turkey famous for its many bends, and over time the name became a word for any winding path.",
+  "cousin": "wander",
+  "fits": "After lunch we ____ through the forest, stopping to look at every flower.",
+  "decoys": [
+   "The rocket will ____ straight to the moon in one minute.",
+   "Please ____ your cup on the table so it does not spill."
+  ],
+  "starter": "I like to meander when",
+  "endings": [
+   "the sun is warm and I have no rush.",
+   "I find a path that curls past the lake.",
+   "I have all afternoon to explore."
+  ]
+ },
+ {
+  "word": "dwindle",
+  "pos": "verb",
+  "level": 3,
+  "theme": "Time & Seasons",
+  "meaning": "become smaller and smaller over time",
+  "wrong": [
+   "grow very tall overnight like a beanstalk",
+   "clap very loudly to wake everyone up"
+  ],
+  "hook": "Say it slowly, dwin-dle, and picture a candle flame getting smaller and smaller until only a tiny spark is left.",
+  "origin": "Dwindle comes from an older English word that meant to waste away slowly.",
+  "cousin": "fade",
+  "fits": "As the summer days went by, the number of ripe apples on the tree began to ____.",
+  "decoys": [
+   "After the birthday party, we happily ____ a big stack of pancakes for breakfast.",
+   "The puppy gave a wiggly, happy ____ when we walked through the front door."
+  ],
+  "starter": "Over the long winter, the pile of firewood would",
+  "endings": [
+   "dwindle down to just a few small logs.",
+   "dwindle a little more each cold night.",
+   "dwindle until we had to find more wood."
+  ]
+ },
+ {
+  "word": "equinoctial",
+  "pos": "adjective",
+  "level": 4,
+  "theme": "Time & Seasons",
+  "meaning": "about the time when day and night are almost equal in length",
+  "wrong": [
+   "describing a very sleepy cat that naps in the sun all day",
+   "about a loud drum made from an old tin can"
+  ],
+  "hook": "Equi sounds like equal, and night is in the middle, so equinoctial is about days and nights that are equal.",
+  "origin": "It comes from Latin words meaning equal and night, because on an equinox day and night are almost the same length.",
+  "cousin": "equinox",
+  "fits": "We planted the seeds during the ____ week in spring, when day and night are nearly equal.",
+  "decoys": [
+   "Our puppy gave a ____ bark when the doorbell rang.",
+   "The ____ pancake tasted warm, sweet, and full of blueberries."
+  ],
+  "starter": "On an equinoctial day, we",
+  "endings": [
+   "watch the shadows get shorter by lunchtime.",
+   "talk about how long the day feels.",
+   "count the minutes until bedtime."
+  ]
+ },
+ {
+  "word": "autumnal",
+  "pos": "adjective",
+  "level": 3,
+  "theme": "Time & Seasons",
+  "meaning": "of or like the season of autumn",
+  "wrong": [
+   "about cooking food on a hot grill",
+   "able to swim very far under water"
+  ],
+  "hook": "Autumn plus -al means like autumn, so autumnal describes things that feel like the falling-leaves season.",
+  "origin": "Autumnal comes from the Latin word autumnus, which is also the root of the English word autumn.",
+  "cousin": "autumn",
+  "fits": "The ____ colors of the trees made the park look warm and golden.",
+  "decoys": [
+   "She took a ____ nap under her blanket in her cozy bed.",
+   "The ____ bell rang loudly to tell us it was time for recess."
+  ],
+  "starter": "I wear my warmest scarf when",
+  "endings": [
+   "the wind blows cold outside.",
+   "it starts to feel chilly.",
+   "the leaves are falling from the trees."
+  ]
+ },
+ {
+  "word": "punctual",
+  "pos": "adjective",
+  "level": 3,
+  "theme": "Time & Seasons",
+  "meaning": "arriving or happening exactly on time",
+  "wrong": [
+   "is very loud and noisy",
+   "means soft and fluffy like a cloud"
+  ],
+  "hook": "Picture a clock that says 'punch' right on the dot, so a punctual friend always shows up on time.",
+  "origin": "It comes from an old Latin word for a point, like a point in time, which is why being punctual means hitting the exact time.",
+  "cousin": "prompt",
+  "fits": "The bus arrived ____ at 8 o'clock, so we did not miss school.",
+  "decoys": [
+   "My puppy is ____ and loves to nap in the sun.",
+   "The sky turned ____ as the sun went down."
+  ],
+  "starter": "Our bus driver is always",
+  "endings": [
+   "right on time.",
+   "at the stop before the bell rings.",
+   "ready to go at 7 o'clock sharp."
+  ]
+ },
+ {
+  "word": "hasten",
+  "pos": "verb",
+  "level": 3,
+  "theme": "Time & Seasons",
+  "meaning": "to move or do something more quickly",
+  "wrong": [
+   "to sleep for a very long time",
+   "to draw a picture of a cloud"
+  ],
+  "hook": "Think of a hare hopping fast: HAS-ten sounds like you need to HAS-ten your steps!",
+  "origin": "It comes from an older word that meant to be quick or in a rush, and English speakers have used it for hundreds of years.",
+  "cousin": "hasty",
+  "fits": "We need to ____ our walk home because the dark clouds are coming.",
+  "decoys": [
+   "The sleepy cat chose to ____ on the warm rug all afternoon.",
+   "I like to ____ my favorite soup with a warm bread roll."
+  ],
+  "starter": "The puppy will hasten when",
+  "endings": [
+   "it hears the treat jar open.",
+   "the rain begins to fall.",
+   "its owner calls its name."
+  ]
+ },
+ {
+  "word": "sluggish",
+  "pos": "adjective",
+  "level": 3,
+  "theme": "Time & Seasons",
+  "meaning": "slow and tired, not wanting to move much",
+  "wrong": [
+   "very loud and bouncy with lots of jumps",
+   "a small round snack that is cold and sweet"
+  ],
+  "hook": "Picture a slow garden slug crawling along the path, and that slow, heavy feeling is sluggish.",
+  "origin": "It comes from an older word for a slow, lazy person, and it is related to the name of the slow garden creature, the slug.",
+  "cousin": "sluggard",
+  "fits": "After a long night with very little sleep, Sam felt ____ all morning.",
+  "decoys": [
+   "The puppy was ____ and bounced around the yard with lots of energy.",
+   "The birthday party was ____ and full of happy games and laughter."
+  ],
+  "starter": "After a huge lunch, I always feel",
+  "endings": [
+   "like taking a long nap.",
+   "like curling up on the couch.",
+   "like moving very slowly."
+  ]
+ },
+ {
+  "word": "brisk",
+  "pos": "adjective",
+  "level": 2,
+  "theme": "Time & Seasons",
+  "meaning": "quick and lively",
+  "wrong": [
+   "slow and sleepy",
+   "soft and fuzzy"
+  ],
+  "hook": "A brisk walk zips along, so think of a brisk breeze whooshing quickly past your ears.",
+  "origin": "It comes from an older word that meant lively, sharp, or spirited, and English speakers have used it for hundreds of years.",
+  "cousin": "quick",
+  "fits": "The ____ autumn air made us pull on our warm jackets.",
+  "decoys": [
+   "Grandma sang a ____ lullaby to the sleepy baby.",
+   "The ____ cat slept on the warm rug all afternoon."
+  ],
+  "starter": "I take a brisk walk when",
+  "endings": [
+   "I am late for school.",
+   "the morning air is cold.",
+   "I want to get some fresh air."
+  ]
+ },
+ {
+  "word": "dawdle",
+  "pos": "verb",
+  "level": 2,
+  "theme": "Time & Seasons",
+  "meaning": "move or act very slowly, so you waste time",
+  "wrong": [
+   "make a loud drum sound on a box for fun",
+   "pour water into a cup as fast as you can"
+  ],
+  "hook": "Picture a snail doodling slowly on paper, because dawdle sounds like doodle.",
+  "origin": "It is thought to come from an older word, though nobody is completely sure how it first began.",
+  "cousin": "linger",
+  "fits": "On the way home, Sam likes to ____ and stop to look at every puddle.",
+  "decoys": [
+   "The rocket will ____ to the moon in one second.",
+   "Mom will ____ the soup into the bowl with a loud cheer."
+  ],
+  "starter": "On the way to school, I tend to",
+  "endings": [
+   "dawdle and look at the clouds.",
+   "dawdle, so Mom has to wait at the gate.",
+   "dawdle to count the cracks in the sidewalk."
+  ]
+ },
+ {
+  "word": "bygone",
+  "pos": "adjective",
+  "level": 3,
+  "theme": "Time & Seasons",
+  "meaning": "from a time long ago that has already passed",
+  "wrong": [
+   "a soft blanket used on cold winter nights",
+   "a small bird that sings at dawn"
+  ],
+  "hook": "Bygone sounds like 'by gone': it is a time that has gone by.",
+  "origin": "It is made from two older words, 'by' and 'gone', that were joined together a long time ago.",
+  "cousin": "former",
+  "fits": "We visited a museum to learn about ____ days when people wrote letters by hand.",
+  "decoys": [
+   "The puppy wagged its tail at the ____ ball in the yard.",
+   "We ate ____ pancakes for breakfast, still warm from the pan."
+  ],
+  "starter": "When we flip through the old photo album, we talk about",
+  "endings": [
+   "bygone summers at the lake.",
+   "bygone birthday parties with cake.",
+   "bygone days when Grandpa was young."
+  ]
+ },
+ {
+  "word": "interlude",
+  "pos": "noun",
+  "level": 4,
+  "theme": "Time & Seasons",
+  "meaning": "a short break or pause between two parts of something",
+  "wrong": [
+   "a small boat that is pulled by a long rope",
+   "a soft blanket that keeps your feet warm at night"
+  ],
+  "hook": "Inter means between and lude sounds like play, so an interlude is the fun little pause between the parts of a show.",
+  "origin": "Interlude comes from Medieval Latin words meaning roughly 'between' and 'play'.",
+  "cousin": "intermission",
+  "fits": "After the long rain, there was a calm ____ of sunshine before the clouds came back.",
+  "decoys": [
+   "We planted seeds in the garden so the ____ could grow tall in the spring.",
+   "The sleepy cat curled up on the ____ by the warm window."
+  ],
+  "starter": "I whisper when",
+  "endings": [
+   "the baby is sleeping.",
+   "I walk slowly through the library.",
+   "the sun goes down behind the hill."
+  ]
+ },
+ {
+  "word": "aeon",
+  "pos": "noun",
+  "level": 4,
+  "theme": "Time & Seasons",
+  "meaning": "a very, very long time",
+  "wrong": [
+   "a small paper boat that floats on puddles",
+   "a soft blanket with stripes for cold nights"
+  ],
+  "hook": "Stretch the word out like a long, slow yawn, because an aeon is a super long stretch of time.",
+  "origin": "It comes from an ancient Greek word, aion, that meant lifetime or age.",
+  "cousin": "age",
+  "fits": "The dinosaurs roamed the Earth for an ____ before people ever arrived.",
+  "decoys": [
+   "I ate a big bowl of ____ for breakfast, and it was warm and yummy.",
+   "She zipped up her jacket and put on her ____ because it was raining outside."
+  ],
+  "starter": "It feels like an aeon when",
+  "endings": [
+   "I wait for my birthday party to finally start.",
+   "we are stuck waiting for the bus in the cold.",
+   "I count the days until the summer holidays come."
+  ]
+ },
+ {
+  "word": "nocturne",
+  "pos": "noun",
+  "level": 4,
+  "theme": "Time & Seasons",
+  "meaning": "a soft, dreamy piece of music, often played on the piano",
+  "wrong": [
+   "a small bird that sings only at noon",
+   "a tool for cutting paper into star shapes"
+  ],
+  "hook": "Nocturne sounds like 'night turn': a calm song you could play as the night gets quiet and it is time for bed.",
+  "origin": "It comes from a French word meaning 'of the night,' which goes back to a Latin word for night.",
+  "cousin": "nocturnal",
+  "fits": "As the moon rose over the lake, the pianist played a soft ____ that made everyone feel sleepy.",
+  "decoys": [
+   "After lunch we ate a crunchy ____ with our sandwiches.",
+   "The puppy wagged its tail and ran in a big ____ around the park."
+  ],
+  "starter": "I feel sleepy when",
+  "endings": [
+   "I hear a gentle nocturne playing.",
+   "the lights go down and the house is quiet.",
+   "I snuggle under my blanket."
+  ]
+ },
+ {
+  "word": "vigil",
+  "pos": "noun",
+  "level": 3,
+  "theme": "Time & Seasons",
+  "meaning": "a time of staying awake on purpose to watch, pray, or remember",
+  "wrong": [
+   "a bumpy ride on a small wooden cart",
+   "a loud game played with big red balls"
+  ],
+  "hook": "Picture an owl keeping its eyes wide open all night, because a vigil is a time of staying wide awake on purpose.",
+  "origin": "The word comes from the Latin word vigilia, which meant wakefulness or a watch kept during the night.",
+  "cousin": "vigilant",
+  "fits": "We lit a candle and kept a quiet ____ by the window until the sun came up.",
+  "decoys": [
+   "After the rain stopped, we rode our bikes on a ____ around the muddy park.",
+   "Grandpa baked a warm ____ of apple cookies for everyone at the picnic."
+  ],
+  "starter": "On the last night of the year, our family keeps a",
+  "endings": [
+   "quiet vigil and counts the stars.",
+   "vigil by the window, waiting for the fireworks.",
+   "vigil as the clock ticks toward midnight."
+  ]
+ },
+ {
+  "word": "nimble",
+  "pos": "adjective",
+  "level": 2,
+  "theme": "Animals",
+  "meaning": "able to move quickly and lightly",
+  "wrong": [
+   "very loud and noisy like a drum",
+   "soft and sleepy like a warm bed"
+  ],
+  "hook": "Picture a nimble squirrel that can nibble a nut and dash up a tree in a blink.",
+  "origin": "Nimble comes from an older English word that is related to 'nim,' an old word for taking or grabbing quickly.",
+  "cousin": "agile",
+  "fits": "The ____ monkey swung from branch to branch.",
+  "decoys": [
+   "The ____ pillow was soft and quiet.",
+   "The ____ rain fell gently on the hill."
+  ],
+  "starter": "I feel most nimble when",
+  "endings": [
+   "I am jumping rope.",
+   "I am playing tag.",
+   "I am climbing the monkey bars."
+  ]
+ },
+ {
+  "word": "prowl",
+  "pos": "verb",
+  "level": 2,
+  "theme": "Animals",
+  "meaning": "to move quietly and carefully, often while looking for something",
+  "wrong": [
+   "to sing loudly at a big birthday party",
+   "to paint a picture with bright red paint"
+  ],
+  "hook": "Picture a cat tiptoeing around the house in the dark, sneaking and looking for a snack, and you have a prowl.",
+  "origin": "It comes from an older English word, and nobody is completely sure where that older word came from.",
+  "cousin": "stalk",
+  "fits": "The cat will ____ around the garden at night, looking for mice.",
+  "decoys": [
+   "Please ____ your shoes before you come inside.",
+   "I ____ my bread with butter every morning."
+  ],
+  "starter": "Late at night, our cat likes to",
+  "endings": [
+   "prowl around the garden.",
+   "prowl quietly along the fence.",
+   "prowl past the open window."
+  ]
+ },
+ {
+  "word": "scurry",
+  "pos": "verb",
+  "level": 2,
+  "theme": "Animals",
+  "meaning": "to run with quick, little steps",
+  "wrong": [
+   "to sleep very late into the day",
+   "to build a tall tower of blocks"
+  ],
+  "hook": "Picture a squirrel that scurries up a tree in a hurry.",
+  "origin": "This word comes from an older word and has long been used to describe quick, hurried movement.",
+  "cousin": "scamper",
+  "fits": "When the lights came on, the tiny mice began to ____ back into the wall.",
+  "decoys": [
+   "After dinner, Grandpa likes to ____ quietly in his big armchair.",
+   "Every morning, the baker will ____ fresh bread for the whole town."
+  ],
+  "starter": "When it starts to rain, I",
+  "endings": [
+   "scurry inside with my friends.",
+   "scurry under the porch roof.",
+   "scurry to find my umbrella."
+  ]
+ },
+ {
+  "word": "plod",
+  "pos": "verb",
+  "level": 2,
+  "theme": "Animals",
+  "meaning": "walk slowly with heavy steps",
+  "wrong": [
+   "jump high over a fence at the park",
+   "sing loudly at a birthday party"
+  ],
+  "hook": "Say plod out loud and it sounds like heavy, slow feet going plop, plop, plop.",
+  "origin": "Plod is an older English word that people have used for hundreds of years to describe slow, heavy walking.",
+  "cousin": "trudge",
+  "fits": "After a long hike, the tired donkey began to ____ up the hill.",
+  "decoys": [
+   "The fast cheetah ____ across the grass in a blink.",
+   "We ____ on the trampoline and laughed all afternoon."
+  ],
+  "starter": "I plod when",
+  "endings": [
+   "I am tired after a long walk home.",
+   "my backpack feels very heavy on my shoulders.",
+   "the path is muddy and the hill is steep."
+  ]
+ },
+ {
+  "word": "perch",
+  "pos": "noun",
+  "level": 1,
+  "theme": "Animals",
+  "meaning": "a high place where a bird sits or rests",
+  "wrong": [
+   "a loud call a bird makes at sunrise",
+   "a soft bed of grass for baby birds"
+  ],
+  "hook": "Picture a parrot sitting high on a stick, saying 'perch, perch, perch!' as it settles in.",
+  "origin": "It comes from an old French word, perche, meaning a long pole, which came from the Latin word pertica for a pole.",
+  "cousin": "roost",
+  "fits": "The bird flew down and settled on its ____ at the top of the fence.",
+  "decoys": [
+   "The baby fell asleep in her ____ after the long bath.",
+   "We ate a warm ____ with jam for breakfast."
+  ],
+  "starter": "The bird on the fence looked happy because",
+  "endings": [
+   "it had found the perfect perch.",
+   "it could see the whole garden from there.",
+   "its best friend had come to join it."
+  ]
+ },
+ {
+  "word": "hover",
+  "pos": "verb",
+  "level": 2,
+  "theme": "Animals",
+  "meaning": "to stay floating in one place in the air",
+  "wrong": [
+   "to sleep under a warm blanket",
+   "to shout very loudly at a friend"
+  ],
+  "hook": "Picture a hummingbird that hovers over a flower, flapping its wings fast so it can stay in one spot.",
+  "origin": "The word hover comes from an older English word that meant to linger or stay close by, though its exact early history is not fully clear.",
+  "cousin": "float",
+  "fits": "The hummingbird can ____ over the flower while it sips.",
+  "decoys": [
+   "I like to ____ my toys in the cake.",
+   "Please ____ your socks in the bathtub."
+  ],
+  "starter": "A bird can hover when",
+  "endings": [
+   "it wants a sip from a flower.",
+   "it is looking for a snack.",
+   "it wants to see what is below."
+  ]
+ },
+ {
+  "word": "graze",
+  "pos": "verb",
+  "level": 2,
+  "theme": "Animals",
+  "meaning": "to eat grass while walking slowly around a field",
+  "wrong": [
+   "to sleep high up in a tall tree",
+   "to fly fast over the cold water"
+  ],
+  "hook": "Cows graze on grass, and graze sounds just like grass, so the two words stay together.",
+  "origin": "It comes from an older English word for feeding on grass, which is closely tied to the word grass.",
+  "cousin": "browse",
+  "fits": "The sheep like to ____ on the green hill all afternoon.",
+  "decoys": [
+   "Ben will ____ a tall tower of blocks before lunch.",
+   "We ____ the warm milk into our cups at breakfast."
+  ],
+  "starter": "On a sunny day, the horses love to",
+  "endings": [
+   "graze in the big green field.",
+   "graze near the fence all afternoon.",
+   "graze while the birds sing nearby."
+  ]
+ },
+ {
+  "word": "burly",
+  "pos": "adjective",
+  "level": 3,
+  "theme": "Animals",
+  "meaning": "big, strong, and sturdy",
+  "wrong": [
+   "very quiet and shy",
+   "able to swim under water"
+  ],
+  "hook": "Picture a burly bear: the word sounds big and strong, just like a bear.",
+  "origin": "It comes from an older English word, and for hundreds of years it has been used to describe people who look big and sturdy.",
+  "cousin": "brawny",
+  "fits": "The ____ bear sat by the river and ate some berries.",
+  "decoys": [
+   "She whispered the ____ secret softly to her best friend.",
+   "The ____ rain tapped gently on the window all afternoon."
+  ],
+  "starter": "I feel burly when",
+  "endings": [
+   "I carry the big laundry basket up the stairs.",
+   "I help Dad push the heavy wheelbarrow.",
+   "I stand tall and strong like a bear."
+  ]
+ },
+ {
+  "word": "slither",
+  "pos": "verb",
+  "level": 2,
+  "theme": "Animals",
+  "meaning": "to move smoothly along the ground without legs, like a snake",
+  "wrong": [
+   "to jump high into the air like a frog",
+   "to sing a soft song while sitting still"
+  ],
+  "hook": "Say it slowly and the S sounds like a snake sliding over the grass.",
+  "origin": "It grew from an older English word, slidrian, which meant to slide, so slither is like a slide with extra wiggles.",
+  "cousin": "slide",
+  "fits": "The garden snake will ____ across the warm stones.",
+  "decoys": [
+   "Every morning I ____ my toothbrush with minty toothpaste.",
+   "The puppy will ____ a happy song at the park."
+  ],
+  "starter": "On a hot day, a snake likes to",
+  "endings": [
+   "slither across the warm sand.",
+   "slither into the cool shade.",
+   "slither up a sunny rock."
+  ]
+ },
+ {
+  "word": "carnivore",
+  "pos": "noun",
+  "level": 4,
+  "theme": "Animals",
+  "meaning": "an animal that eats only meat",
+  "wrong": [
+   "a small plant that grows in ponds",
+   "a tool for stirring soup in a pot"
+  ],
+  "hook": "Carn sounds like 'carne,' the Spanish word for meat, and a carnivore is a meat eater.",
+  "origin": "The word comes from Latin roots, carō meaning flesh or meat, and vorāre meaning to devour.",
+  "cousin": "herbivore",
+  "fits": "A lion is a ____ that hunts other animals for its dinner.",
+  "decoys": [
+   "A rose is a ____ that loves sunny days in the garden.",
+   "My little brother is a ____ who loves to sing in the bath."
+  ],
+  "starter": "A lion is a",
+  "endings": [
+   "carnivore.",
+   "big cat that naps a lot.",
+   "strong animal with a loud roar."
+  ]
+ },
+ {
+  "word": "lurk",
+  "pos": "verb",
+  "level": 2,
+  "theme": "Animals",
+  "meaning": "to hide and wait quietly, often to surprise someone",
+  "wrong": [
+   "to sing a loud song with a big group",
+   "to bake a sweet treat in the oven"
+  ],
+  "hook": "Picture a sneaky cat that stays hidden under the bed, waiting to lurk and then surprise its friends.",
+  "origin": "It comes from an older word, and no one is completely sure exactly which one.",
+  "cousin": "skulk",
+  "fits": "The cat will ____ under the bed until the mouse comes out.",
+  "decoys": [
+   "I ____ my cup of milk at breakfast every morning.",
+   "We ____ a big birthday cake with lots of candles."
+  ],
+  "starter": "The cat sits very still and likes to",
+  "endings": [
+   "lurk behind the green bush.",
+   "watch the birds for a long time.",
+   "jump when the mouse runs by."
+  ]
+ },
+ {
+  "word": "waddle",
+  "pos": "verb",
+  "level": 2,
+  "theme": "Animals",
+  "meaning": "walk with short, swaying steps from side to side, like a duck",
+  "wrong": [
+   "sing a very loud song high up in a tree",
+   "fly quickly over the tops of the clouds"
+  ],
+  "hook": "Picture a duck's wobbly walk, with the double d in waddle looking like two little webbed feet swinging side to side.",
+  "origin": "The word likely comes from an older English word, wade, which is related to walking through water.",
+  "cousin": "wobble",
+  "fits": "The little duckling had to ____ across the grass to catch up with its mother.",
+  "decoys": [
+   "The bird ____ up into the blue sky and sang a happy song.",
+   "I ____ my favorite song on the piano after dinner."
+  ],
+  "starter": "I waddle when",
+  "endings": [
+   "I have a very full tummy after a big meal.",
+   "I pretend to be a penguin at the park.",
+   "I put on my big rain boots and jump in puddles."
+  ]
+ },
+ {
+  "word": "pounce",
+  "pos": "verb",
+  "level": 2,
+  "theme": "Animals",
+  "meaning": "jump on something suddenly to catch it",
+  "wrong": [
+   "float up slowly like a balloon in the air",
+   "wash your hands with soap and warm water"
+  ],
+  "hook": "Picture a kitten that bounces on a ball of yarn: POUNCE sounds like a quick bounce.",
+  "origin": "Pounce comes from an older word for a claw or talon, which fits a word about a sudden grab.",
+  "cousin": "leap",
+  "fits": "The cat will ____ on the ball of yarn when it rolls past.",
+  "decoys": [
+   "After dinner we will ____ the dishes together.",
+   "The flowers will ____ in the warm sunshine each spring."
+  ],
+  "starter": "I pounce when",
+  "endings": [
+   "I pounce when my sister is not looking.",
+   "I pounce when the ball rolls past my feet.",
+   "I pounce when I play tag and I am it."
+  ]
+ },
+ {
+  "word": "flutter",
+  "pos": "verb",
+  "level": 1,
+  "theme": "Animals",
+  "meaning": "move quickly with small, light, wavy motions",
+  "wrong": [
+   "sleep under a warm blanket on a cold night",
+   "cook soup in a big pot on the stove"
+  ],
+  "hook": "A butterfly's wings go flutter, flutter, flutter, so the word sounds just like what it does.",
+  "origin": "It comes from an older English word that had a similar sense of floating or moving lightly through the air.",
+  "cousin": "flap",
+  "fits": "The butterfly's wings ____ in the warm breeze.",
+  "decoys": [
+   "I ____ my shoes on the mat before I go outside.",
+   "We ____ the cake in the big oven for one hour."
+  ],
+  "starter": "On a warm day, a butterfly can",
+  "endings": [
+   "flutter from flower to flower.",
+   "flutter its bright wings in the sun.",
+   "flutter past the tall green tree."
+  ]
+ },
+ {
+  "word": "roost",
+  "pos": "noun",
+  "level": 2,
+  "theme": "Animals",
+  "meaning": "a perch where birds rest and sleep",
+  "wrong": [
+   "a deep hole where fish hide",
+   "a loud song sung in the rain"
+  ],
+  "hook": "Think of a rooster: when night comes, it goes to its roost to rest, so a roost is where birds sleep.",
+  "origin": "It comes from an old English word, hrost, that meant a roof or rafter.",
+  "cousin": "perch",
+  "fits": "Each evening the hens climb up onto the ____ in the barn to sleep.",
+  "decoys": [
+   "We packed a ____ of sandwiches for our picnic.",
+   "The swimmer dove into the cool ____ of the lake."
+  ],
+  "starter": "When the sun goes down, the hens hurry to their",
+  "endings": [
+   "roost for the night.",
+   "roost in the barn.",
+   "cozy roost up high."
+  ]
+ },
+ {
+  "word": "hoard",
+  "pos": "noun",
+  "level": 2,
+  "theme": "Animals",
+  "meaning": "a secret store of things saved up",
+  "wrong": [
+   "a small bird that sings at night",
+   "a loud noise made by a slammed door"
+  ],
+  "hook": "Picture a squirrel tucking acorns into a secret pile, so its hoard keeps it fed all winter.",
+  "origin": "Hoard comes from an old English word, hord, which meant a store of treasure.",
+  "cousin": "stash",
+  "fits": "The squirrel built a ____ of acorns under the old oak tree.",
+  "decoys": [
+   "I drank a ____ of warm milk before bed.",
+   "The bird sang a happy ____ in the morning."
+  ],
+  "starter": "Every autumn, a squirrel likes to",
+  "endings": [
+   "hoard acorns for the winter.",
+   "hoard nuts in its cozy den.",
+   "hoard seeds under the fallen leaves."
+  ]
+ },
+ {
+  "word": "scamper",
+  "pos": "verb",
+  "level": 2,
+  "theme": "Animals",
+  "meaning": "run with quick, light, playful steps",
+  "wrong": [
+   "sleep very deeply in a warm bed",
+   "sing a loud song to a friend"
+  ],
+  "hook": "Say it fast like tiny feet: scamp-er, scamp-er, scamp-er!",
+  "origin": "It comes from an older word and has been used in English for hundreds of years.",
+  "cousin": "scurry",
+  "fits": "The mouse heard the cat and began to ____ back to its little hole.",
+  "decoys": [
+   "The sleepy cat will ____ up on the warm rug and take a nap.",
+   "I will ____ my teeth before I go to bed."
+  ],
+  "starter": "I scamper when",
+  "endings": [
+   "I hear the ice cream truck coming down the street.",
+   "the bell rings for recess at school.",
+   "it starts to rain and I want to get inside."
+  ]
+ },
+ {
+  "word": "amphibian",
+  "pos": "noun",
+  "level": 3,
+  "theme": "Animals",
+  "meaning": "an animal that can live both on land and in water",
+  "wrong": [
+   "a tiny bird that sings at night",
+   "a kind of tool for digging holes"
+  ],
+  "hook": "Amphi means both, and an amphibian is at home on both land and in water, just like a frog.",
+  "origin": "It comes from a Greek word, amphibios, which means leading a double life, built from amphi (both) and bios (life).",
+  "cousin": "amphibious",
+  "fits": "A frog is an ____ because it can swim in a pond and also hop around on the grass.",
+  "decoys": [
+   "After school we ate a big bowl of ____ with warm milk.",
+   "The kite flew high above the hill when the wind began to blow the ____ away."
+  ],
+  "starter": "At the pond I spotted an",
+  "endings": [
+   "amphibian sitting on a log.",
+   "amphibian that hopped off a lily pad.",
+   "amphibian with shiny green skin."
+  ]
+ },
+ {
+  "word": "marsupial",
+  "pos": "noun",
+  "level": 4,
+  "theme": "Animals",
+  "meaning": "an animal that carries its babies in a pouch",
+  "wrong": [
+   "a small boat used for fishing on quiet lakes",
+   "a sweet drink made from cold tea and lemon"
+  ],
+  "hook": "Marsupial sounds like 'marsupium', the Latin word for pouch, so think of a marsupial as a pouch-y animal.",
+  "origin": "It comes from a Latin word, marsupium, meaning pouch, which was borrowed from an older Greek word.",
+  "cousin": "mammal",
+  "fits": "A koala is a ____, so its baby grows up safe inside a pouch.",
+  "decoys": [
+   "We put on our ____ before we splashed in the waves at the beach.",
+   "The soup tasted warm and cozy with a pinch of ____ on top."
+  ],
+  "starter": "A baby kangaroo hides when",
+  "endings": [
+   "it hops into its mother's pouch.",
+   "the wind blows cold across the field.",
+   "it hears a loud noise nearby."
+  ]
+ },
+ {
+  "word": "crustacean",
+  "pos": "noun",
+  "level": 4,
+  "theme": "Animals",
+  "meaning": "an animal with a hard shell and jointed legs, like a crab, lobster, or shrimp",
+  "wrong": [
+   "a tall plant that grows in hot, dry sand",
+   "a small tool used for sweeping up crumbs"
+  ],
+  "hook": "A crustacean has a crusty shell, like the crust on a loaf of bread.",
+  "origin": "It comes from the Latin word crusta, which means shell or crust.",
+  "cousin": "crust",
+  "fits": "The shrimp, the crab, and the barnacle are all kinds of ____.",
+  "decoys": [
+   "After our long walk, we sat on the bench and shared a ____.",
+   "Before bed, Grandma read us a ____ about a friendly dragon."
+  ],
+  "starter": "At the rock pool, I found a",
+  "endings": [
+   "crustacean with a shiny orange shell.",
+   "crustacean that scuttled sideways away from me.",
+   "crustacean sitting very still under the seaweed."
+  ]
+ },
+ {
+  "word": "antler",
+  "pos": "noun",
+  "level": 2,
+  "theme": "Animals",
+  "meaning": "one of the branched bony horns on a deer's head",
+  "wrong": [
+   "a small bird that sings at night",
+   "a soft blanket that keeps you warm in bed"
+  ],
+  "hook": "An antler looks like a tree branch, and you can picture an ant climbing up it on a deer's head.",
+  "origin": "The word comes from an older French word, which is thought to be related to words meaning 'before the eye', since antlers grow above a deer's eyes.",
+  "cousin": "horn",
+  "fits": "The deer shook its head, and its big ____ branched out like a tree.",
+  "decoys": [
+   "I put on my warm ____ before we went out in the snow.",
+   "We poured cold milk into a tall glass ____ at breakfast."
+  ],
+  "starter": "I tiptoe past the deer when",
+  "endings": [
+   "it is sleeping.",
+   "it lifts its head to look at me.",
+   "the forest is quiet."
+  ]
  }
 ]

@@ -1719,7 +1719,7 @@ class _LearnStrip extends StatelessWidget {
               Icon(Icons.local_fire_department, size: 22, color: streak > 0 ? WColors.flame : WColors.boardBed),
               Text('$streak', textScaler: TextScaler.noScaling, style: WText.button.copyWith(fontSize: 17)),
             ] else
-              const _Chip(text: '+$kLearnCoins coins', color: WColors.card),
+              const _Chip(text: '$kLearnCoins coins', color: WColors.card),
           ]),
         ),
       ),
