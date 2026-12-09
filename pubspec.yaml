@@ -42,6 +42,7 @@ flutter:
     - assets/words/skelter_words.json
     - assets/words/balloon_words.json
     - assets/words/meanings.json
+    - assets/words/learn_words.json
     - assets/fair/
     - assets/fair/pictures/
     - assets/images/village_preview.png

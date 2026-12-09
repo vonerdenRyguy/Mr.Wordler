@@ -13,6 +13,9 @@ import '../daily/daily_challenge_controller.dart';
 import '../daily/daily_seed.dart' show isConsecutiveDay;
 import '../daily/word_of_the_day.dart';
 import '../daily/word_of_the_day_controller.dart';
+import '../learn/learn_controller.dart';
+import 'learn_screen.dart';
+import 'word_book_screen.dart';
 import '../game/word_landing.dart' show wordCheckProvider;
 import '../online/family_online_controller.dart';
 import '../online/family_planet.dart';
@@ -673,6 +676,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     final wordOfDay = (words == null || words.isEmpty) ? null : wordOfDayFor(now, words);
     ref.watch(wordOfDayProvider);
     final wordClaimed = ref.read(wordOfDayProvider.notifier).claimedToday(now);
+    final learn = ref.watch(learnProvider);
     final players = ref.watch(playersProvider);
     // This week's goal done (spec-19): coins and a card.
     ref.listen(familyOnlineProvider.select((s) => s.week?.done), (_, done) {
@@ -732,6 +736,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         onWordOfDay: wordOfDay == null ? null : () => _openWordOfDay(wordOfDay, wordClaimed),
         onJourney: _openJourney,
         onVillagers: _openVillagers,
+        learnDone: learn.doneToday(now),
+        learnStreak: learn.liveStreak(now),
+        bookCount: learn.book.length,
+        onLearn: () => _open(LearnScreen(now: now)),
+        onBook: () => _open(const WordBookScreen()),
       ),
       ),
       _PlayPage(
@@ -1408,9 +1417,19 @@ class _MePage extends StatelessWidget {
     required this.onWordOfDay,
     required this.onJourney,
     required this.onVillagers,
+    required this.learnDone,
+    required this.learnStreak,
+    required this.bookCount,
+    required this.onLearn,
+    required this.onBook,
     this.lanternLighter = false,
   });
 
+  final bool learnDone;
+  final int learnStreak;
+  final int bookCount;
+  final VoidCallback onLearn;
+  final VoidCallback onBook;
   final bool reduceMotion;
 
   /// spec-19: you have lit the Great Lantern.
@@ -1556,6 +1575,8 @@ class _MePage extends StatelessWidget {
         ]),
       ],
       const Spacer(),
+      _LearnStrip(done: learnDone, streak: learnStreak, bookCount: bookCount, onLearn: onLearn, onBook: onBook),
+      const Spacer(),
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1636,6 +1657,69 @@ class _DailyDone extends StatelessWidget {
             const SizedBox(width: 6),
             const Text('Daily puzzle', style: WText.label),
             Text(streak >= 2 ? ' done, $streak-day streak' : ' done', style: WText.label),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Word to learn (spec-39): today's uncommon word. Bright until learned,
+/// then a quiet line with the streak and a way into the Word Book.
+class _LearnStrip extends StatelessWidget {
+  const _LearnStrip({
+    required this.done,
+    required this.streak,
+    required this.bookCount,
+    required this.onLearn,
+    required this.onBook,
+  });
+
+  final bool done;
+  final int streak;
+  final int bookCount;
+  final VoidCallback onLearn;
+  final VoidCallback onBook;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = done
+        ? 'Word to learn. Done today${streak >= 2 ? ', $streak-day streak' : ''}. Open the Word Book'
+        : "Word to learn. Learn today's word for $kLearnCoins coins";
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: const ValueKey('me-learn'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          playSfx(context, Sfx.tap);
+          (done ? onBook : onLearn)();
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: done ? WColors.card : WColors.sun,
+            border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
+            borderRadius: BorderRadius.circular(WSize.radiusChip),
+            boxShadow: wLip(WSize.lipSmall),
+          ),
+          child: Row(children: [
+            Icon(done ? Icons.menu_book : Icons.school, color: WColors.ink, size: 26),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                done ? 'Word Book${bookCount > 0 ? ' · $bookCount' : ''}' : 'Word to learn',
+                textScaler: TextScaler.noScaling,
+                style: WText.heading.copyWith(fontSize: 20),
+              ),
+            ),
+            if (done) ...[
+              Icon(Icons.local_fire_department, size: 22, color: streak > 0 ? WColors.flame : WColors.boardBed),
+              Text('$streak', textScaler: TextScaler.noScaling, style: WText.button.copyWith(fontSize: 17)),
+            ] else
+              const _Chip(text: '+$kLearnCoins coins', color: WColors.card),
           ]),
         ),
       ),
