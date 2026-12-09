@@ -142,3 +142,251 @@ amphibian|3|Animals
 marsupial|4|Animals
 crustacean|4|Animals
 antler|2|Animals
+# Weather (more)
+tempestuous|4|Weather
+inclement|4|Weather
+torrid|4|Weather
+balmy|3|Weather
+vaporous|4|Weather
+effulgent|4|Weather
+gossamer|4|Weather
+mercurial|4|Weather
+rime|4|Weather
+hoarfrost|4|Weather
+windswept|3|Weather
+downpour|2|Weather
+cloudburst|3|Weather
+thunderhead|4|Weather
+zenith|4|Weather
+cumulus|3|Weather
+# Feelings (more)
+crestfallen|4|Feelings
+disconsolate|4|Feelings
+euphoric|4|Feelings
+trepidation|4|Feelings
+equanimity|4|Feelings
+abashed|4|Feelings
+incredulous|4|Feelings
+exasperated|4|Feelings
+ebullient|4|Feelings
+contrite|4|Feelings
+despondent|4|Feelings
+doleful|4|Feelings
+jaunty|3|Feelings
+fretful|3|Feelings
+petulant|4|Feelings
+beleaguered|4|Feelings
+gleeful|2|Feelings
+doting|3|Feelings
+chagrin|4|Feelings
+rueful|4|Feelings
+sanguine|4|Feelings
+vexed|3|Feelings
+peeved|2|Feelings
+fidgety|2|Feelings
+grouchy|1|Feelings
+cranky|1|Feelings
+sulk|2|Feelings
+pout|1|Feelings
+# Nature (more)
+rivulet|4|Nature
+tributary|4|Nature
+fjord|4|Nature
+dune|1|Nature
+savanna|3|Nature
+isthmus|4|Nature
+atoll|4|Nature
+mangrove|4|Nature
+knoll|3|Nature
+copse|4|Nature
+hemlock|3|Nature
+sequoia|4|Nature
+petal|1|Nature
+nectar|2|Nature
+sprout|1|Nature
+acorn|1|Nature
+puddle|1|Nature
+twig|1|Nature
+toadstool|2|Nature
+dewdrop|2|Nature
+gully|3|Nature
+fen|3|Nature
+bluebell|3|Nature
+# Food & Home (more)
+pottage|4|Food & Home
+gruel|3|Food & Home
+scone|2|Food & Home
+crumb|1|Food & Home
+nibble|1|Food & Home
+gobble|1|Food & Home
+slurp|1|Food & Home
+morsel|3|Food & Home
+zest|3|Food & Home
+dollop|3|Food & Home
+colander|4|Food & Home
+skillet|3|Food & Home
+cauldron|3|Food & Home
+shutters|2|Food & Home
+thatch|3|Food & Home
+rafter|4|Food & Home
+vestibule|4|Food & Home
+alcove|4|Food & Home
+garret|4|Food & Home
+cobweb|1|Food & Home
+banister|4|Food & Home
+windowsill|2|Food & Home
+trellis|4|Food & Home
+gazebo|4|Food & Home
+scullery|4|Food & Home
+# Talking & Sounds (more)
+sonorous|4|Talking & Sounds
+resounding|4|Talking & Sounds
+reverberate|4|Talking & Sounds
+clatter|2|Talking & Sounds
+jingle|1|Talking & Sounds
+tinkle|2|Talking & Sounds
+thrum|3|Talking & Sounds
+rasp|3|Talking & Sounds
+hiss|1|Talking & Sounds
+screech|2|Talking & Sounds
+yelp|2|Talking & Sounds
+squeal|2|Talking & Sounds
+oration|4|Talking & Sounds
+elocution|4|Talking & Sounds
+diction|4|Talking & Sounds
+enunciate|4|Talking & Sounds
+exclaim|2|Talking & Sounds
+interject|4|Talking & Sounds
+quip|3|Talking & Sounds
+riposte|4|Talking & Sounds
+vociferous|4|Talking & Sounds
+clamorous|4|Talking & Sounds
+strident|4|Talking & Sounds
+lilt|3|Talking & Sounds
+cadence|4|Talking & Sounds
+# Adventure (more)
+daredevil|3|Adventure
+vagabond|4|Adventure
+wanderlust|4|Adventure
+sojourn|4|Adventure
+mariner|4|Adventure
+buccaneer|4|Adventure
+stowaway|3|Adventure
+shipwreck|2|Adventure
+galleon|4|Adventure
+gangplank|4|Adventure
+drawbridge|3|Adventure
+portcullis|4|Adventure
+labyrinthine|4|Adventure
+lair|2|Adventure
+cavern|2|Adventure
+stalactite|4|Adventure
+stalagmite|4|Adventure
+gauntlet|4|Adventure
+predicament|4|Adventure
+# Time & Seasons (more)
+juncture|4|Time & Seasons
+eon|4|Time & Seasons
+midsummer|3|Time & Seasons
+yuletide|4|Time & Seasons
+vernal|4|Time & Seasons
+wintry|3|Time & Seasons
+sundial|3|Time & Seasons
+hourglass|3|Time & Seasons
+almanac|4|Time & Seasons
+heirloom|3|Time & Seasons
+keepsake|3|Time & Seasons
+anecdote|4|Time & Seasons
+fable|2|Time & Seasons
+yesteryear|4|Time & Seasons
+posterity|4|Time & Seasons
+# Animals (more)
+pachyderm|4|Animals
+herbivore|3|Animals
+omnivore|3|Animals
+arachnid|4|Animals
+mollusk|4|Animals
+invertebrate|4|Animals
+diurnal|4|Animals
+gregarious|4|Animals
+brood|3|Animals
+fledgling|4|Animals
+cygnet|4|Animals
+fawn|2|Animals
+foal|2|Animals
+piglet|1|Animals
+ewe|2|Animals
+gander|3|Animals
+vixen|3|Animals
+stag|2|Animals
+stoat|3|Animals
+heron|3|Animals
+kestrel|4|Animals
+owlet|2|Animals
+tadpole|1|Animals
+newt|2|Animals
+salamander|3|Animals
+chameleon|3|Animals
+iguana|3|Animals
+armadillo|3|Animals
+platypus|3|Animals
+porcupine|2|Animals
+hedgehog|1|Animals
+dragonfly|1|Animals
+cocoon|2|Animals
+chrysalis|4|Animals
+# People & Places (more)
+artisan|4|People & Places
+blacksmith|2|People & Places
+cobbler|3|People & Places
+minstrel|4|People & Places
+troubadour|4|People & Places
+jester|2|People & Places
+benefactor|4|People & Places
+chieftain|4|People & Places
+scribe|3|People & Places
+emissary|4|People & Places
+confidant|4|People & Places
+hermit|3|People & Places
+recluse|4|People & Places
+wayfarer|4|People & Places
+# Mind & Learning (more)
+inquisitive|4|Mind & Learning
+ruminate|4|Mind & Learning
+deduce|4|Mind & Learning
+infer|3|Mind & Learning
+discern|4|Mind & Learning
+fathom|4|Mind & Learning
+diligent|4|Mind & Learning
+industrious|4|Mind & Learning
+meticulous|4|Mind & Learning
+astute|4|Mind & Learning
+shrewd|4|Mind & Learning
+inventive|3|Mind & Learning
+resourceful|3|Mind & Learning
+tenacious|4|Mind & Learning
+persevere|4|Mind & Learning
+steadfast|4|Mind & Learning
+stalwart|4|Mind & Learning
+gallant|3|Mind & Learning
+frugal|4|Mind & Learning
+thrifty|3|Mind & Learning
+# Art & Music (more)
+easel|3|Art & Music
+sculpt|3|Art & Music
+etching|4|Art & Music
+pastel|3|Art & Music
+kaleidoscope|4|Art & Music
+tapestry|4|Art & Music
+shimmer|2|Art & Music
+lustrous|4|Art & Music
+iridescent|4|Art & Music
+opalescent|4|Art & Music
+luminous|4|Art & Music
+crescendo|4|Art & Music
+sonata|4|Art & Music
+lyre|3|Art & Music
+bugle|3|Art & Music
+chime|2|Art & Music
+serenade|4|Art & Music
+overture|4|Art & Music
