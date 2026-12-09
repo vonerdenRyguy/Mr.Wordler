@@ -465,14 +465,13 @@ String feedbackDetails({
   required String textSize,
   required String wordLevel,
   required bool reduceMotion,
+  String? message,
 }) =>
     'Mr. Wordler $version\n'
     'Phone: $phone\n'
     'Text size: $textSize, word level: $wordLevel, reduce motion: ${reduceMotion ? 'on' : 'off'}\n'
     '\n'
-    'What I was doing:\n'
-    '\n'
-    'What happened (or what I wish it did):\n';
+    '${message == null ? 'What I was doing:\n\nWhat happened (or what I wish it did):\n' : 'My feedback:\n${message.trim()}\n'}';
 
 /// Opens the phone's share sheet with the note. False when it can't (tests,
 /// an old phone), so the caller can copy instead.
@@ -492,13 +491,15 @@ Future<bool> shareFeedbackNote(String note) async {
 /// sent them the game. No account, no address, nothing leaves the phone.
 Future<void> showFeedbackSheet(BuildContext context, WidgetRef ref) {
   final settings = ref.read(settingsProvider);
-  final note = feedbackDetails(
-    version: kAppVersion,
-    phone: Platform.operatingSystemVersion,
-    textSize: SettingsData.textSizeLabels[settings.textSizeStep],
-    wordLevel: settings.wordLevel.name,
-    reduceMotion: settings.reduceMotion,
-  );
+  String noteFor(String message) => feedbackDetails(
+        version: kAppVersion,
+        phone: Platform.operatingSystemVersion,
+        textSize: SettingsData.textSizeLabels[settings.textSizeStep],
+        wordLevel: settings.wordLevel.name,
+        reduceMotion: settings.reduceMotion,
+        message: message,
+      );
+  final box = TextEditingController();
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -512,26 +513,40 @@ Future<void> showFeedbackSheet(BuildContext context, WidgetRef ref) {
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(WSize.screenPadding),
+          padding: EdgeInsets.fromLTRB(WSize.screenPadding, WSize.screenPadding, WSize.screenPadding,
+              WSize.screenPadding + MediaQuery.of(sheetContext).viewInsets.bottom),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Semantics(header: true, child: const Text('Send feedback', style: WText.heading)),
               const SizedBox(height: WSize.gap3),
               const Text(
-                'Tell the person who sent you this game what you liked, what confused you and what broke. '
-                'Tap Send it to pick how (a message, email, anything), or Copy to paste it yourself.',
+                'What did you like, what confused you, what broke? Write it here, then tap Send it to pick how '
+                '(a message, email, anything).',
                 style: WText.body,
               ),
               const SizedBox(height: WSize.gap3),
-              Container(
-                padding: const EdgeInsets.all(WSize.gap3),
-                decoration: BoxDecoration(
-                  color: WColors.white,
-                  border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
-                  borderRadius: BorderRadius.circular(12),
+              TextField(
+                key: const ValueKey('feedback-text'),
+                controller: box,
+                minLines: 4,
+                maxLines: 8,
+                maxLength: 1000,
+                textCapitalization: TextCapitalization.sentences,
+                style: WText.body,
+                decoration: InputDecoration(
+                  hintText: 'Type your feedback here',
+                  filled: true,
+                  fillColor: WColors.white,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: WColors.ink, width: WSize.outlineSmall),
+                  ),
                 ),
-                child: Text(note, style: WText.body.copyWith(fontSize: 15)),
+              ),
+              Text(
+                'Your version, phone and settings are added for you.',
+                style: WText.label,
               ),
               const SizedBox(height: WSize.gap3),
               ChunkyButton(
@@ -540,6 +555,7 @@ Future<void> showFeedbackSheet(BuildContext context, WidgetRef ref) {
                 icon: Icons.send_rounded,
                 expand: true,
                 onPressed: () async {
+                  final note = noteFor(box.text);
                   final shared = await shareFeedbackNote(note);
                   if (sheetContext.mounted) Navigator.of(sheetContext).pop();
                   if (!shared) {
@@ -560,7 +576,7 @@ Future<void> showFeedbackSheet(BuildContext context, WidgetRef ref) {
                 kind: ChunkyKind.secondary,
                 expand: true,
                 onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: note));
+                  await Clipboard.setData(ClipboardData(text: noteFor(box.text)));
                   if (sheetContext.mounted) Navigator.of(sheetContext).pop();
                   if (context.mounted) {
                     ScaffoldMessenger.of(context)
@@ -573,5 +589,5 @@ Future<void> showFeedbackSheet(BuildContext context, WidgetRef ref) {
         ),
       ),
     ),
-  );
+  ).whenComplete(box.dispose);
 }
