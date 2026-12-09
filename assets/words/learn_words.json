@@ -50,31 +50,6 @@
   ]
  },
  {
-  "word": "gale",
-  "pos": "noun",
-  "level": 2,
-  "theme": "Weather",
-  "meaning": "a very strong wind",
-  "wrong": [
-   "a bright flash in the sky",
-   "a thick fog over the sea"
-  ],
-  "hook": "A gale can make a sail go 'GAIL-ing' across the water.",
-  "origin": "Its first use was in old Scandinavian words for wind.",
-  "cousin": "breeze",
-  "fits": "The ____ blew the garden gate open all night.",
-  "decoys": [
-   "I ate a ____ for breakfast with jam on it.",
-   "The turtle moved at a slow ____ across the road."
-  ],
-  "starter": "In a ____, the trees",
-  "endings": [
-   "bend and sway.",
-   "shake their leaves.",
-   "creak and groan."
-  ]
- },
- {
   "word": "zephyr",
   "pos": "noun",
   "level": 3,
@@ -200,31 +175,6 @@
   ]
  },
  {
-  "word": "gloomy",
-  "pos": "adjective",
-  "level": 1,
-  "theme": "Feelings",
-  "meaning": "dark and sad, or without hope",
-  "wrong": [
-   "happy and full of laughter",
-   "very quick and full of energy"
-  ],
-  "hook": "It rhymes with 'roomy' but feels like a small gray room.",
-  "origin": "From an old word that meant to frown.",
-  "cousin": "dreary",
-  "fits": "It was a ____ day, and the rain made everyone feel sad.",
-  "decoys": [
-   "The ____ puppy bounced around the yard and chased its tail.",
-   "She picked a ____ of flowers from the garden."
-  ],
-  "starter": "A ____ afternoon makes me",
-  "endings": [
-   "want hot cocoa.",
-   "think about home.",
-   "reach for a blanket."
-  ]
- },
- {
   "word": "wistful",
   "pos": "adjective",
   "level": 3,
@@ -325,31 +275,6 @@
   ]
  },
  {
-  "word": "nostalgia",
-  "pos": "noun",
-  "level": 3,
-  "theme": "Feelings",
-  "meaning": "a warm, sweet feeling about the past",
-  "wrong": [
-   "a plan for the days ahead",
-   "a sudden fear of the dark"
-  ],
-  "hook": "Think 'NOSE' + 'algae': old smells can bring old feelings.",
-  "origin": "From Greek nostos (return home) and algos (pain).",
-  "cousin": "longing",
-  "fits": "A wave of ____ swept over him when he heard the old song.",
-  "decoys": [
-   "The mapmaker drew a ____ of the whole island.",
-   "We built a ____ out of sticks and mud."
-  ],
-  "starter": "I feel nostalgia when",
-  "endings": [
-   "I hear a childhood song.",
-   "I smell fresh cookies.",
-   "I visit my old school."
-  ]
- },
- {
   "word": "burrow",
   "pos": "noun",
   "level": 1,
@@ -425,31 +350,6 @@
   ]
  },
  {
-  "word": "canopy",
-  "pos": "noun",
-  "level": 2,
-  "theme": "Nature",
-  "meaning": "the top layer of leaves and branches in a forest",
-  "wrong": [
-   "a path that winds through a meadow",
-   "the roots under a tree"
-  ],
-  "hook": "Think of a 'can' with a 'pie' on top: a roof of leaves.",
-  "origin": "From a Greek word for a bed with a net over it.",
-  "cousin": "treetop",
-  "fits": "Sunlight peeked through the ____ high above the forest floor.",
-  "decoys": [
-   "We dug a deep hole in the ____ of the cold river.",
-   "The ____ of the soup was salty and warm."
-  ],
-  "starter": "Under the canopy, it is",
-  "endings": [
-   "shady and cool.",
-   "green and quiet.",
-   "full of bird songs."
-  ]
- },
- {
   "word": "glimmer",
   "pos": "noun",
   "level": 1,
@@ -472,31 +372,6 @@
    "light in the dark.",
    "hope in her eyes.",
    "gold in the stream."
-  ]
- },
- {
-  "word": "cascade",
-  "pos": "noun",
-  "level": 3,
-  "theme": "Nature",
-  "meaning": "a small waterfall, often one of many in a row",
-  "wrong": [
-   "a tall mountain with a flat top",
-   "a wind that blows sand"
-  ],
-  "hook": "Say 'cass-CADE': water cascades like a staircase.",
-  "origin": "From Italian cascata, 'a falling'.",
-  "cousin": "waterfall",
-  "fits": "A bright ____ of water tumbled down the mossy rocks.",
-  "decoys": [
-   "The thick ____ of fog rolled across the dry desert.",
-   "We planted a ____ of seeds in the sunny garden."
-  ],
-  "starter": "Standing by a cascade, I",
-  "endings": [
-   "hear the splash.",
-   "feel the cool spray.",
-   "watch the rainbow."
   ]
  },
  {
@@ -700,31 +575,6 @@
   ]
  },
  {
-  "word": "whisper",
-  "pos": "verb",
-  "level": 1,
-  "theme": "Talking & Sounds",
-  "meaning": "to speak very softly using your breath",
-  "wrong": [
-   "to shout as loudly as you can",
-   "to sing in a high voice"
-  ],
-  "hook": "The word sounds like the sound: sh-sh-whisper.",
-  "origin": "From an old English word for soft speaking.",
-  "cousin": "murmur",
-  "fits": "I had to ____ in the library so I would not wake anyone.",
-  "decoys": [
-   "He had to ____ the heavy box up the stairs.",
-   "The cat will ____ over the fence and land on the grass."
-  ],
-  "starter": "I whisper when",
-  "endings": [
-   "I tell a secret.",
-   "the baby sleeps.",
-   "I am in the library."
-  ]
- },
- {
   "word": "murmur",
   "pos": "noun",
   "level": 2,
@@ -850,56 +700,6 @@
   ]
  },
  {
-  "word": "articulate",
-  "pos": "adjective",
-  "level": 4,
-  "theme": "Talking & Sounds",
-  "meaning": "able to say your thoughts clearly and in a way others understand",
-  "wrong": [
-   "very tired and slow",
-   "painted in bright colors"
-  ],
-  "hook": "Art-IC-u-late: you do the 'art' of clear speech.",
-  "origin": "From Latin articulare, to divide into small parts.",
-  "cousin": "clear",
-  "fits": "The ____ student explained the idea so clearly that everyone understood.",
-  "decoys": [
-   "The ____ river flowed lazily past the sleepy village.",
-   "He packed his ____ in the old green suitcase."
-  ],
-  "starter": "An articulate person can",
-  "endings": [
-   "explain a hard idea.",
-   "give clear directions.",
-   "tell a story well."
-  ]
- },
- {
-  "word": "breeze",
-  "pos": "noun",
-  "level": 1,
-  "theme": "Weather",
-  "meaning": "a gentle, light wind",
-  "wrong": [
-   "a loud crash made by pots and pans",
-   "a small hat worn by a baby"
-  ],
-  "hook": "Picture leaves swaying as a soft breeze gives them a gentle ride.",
-  "origin": "The word breeze is thought to have come into English from an older Spanish or French word for a cool wind.",
-  "cousin": "breezy",
-  "fits": "A cool ____ blew through the open window and made the curtains dance.",
-  "decoys": [
-   "After dinner we washed the ____ and dried every plate.",
-   "The puppy wagged its ____ and gave me a happy lick."
-  ],
-  "starter": "On hot days I love the feeling of",
-  "endings": [
-   "a cool breeze on my face.",
-   "a soft breeze in my hair.",
-   "a gentle breeze under the trees."
-  ]
- },
- {
   "word": "squall",
   "pos": "noun",
   "level": 3,
@@ -922,81 +722,6 @@
    "the sky turns dark and the wind starts to howl.",
    "big drops of rain begin to fall.",
    "I hear thunder rumbling far away."
-  ]
- },
- {
-  "word": "torrent",
-  "pos": "noun",
-  "level": 3,
-  "theme": "Weather",
-  "meaning": "a fast, heavy rush of water",
-  "wrong": [
-   "a small, soft cloud of snow",
-   "a slow walk up a quiet hill"
-  ],
-  "hook": "Picture rain tearing down the street, because a torrent sounds a bit like 'tore' ripping through the ground.",
-  "origin": "The word comes from the Latin 'torrens,' meaning 'rushing' or 'burning,' and it came into English through French.",
-  "cousin": "downpour",
-  "fits": "After the storm, a ____ of rain rushed down the hill.",
-  "decoys": [
-   "I poured a ____ of milk onto my cereal and smiled.",
-   "The puppy gave a happy ____ when it saw its favorite toy."
-  ],
-  "starter": "The rain came down in a torrent when",
-  "endings": [
-   "the sky finally opened up.",
-   "we ran inside to dry off.",
-   "the puddles grew bigger and bigger."
-  ]
- },
- {
-  "word": "humid",
-  "pos": "adjective",
-  "level": 2,
-  "theme": "Weather",
-  "meaning": "wet and sticky from water in the air",
-  "wrong": [
-   "very loud and noisy",
-   "good at doing math fast"
-  ],
-  "hook": "Picture a steamy bathroom after a hot shower, where the air feels damp and sticky, and that feeling is humid.",
-  "origin": "It comes from an older Latin word, humidus, which meant moist or damp.",
-  "cousin": "humidity",
-  "fits": "On a hot summer night, the air was so ____ that our hair curled up.",
-  "decoys": [
-   "I wore my warm, fuzzy mittens because the ____ snow was falling all around.",
-   "The puppy wagged its tail and gave a happy ____ bark at the mail carrier."
-  ],
-  "starter": "The air feels heavy and sticky on a very",
-  "endings": [
-   "humid day.",
-   "humid afternoon.",
-   "humid summer night."
-  ]
- },
- {
-  "word": "frost",
-  "pos": "noun",
-  "level": 1,
-  "theme": "Weather",
-  "meaning": "thin white ice crystals that form on cold things",
-  "wrong": [
-   "a warm breeze that smells like fresh flowers",
-   "a small bird that sings at night"
-  ],
-  "hook": "Picture frost as a sugar coating that a cold night sprinkles on grass and windows.",
-  "origin": "Frost comes from an old English word, so people have been using it for a very long time.",
-  "cousin": "freeze",
-  "fits": "The car windows were white with ____ this morning.",
-  "decoys": [
-   "We put on our shoes and ____ to the park.",
-   "The sleepy cat curled up in a warm ____."
-  ],
-  "starter": "On cold winter mornings I like to look at",
-  "endings": [
-   "the frost on the grass.",
-   "a window covered in frost.",
-   "the frost melting in the sun."
   ]
  },
  {
@@ -1050,31 +775,6 @@
   ]
  },
  {
-  "word": "mist",
-  "pos": "noun",
-  "level": 1,
-  "theme": "Weather",
-  "meaning": "a thin cloud of tiny water drops close to the ground",
-  "wrong": [
-   "a loud sound a train makes when it stops",
-   "a small green fruit that grows on a tall tree"
-  ],
-  "hook": "Picture mist as a soft, sleepy blanket that hides the hills, so the hills seem to disappear like a wink.",
-  "origin": "It comes from an old English word that meant darkness or fog.",
-  "cousin": "fog",
-  "fits": "A soft ____ floated over the meadow at dawn, and the grass sparkled with tiny drops.",
-  "decoys": [
-   "I poured a big glass of ____ with my lunch.",
-   "The puppy wagged its ____ when we came through the door."
-  ],
-  "starter": "I walk slowly outside on a morning when",
-  "endings": [
-   "the mist covers the hills like a soft blanket.",
-   "the air is cool and the sky looks grey.",
-   "I can barely see the trees in the mist."
-  ]
- },
- {
   "word": "flurry",
   "pos": "noun",
   "level": 2,
@@ -1097,31 +797,6 @@
    "a sudden flurry of big soft flakes.",
    "a flurry that made the whole yard look white.",
    "a quick flurry, and then the sun came out."
-  ]
- },
- {
-  "word": "monsoon",
-  "pos": "noun",
-  "level": 3,
-  "theme": "Weather",
-  "meaning": "a season of heavy rain that blows across parts of Asia",
-  "wrong": [
-   "a small green fruit that grows on tall trees",
-   "a quiet song sung by owls at night"
-  ],
-  "hook": "Picture a moon hiding behind big rain clouds all season long, so it sounds like moon-soon.",
-  "origin": "The word comes from the Arabic word mawsim, which means season, and sailors and traders carried it into other languages.",
-  "cousin": "downpour",
-  "fits": "Every summer the ____ brings so much rain that the streets turn into rivers.",
-  "decoys": [
-   "We ate a bowl of soup with a ____ for lunch.",
-   "The puppy wagged its tail when the ____ sang a happy song."
-  ],
-  "starter": "We put on our boots when",
-  "endings": [
-   "the rain starts to fall.",
-   "the puddles get very deep.",
-   "the sky turns dark and grey."
   ]
  },
  {
@@ -1175,56 +850,6 @@
   ]
  },
  {
-  "word": "radiant",
-  "pos": "adjective",
-  "level": 3,
-  "theme": "Weather",
-  "meaning": "shining brightly or glowing with happiness",
-  "wrong": [
-   "hiding quietly in a dark corner",
-   "cold and icy to touch"
-  ],
-  "hook": "Think of a ray of sunshine: a radiant face glows like the sun's rays.",
-  "origin": "Radiant comes from the Latin word radiare, meaning to shine, which is connected to radius, meaning ray.",
-  "cousin": "radiate",
-  "fits": "The bride looked ____ as she walked down the aisle.",
-  "decoys": [
-   "We pulled on our ____ rain boots before jumping in the puddles.",
-   "I spread ____ peanut butter on my toast for breakfast."
-  ],
-  "starter": "I feel radiant when",
-  "endings": [
-   "my family laughs together.",
-   "I finish a hard task.",
-   "the sun comes out after the rain."
-  ]
- },
- {
-  "word": "twilight",
-  "pos": "noun",
-  "level": 2,
-  "theme": "Weather",
-  "meaning": "the soft light just after the sun goes down",
-  "wrong": [
-   "a cold wind that blows over the sea in winter",
-   "a big bowl of soup that is served at lunch"
-  ],
-  "hook": "Think of twi-light as the light that is left when the day is saying goodbye, like a tiny night-light before the dark.",
-  "origin": "It is thought to come from an older English word, 'twi', which was linked to the idea of two or in-between, joined with 'light'.",
-  "cousin": "dusk",
-  "fits": "The birds sang their last songs as the ____ settled softly over the quiet meadow.",
-  "decoys": [
-   "We built a snowman in the ____ and rolled big balls of snow across the yard.",
-   "I poured cold milk over my ____ cereal and ate it before the bus came."
-  ],
-  "starter": "The sky looks softest during",
-  "endings": [
-   "twilight, when the sun has just disappeared.",
-   "twilight, when the first stars begin to appear.",
-   "twilight, while the streetlights flicker on."
-  ]
- },
- {
   "word": "solstice",
   "pos": "noun",
   "level": 4,
@@ -1272,31 +897,6 @@
    "I see the sun come up over the hills.",
    "my best friends laugh at my jokes.",
    "the day feels calm and just right."
-  ]
- },
- {
-  "word": "cheerful",
-  "pos": "adjective",
-  "level": 1,
-  "theme": "Feelings",
-  "meaning": "feeling happy and full of smiles",
-  "wrong": [
-   "feeling sleepy and wanting a long nap",
-   "moving very slowly across a dark room"
-  ],
-  "hook": "Cheerful sounds like cheer, and a cheerful person is full of cheer.",
-  "origin": "The word cheer comes from an older word that meant a person's face or look, and cheerful grew from it.",
-  "cousin": "cheery",
-  "fits": "Our teacher wore a ____ smile every single morning.",
-  "decoys": [
-   "The rain made the sky look ____ and gray.",
-   "The heavy box was too ____ for me to lift alone."
-  ],
-  "starter": "I sing out loud when",
-  "endings": [
-   "my favorite song comes on.",
-   "I feel bright and happy inside.",
-   "my friends come over to play."
   ]
  },
  {

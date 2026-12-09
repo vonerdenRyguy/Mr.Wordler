@@ -1,137 +1,144 @@
-# word|level|theme   (level 1 easy .. 4 rare). Words must be in assets/words/words.txt.
+# word|level|theme   (level 1 easy .. 4 rare). Uncommon words only (wordfreq Zipf <= 3.3), and in words.txt.
 # Weather
-breeze|1|Weather
 flurry|2|Weather
 squall|3|Weather
-torrent|3|Weather
-humid|2|Weather
-frost|1|Weather
 swelter|3|Weather
 blustery|3|Weather
-mist|1|Weather
-monsoon|3|Weather
 parched|3|Weather
 dreary|2|Weather
-radiant|3|Weather
-twilight|2|Weather
 solstice|4|Weather
 equinox|4|Weather
+sultry|3|Weather
+nimbus|4|Weather
+gust|2|Weather
+sleet|2|Weather
+deluge|4|Weather
+thaw|2|Weather
 # Feelings
-cheerful|1|Feelings
 timid|1|Feelings
 bewildered|3|Feelings
-content|2|Feelings
-eager|1|Feelings
-anxious|2|Feelings
 serene|3|Feelings
-melancholy|4|Feelings
 flustered|3|Feelings
 buoyant|3|Feelings
 glum|2|Feelings
 mischievous|3|Feelings
-smug|2|Feelings
 indignant|4|Feelings
 apprehensive|4|Feelings
 exuberant|4|Feelings
+forlorn|3|Feelings
+bashful|2|Feelings
+giddy|2|Feelings
+sullen|3|Feelings
+dismayed|3|Feelings
+tranquil|3|Feelings
+jovial|3|Feelings
+morose|4|Feelings
 # Nature
-meadow|1|Nature
-brook|1|Nature
 bramble|2|Nature
 lichen|3|Nature
 fern|1|Nature
 tundra|3|Nature
 estuary|4|Nature
-marsh|2|Nature
-foliage|3|Nature
 nocturnal|3|Nature
-migrate|2|Nature
 plumage|3|Nature
 sapling|2|Nature
 crevice|3|Nature
 verdant|4|Nature
-dormant|3|Nature
+glade|2|Nature
+crag|3|Nature
+bough|3|Nature
+thistle|2|Nature
+kelp|2|Nature
+driftwood|2|Nature
+grotto|3|Nature
+brackish|4|Nature
 # Food & Home
 casserole|2|Food & Home
 sizzle|1|Food & Home
 tangy|2|Food & Home
 hearth|3|Food & Home
-cellar|2|Food & Home
 whisk|1|Food & Home
 knead|2|Food & Home
-rustic|3|Food & Home
 succulent|4|Food & Home
 ferment|4|Food & Home
-attic|1|Food & Home
 mantel|3|Food & Home
-cuisine|3|Food & Home
 tureen|4|Food & Home
-cozy|1|Food & Home
-banquet|3|Food & Home
+pungent|3|Food & Home
+crumpet|3|Food & Home
+rickety|3|Food & Home
+cobbled|3|Food & Home
+larder|3|Food & Home
+tankard|4|Food & Home
+savor|2|Food & Home
 # Talking & Sounds
-chatter|1|Talking & Sounds
-gossip|2|Talking & Sounds
 stammer|3|Talking & Sounds
-echo|1|Talking & Sounds
 shriek|2|Talking & Sounds
 babble|2|Talking & Sounds
 resonate|4|Talking & Sounds
 cacophony|4|Talking & Sounds
 lullaby|2|Talking & Sounds
 proclaim|3|Talking & Sounds
-rumble|1|Talking & Sounds
 jabber|2|Talking & Sounds
 eloquence|4|Talking & Sounds
 melodious|4|Talking & Sounds
 bellow|3|Talking & Sounds
 orator|4|Talking & Sounds
+whimper|2|Talking & Sounds
+chortle|3|Talking & Sounds
+guffaw|3|Talking & Sounds
+grumble|2|Talking & Sounds
+stutter|2|Talking & Sounds
+bicker|2|Talking & Sounds
+retort|3|Talking & Sounds
+mellifluous|4|Talking & Sounds
+soliloquy|4|Talking & Sounds
+raucous|3|Talking & Sounds
+cackle|2|Talking & Sounds
 # Adventure
-voyage|2|Adventure
-trek|2|Adventure
-quest|2|Adventure
-daring|2|Adventure
-expedition|3|Adventure
-navigate|3|Adventure
-compass|1|Adventure
-treacherous|4|Adventure
 intrepid|4|Adventure
 uncharted|4|Adventure
-summit|2|Adventure
 ravine|3|Adventure
 nomad|3|Adventure
-odyssey|4|Adventure
-horizon|2|Adventure
 trailblazer|4|Adventure
+perilous|3|Adventure
+marooned|3|Adventure
+trudge|2|Adventure
+meander|3|Adventure
 # Time & Seasons
-dawn|1|Time & Seasons
-dusk|2|Time & Seasons
-solitary|3|Time & Seasons
-fleeting|3|Time & Seasons
-millennium|3|Time & Seasons
 dwindle|3|Time & Seasons
 equinoctial|4|Time & Seasons
 autumnal|3|Time & Seasons
-eternal|3|Time & Seasons
 punctual|3|Time & Seasons
 hasten|3|Time & Seasons
-linger|2|Time & Seasons
-antique|3|Time & Seasons
 epoch|4|Time & Seasons
 sluggish|3|Time & Seasons
 brisk|2|Time & Seasons
+dawdle|2|Time & Seasons
+bygone|3|Time & Seasons
+interlude|4|Time & Seasons
+aeon|4|Time & Seasons
+nocturne|4|Time & Seasons
+vigil|3|Time & Seasons
 # Animals
 nimble|2|Animals
 prowl|2|Animals
-lumber|3|Animals
 scurry|2|Animals
 plod|2|Animals
 perch|1|Animals
 hover|2|Animals
-dart|1|Animals
 graze|2|Animals
-predator|3|Animals
 burly|3|Animals
 slither|2|Animals
-herd|1|Animals
-swarm|2|Animals
-camouflage|4|Animals
 carnivore|4|Animals
+lurk|2|Animals
+waddle|2|Animals
+pounce|2|Animals
+flutter|1|Animals
+roost|2|Animals
+hoard|2|Animals
+nuzzle|2|Animals
+scamper|2|Animals
+amphibian|3|Animals
+marsupial|4|Animals
+crustacean|4|Animals
+antler|2|Animals
