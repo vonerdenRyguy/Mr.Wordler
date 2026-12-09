@@ -46,6 +46,7 @@ def check(word, e):
     if not all('____' in d for d in e['decoys']): return 'a decoy has no ____'
     if e['meaning'] in e['wrong']: return 'a wrong meaning equals the right one'
     if word in ' '.join(e['wrong']).lower(): return 'a wrong meaning contains the word'
+    if '____' in e.get('starter', ''): return 'starter has a blank'
     for k in ('hook', 'origin', 'cousin', 'starter'):
         if not (isinstance(e.get(k), str) and e[k]): return 'missing ' + k
     return None

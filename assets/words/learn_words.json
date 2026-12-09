@@ -873,5 +873,455 @@
    "give clear directions.",
    "tell a story well."
   ]
+ },
+ {
+  "word": "breeze",
+  "pos": "noun",
+  "level": 1,
+  "theme": "Weather",
+  "meaning": "a gentle, light wind",
+  "wrong": [
+   "a loud crash made by pots and pans",
+   "a small hat worn by a baby"
+  ],
+  "hook": "Picture leaves swaying as a soft breeze gives them a gentle ride.",
+  "origin": "The word breeze is thought to have come into English from an older Spanish or French word for a cool wind.",
+  "cousin": "breezy",
+  "fits": "A cool ____ blew through the open window and made the curtains dance.",
+  "decoys": [
+   "After dinner we washed the ____ and dried every plate.",
+   "The puppy wagged its ____ and gave me a happy lick."
+  ],
+  "starter": "On hot days I love the feeling of",
+  "endings": [
+   "a cool breeze on my face.",
+   "a soft breeze in my hair.",
+   "a gentle breeze under the trees."
+  ]
+ },
+ {
+  "word": "squall",
+  "pos": "noun",
+  "level": 3,
+  "theme": "Weather",
+  "meaning": "a sudden, strong burst of wind, often with rain or snow",
+  "wrong": [
+   "a soft, sleepy breeze that makes you want a nap",
+   "a small, shiny stone you find on the beach"
+  ],
+  "hook": "Say squall and picture a wall of wind and rain suddenly crashing into you.",
+  "origin": "Sailors used squall for a sudden, rough gust long ago, and the word probably comes from an older word whose exact history is hard to trace.",
+  "cousin": "gale",
+  "fits": "Dark clouds rolled in, and within minutes a ____ of wind and rain shook the tent.",
+  "decoys": [
+   "We ate a warm bowl of ____ for lunch today.",
+   "The puppy gave a happy ____ when it saw its best friend."
+  ],
+  "starter": "I pull my hood up when",
+  "endings": [
+   "the sky turns dark and the wind starts to howl.",
+   "big drops of rain begin to fall.",
+   "I hear thunder rumbling far away."
+  ]
+ },
+ {
+  "word": "torrent",
+  "pos": "noun",
+  "level": 3,
+  "theme": "Weather",
+  "meaning": "a fast, heavy rush of water",
+  "wrong": [
+   "a small, soft cloud of snow",
+   "a slow walk up a quiet hill"
+  ],
+  "hook": "Picture rain tearing down the street, because a torrent sounds a bit like 'tore' ripping through the ground.",
+  "origin": "The word comes from the Latin 'torrens,' meaning 'rushing' or 'burning,' and it came into English through French.",
+  "cousin": "downpour",
+  "fits": "After the storm, a ____ of rain rushed down the hill.",
+  "decoys": [
+   "I poured a ____ of milk onto my cereal and smiled.",
+   "The puppy gave a happy ____ when it saw its favorite toy."
+  ],
+  "starter": "The rain came down in a torrent when",
+  "endings": [
+   "the sky finally opened up.",
+   "we ran inside to dry off.",
+   "the puddles grew bigger and bigger."
+  ]
+ },
+ {
+  "word": "humid",
+  "pos": "adjective",
+  "level": 2,
+  "theme": "Weather",
+  "meaning": "wet and sticky from water in the air",
+  "wrong": [
+   "very loud and noisy",
+   "good at doing math fast"
+  ],
+  "hook": "Picture a steamy bathroom after a hot shower, where the air feels damp and sticky, and that feeling is humid.",
+  "origin": "It comes from an older Latin word, humidus, which meant moist or damp.",
+  "cousin": "humidity",
+  "fits": "On a hot summer night, the air was so ____ that our hair curled up.",
+  "decoys": [
+   "I wore my warm, fuzzy mittens because the ____ snow was falling all around.",
+   "The puppy wagged its tail and gave a happy ____ bark at the mail carrier."
+  ],
+  "starter": "The air feels heavy and sticky on a very",
+  "endings": [
+   "humid day.",
+   "humid afternoon.",
+   "humid summer night."
+  ]
+ },
+ {
+  "word": "frost",
+  "pos": "noun",
+  "level": 1,
+  "theme": "Weather",
+  "meaning": "thin white ice crystals that form on cold things",
+  "wrong": [
+   "a warm breeze that smells like fresh flowers",
+   "a small bird that sings at night"
+  ],
+  "hook": "Picture frost as a sugar coating that a cold night sprinkles on grass and windows.",
+  "origin": "Frost comes from an old English word, so people have been using it for a very long time.",
+  "cousin": "freeze",
+  "fits": "The car windows were white with ____ this morning.",
+  "decoys": [
+   "We put on our shoes and ____ to the park.",
+   "The sleepy cat curled up in a warm ____."
+  ],
+  "starter": "On cold winter mornings I like to look at",
+  "endings": [
+   "the frost on the grass.",
+   "a window covered in frost.",
+   "the frost melting in the sun."
+  ]
+ },
+ {
+  "word": "swelter",
+  "pos": "verb",
+  "level": 3,
+  "theme": "Weather",
+  "meaning": "to feel very hot and uncomfortable from heat",
+  "wrong": [
+   "sing a soft song to help a baby sleep",
+   "pile up snow into a tall, round hill"
+  ],
+  "hook": "Picture a hot sun making you swell up like a balloon, so you swelter.",
+  "origin": "It comes from an older word from long ago, and its feeling of heavy, sticky heat has stayed with it for many centuries.",
+  "cousin": "sultry",
+  "fits": "On the hottest day of summer, we began to ____ in the sun until we found some shade.",
+  "decoys": [
+   "The puppy will ____ the red ball across the grass.",
+   "Before bed, I always ____ my teeth and read a book."
+  ],
+  "starter": "I start to swelter when",
+  "endings": [
+   "the sun blazes down all afternoon.",
+   "the air is thick and still.",
+   "we have no fan in the car."
+  ]
+ },
+ {
+  "word": "blustery",
+  "pos": "adjective",
+  "level": 3,
+  "theme": "Weather",
+  "meaning": "windy and stormy, with strong gusts of wind",
+  "wrong": [
+   "quiet and still, like a calm pond on a warm day",
+   "sweet and sticky, like honey on toast"
+  ],
+  "hook": "A blustery day sounds like a big BLUST of wind, so picture leaves blowing and hair flying everywhere.",
+  "origin": "It comes from the older word bluster, which long ago was used for loud, noisy, gusty wind.",
+  "cousin": "gusty",
+  "fits": "We stayed inside on the ____ day and drank hot cocoa.",
+  "decoys": [
+   "The ____ cookie was warm and sweet.",
+   "We read a ____ book before bed."
+  ],
+  "starter": "I hold my hat tight when",
+  "endings": [
+   "the wind feels blustery.",
+   "the day turns blustery outside.",
+   "the blustery gusts push me sideways."
+  ]
+ },
+ {
+  "word": "mist",
+  "pos": "noun",
+  "level": 1,
+  "theme": "Weather",
+  "meaning": "a thin cloud of tiny water drops close to the ground",
+  "wrong": [
+   "a loud sound a train makes when it stops",
+   "a small green fruit that grows on a tall tree"
+  ],
+  "hook": "Picture mist as a soft, sleepy blanket that hides the hills, so the hills seem to disappear like a wink.",
+  "origin": "It comes from an old English word that meant darkness or fog.",
+  "cousin": "fog",
+  "fits": "A soft ____ floated over the meadow at dawn, and the grass sparkled with tiny drops.",
+  "decoys": [
+   "I poured a big glass of ____ with my lunch.",
+   "The puppy wagged its ____ when we came through the door."
+  ],
+  "starter": "I walk slowly outside on a morning when",
+  "endings": [
+   "the mist covers the hills like a soft blanket.",
+   "the air is cool and the sky looks grey.",
+   "I can barely see the trees in the mist."
+  ]
+ },
+ {
+  "word": "flurry",
+  "pos": "noun",
+  "level": 2,
+  "theme": "Weather",
+  "meaning": "a sudden short burst of snow, wind, or rain",
+  "wrong": [
+   "a slow, quiet melting of ice in the sun",
+   "a big bright rainbow after the rain stops"
+  ],
+  "hook": "Picture tiny snowflakes flying in a hurry, so a flurry is a quick rush of snow.",
+  "origin": "The word flurry is thought to come from an older word connected with scattering or sudden bursts, and it later came to describe snow and wind.",
+  "cousin": "gust",
+  "fits": "Snow began to fall in a sudden ____ just as we walked home.",
+  "decoys": [
+   "Grandma poured a cup of cold milk and set it beside my ____ at lunch.",
+   "Please put all the ____ of spoons back in the top drawer."
+  ],
+  "starter": "The first snow of winter came down in",
+  "endings": [
+   "a sudden flurry of big soft flakes.",
+   "a flurry that made the whole yard look white.",
+   "a quick flurry, and then the sun came out."
+  ]
+ },
+ {
+  "word": "monsoon",
+  "pos": "noun",
+  "level": 3,
+  "theme": "Weather",
+  "meaning": "a season of heavy rain that blows across parts of Asia",
+  "wrong": [
+   "a small green fruit that grows on tall trees",
+   "a quiet song sung by owls at night"
+  ],
+  "hook": "Picture a moon hiding behind big rain clouds all season long, so it sounds like moon-soon.",
+  "origin": "The word comes from the Arabic word mawsim, which means season, and sailors and traders carried it into other languages.",
+  "cousin": "downpour",
+  "fits": "Every summer the ____ brings so much rain that the streets turn into rivers.",
+  "decoys": [
+   "We ate a bowl of soup with a ____ for lunch.",
+   "The puppy wagged its tail when the ____ sang a happy song."
+  ],
+  "starter": "We put on our boots when",
+  "endings": [
+   "the rain starts to fall.",
+   "the puddles get very deep.",
+   "the sky turns dark and grey."
+  ]
+ },
+ {
+  "word": "parched",
+  "pos": "adjective",
+  "level": 3,
+  "theme": "Weather",
+  "meaning": "very dry from heat or lack of water",
+  "wrong": [
+   "covered in soft, fluffy snow",
+   "shiny and bright after a big rainstorm"
+  ],
+  "hook": "Picture a parrot that is parched and sad because it has no water, so it needs a big drink.",
+  "origin": "It comes from an older English word, and people have used it for hundreds of years to describe things dried out by heat.",
+  "cousin": "parchment",
+  "fits": "After a whole summer without rain, the grass was ____ and brown.",
+  "decoys": [
+   "Mom made a ____ sandwich with jam and cheese.",
+   "I ____ my teeth before bed every night."
+  ],
+  "starter": "I feel parched when",
+  "endings": [
+   "I play outside all day.",
+   "the sun is very hot.",
+   "I forget to drink water."
+  ]
+ },
+ {
+  "word": "dreary",
+  "pos": "adjective",
+  "level": 2,
+  "theme": "Weather",
+  "meaning": "dull, gloomy and grey, often because of rainy or cloudy weather",
+  "wrong": [
+   "very loud and full of bright colors",
+   "quick and bouncy like a ball"
+  ],
+  "hook": "Dreary rhymes with weary, and a grey, rainy day can make you feel weary.",
+  "origin": "Dreary comes from an old English word that meant sad or sorrowful, so people have used it to describe gloomy feelings for a very long time.",
+  "cousin": "gloomy",
+  "fits": "After three days of grey rain, the ____ weather kept everyone indoors.",
+  "decoys": [
+   "The birthday cake was ____ and covered with bright, sweet frosting.",
+   "We ran across the ____ field, laughing as the kite flew high."
+  ],
+  "starter": "The sky looks dreary when",
+  "endings": [
+   "it rains all day long.",
+   "thick grey clouds hide the sun.",
+   "the wind is cold and nobody wants to play outside."
+  ]
+ },
+ {
+  "word": "radiant",
+  "pos": "adjective",
+  "level": 3,
+  "theme": "Weather",
+  "meaning": "shining brightly or glowing with happiness",
+  "wrong": [
+   "hiding quietly in a dark corner",
+   "cold and icy to touch"
+  ],
+  "hook": "Think of a ray of sunshine: a radiant face glows like the sun's rays.",
+  "origin": "Radiant comes from the Latin word radiare, meaning to shine, which is connected to radius, meaning ray.",
+  "cousin": "radiate",
+  "fits": "The bride looked ____ as she walked down the aisle.",
+  "decoys": [
+   "We pulled on our ____ rain boots before jumping in the puddles.",
+   "I spread ____ peanut butter on my toast for breakfast."
+  ],
+  "starter": "I feel radiant when",
+  "endings": [
+   "my family laughs together.",
+   "I finish a hard task.",
+   "the sun comes out after the rain."
+  ]
+ },
+ {
+  "word": "twilight",
+  "pos": "noun",
+  "level": 2,
+  "theme": "Weather",
+  "meaning": "the soft light just after the sun goes down",
+  "wrong": [
+   "a cold wind that blows over the sea in winter",
+   "a big bowl of soup that is served at lunch"
+  ],
+  "hook": "Think of twi-light as the light that is left when the day is saying goodbye, like a tiny night-light before the dark.",
+  "origin": "It is thought to come from an older English word, 'twi', which was linked to the idea of two or in-between, joined with 'light'.",
+  "cousin": "dusk",
+  "fits": "The birds sang their last songs as the ____ settled softly over the quiet meadow.",
+  "decoys": [
+   "We built a snowman in the ____ and rolled big balls of snow across the yard.",
+   "I poured cold milk over my ____ cereal and ate it before the bus came."
+  ],
+  "starter": "The sky looks softest during",
+  "endings": [
+   "twilight, when the sun has just disappeared.",
+   "twilight, when the first stars begin to appear.",
+   "twilight, while the streetlights flicker on."
+  ]
+ },
+ {
+  "word": "solstice",
+  "pos": "noun",
+  "level": 4,
+  "theme": "Weather",
+  "meaning": "the longest or shortest day of the year",
+  "wrong": [
+   "a big cloud that brings heavy rain",
+   "a soft wind that blows in the spring"
+  ],
+  "hook": "Sol means sun and stice sounds like 'stand still', so on a solstice the sun seems to pause before it turns around.",
+  "origin": "The word comes from Latin solstitium, made from sol meaning sun and sistere meaning to stand still.",
+  "cousin": "equinox",
+  "fits": "We stayed up late to watch the sunset on the ____, the longest day of the year.",
+  "decoys": [
+   "We wore our warm coats because the ____ was bringing snow to the hills.",
+   "She poured the milk into her cereal bowl and then ate the ____."
+  ],
+  "starter": "I feel extra bright when",
+  "endings": [
+   "the sun stays out past my bedtime.",
+   "we celebrate the longest day with friends.",
+   "I can play outside until the sky turns gold."
+  ]
+ },
+ {
+  "word": "equinox",
+  "pos": "noun",
+  "level": 4,
+  "theme": "Weather",
+  "meaning": "the time of year when day and night are almost the same length",
+  "wrong": [
+   "a small animal that digs holes under rocks",
+   "a warm drink made with milk and honey"
+  ],
+  "hook": "Think of 'equal night': on an equinox, day and night are about equal.",
+  "origin": "It comes from Latin words meaning 'equal' and 'night'.",
+  "cousin": "solstice",
+  "fits": "On the first day of spring, the ____ marks a time when day and night are nearly equal.",
+  "decoys": [
+   "My favorite snack is a crunchy apple with peanut butter, so I ate the ____ after school.",
+   "We wore our raincoats and boots because the ____ was splashing in every puddle."
+  ],
+  "starter": "I smile when",
+  "endings": [
+   "I see the sun come up over the hills.",
+   "my best friends laugh at my jokes.",
+   "the day feels calm and just right."
+  ]
+ },
+ {
+  "word": "cheerful",
+  "pos": "adjective",
+  "level": 1,
+  "theme": "Feelings",
+  "meaning": "feeling happy and full of smiles",
+  "wrong": [
+   "feeling sleepy and wanting a long nap",
+   "moving very slowly across a dark room"
+  ],
+  "hook": "Cheerful sounds like cheer, and a cheerful person is full of cheer.",
+  "origin": "The word cheer comes from an older word that meant a person's face or look, and cheerful grew from it.",
+  "cousin": "cheery",
+  "fits": "Our teacher wore a ____ smile every single morning.",
+  "decoys": [
+   "The rain made the sky look ____ and gray.",
+   "The heavy box was too ____ for me to lift alone."
+  ],
+  "starter": "I sing out loud when",
+  "endings": [
+   "my favorite song comes on.",
+   "I feel bright and happy inside.",
+   "my friends come over to play."
+  ]
+ },
+ {
+  "word": "timid",
+  "pos": "adjective",
+  "level": 1,
+  "theme": "Feelings",
+  "meaning": "feeling shy and easily scared",
+  "wrong": [
+   "very loud and bouncy",
+   "sleepy after a big lunch"
+  ],
+  "hook": "Timid sounds like tiny: a tiny mouse peeks out timidly, small and quiet.",
+  "origin": "Timid comes from the Latin word timidus, which means fearful, and that comes from the Latin verb timere, meaning to fear.",
+  "cousin": "shy",
+  "fits": "The ____ kitten hid behind the sofa when the visitors arrived.",
+  "decoys": [
+   "The ____ sun shone brightly over the warm, sunny park.",
+   "We cheered and clapped with ____ joy at the big party."
+  ],
+  "starter": "I whisper when",
+  "endings": [
+   "I feel a little shy.",
+   "the room is very quiet.",
+   "I am not sure what to say."
+  ]
  }
 ]
