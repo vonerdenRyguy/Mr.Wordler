@@ -350,6 +350,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
         _lat = lat;
         _zoom = zoom;
       });
+      _settleRoll();
       return;
     }
     _fromLon = _lon;
@@ -362,6 +363,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
     _curve = curve;
     _anim.duration = Duration(milliseconds: glide ? 900 : milliseconds);
     await _anim.forward(from: 0).orCancel.catchError((_) {});
+    _settleRoll();
   }
 
   @override
@@ -371,12 +373,41 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
     }
     _turn?.dispose();
     _anim.dispose();
+    _rollAnim.dispose();
     super.dispose();
   }
 
-  // Close up, the camera turns to the village you came to see (the shorter
-  // way round), so its words read straight across.
-  double get _rollBase => widget.closeUp ? wrapLon(slotAngle(widget.focusSlot)) : 0.0;
+  // Close up, the camera turns to the harbor you are looking at, so that
+  // village's words read straight across, the same on every phone. It holds
+  // still while you drag or pinch and eases round once the planet comes to
+  // rest by another harbor ([_settleRoll]).
+  double get _rollBase => widget.closeUp ? _roll : 0.0;
+  late double _roll = _harborAngleNear(_lon);
+  double _rollFrom = 0, _rollTo = 0;
+  late final AnimationController _rollAnim = AnimationController(vsync: this, duration: const Duration(milliseconds: 600))
+    ..addListener(() {
+      final t = Curves.easeInOutCubic.transform(_rollAnim.value);
+      setState(() => _roll = wrapLon(_rollFrom + lonDelta(_rollFrom, _rollTo) * t));
+    });
+
+  static double _harborAngleNear(double lon) {
+    const step = 2 * math.pi / kHarborSlots;
+    return wrapLon((wrapLon(lon) / step).round() * step);
+  }
+
+  void _settleRoll() {
+    if (!mounted || !widget.closeUp || _pointers.isNotEmpty || _dragging || _anim.isAnimating) return;
+    final to = _harborAngleNear(_lon);
+    if (lonDelta(_roll, to).abs() < 1e-6 || (_rollAnim.isAnimating && _rollTo == to)) return;
+    if (widget.reduceMotion) {
+      _rollAnim.stop();
+      setState(() => _roll = to);
+      return;
+    }
+    _rollFrom = _roll;
+    _rollTo = to;
+    _rollAnim.forward(from: 0);
+  }
 
   GlobeProjection _projAt(Size size) =>
       GlobeProjection(size: size, centerLon: _lon, centerLat: _lat, zoom: _zoom, rollBase: _rollBase, closeUp: widget.closeUp);
@@ -472,6 +503,8 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
     _pointers.remove(e.pointer);
     _pinchStartDistance = 0;
     if (mounted) setState(() {});
+    // After the drag has ended (and any glide begun), settle the camera's turn.
+    if (_pointers.isEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => _settleRoll());
   }
 
   @override
