@@ -57,6 +57,21 @@ int _hash(String id, [int salt = 0]) {
   return h;
 }
 
+// Stirs [harbor] into a look's hash so every harbor gets its own looks;
+// harbor 0 leaves it as it was. (Putting the harbor in front of the id was
+// not enough: harbor 7's v0 came out the same as harbor 0's.)
+int _withHarbor(int x, int harbor) {
+  if (harbor == 0) return x;
+  x = (x ^ (harbor * 0x9E3779B1)) & 0x7fffffff;
+  x = (((x >> 16) ^ x) * 0x45d9f3b) & 0x7fffffff;
+  x = (((x >> 16) ^ x) * 0x45d9f3b) & 0x7fffffff;
+  return (x >> 16) ^ x;
+}
+
+/// The harbor of the village whose villagers are your own: set when your
+/// save is read (Home, the village). Their looks are worked out with it.
+int ownVillagerHarbor = 0;
+
 /// What one villager looks like, worked out from their id.
 class VillagerLook {
   const VillagerLook({
@@ -73,13 +88,25 @@ class VillagerLook {
   final Color outfit;
   final Color pants;
 
-  factory VillagerLook.of(String id) => VillagerLook(
-        hair: VillagerHair.values[_hash(id, 1) % VillagerHair.values.length],
-        hairColor: _hairs[_hash(id, 2) % _hairs.length],
-        skin: _skins[_hash(id, 3) % _skins.length],
-        outfit: _outfits[_hash(id, 4) % _outfits.length],
-        pants: _pants[_hash(id, 5) % _pants.length],
-      );
+  /// How villager [id] of the village on [harbor] looks (your own village's
+  /// when [harbor] is left out). Every island has a `v0`, so the harbor is
+  /// part of the look: two family members' villagers never look alike just
+  /// because they share an id (Ryan, 2026-12-10). Harbor 0 keeps the looks
+  /// villagers had before.
+  factory VillagerLook.of(String id, {int? harbor}) {
+    final h = harbor ?? ownVillagerHarbor;
+    int pick(int salt, int count) => _withHarbor(_hash(id, salt), h) % count;
+    // Hair style and outfit step round by the harbor (8 of each, 8 harbors),
+    // so the same id never wears the same style or outfit on two harbors.
+    int step(int salt, int count, int by) => (_hash(id, salt) + h * by) % count;
+    return VillagerLook(
+      hair: VillagerHair.values[step(1, VillagerHair.values.length, 1)],
+      hairColor: _hairs[pick(2, _hairs.length)],
+      skin: _skins[pick(3, _skins.length)],
+      outfit: _outfits[step(4, _outfits.length, 3)],
+      pants: _pants[pick(5, _pants.length)],
+    );
+  }
 
   /// A string that is the same for two villagers only if they look alike.
   String get key => '${hair.name}-${hairColor.value}-${skin.value}-${outfit.value}-${pants.value}';

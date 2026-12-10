@@ -40,8 +40,11 @@ Set<int> walkableCells(List<String?> boardCells, List<BoardStructure> structures
 
 /// A villager who has moved in, as the streets draw them.
 class VillagerSprite {
-  const VillagerSprite({required this.id, required this.name, this.best = false});
+  const VillagerSprite({required this.id, required this.name, this.best = false, this.harbor});
   final String id;
+
+  /// Whose village they live in, by harbor; null for your own.
+  final int? harbor;
   final String name;
   final bool best;
 }
@@ -67,6 +70,7 @@ Color specialMarkerColor(SpecialKind kind) => switch (kind) {
 
 /// A small villager standing with their feet at [base] (placeholder art).
 void paintVillagerFigure(Canvas canvas, Offset base, String id, String name,
-    {bool best = false, bool faded = false, double walk = 0, double facing = 1, double bob = 0}) {
-  paintVillager(canvas, base, VillagerLook.of(id), best: best, faded: faded, walk: walk, facing: facing, bob: bob);
+    {bool best = false, bool faded = false, double walk = 0, double facing = 1, double bob = 0, int? harbor}) {
+  paintVillager(canvas, base, VillagerLook.of(id, harbor: harbor),
+      best: best, faded: faded, walk: walk, facing: facing, bob: bob);
 }

@@ -190,7 +190,7 @@ class _VillagersPainter extends CustomPainter {
       // A gentle bob while standing, so nobody looks frozen.
       final idle = phase == 0 ? (math.sin(DateTime.now().millisecondsSinceEpoch / 450 + s.id.hashCode % 7) * 0.5 + 0.5) * 1.2 : 0.0;
       paintVillagerFigure(canvas, Offset.zero, s.id, s.name,
-          best: s.best, walk: phase, facing: walkers.facingOf(s.id), bob: idle);
+          best: s.best, walk: phase, facing: walkers.facingOf(s.id), bob: idle, harbor: s.harbor);
       canvas.restore();
     }
   }

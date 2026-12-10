@@ -17,7 +17,12 @@ class PlanetVillage {
     this.fog,
     this.loose = const {},
     this.footbridges = 0,
+    this.yours = true,
   });
+
+  /// Your own village (so its plain words wear your Shop tile colour). False
+  /// when it leads the picture only because you are visiting it.
+  final bool yours;
 
   /// Footbridges from Word Bridges (spec-21), at most 3 shown.
   final int footbridges;
@@ -83,7 +88,7 @@ class PlanetData {
           for (final (a, b) in roads)
             if (a == slot) b,
         ],
-        mine: identical(v, mine),
+        mine: identical(v, mine) && mine.yours,
       ));
     }
     return PlanetData._(villages, players, mine.slot, slices, finds, others);

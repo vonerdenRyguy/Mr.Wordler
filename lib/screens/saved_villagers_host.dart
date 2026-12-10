@@ -10,7 +10,8 @@ import '../village/village_save.dart';
 import '../village/village_save_migration.dart';
 import '../villagers/village_book.dart';
 import '../villagers/wish.dart';
-import 'villagers_screens.dart';
+import 'villagers_screens.dart';
+import '../villagers/villager_look.dart' show ownVillagerHarbor;
 
 /// Lets the Villager Album open straight from Home, without opening the
 /// village first: the villagers are read from the saved village and a rename
@@ -21,7 +22,10 @@ class SavedVillagersHost implements VillagerHost {
     required this.level,
     required this.context,
     required this.onFind,
-  })  : _save = save,
+  })  : _save = (() {
+          ownVillagerHarbor = save.planetSlot ?? 0;
+          return save;
+        })(),
         _map = IslandMap.letterra(seed: save.mapSeed, slot: save.planetSlot ?? 0),
         _book = ValueNotifier(save.villagers),
         _cells = {

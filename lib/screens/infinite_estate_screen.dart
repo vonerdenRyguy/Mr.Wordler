@@ -488,7 +488,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       if (!walks.containsKey(uid)) _familyWalkers.remove(uid)!.dispose();
     }
     _familySprites = {
-      for (final e in walks.entries) e.key: [for (final v in e.value.villagers) VillagerSprite(id: v.id, name: v.name)],
+      for (final e in walks.entries)
+        e.key: [for (final v in e.value.villagers) VillagerSprite(id: v.id, name: v.name, harbor: e.value.harbor)],
     };
   }
 
@@ -1300,6 +1301,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       _scannedBoard = migrated.boardCells;
       // Build the island map for the restored seed.
       _slot = migrated.planetSlot ?? 0;
+      ownVillagerHarbor = _slot;
       _migratedFrom = migrated.migratedFrom;
       _islandMap = IslandMap.letterra(seed: _mapSeed, slot: _slot, familySlots: _landSlots);
       // Restore fog; migration guarantees `cleared` is non-null for v3 saves.
@@ -1354,6 +1356,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       final online = ref.read(familyOnlineProvider);
       if (online.mySlot case final slot?) {
         _slot = slot;
+        ownVillagerHarbor = slot;
         _landSlots = {...?online.slots?.values};
         _islandMap = IslandMap.letterra(seed: _mapSeed, slot: _slot, familySlots: _landSlots);
       }

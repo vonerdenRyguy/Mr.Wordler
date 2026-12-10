@@ -70,7 +70,8 @@ import '../ui/next_daily.dart';
 import 'journey_screen.dart';
 import 'saved_villagers_host.dart';
 import 'villager_album.dart';
-import '../ui/xp_pop.dart';
+import '../ui/xp_pop.dart';
+import '../villagers/villager_look.dart' show ownVillagerHarbor;
 
 typedef _Village = ({
   bool hasSave,
@@ -345,6 +346,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     final saved = raw == null
         ? null
         : migrateVillageSave(raw, rackSize: InfiniteEstateScreen.rackSize, planetSlot: raw.planetSlot ?? 0);
+    ownVillagerHarbor = saved?.planetSlot ?? 0;
     _find = _findIn(saved);
     final prefs = await SharedPreferences.getInstance();
     _postcard = postcardFor(saved, {...?prefs.getStringList(PlayerKeys.of('postcardsSeen'))});

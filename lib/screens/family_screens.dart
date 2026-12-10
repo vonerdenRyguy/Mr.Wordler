@@ -522,6 +522,7 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
       };
       planet = PlanetData.of(PlanetVillage(
         player: widget.player,
+        yours: false, // visiting: their letters keep their own look
         slot: saved.planetSlot ?? 0,
         letters: letters,
         runs: [for (final b in _structures) (word: b.def.word, cells: b.ordered)],
@@ -532,7 +533,10 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
       focus = _structures.isNotEmpty ? _structures.last.middle : _middleLetter(letters.keys);
       final villagers = saved.villagers.villagers;
       _walkers.sync({for (final v in villagers) v.id: v.cell}, walkableCells(saved.boardCells, _structures));
-      _sprites = [for (final v in villagers) VillagerSprite(id: v.id, name: v.name, best: v.bestFriend)];
+      _sprites = [
+        for (final v in villagers)
+          VillagerSprite(id: v.id, name: v.name, best: v.bestFriend, harbor: saved.planetSlot ?? 0),
+      ];
     }
     if (mounted) {
       setState(() {
@@ -573,6 +577,7 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
       planet = PlanetData.of(
         PlanetVillage(
           player: widget.player,
+          yours: false, // visiting: their letters keep their own look
           slot: land.slot,
           letters: land.letters,
           runs: [for (final b in _structures) (word: b.def.word, cells: b.ordered)],
@@ -583,7 +588,7 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
       focus = _structures.isNotEmpty ? _structures.last.middle : _middleLetter(land.letters.keys);
       if (familyWalks([land])[land.uid] case final FamilyWalk walk) {
         _walkers.sync(walk.homes, walk.walk);
-        _sprites = [for (final v in walk.villagers) VillagerSprite(id: v.id, name: v.name)];
+        _sprites = [for (final v in walk.villagers) VillagerSprite(id: v.id, name: v.name, harbor: walk.harbor)];
       }
     }
     if (mounted) {

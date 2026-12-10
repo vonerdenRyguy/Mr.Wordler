@@ -26,6 +26,9 @@ void main() {
       [const PlanetVillage(player: leo, slot: 1, letters: {2000: 'B'})],
     );
     expect([for (final v in data.villages) (v.name, v.mine)], [('Ryan', true), ('Leo', false)]);
+    // Visiting Leo: his village leads the picture but isn't yours.
+    final visit = PlanetData.of(const PlanetVillage(player: leo, slot: 1, letters: {2000: 'B'}, yours: false));
+    expect(visit.villages.single.mine, isFalse);
   });
 
   test('the block sheet has a row for the tile colour, and changes with it', () {

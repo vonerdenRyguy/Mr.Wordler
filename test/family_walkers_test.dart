@@ -5,6 +5,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/online/land_sync.dart';
 import 'package:namer_app/villagers/family_walkers.dart';
+import 'package:namer_app/villagers/villager_look.dart';
 import 'package:namer_app/villagers/walkers.dart';
 
 const _w = 500;
@@ -54,5 +55,26 @@ void main() {
         }
       });
     }
+  });
+
+  test("two family members' first villagers (both v0) don't look alike", () {
+    addTearDown(() => ownVillagerHarbor = 0);
+    // Harbor 0 keeps the looks villagers always had.
+    ownVillagerHarbor = 0;
+    expect(VillagerLook.of('v0').key, VillagerLook.of('v0', harbor: 0).key);
+    // Every neighbouring harbor's v0 differs from harbor 0's, and the look of
+    // your own is the same as the family sees it.
+    for (var h = 1; h < 8; h++) {
+      expect(VillagerLook.of('v0', harbor: h).key, isNot(VillagerLook.of('v0', harbor: 0).key), reason: 'harbor $h');
+      ownVillagerHarbor = h;
+      expect(VillagerLook.of('v0').key, VillagerLook.of('v0', harbor: h).key);
+    }
+    // Across all eight harbors, one id never repeats a hair style or outfit.
+    for (final id in ['v0', 'v7', 'm2']) {
+      final looks = [for (var h = 0; h < 8; h++) VillagerLook.of(id, harbor: h)];
+      expect({for (final l in looks) l.hair}.length, 8, reason: id);
+      expect({for (final l in looks) l.outfit}.length, 8, reason: id);
+    }
+    expect(familyWalks([leo])['leo']!.harbor, 1);
   });
 }
