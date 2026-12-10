@@ -115,9 +115,9 @@ class GlobeProjection {
     final t = (((zoom - 1.2) / 4.0).clamp(0.0, 1.0)).toDouble();
     final smooth = t * t * (3 - 2 * t);
     // Down at the streets, look down more: ground rather than sky.
-    final u = closeUp ? (((zoom - 4) / 6).clamp(0.0, 1.0)).toDouble() : 0.0;
+    final u = closeUp ? (((zoom - 3) / 4).clamp(0.0, 1.0)).toDouble() : 0.0;
     final down = u * u * (3 - 2 * u);
-    tilt = 0.95 * smooth - 0.37 * down;
+    tilt = 0.95 * smooth - 0.62 * down;
     cy = size.height * (0.5 + 0.12 * smooth - 0.08 * down);
     focal = math.min(size.width, size.height) * 0.46 * math.sqrt(_e0 * _e0 - 1);
 
