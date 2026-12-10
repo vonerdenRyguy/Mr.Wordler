@@ -766,9 +766,7 @@ class GlobePainter extends CustomPainter {
       final near = stands.indexWhere((s) => depth(s) < houseZ);
       final split = near < 0 ? stands.length : near;
       _drawStands(canvas, look, stands.sublist(0, split));
-      for (final v in villages) {
-        _paintStreet(canvas, size, proj, v);
-      }
+      _paintStreet(canvas, size, proj, villages);
       _drawStands(canvas, look, stands.sublist(split));
       _paintMarks(canvas, proj);
     } else {
@@ -884,25 +882,30 @@ class GlobePainter extends CustomPainter {
     }
   }
 
-  void _paintStreet(Canvas canvas, Size size, GlobeProjection proj, GlobeVillage v) {
+  // Every village's blocks go into one list sorted far to near, so a block in
+  // front always covers the one behind it, also where two people's letters
+  // stand side by side.
+  void _paintStreet(Canvas canvas, Size size, GlobeProjection proj, List<GlobeVillage> villages) {
     const point = _point;
     const cellRad = _cellRad;
     final screen = (Offset.zero & size).inflate(40);
-    final walls = <int, int>{};
-    for (final run in v.buildingRuns) {
-      for (final c in run.cells) {
-        walls[c] = 1 + run.word.codeUnits.fold<int>(0, (a, b) => a + b) % (kBlockColors.length - 1);
-      }
-    }
     const lift = kBlockLift;
-    final blocks = <({double z, int cell})>[];
-    for (final cell in v.letters.keys) {
-      final p = point(cell ~/ kPlanetBoard + 0.5, cell % kPlanetBoard + 0.5);
-      final r = proj._projectPoint(p);
-      if (!r.front) continue;
-      final z = (p - proj._eye).dot(proj._f);
-      if (!screen.inflate(proj.focal * cellRad / z).contains(r.p)) continue;
-      blocks.add((z: z, cell: cell));
+    final blocks = <({double z, int cell, GlobeVillage v, Map<int, int> walls})>[];
+    for (final v in villages) {
+      final walls = <int, int>{};
+      for (final run in v.buildingRuns) {
+        for (final c in run.cells) {
+          walls[c] = 1 + run.word.codeUnits.fold<int>(0, (a, b) => a + b) % (kBlockColors.length - 1);
+        }
+      }
+      for (final cell in v.letters.keys) {
+        final p = point(cell ~/ kPlanetBoard + 0.5, cell % kPlanetBoard + 0.5);
+        final r = proj._projectPoint(p);
+        if (!r.front) continue;
+        final z = (p - proj._eye).dot(proj._f);
+        if (!screen.inflate(proj.focal * cellRad / z).contains(r.p)) continue;
+        blocks.add((z: z, cell: cell, v: v, walls: walls));
+      }
     }
     blocks.sort((a, b) => b.z.compareTo(a.z));
     final pos = <double>[], tex = <double>[];
@@ -927,9 +930,10 @@ class GlobePainter extends CustomPainter {
     }
 
     for (final b in blocks) {
+      final v = b.v;
       final row = b.cell ~/ kPlanetBoard, col = b.cell % kPlanetBoard;
       final loose = v.loose.contains(b.cell);
-      final color = loose ? kLooseRow : walls[b.cell] ?? 0;
+      final color = loose ? kLooseRow : b.walls[b.cell] ?? 0;
       const g = 0.03;
       // A letter that isn't settled stands a little crooked, as in Words.
       final k = loose ? 0.07 : 0.0;
