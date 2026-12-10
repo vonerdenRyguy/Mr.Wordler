@@ -374,7 +374,14 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
     super.dispose();
   }
 
-  double get _pxPerRad => GlobeProjection(size: _size, centerLon: _lon, centerLat: _lat, zoom: _zoom, closeUp: widget.closeUp).pixelsPerRadian;
+  // Close up, the camera turns to the village you came to see (the shorter
+  // way round), so its words read straight across.
+  double get _rollBase => widget.closeUp ? wrapLon(slotAngle(widget.focusSlot)) : 0.0;
+
+  GlobeProjection _projAt(Size size) =>
+      GlobeProjection(size: size, centerLon: _lon, centerLat: _lat, zoom: _zoom, rollBase: _rollBase, closeUp: widget.closeUp);
+
+  double get _pxPerRad => _projAt(_size).pixelsPerRadian;
 
   // With one village alone there is nothing to spin to, so swipes go to the
   // page behind (Home's Me | Play | Family) until you have zoomed in.
@@ -405,9 +412,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
   // Close up the camera is turned (GlobeProjection.roll): a drag is turned
   // the same way, so the ground follows the finger. (east, north) in pixels.
   (double, double) _unroll(Offset d) {
-    final th = widget.closeUp
-        ? GlobeProjection(size: _size, centerLon: _lon, centerLat: _lat, zoom: _zoom, closeUp: true).roll
-        : 0.0;
+    final th = _projAt(_size).roll;
     final ex = -d.dx, nu = d.dy;
     return (ex * math.cos(th) + nu * math.sin(th), nu * math.cos(th) - ex * math.sin(th));
   }
@@ -474,7 +479,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
     return LayoutBuilder(builder: (context, constraints) {
       final size = constraints.biggest;
       _size = size;
-      final proj = GlobeProjection(size: size, centerLon: _lon, centerLat: _lat, zoom: _zoom, closeUp: widget.closeUp);
+      final proj = _projAt(size);
       final look = widget.onTap != null;
       final canPan = !look && _canPan;
       return Listener(
@@ -519,6 +524,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
                       '${widget.villages.length == 1 ? 'village' : 'villages'}',
                   child: CustomPaint(
                     painter: GlobePainter(
+                      rollBase: _rollBase,
                       centerLon: _lon,
                       centerLat: _lat,
                       zoom: _zoom,

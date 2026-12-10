@@ -108,6 +108,7 @@ class GlobeProjection {
     required this.centerLon,
     this.centerLat = 0.42,
     this.zoom = 1.0,
+    double rollBase = 0.0,
     bool closeUp = false,
   })  : radius = math.min(size.width, size.height) * 0.46 * zoom,
         cx = size.width / 2,
@@ -129,11 +130,12 @@ class GlobeProjection {
     final target = _V(cosLat * sinLon, sinLat, cosLat * cosLon);
     final pole = _V(-sinLat * sinLon, cosLat, -sinLat * cosLon);
     // The board is laid round the Lantern, so at longitude L its rows and
-    // columns are turned by L against north (the first harbor, at 0, is the
-    // only one that lines up). Coming down to the streets the camera turns by
-    // L too, so every village reads straight across like Words; far out the
-    // planet stays upright.
-    roll = closeUp ? centerLon * smooth : 0.0;
+    // columns are turned by L against north (harbors 0, 2, 4 and 6 line up,
+    // the diagonal ones don't). Coming down to the streets the camera turns
+    // by [rollBase], the angle of the village you came to see, so it reads
+    // straight across like Words; far out the planet stays upright. The turn
+    // follows the zoom only, never a drag, so moving about stays steady.
+    roll = closeUp ? rollBase * smooth : 0.0;
     final east = _V(cosLon, 0, -sinLon);
     final north = pole * math.cos(roll) + east * math.sin(roll);
     _eye = target + (target * math.cos(tilt) - north * math.sin(tilt)) * _alt;
@@ -402,6 +404,7 @@ class _Stand {
 class GlobePainter extends CustomPainter {
   GlobePainter({
     required this.centerLon,
+    this.rollBase = 0.0,
     required this.centerLat,
     required this.zoom,
     required this.villages,
@@ -449,6 +452,9 @@ class GlobePainter extends CustomPainter {
 
   final GlobeDetail detail;
   final double centerLon;
+
+  /// See [GlobeProjection]'s roll.
+  final double rollBase;
   final double centerLat;
   final double zoom;
   final List<GlobeVillage> villages;
@@ -461,7 +467,7 @@ class GlobePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final proj = GlobeProjection(size: size, centerLon: centerLon, centerLat: centerLat, zoom: zoom, closeUp: closeUp);
+    final proj = GlobeProjection(size: size, centerLon: centerLon, centerLat: centerLat, zoom: zoom, rollBase: rollBase, closeUp: closeUp);
     final outline = proj.silhouette();
     final disc = outline.getBounds();
     canvas.save();
@@ -1546,6 +1552,7 @@ class GlobePainter extends CustomPainter {
   bool shouldRepaint(GlobePainter oldDelegate) =>
       oldDelegate.centerLon != centerLon ||
       oldDelegate.centerLat != centerLat ||
+      oldDelegate.rollBase != rollBase ||
       oldDelegate.zoom != zoom ||
       oldDelegate.villages != villages ||
       oldDelegate.takenSlots != takenSlots ||
