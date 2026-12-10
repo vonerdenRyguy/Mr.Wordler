@@ -28,7 +28,12 @@ class FamilyLand {
     this.farm = false,
     this.well = false,
     this.updated = 0,
+    this.tile,
   });
+
+  /// The Shop tile colour they use (an item id, e.g. `tile_sky`); null for the
+  /// classic tiles. The family sees their words in it (Ryan, 2026-12-10).
+  final String? tile;
 
   final String uid;
 
@@ -62,7 +67,8 @@ class FamilyLand {
       villagers: villagers,
       farm: farm,
       well: well,
-      updated: ms);
+      updated: ms,
+      tile: tile);
 
   /// Whether [other] shows the same village (when it was sent doesn't matter).
   bool sameLand(FamilyLand other) =>
@@ -71,6 +77,7 @@ class FamilyLand {
       other.fog == fog &&
       other.farm == farm &&
       other.well == well &&
+      other.tile == tile &&
       mapEquals(other.letters, letters) &&
       packBuildings(other.buildings) == packBuildings(buildings) &&
       setEquals(other.villagers.toSet(), villagers.toSet());
@@ -85,6 +92,8 @@ class FamilyLand {
         ],
         'bonuses': [if (farm) 'farm', if (well) 'well'],
         'updated': updated,
+        // Only when set, so a classic-tile land is written just as before.
+        if (tile != null) 'tile': tile,
       };
 
   /// Null when [data] isn't a piece of land.
@@ -106,6 +115,7 @@ class FamilyLand {
       farm: bonuses.contains('farm'),
       well: bonuses.contains('well'),
       updated: (data['updated'] as num?)?.toInt() ?? 0,
+      tile: data['tile'] is String && (data['tile'] as String).isNotEmpty ? data['tile'] as String : null,
     );
   }
 

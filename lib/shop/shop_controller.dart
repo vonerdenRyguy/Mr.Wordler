@@ -108,6 +108,19 @@ class ShopController extends StateNotifier<ShopData> {
   bool useSwap() => useHeld(kSwapPack);
 }
 
+/// The Shop tile colour [player] uses on this phone (null: the classic
+/// tiles), for showing their village to the others.
+Future<String?> tileOf(Player player) async {
+  final raw = (await SharedPreferences.getInstance()).getString('${player.prefix}shopData');
+  if (raw == null) return null;
+  try {
+    final tile = ShopData.fromJson(jsonDecode(raw) as Map<String, dynamic>).tile;
+    return tile == kClassicTile ? null : tile;
+  } catch (_) {
+    return null;
+  }
+}
+
 final shopProvider = StateNotifierProvider<ShopController, ShopData>((ref) {
   ref.watch(currentPlayerIdProvider);
   return ShopController();

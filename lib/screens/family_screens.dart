@@ -42,7 +42,8 @@ import 'family_word_online_screens.dart';
 import 'family_word_play.dart';
 import 'infinite_estate_screen.dart';
 import '../fair/fair_controller.dart' show footbridgesOf;
-import 'players_screens.dart';
+import 'players_screens.dart';
+import '../shop/shop_controller.dart' show tileOf;
 
 // The family screens (spec-07): today's family word, and the family page
 // with everyone on this phone.
@@ -529,6 +530,7 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
         fog: saved.cleared == null ? null : FogMap.fromBase64(saved.cleared!),
         loose: board?.looseCells ?? letters.keys.toSet(),
         footbridges: await footbridgesOf(widget.player),
+        tile: await tileOf(widget.player),
       ));
       focus = _structures.isNotEmpty ? _structures.last.middle : _middleLetter(letters.keys);
       final villagers = saved.villagers.villagers;
@@ -582,6 +584,7 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
           letters: land.letters,
           runs: [for (final b in _structures) (word: b.def.word, cells: b.ordered)],
           fog: land.fogMap,
+          tile: land.tile,
         ),
         [for (final other in others) familyVillage(online, other)],
       );

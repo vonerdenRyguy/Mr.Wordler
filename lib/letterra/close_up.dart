@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../ui/tokens.dart';
+import '../shop/shop_items.dart';
 import 'planet.dart';
 
 // Pictures for the close-up (spec-22 C's phone test): letter blocks and the
@@ -15,21 +16,33 @@ const double kHouseCells = 2.7;
 /// The block sheet's row for letters that aren't settled.
 const int kLooseRow = 6;
 
-/// The block sheet's row for your own plain words in the Shop's tile colour
-/// (the usual clay when you use the classic tiles).
+/// The block sheet's first row for plain words in a Shop tile colour: one row
+/// per colour, in [kShopItems] order.
 const int kTintRow = 7;
+
+/// The Shop's tile colours, each with its own row of the block sheet.
+final List<Color> _tileColors = [
+  for (final item in kShopItems)
+    if (item.color case final c?) c,
+];
+
+/// The block sheet row for plain words in [color] (0, the usual clay, for
+/// null or a colour the Shop doesn't sell).
+int tintRowFor(Color? color) {
+  final i = color == null ? -1 : _tileColors.indexOf(color);
+  return i < 0 ? 0 : kTintRow + i;
+}
+
+/// The same, for a Shop item id ([FamilyLand.tile]); null is the classic clay.
+int tintRowForTile(String? id) => tintRowFor(id == null ? null : shopItemById(id)?.color);
 
 Color? _tint;
 
 /// The tile colour bought in the Shop, for your own village's plain words on
 /// the planet (Ryan, 2026-12-10). Null: the usual clay. Set with the rack's
-/// [LetterTile.faceTint].
+/// [LetterTile.faceTint]. Family members see it too: it is sent with your land.
 Color? get myTileTint => _tint;
-set myTileTint(Color? color) {
-  if (color == _tint) return;
-  _tint = color;
-  _blocks = null;
-}
+set myTileTint(Color? color) => _tint = color;
 
 /// How close the close-up goes (about 40 pixels a square on a phone).
 const double kCloseUpMaxZoom = 12 * kZoomGrow;
@@ -54,11 +67,12 @@ ui.Image blockSheet() => _blocks ??= _drawBlocks();
 ui.Image _drawBlocks() {
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder);
-  for (var color = 0; color <= kTintRow; color++) {
-    if (color == kTintRow) {
+  final rows = kTintRow + _tileColors.length;
+  for (var color = 0; color < rows; color++) {
+    if (color >= kTintRow) {
       for (var i = 0; i < 28; i++) {
         final cell = Rect.fromLTWH(i * kBlockCell, color * kBlockCell, kBlockCell, kBlockCell);
-        _plain(canvas, cell, i < 26 ? 0 : (i == 26 ? 0.16 : 0.24), base: _tint);
+        _plain(canvas, cell, i < 26 ? 0 : (i == 26 ? 0.16 : 0.24), base: _tileColors[color - kTintRow]);
         if (i < 26) _letter(canvas, cell, i);
       }
       continue;
@@ -90,7 +104,7 @@ ui.Image _drawBlocks() {
       _letter(canvas, cell, i);
     }
   }
-  return recorder.endRecording().toImageSync((28 * kBlockCell).round(), ((kTintRow + 1) * kBlockCell).round());
+  return recorder.endRecording().toImageSync((28 * kBlockCell).round(), ((kTintRow + _tileColors.length) * kBlockCell).round());
 }
 
 void _dashes(Canvas canvas, Rect cell) {

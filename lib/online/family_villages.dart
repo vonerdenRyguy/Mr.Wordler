@@ -60,6 +60,7 @@ PlanetVillage familyVillage(FamilyOnlineState state, FamilyLand land) {
     letters: land.letters,
     runs: [for (final b in land.buildings) (word: b.word, cells: b.cells)],
     fog: land.fogMap,
+    tile: land.tile,
   );
 }
 

@@ -18,7 +18,12 @@ class PlanetVillage {
     this.loose = const {},
     this.footbridges = 0,
     this.yours = true,
+    this.tile,
   });
+
+  /// The Shop tile colour its owner uses (an item id; null: the usual clay).
+  /// Your own village wears yours instead while [yours].
+  final String? tile;
 
   /// Your own village (so its plain words wear your Shop tile colour). False
   /// when it leads the picture only because you are visiting it.
@@ -89,6 +94,7 @@ class PlanetData {
             if (a == slot) b,
         ],
         mine: identical(v, mine) && mine.yours,
+        tile: v.tile,
       ));
     }
     return PlanetData._(villages, players, mine.slot, slices, finds, others);
@@ -124,6 +130,7 @@ class PlanetData {
       int? move(int cell) => spin(cell) == null ? null : shiftedCell(spin(cell)!, by.dRow, by.dCol);
       return PlanetVillage(
         player: v.player,
+        tile: v.tile,
         slot: to,
         letters: {
           for (final e in v.letters.entries)

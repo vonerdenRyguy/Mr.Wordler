@@ -188,6 +188,8 @@ FamilyLand bigLand(Person p, int slot) {
     farm: true,
     well: true,
     updated: DateTime.now().millisecondsSinceEpoch,
+    // Every other person uses a Shop tile colour, the rest the classic tiles.
+    tile: slot.isEven ? 'tile_lilac' : null,
   );
 }
 
@@ -346,6 +348,15 @@ Future<void> run() async {
     expectThat(lands[sam.uid]!.sameLand(bigLand(sam, slots[sam.uid]!)), 'the same village back');
     await seen(leo.backend.watchLands(fid), (l) => l.length == 8);
   });
+  await check('a tile colour comes back with the village', () async {
+    final lands = await bo.backend.getLands(fid);
+    expectThat(lands.values.where((l) => l.tile == 'tile_lilac').length == 4, 'four in lilac');
+    expectThat(lands.values.where((l) => l.tile == null).length == 4, 'four classic');
+  });
+  await refused('a far too long tile colour', () => leo.db.doc('families/$fid/land/${leo.uid}').set(
+      {...bigLand(leo, slots[leo.uid]!).toData(), 'tile': 'x' * 40}));
+  await refused('a tile colour that is not words', () => leo.db.doc('families/$fid/land/${leo.uid}').set(
+      {...bigLand(leo, slots[leo.uid]!).toData(), 'tile': 7}));
   await refused('writing someone else\'s village', () => leo.db.doc('families/$fid/land/${nana.uid}').set(bigLand(nana, 0).toData()));
   await refused('a stranger reading villages', () => cal.backend.getLands(fid));
 

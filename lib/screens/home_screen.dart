@@ -70,7 +70,8 @@ import '../ui/next_daily.dart';
 import 'journey_screen.dart';
 import 'saved_villagers_host.dart';
 import 'villager_album.dart';
-import '../ui/xp_pop.dart';
+import '../ui/xp_pop.dart';
+import '../shop/shop_items.dart' show kClassicTile;
 
 import '../villagers/villager_look.dart' show ownVillagerHarbor;
 
@@ -327,6 +328,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
           villagers: [for (final v in saved.villagers.villagers) (id: v.id, name: v.name)],
           farm: structures.any((s) => s.def.word == 'FARM'),
           well: structures.any((s) => s.def.word == 'WELL'),
+          tile: switch (ref.read(shopProvider).tile) { kClassicTile => null, final id => id },
         ));
   }
 
@@ -522,6 +524,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         runs: magicRunsOn(letters, kept: saved.keptBuildings, turn: harborTurn(saved.planetSlot ?? 0)),
         fog: saved.cleared == null ? null : FogMap.fromBase64(saved.cleared!),
         footbridges: await footbridgesOf(p),
+        tile: await tileOf(p),
       ));
     }
     if (found.isEmpty) return;
