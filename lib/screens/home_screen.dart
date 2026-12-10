@@ -847,6 +847,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                         onLevel: () => _goTo(HomePage.me.index),
                         onCoins: () => _open(const ShopScreen()),
                         player: players.isFamily ? players.current : null,
+                        me: players.current,
                         onSwitch: () => ref.read(playerPickedProvider.notifier).state = false,
                         onSettings: () => _open(const SettingsScreen()),
                       ),
@@ -1758,9 +1759,14 @@ class _TopBar extends StatelessWidget {
     required this.onLevel,
     required this.onCoins,
     required this.onSettings,
+    required this.me,
     this.player,
     this.onSwitch,
   });
+
+  /// Who is playing: their initial is the pill's picture (the words already
+  /// say the level, Ryan 2026-12-10).
+  final Player me;
 
   // With a family on this phone the level pill becomes "who is playing",
   // and tapping it goes back to "Who's playing?".
@@ -1819,7 +1825,7 @@ class _TopBar extends StatelessWidget {
                       )
                     : Row(
                         children: [
-                          _Badge(size: 32, color: WColors.sun, child: Text('${level.level}', style: WText.button)),
+                          PlayerAvatar(player: me, size: 34),
                           const SizedBox(width: WSize.gap2),
                           Expanded(
                             child: Column(

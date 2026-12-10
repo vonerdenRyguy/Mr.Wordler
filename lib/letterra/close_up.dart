@@ -15,6 +15,22 @@ const double kHouseCells = 2.7;
 /// The block sheet's row for letters that aren't settled.
 const int kLooseRow = 6;
 
+/// The block sheet's row for your own plain words in the Shop's tile colour
+/// (the usual clay when you use the classic tiles).
+const int kTintRow = 7;
+
+Color? _tint;
+
+/// The tile colour bought in the Shop, for your own village's plain words on
+/// the planet (Ryan, 2026-12-10). Null: the usual clay. Set with the rack's
+/// [LetterTile.faceTint].
+Color? get myTileTint => _tint;
+set myTileTint(Color? color) {
+  if (color == _tint) return;
+  _tint = color;
+  _blocks = null;
+}
+
 /// How close the close-up goes (about 40 pixels a square on a phone).
 const double kCloseUpMaxZoom = 12 * kZoomGrow;
 
@@ -38,7 +54,15 @@ ui.Image blockSheet() => _blocks ??= _drawBlocks();
 ui.Image _drawBlocks() {
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder);
-  for (var color = 0; color <= kLooseRow; color++) {
+  for (var color = 0; color <= kTintRow; color++) {
+    if (color == kTintRow) {
+      for (var i = 0; i < 28; i++) {
+        final cell = Rect.fromLTWH(i * kBlockCell, color * kBlockCell, kBlockCell, kBlockCell);
+        _plain(canvas, cell, i < 26 ? 0 : (i == 26 ? 0.16 : 0.24), base: _tint);
+        if (i < 26) _letter(canvas, cell, i);
+      }
+      continue;
+    }
     final base = color == kLooseRow ? const Color(0xFFFFF4E6) : kBlockColors[color];
     final hsl = HSLColor.fromColor(base);
     Color darker(double by) => hsl.withLightness((hsl.lightness - by).clamp(0.0, 1.0)).toColor();
@@ -66,7 +90,7 @@ ui.Image _drawBlocks() {
       _letter(canvas, cell, i);
     }
   }
-  return recorder.endRecording().toImageSync((28 * kBlockCell).round(), ((kLooseRow + 1) * kBlockCell).round());
+  return recorder.endRecording().toImageSync((28 * kBlockCell).round(), ((kTintRow + 1) * kBlockCell).round());
 }
 
 void _dashes(Canvas canvas, Rect cell) {
@@ -110,8 +134,8 @@ const _plainColors = [
   Color(0xFFF0CB8C),
 ];
 
-void _plain(Canvas canvas, Rect cell, double shade) {
-  final base = _plainColors[_plainStyle];
+void _plain(Canvas canvas, Rect cell, double shade, {Color? base}) {
+  base ??= _plainColors[_plainStyle];
   final hsl = HSLColor.fromColor(base);
   Color tone(double by, [double sat = 0]) => hsl
       .withLightness((hsl.lightness + by - shade).clamp(0.0, 1.0))

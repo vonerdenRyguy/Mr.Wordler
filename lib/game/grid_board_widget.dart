@@ -613,7 +613,8 @@ class _FarBoardPainter extends CustomPainter {
       final r = i ~/ width, c = i % width;
       canvas.drawRect(Rect.fromLTWH(c * size, r * size, size, size), paint..color = color);
     });
-    final face = Paint()..color = _face;
+    // The Shop's tile colour, as the close tiles wear it.
+    final face = Paint()..color = LetterTile.faceTint ?? _face;
     final edge = Paint()
       ..color = _ink
       ..style = PaintingStyle.stroke

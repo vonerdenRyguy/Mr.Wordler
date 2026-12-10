@@ -42,7 +42,11 @@ class GlobeVillage {
     this.loose = const {},
     this.footbridges = 0,
     this.roadsTo = const [],
+    this.mine = false,
   });
+
+  /// Your own village: its plain words wear the Shop's tile colour.
+  final bool mine;
 
   /// spec-19: harbors this village has a road to (no longer drawn on the
   /// planet, Ryan 2026-12-10; the joined words themselves show it), each
@@ -980,7 +984,7 @@ class GlobePainter extends CustomPainter {
       final v = b.v;
       final row = b.cell ~/ kPlanetBoard, col = b.cell % kPlanetBoard;
       final loose = v.loose.contains(b.cell);
-      final color = loose ? kLooseRow : b.walls[b.cell] ?? 0;
+      final color = loose ? kLooseRow : b.walls[b.cell] ?? (v.mine ? kTintRow : 0);
       const g = 0.03;
       // A letter that isn't settled stands a little crooked, as in Words.
       final k = loose ? 0.07 : 0.0;

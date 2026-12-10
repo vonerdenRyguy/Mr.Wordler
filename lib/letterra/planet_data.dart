@@ -83,6 +83,7 @@ class PlanetData {
           for (final (a, b) in roads)
             if (a == slot) b,
         ],
+        mine: identical(v, mine),
       ));
     }
     return PlanetData._(villages, players, mine.slot, slices, finds, others);

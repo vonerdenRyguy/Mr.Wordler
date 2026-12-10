@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../game/letter_tile.dart';
+import '../letterra/close_up.dart' show myTileTint;
 import '../players/players.dart';
 import '../portfolio/portfolio_controller.dart';
 import 'shop_items.dart';
@@ -65,7 +66,7 @@ class ShopController extends StateNotifier<ShopData> {
   }
 
   /// Gives the tiles the colour in use (or the classic cream).
-  void _applyTile() => LetterTile.faceTint = tileColorFor(state.tile);
+  void _applyTile() => LetterTile.faceTint = myTileTint = tileColorFor(state.tile);
 
   static Color? tileColorFor(String id) => id == kClassicTile ? null : shopItemById(id)?.color;
 
