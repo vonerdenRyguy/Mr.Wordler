@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide ChangeNotifierProvider;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:namer_app/villagers/village_book.dart';
 import 'package:namer_app/explore/fog.dart';
 import 'package:namer_app/game/grid_board_widget.dart';
 import 'package:namer_app/game/tile_location.dart';
@@ -73,6 +74,8 @@ void main() {
         cleared: FogMap.empty().clearAround([_at(0, 0)], radius: 1).toBase64(),
         bandsReached: const {0, 1},
         tidiedLoose: true,
+        // One villager of your own: they stay in your save, never in the family's.
+        villagers: VillagerBook([Villager(id: 'v1', name: 'Moss', cell: _at(3, 0))]),
       ).toJson()),
     });
     await skipHomeIntro();
@@ -134,7 +137,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(f.members[0].planetOf(f.id).wallOpen, isTrue);
     expect(f.members[0].roadsOf(f.id).single.word, 'OPEN');
-    // Nana's Farm: two free Swaps this visit, and her villager comes to visit.
+    // Nana's Farm: two free Swaps this visit. Her villager stays in her village.
     expect(find.bySemanticsLabel('Swap letters, Free x2'), findsOneWidget);
 
     final saved = (await VillageSaveController().load())!;
@@ -159,6 +162,8 @@ void main() {
     late Map<String, FamilyLand> lands;
     await tester.runAsync(() async => lands = await f.members[0].getLands(f.id));
     expect(lands[f.uid(1)]!.letters, {_at(0, 0): 'O', _at(0, 2): 'E', _at(0, 3): 'N'});
+    // Villagers stay in their own village: yours are not shared (2026-12-10).
+    expect(lands[f.uid(1)]!.villagers, isEmpty);
     // Home never pays the same road again.
     expect(find.text('Your roads meet!'), findsNothing);
   });

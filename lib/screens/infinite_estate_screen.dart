@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import '../components/bananagramsTiles.dart';
 import '../components/valid_word_check.dart' show initSpellCheck;
-import '../daily/daily_seed.dart' show dayNumber;
 import '../daily/word_of_the_day.dart';
 import '../daily/word_of_the_day_controller.dart';
 import '../dictionary/definition_service.dart';
@@ -916,38 +915,12 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   // Tells the walkers who lives where and which slabs they may use.
   void _syncWalkers() {
     if (!mounted) return;
-    final walkable = _walkableNow();
-    _visitor = _todaysVisitor(walkable);
-    _walkers.sync({
-      for (final v in _book.villagers) v.id: v.cell,
-      if (_visitor case final guest?) guest.sprite.id: guest.home,
-    }, walkable);
+    // Only this village's own villagers walk here: a neighbour's never
+    // visit (Ryan, 2026-12-10: every village looked like it had a double).
+    _walkers.sync({for (final v in _book.villagers) v.id: v.cell}, _walkableNow());
   }
 
   // ── spec-19: roads ──────────────────────────────────────────────────────
-
-  // A villager from a joined neighbour, strolling on your streets: one at a
-  // time, a different one each day. A picture only.
-  ({VillagerSprite sprite, int home})? _visitor;
-
-  ({VillagerSprite sprite, int home})? _todaysVisitor(Set<int> walkable) {
-    final online = ref.read(familyOnlineProvider);
-    final me = online.account?.uid;
-    if (me == null || walkable.isEmpty) return null;
-    final guests = [
-      for (final road in online.myRoads)
-        for (final v in online.lands[road.partnerOf(me)]?.villagers ?? const <LandVillager>[])
-          (from: road.partnerOf(me), villager: v),
-    ]..sort((a, b) => '${a.from}${a.villager.id}'.compareTo('${b.from}${b.villager.id}'));
-    if (guests.isEmpty) return null;
-    final day = dayNumber(DateTime.now());
-    final guest = guests[day % guests.length];
-    final streets = walkable.toList()..sort();
-    return (
-      sprite: VillagerSprite(id: 'visit-${guest.from}-${guest.villager.id}', name: guest.villager.name, best: false),
-      home: streets[day % streets.length],
-    );
-  }
 
   bool _claiming = false;
 
@@ -1141,7 +1114,6 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 
   List<VillagerSprite> _sprites() => [
         for (final v in _book.villagers) VillagerSprite(id: v.id, name: v.name, best: v.bestFriend),
-        if (_visitor case final guest?) guest.sprite,
       ];
 
   // Words view: a villager stands still on an empty square beside their word.

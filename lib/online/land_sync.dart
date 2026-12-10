@@ -13,7 +13,8 @@ import '../letterra/planet.dart' show kPlanetBoard;
 /// A building as shared: its word and the squares it stands on.
 typedef LandBuilding = ({String word, List<int> cells});
 
-/// A villager as shared: enough to draw them strolling on a neighbour's streets.
+/// A villager as shared. No longer sent since 2026-12-10 (villagers stay in
+/// their own village); kept so older lands still read.
 typedef LandVillager = ({String id, String name});
 
 class FamilyLand {

@@ -312,7 +312,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
           },
           fog: saved.cleared,
           buildings: [for (final s in structures) (word: s.def.word, cells: s.ordered)],
-          villagers: [for (final v in saved.villagers.villagers) (id: v.id, name: v.name)],
+          // Villagers stay in your own village; they are not shared (2026-12-10).
           farm: structures.any((s) => s.def.word == 'FARM'),
           well: structures.any((s) => s.def.word == 'WELL'),
         ));
