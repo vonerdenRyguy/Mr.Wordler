@@ -766,8 +766,9 @@ class GlobePainter extends CustomPainter {
       final near = stands.indexWhere((s) => depth(s) < houseZ);
       final split = near < 0 ? stands.length : near;
       _drawStands(canvas, look, stands.sublist(0, split));
-      _paintStreet(canvas, size, proj, villages);
-      _drawStands(canvas, look, stands.sublist(split));
+      // The rest (trees, ports, flags, mist) take turns with the blocks by
+      // how far off they are, so a pier lamp behind a word never stands on it.
+      _paintStreet(canvas, size, proj, villages, look, stands.sublist(split), depth);
       _paintMarks(canvas, proj);
     } else {
       _drawStands(canvas, look, stands);
@@ -885,7 +886,8 @@ class GlobePainter extends CustomPainter {
   // Every village's blocks go into one list sorted far to near, so a block in
   // front always covers the one behind it, also where two people's letters
   // stand side by side.
-  void _paintStreet(Canvas canvas, Size size, GlobeProjection proj, List<GlobeVillage> villages) {
+  void _paintStreet(Canvas canvas, Size size, GlobeProjection proj, List<GlobeVillage> villages, GlobeArt look,
+      List<_Stand> between, double Function(_Stand) depth) {
     const point = _point;
     const cellRad = _cellRad;
     final screen = (Offset.zero & size).inflate(40);
@@ -929,7 +931,32 @@ class GlobePainter extends CustomPainter {
       return a;
     }
 
+    final paint = Paint()
+      ..shader = ui.ImageShader(blockSheet(), TileMode.clamp, TileMode.clamp, Matrix4.identity().storage,
+          filterQuality: FilterQuality.medium);
+    void flush() {
+      if (pos.isEmpty) return;
+      canvas.drawVertices(
+        ui.Vertices.raw(ui.VertexMode.triangles, Float32List.fromList(pos), textureCoordinates: Float32List.fromList(tex)),
+        BlendMode.srcOver,
+        paint,
+      );
+      pos.clear();
+      tex.clear();
+    }
+
+    var next = 0;
     for (final b in blocks) {
+      // Whatever stands further off than this block goes down first.
+      var upTo = next;
+      while (upTo < between.length && depth(between[upTo]) > b.z) {
+        upTo++;
+      }
+      if (upTo > next) {
+        flush();
+        _drawStands(canvas, look, between.sublist(next, upTo));
+        next = upTo;
+      }
       final v = b.v;
       final row = b.cell ~/ kPlanetBoard, col = b.cell % kPlanetBoard;
       final loose = v.loose.contains(b.cell);
@@ -957,14 +984,8 @@ class GlobePainter extends CustomPainter {
       final letter = v.letters[b.cell]!.codeUnitAt(0) - 65;
       quad(top, Rect.fromLTWH(letter * kBlockCell, color * kBlockCell, kBlockCell, kBlockCell).deflate(1));
     }
-    if (pos.isEmpty) return;
-    canvas.drawVertices(
-      ui.Vertices.raw(ui.VertexMode.triangles, Float32List.fromList(pos), textureCoordinates: Float32List.fromList(tex)),
-      BlendMode.srcOver,
-      Paint()
-        ..shader = ui.ImageShader(blockSheet(), TileMode.clamp, TileMode.clamp, Matrix4.identity().storage,
-            filterQuality: FilterQuality.medium),
-    );
+    flush();
+    _drawStands(canvas, look, between.sublist(next));
   }
 
   bool _byHarbor(GlobeDecor d) {

@@ -308,19 +308,51 @@ void main() {
     phoneSize(tester);
     late FakeFamily f;
     await tester.runAsync(() async => f = await fakeFamily(3));
-    const words = {'OPEN', 'PEA', 'NET', 'AT'};
-    final home = harborCell(0);
-    int at(int row, int col) => home + (row - 16) * _bw + col;
+    const words = {'PEN', 'PEA', 'NET', 'TEA', 'AT'};
     final land = {slotForJoinIndex(0)!, slotForJoinIndex(1)!, slotForJoinIndex(2)!};
+    final (nanaSlot, ryanSlot, samSlot) = (slotForJoinIndex(0)!, slotForJoinIndex(1)!, slotForJoinIndex(2)!);
+    // Everyone builds only on their own land, so the roads are made where two
+    // neighbours' lands meet: Nana's harbor sits between Ryan's and Sam's.
+    int? owner(int cell) =>
+        landOwner(cell ~/ _bw, cell % _bw, nanaSlot, land) ?? nanaSlot;
+    // The row halfway between Nana's harbor and [other]'s, and Nana's last
+    // square on it before [other]'s land starts (going [step] across).
+    int edge(int other, int step) {
+      final a = harborCell(nanaSlot), b = harborCell(other);
+      final row = (a ~/ _bw + b ~/ _bw) ~/ 2;
+      var col = (a % _bw + b % _bw) ~/ 2;
+      while (owner(row * _bw + col) != nanaSlot) {
+        col -= step;
+      }
+      while (owner(row * _bw + col + step) == nanaSlot) {
+        col += step;
+      }
+      return row * _bw + col;
+    }
+
+    final east = edge(ryanSlot, 1), west = edge(samSlot, -1);
+    // Nana: PEA down from the edge with Ryan, TEA down from the edge with Sam.
+    final nanaLetters = {east: 'P', east + _bw: 'E', east + 2 * _bw: 'A', west: 'T', west + _bw: 'E', west + 2 * _bw: 'A'};
+    final ryanWord = {east - 2 * _bw + 2: 'A', east - 2 * _bw + 3: 'T'};
+    final samWord = {west - 2 * _bw - 3: 'A', west - 2 * _bw - 2: 'T'};
+    for (final c in nanaLetters.keys) {
+      expect(owner(c), nanaSlot);
+    }
+    for (final c in [...ryanWord.keys, east + 1, east + 2]) {
+      expect(owner(c), ryanSlot);
+    }
+    for (final c in [...samWord.keys, west - 1, west - 2]) {
+      expect(owner(c), samSlot);
+    }
     VillageSaveData start(int i, Map<int, String> letters, List<String> rack) => _village(
           letters,
           slot: slotForJoinIndex(i)!,
           landSlots: land,
           rack: [...rack, ...List<String>.filled(10 - rack.length, 'Z')],
         );
-    final nana = _phone(f, 0, start(0, {at(0, 1): 'P', at(1, 1): 'E', at(2, 1): 'A'}, []));
-    final ryan = _phone(f, 1, start(1, {at(0, 0): 'O'}, ['E', 'N']));
-    final sam = _phone(f, 2, start(2, {at(6, 3): 'A', at(6, 4): 'T'}, ['E', 'T']));
+    final nana = _phone(f, 0, start(0, nanaLetters, []));
+    final ryan = _phone(f, 1, start(1, ryanWord, ['E', 'N']));
+    final sam = _phone(f, 2, start(2, samWord, ['N', 'E']));
 
     Future<void> look(Phone p) => _visit(tester, p, words, play: (_) async {
           await _openVillage(tester);
@@ -333,12 +365,20 @@ void main() {
     await look(sam);
     expect([nana.coins, sam.coins], [0, 0]);
 
-    // Ryan spells OPEN through Nana's P: one road.
+    // Ryan spells PEN from Nana's P, on his side of the line: one road.
     await _visit(tester, ryan, words, play: (_) async {
       await _openVillage(tester);
       await _answerCards(tester, ryan);
-      await _place(tester, 0, at(0, 2));
-      await _place(tester, 1, at(0, 3));
+      // Nana's side of the line takes no letters of Ryan's; his own side does.
+      bool canDrop(int cell) => tester
+          .widget<GridTileWidget>(find.byWidgetPredicate(
+              (w) => w is GridTileWidget && w.location.zone == TileZone.board && w.location.index == cell))
+          .canDropAt!(cell);
+      expect(owner(east + 3 * _bw), nanaSlot);
+      expect(canDrop(east + 3 * _bw), isFalse);
+      expect(canDrop(east + 1), isTrue);
+      await _place(tester, 0, east + 1);
+      await _place(tester, 1, east + 2);
       await _answerCards(tester, ryan);
       await _leaveVillage(tester);
     });
@@ -346,12 +386,13 @@ void main() {
     expect(ryan.cards, contains('Your roads meet!'));
     expect(f.members[0].planetOf(f.id).wallOpen, isFalse, reason: "Sam isn't joined yet");
 
-    // Sam spells NET down through Ryan's N: everyone is joined.
+    // Sam spells NET up to Nana's T, on his side of the other line: everyone
+    // is joined.
     await _visit(tester, sam, words, play: (_) async {
       await _openVillage(tester);
       await _answerCards(tester, sam);
-      await _place(tester, 0, at(1, 3));
-      await _place(tester, 1, at(2, 3));
+      await _place(tester, 0, west - 2);
+      await _place(tester, 1, west - 1);
       await _answerCards(tester, sam);
       await _leaveVillage(tester);
     });
@@ -363,7 +404,7 @@ void main() {
     await look(ryan);
     // Leaving a village also pays its growth coins (1 per 20 points, since the
     // End button went on 2026-12-07); those are not what this checks.
-    for (final (got, want) in [(nana.coins, 30 + 50), (ryan.coins, 30 + 30 + 50), (sam.coins, 30 + 50)]) {
+    for (final (got, want) in [(nana.coins, 30 + 30 + 50), (ryan.coins, 30 + 50), (sam.coins, 30 + 50)]) {
       expect(got, inInclusiveRange(want, want + 3));
     }
 
@@ -377,7 +418,7 @@ void main() {
     for (final p in [nana, ryan, sam]) {
       await look(p);
     }
-    for (final (got, w) in [(nana.coins, 80 + 20), (ryan.coins, 110 + 20), (sam.coins, 80 + 20)]) {
+    for (final (got, w) in [(nana.coins, 110 + 20), (ryan.coins, 80 + 20), (sam.coins, 80 + 20)]) {
       expect(got, inInclusiveRange(w, w + 3)); // plus any growth coins from leaving a village
     }
 
@@ -396,20 +437,20 @@ void main() {
     for (final p in [nana, ryan, sam, nana, ryan, sam]) {
       await look(p);
     }
-    for (final (got, w) in [(nana.coins, 100 + 100), (ryan.coins, 130 + 100), (sam.coins, 100 + 100)]) {
+    for (final (got, w) in [(nana.coins, 130 + 100), (ryan.coins, 100 + 100), (sam.coins, 100 + 100)]) {
       expect(got, inInclusiveRange(w, w + 3)); // plus any growth coins from leaving a village
     }
     for (final p in [nana, ryan, sam]) {
       for (final card in _cardTitles) {
         final times = p.cards.where((c) => c == card).length;
-        final due = card == 'Your roads meet!' && p == ryan ? 2 : 1;
+        final due = card == 'Your roads meet!' && p == nana ? 2 : 1;
         expect(times, due, reason: '${p.name}: $card');
       }
     }
     // Nobody's own letters changed because of anybody else's.
-    expect(nana.letters, {at(0, 1): 'P', at(1, 1): 'E', at(2, 1): 'A'});
-    expect(ryan.letters, {at(0, 0): 'O', at(0, 2): 'E', at(0, 3): 'N'});
-    expect(sam.letters, {at(6, 3): 'A', at(6, 4): 'T', at(1, 3): 'E', at(2, 3): 'T'});
+    expect(nana.letters, nanaLetters);
+    expect(ryan.letters, {...ryanWord, east + 1: 'E', east + 2: 'N'});
+    expect(sam.letters, {...samWord, west - 2: 'N', west - 1: 'E'});
   });
 
   testWidgets('an old save that was never built in starts on a clear shore with the gold star', (tester) async {

@@ -114,6 +114,36 @@ int harborCell(int slot) {
   return r * kPlanetBoard + c;
 }
 
+/// Whose land ([row], [col]) is, when it is not yours: the harbor among
+/// [others] it is nearest to, if that is nearer than [mySlot]'s. Each person
+/// builds only on their own side, so two neighbours' villages meet on the line
+/// halfway between them (where a road can join them). The clouds and the Peak
+/// belong to everyone. Null when the square is yours (or everyone's).
+int? landOwner(int row, int col, int mySlot, Iterable<int> others) {
+  final band = bandAt(row, col);
+  if (band == Band.cloudCap || band == Band.northPeak) return null;
+  int dist2(int slot) {
+    final h = harborCell(slot);
+    final dr = row - h ~/ kPlanetBoard, dc = col - h % kPlanetBoard;
+    return dr * dr + dc * dc;
+  }
+
+  var best = dist2(mySlot);
+  int? owner;
+  for (final s in others) {
+    if (s == mySlot) continue;
+    final d = dist2(s);
+    if (d < best) {
+      best = d;
+      owner = s;
+    }
+  }
+  return owner;
+}
+
+/// Whether ([row], [col]) is someone else's land (see [landOwner]).
+bool onOthersLand(int row, int col, int mySlot, Iterable<int> others) => landOwner(row, col, mySlot, others) != null;
+
 /// Which harbor spots the first [members] people hold (0..8).
 Set<int> takenSlotsFor(int members) =>
     kSlotOrder.take(members.clamp(0, kHarborSlots)).toSet();

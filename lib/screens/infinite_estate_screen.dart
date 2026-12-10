@@ -1350,6 +1350,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     // once.
     if (needsSave) await _saveVillage();
     _showLooseNote();
+    _showOthersLandNote();
     // Bring score/structures in sync with whatever board we ended up
     // with (restored or fresh).
     await _refreshStructures();
@@ -1367,6 +1368,34 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   }
 
   // "Mr. W put 3 letters back in your rack", once.
+  // Letters of yours that stand on someone else's land (built before the
+  // own-land rule): a gentle note once a visit. They stay where they are, and
+  // can be picked up and used at home.
+  void _showOthersLandNote() {
+    if (!mounted || _restoring) return;
+    final data = _livePlanet();
+    if (data.takenSlots.length < 2) return;
+    final board = ref.read(gridGameControllerProvider).boardCells;
+    final owners = <int, int>{};
+    for (var i = 0; i < board.length; i++) {
+      if (board[i] == null || _family.containsKey(i)) continue;
+      final owner = landOwner(i ~/ kPlanetBoard, i % kPlanetBoard, _slot, data.takenSlots);
+      if (owner != null) owners[owner] = (owners[owner] ?? 0) + 1;
+    }
+    if (owners.isEmpty) return;
+    final n = owners.values.fold<int>(0, (a, b) => a + b);
+    final names = [for (final s in owners.keys) data.players[s]?.name ?? 'someone'];
+    final whose = names.length == 1 ? "${names.first}'s" : 'other people\'s';
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      duration: const Duration(seconds: 6),
+      content: Text(
+        n == 1
+            ? 'One of your letters stands on $whose land. Bring it home: everyone builds on their own land.'
+            : '$n of your letters stand on $whose land. Bring them home: everyone builds on their own land.',
+      ),
+    ));
+  }
+
   void _showLooseNote() {
     if (!mounted || _looseNote <= 0) return;
     final n = _looseNote;
@@ -2012,19 +2041,13 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 
   // The planet with your village as it is right now. The same object until
   // something on it changes, so nothing is worked out or painted again.
-  /// Whether square [i] is in another person's village (the players on this
-  /// phone or in the family): you only build on your own ground.
+  /// Whether square [i] is someone else's land (a family member's, or another
+  /// player's on this phone): you only build on your own side.
   bool _onOthersGround(int i) {
-    final taken = _planetData?.takenSlots;
-    if (taken == null) return false;
-    final r = i ~/ kPlanetBoard, c = i % kPlanetBoard;
-    for (final s in taken) {
-      if (s == _slot) continue;
-      final h = harborCell(s);
-      final dr = r - h ~/ kPlanetBoard, dc = c - h % kPlanetBoard;
-      if (dr * dr + dc * dc <= 90 * 90) return true;
-    }
-    return false;
+    if (_restoring) return false;
+    final taken = _livePlanet().takenSlots;
+    if (taken.length < 2) return false;
+    return onOthersLand(i ~/ kPlanetBoard, i % kPlanetBoard, _slot, taken);
   }
 
   PlanetData _livePlanet() {
