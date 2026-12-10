@@ -33,19 +33,20 @@ Future<VillageWords> readVillageWords(
   bool inFamily = false,
   Iterable<WordRun> joinExempt = const [],
   int? home,
+  int turn = 0,
 }) async {
   var remembered = held;
   if (inFamily && held.isEmpty && family.isNotEmpty) {
     // The first reading with the family there: what already stood without them
     // is remembered first, so a letter of theirs beside it can't spoil it.
-    final alone = await settle(cells, width, height, isValid, kept: kept);
+    final alone = await settle(cells, width, height, isValid, kept: kept, turn: turn);
     remembered = [
       for (final run in alone.settledRuns)
         if (!run.positions.any(placed.contains)) HeldRun(run),
     ];
   }
   final board = joinedOnly(
-    await settle(cells, width, height, isValid, kept: kept, fixed: family, held: remembered),
+    await settle(cells, width, height, isValid, kept: kept, fixed: family, held: remembered, turn: turn),
     cells,
     width,
     fixed: family,

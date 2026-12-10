@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vector_math/vector_math_64.dart' show Quad, Vector3;
 
 import '../dictionary/definition_service.dart';
+import 'board_turn.dart';
 import 'grid_config.dart';
 import 'grid_providers.dart';
 import 'letter_tile.dart';
@@ -285,7 +286,11 @@ class GridBoardView extends ConsumerWidget {
     this.farScale,
     this.guests = const {},
     this.onGuestTap,
+    this.turn = 0,
   });
+
+  /// spec-41: quarter turns the board is drawn turned by (the harbor's).
+  final int turn;
 
   /// Board index -> a letter that isn't yours (see [GuestLetter]).
   final Map<int, GuestLetter> guests;
@@ -417,6 +422,7 @@ class GridBoardView extends ConsumerWidget {
             cellMarker: cellMarker,
             looseCells: looseCells,
             guests: guests,
+            turn: turn,
           );
         }
 
@@ -433,19 +439,22 @@ class GridBoardView extends ConsumerWidget {
                     top: row * size,
                     width: size,
                     height: size,
-                    child: GridTileWidget(
-                      location: TileLocation(TileZone.board, row * config.boardWidth + col),
-                      isBoardStyle: true,
-                      theme: theme,
-                      stripe: stripes[row * config.boardWidth + col],
-                      cellOverlay: cellOverlay?.call(row * config.boardWidth + col),
-                      canDropAt: canDropAt,
-                      marker: cellMarker?.call(row * config.boardWidth + col),
-                      loose: looseCells.contains(row * config.boardWidth + col),
-                      onLooseTap: onLooseTap,
-                      guest: guests[row * config.boardWidth + col],
-                      onGuestTap: onGuestTap,
-                    ),
+                    child: Builder(builder: (_) {
+                      final index = boardIndexAtScreen(row, col, turn, config.boardWidth);
+                      return GridTileWidget(
+                        location: TileLocation(TileZone.board, index),
+                        isBoardStyle: true,
+                        theme: theme,
+                        stripe: stripes[index],
+                        cellOverlay: cellOverlay?.call(index),
+                        canDropAt: canDropAt,
+                        marker: cellMarker?.call(index),
+                        loose: looseCells.contains(index),
+                        onLooseTap: onLooseTap,
+                        guest: guests[index],
+                        onGuestTap: onGuestTap,
+                      );
+                    }),
                   ),
             ],
           ),
@@ -473,8 +482,10 @@ class _FarBoard extends ConsumerWidget {
     required this.cellMarker,
     required this.looseCells,
     required this.guests,
+    this.turn = 0,
   });
 
+  final int turn;
   final Map<int, GuestLetter> guests;
 
   final GridConfig config;
@@ -495,7 +506,7 @@ class _FarBoard extends ConsumerWidget {
     final markers = <Widget>[];
     for (int row = firstRow; row < lastRow; row++) {
       for (int col = firstCol; col < lastCol; col++) {
-        final i = row * w + col;
+        final i = boardIndexAtScreen(row, col, turn, w);
         final o = cellOverlay?.call(i);
         if (o != null) overlays[i] = o;
         if (cells[i] == null) {
@@ -526,7 +537,7 @@ class _FarBoard extends ConsumerWidget {
                   final col = (local.dx / size).floor();
                   final row = (local.dy / size).floor();
                   if (col < 0 || row < 0 || col >= w || row >= config.boardHeight) return;
-                  final index = row * w + col;
+                  final index = boardIndexAtScreen(row, col, turn, w);
                   final state = ref.read(gridGameControllerProvider);
                   if (state.boardCells[index] != null) return;
                   if (guests[index] case final g? when !g.faded) return;
@@ -549,6 +560,7 @@ class _FarBoard extends ConsumerWidget {
                     stripes: stripes,
                     looseCells: looseCells,
                     guests: guests,
+                    turn: turn,
                   ),
                 ),
               ),
@@ -575,8 +587,10 @@ class _FarBoardPainter extends CustomPainter {
     required this.stripes,
     required this.looseCells,
     required this.guests,
+    this.turn = 0,
   });
 
+  final int turn;
   final Map<int, GuestLetter> guests;
 
   final List<String?> cells;
@@ -610,8 +624,8 @@ class _FarBoardPainter extends CustomPainter {
     );
     final paint = Paint();
     overlays.forEach((i, color) {
-      final r = i ~/ width, c = i % width;
-      canvas.drawRect(Rect.fromLTWH(c * size, r * size, size, size), paint..color = color);
+      final s = screenOfBoard(i ~/ width, i % width, turn, width);
+      canvas.drawRect(Rect.fromLTWH(s.col * size, s.row * size, size, size), paint..color = color);
     });
     // The Shop's tile colour, as the close tiles wear it.
     final face = Paint()..color = LetterTile.faceTint ?? _face;
@@ -625,7 +639,7 @@ class _FarBoardPainter extends CustomPainter {
       ..strokeWidth = 5;
     for (int row = firstRow; row < lastRow; row++) {
       for (int col = firstCol; col < lastCol; col++) {
-        final i = row * width + col;
+        final i = boardIndexAtScreen(row, col, turn, width);
         final guest = cells[i] == null ? guests[i] : null;
         final l = cells[i] ?? guest?.letter;
         if (l == null) continue;

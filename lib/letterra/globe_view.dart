@@ -390,10 +390,11 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
       setState(() => _roll = wrapLon(_rollFrom + lonDelta(_rollFrom, _rollTo) * t));
     });
 
-  static double _harborAngleNear(double lon) {
-    const step = 2 * math.pi / kHarborSlots;
-    return wrapLon((wrapLon(lon) / step).round() * step);
-  }
+  /// The camera's turn for the harbor nearest [lon]: its angle (so the board's
+  /// rows run straight across), less the harbor's own quarter turns (spec-41),
+  /// so that harbor's Peak is up and its turned words read straight. Harbors 0,
+  /// 1 and 7 have no quarter turns: exactly as before.
+  static double _harborAngleNear(double lon) => harborRollNear(lon);
 
   void _settleRoll() {
     if (!mounted || !widget.closeUp || _pointers.isNotEmpty || _dragging || _anim.isAnimating) return;

@@ -31,7 +31,7 @@ import '../game/grid_config.dart';
 import '../game/grid_game_state.dart';
 import '../game/grid_providers.dart';
 import '../game/word_landing_banner.dart' show showLandingXp;
-import '../game/word_landing.dart' show fixedLettersProvider, startCellProvider, wordCheckProvider;
+import '../game/word_landing.dart' show fixedLettersProvider, readingTurnProvider, startCellProvider, wordCheckProvider;
 import '../game/word_runs.dart';
 import '../online/family_online_controller.dart';
 import '../online/family_planet.dart';
@@ -164,6 +164,7 @@ class InfiniteEstateScreen extends StatelessWidget {
         ),
         startCellProvider.overrideWith((ref) => null),
         fixedLettersProvider.overrideWith((ref) => const {}),
+        readingTurnProvider.overrideWith((ref) => 0),
       ],
       child: _InfiniteEstateBody(
         openVillagers: openVillagers,
@@ -236,6 +237,12 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   int _slot = 0;
   int? _migratedFrom;
   int get _harborIndex => harborCell(_slot);
+  // spec-41: this harbor's quarter turns; words are read (and the board drawn) in it.
+  int get _turn => harborTurn(_slot);
+  void _applyTurn() {
+    ref.read(gridGameControllerProvider.notifier).readingTurn = _turn;
+    ref.read(readingTurnProvider.notifier).state = _turn;
+  }
 
   // spec-18b: a brand-new village's first word must cover the gold star.
   bool _starStart = false;
@@ -586,7 +593,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     if (_family.isEmpty) return const SizedBox.shrink();
     const bw = InfiniteEstateScreen.boardSize;
     final c = centerCellOfFlatView(_transformController.value, viewport, InfiniteEstateScreen.cellSize,
-        boardWidth: bw, boardHeight: bw);
+        boardWidth: bw, boardHeight: bw, turn: _turn);
     final near = <String, FamilyLetter>{};
     for (final e in _family.entries) {
       if ((e.key ~/ bw - c.r).abs() <= 10 && (e.key % bw - c.c).abs() <= 8) near[e.value.uid] = e.value;
@@ -1302,6 +1309,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       // Build the island map for the restored seed.
       _slot = migrated.planetSlot ?? 0;
       ownVillagerHarbor = _slot;
+      _applyTurn();
       _migratedFrom = migrated.migratedFrom;
       _islandMap = IslandMap.letterra(seed: _mapSeed, slot: _slot, familySlots: _landSlots);
       // Restore fog; migration guarantees `cleared` is non-null for v3 saves.
@@ -1340,7 +1348,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     if (saved != null && !_joinRule) {
       const size = InfiniteEstateScreen.boardSize;
       final cells = ref.read(gridGameControllerProvider).boardCells;
-      final read = joinedOnly(await settle(cells, size, size, ref.read(wordCheckProvider), kept: _keptRuns), cells, size,
+      final read = joinedOnly(await settle(cells, size, size, ref.read(wordCheckProvider), kept: _keptRuns, turn: _turn), cells, size,
           home: _harborIndex);
       if (!mounted) return;
       _keptBuildings = [
@@ -1357,6 +1365,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       if (online.mySlot case final slot?) {
         _slot = slot;
         ownVillagerHarbor = slot;
+        _applyTurn();
         _landSlots = {...?online.slots?.values};
         _islandMap = IslandMap.letterra(seed: _mapSeed, slot: _slot, familySlots: _landSlots);
       }
@@ -1687,6 +1696,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         inFamily: _inOnlineFamily,
         joinExempt: _keptBuildings,
         home: _starStart ? _starCell : _harborIndex,
+        turn: _turn,
       );
       if (!mounted) return;
       _scannedBoard = cellsNow;
@@ -1849,7 +1859,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   Widget _bandChip(Size viewport) {
     const bw = InfiniteEstateScreen.boardSize;
     final cell = centerCellOfFlatView(_transformController.value, viewport, InfiniteEstateScreen.cellSize,
-        boardWidth: bw, boardHeight: bw);
+        boardWidth: bw, boardHeight: bw, turn: _turn);
     return _bandChipAt(cell.r * bw + cell.c);
   }
 
@@ -2023,6 +2033,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         boardWidth: InfiniteEstateScreen.boardSize,
         cellSize: InfiniteEstateScreen.cellSize,
         scale: 1.0,
+        turn: _turn,
       );
     });
   }
@@ -2034,7 +2045,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     if (viewport != null) {
       const bw = InfiniteEstateScreen.boardSize;
       final c = centerCellOfFlatView(_transformController.value, viewport, InfiniteEstateScreen.cellSize,
-          boardWidth: bw, boardHeight: bw);
+          boardWidth: bw, boardHeight: bw, turn: _turn);
       cell = c.r * bw + c.c;
     }
     setState(() => _showPlanetAt(cell, kCloseUpMaxZoom));
@@ -2064,6 +2075,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         boardWidth: InfiniteEstateScreen.boardSize,
         cellSize: InfiniteEstateScreen.cellSize,
         scale: scale,
+        turn: _turn,
       );
     });
   }
@@ -2633,6 +2645,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                               boundaryMargin: const EdgeInsets.all(400),
                               transformController: _transformController,
                               cellSize: InfiniteEstateScreen.cellSize,
+                              turn: _turn,
                               stripes: stripes,
                               // spec-15: fog overlay and drop gate.
                               cellOverlay: _fogOverlay,

@@ -168,6 +168,13 @@ bool onOthersLand(int row, int col, int mySlot, Iterable<int> others) => landOwn
 Set<int> takenSlotsFor(int members) =>
     kSlotOrder.take(members.clamp(0, kHarborSlots)).toSet();
 
+/// spec-41: how many quarter turns harbor [slot]'s "up" (toward the Peak) is
+/// from harbor 0's on the board. Harbors 0, 1 and 7 are 0, so nothing that
+/// exists today changes; 3 and 5 round to 2.
+const List<int> kHarborTurns = [0, 0, 1, 2, 2, 2, 3, 0];
+
+int harborTurn(int slot) => kHarborTurns[slot % kHarborSlots];
+
 /// The slot the person who joined [index]th (0-based) gets, or null when the
 /// family is full.
 int? slotForJoinIndex(int index) =>

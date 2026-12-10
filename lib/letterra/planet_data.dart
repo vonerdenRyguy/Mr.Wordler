@@ -98,8 +98,30 @@ class PlanetData {
   static PlanetVillage _slid(PlanetVillage v, int to, {required Set<int> land, required Set<int> avoid}) {
     final made = _slides[v] ??= {};
     return made[to] ??= () {
-      final by = slideOffset(letters: v.letters.keys, from: v.slot, to: to, landSlots: land, avoid: avoid);
-      int? move(int cell) => shiftedCell(cell, by.dRow, by.dCol);
+      // spec-41: a harbor with a turn of its own shows the village turned with
+      // it (round its letters' middle), so its words read right there.
+      final q = (harborTurn(to) - harborTurn(v.slot)) % 4;
+      var pr = 0, pc = 0;
+      if (q != 0 && v.letters.isNotEmpty) {
+        final rows = v.letters.keys.map((i) => i ~/ kPlanetBoard), cols = v.letters.keys.map((i) => i % kPlanetBoard);
+        pr = (rows.reduce(math.min) + rows.reduce(math.max)) ~/ 2;
+        pc = (cols.reduce(math.min) + cols.reduce(math.max)) ~/ 2;
+      }
+      int? spin(int cell) {
+        if (q == 0) return cell;
+        var dr = cell ~/ kPlanetBoard - pr, dc = cell % kPlanetBoard - pc;
+        for (var k = 0; k < q; k++) {
+          final nr = -dc;
+          dc = dr;
+          dr = nr;
+        }
+        final r = pr + dr, c = pc + dc;
+        return r < 0 || c < 0 || r >= kPlanetBoard || c >= kPlanetBoard ? null : r * kPlanetBoard + c;
+      }
+
+      final turned = [for (final i in v.letters.keys) if (spin(i) case final n?) n];
+      final by = slideOffset(letters: turned, from: v.slot, to: to, landSlots: land, avoid: avoid);
+      int? move(int cell) => spin(cell) == null ? null : shiftedCell(spin(cell)!, by.dRow, by.dCol);
       return PlanetVillage(
         player: v.player,
         slot: to,

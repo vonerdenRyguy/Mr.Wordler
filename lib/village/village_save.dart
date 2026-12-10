@@ -172,6 +172,11 @@ class VillageSaveData {
   /// their first load, building words standing apart are kept as buildings.
   final bool joinRule;
 
+  /// spec-41: quarter turns this village was turned by to stand its harbor's
+  /// way up (0 on harbors 0, 1 and 7: nothing is written for them; a turned
+  /// harbor's save is version 11 and records it).
+  final int turn;
+
   static const int currentVersion = 10;
 
   /// The fixed seed for the spec-15 island map.
@@ -214,6 +219,7 @@ class VillageSaveData {
     this.familyCleared,
     this.held = const [],
     this.joinRule = false,
+    this.turn = 0,
   });
 
   VillageSaveData copyWith({
@@ -235,6 +241,7 @@ class VillageSaveData {
     String? familyCleared,
     List<HeldRun>? held,
     bool? starStart,
+    int? turn,
   }) =>
       VillageSaveData(
         boardCells: boardCells ?? this.boardCells,
@@ -272,6 +279,7 @@ class VillageSaveData {
         familyCleared: familyCleared ?? this.familyCleared,
         held: held ?? this.held,
         joinRule: joinRule,
+        turn: turn ?? this.turn,
       );
 
   Map<String, dynamic> toJson() => {
@@ -326,6 +334,8 @@ class VillageSaveData {
         if (familyCleared != null) 'familyCleared': familyCleared,
         if (held.isNotEmpty) 'held': [for (final h in held) h.toJson()],
         if (joinRule) 'joinRule': true,
+        // spec-41
+        if (turn != 0) 'turn': turn,
       };
 
   factory VillageSaveData.fromJson(Map<String, dynamic> json) => VillageSaveData(
@@ -378,6 +388,7 @@ class VillageSaveData {
         familyCleared: json['familyCleared'] as String?,
         held: [for (final h in (json['held'] as List?) ?? const []) HeldRun.fromJson(h as Map)],
         joinRule: json['joinRule'] as bool? ?? false,
+        turn: json['turn'] as int? ?? 0,
       );
 
   static List<WordRun> _runs(Object? raw) => [

@@ -208,6 +208,15 @@ Set<String> _shape(Map<int, String> letters) {
   return {for (final e in letters.entries) '${e.key ~/ _bw - row},${e.key % _bw - col},${e.value}'};
 }
 
+/// spec-41: the same letters turned [quarters] quarter turns counter-clockwise.
+Map<int, String> _turned(Map<int, String> letters, int quarters) {
+  var out = letters;
+  for (var k = 0; k < quarters % 4; k++) {
+    out = {for (final e in out.entries) (-(e.key % _bw)) * _bw + e.key ~/ _bw: e.value};
+  }
+  return out;
+}
+
 void main() {
   late Set<String> dictionary;
   setUpAll(() async {
@@ -255,7 +264,7 @@ void main() {
       // Someone who has never built anything.
       _phone(f, 7, null),
     ];
-    final before = [for (final p in phones) _shape(p.letters)];
+    final beforeLetters = [for (final p in phones) p.letters];
     final counts = [for (final p in phones) p.letters.length];
 
     // The first one to try has no internet: nothing moves, nothing breaks.
@@ -289,7 +298,10 @@ void main() {
       final save = p.save!;
       expect(save.planetSlot, slotForJoinIndex(i)!, reason: p.name);
       expect(p.letters.length, counts[i], reason: '${p.name}: every letter');
-      expect(_shape(p.letters), before[i], reason: '${p.name}: moved as one piece, not turned');
+      // Moved as one piece; on a harbor with a turn (spec-41) turned with it, so
+      // every word still reads the same. Harbors 0, 1 and 7 are never turned.
+      expect(_shape(p.letters), _shape(_turned(beforeLetters[i], harborTurn(save.planetSlot!))),
+          reason: '${p.name}: moved as one piece, turned only by its harbor');
       expect(hasLettersInSea(save, slot: save.planetSlot!), isFalse, reason: p.name);
       for (final cell in p.letters.keys) {
         expect(taken[cell], isNull, reason: '${p.name} stands on ${taken[cell]}');
@@ -305,7 +317,7 @@ void main() {
       // Every word must join the village: a word standing apart isn't sent.
       final read = await tester.runAsync(() async => runs_lib.joinedOnly(
           await runs_lib.settle(save.boardCells, _bw, _bw, (w) async => words.contains(w),
-              kept: save.keptRuns, held: save.held),
+              kept: save.keptRuns, held: save.held, turn: harborTurn(save.planetSlot!)),
           save.boardCells,
           _bw,
           exempt: save.keptBuildings,

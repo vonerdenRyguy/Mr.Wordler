@@ -138,10 +138,18 @@ void main() {
       final village = _village(entry.value);
       for (var slot = 0; slot < kHarborSlots; slot++) {
         final after = moveToHarbor(village, slot, landSlots: {slot});
-        _expectSamePiece(village, after, who: '${entry.key} to $slot');
+        // spec-41: harbors with a turn turn the village as it moves (own tests in
+        // own_way_up_move_test.dart); the others slide it as one piece, as always.
+        if (harborTurn(slot) == 0) {
+          _expectSamePiece(village, after, who: '${entry.key} to $slot');
+        } else {
+          expect(_letters(after).length, _letters(village).length, reason: '${entry.key} to $slot: every letter');
+        }
         expect(hasLettersInSea(after, slot: slot), isFalse, reason: '${entry.key} to $slot');
         // And back home again.
-        _expectSamePiece(village, moveToHarbor(after, 0, landSlots: {0}), who: '${entry.key} back from $slot');
+        if (harborTurn(slot) == 0) {
+          _expectSamePiece(village, moveToHarbor(after, 0, landSlots: {0}), who: '${entry.key} back from $slot');
+        }
       }
     }
   });

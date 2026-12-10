@@ -48,7 +48,7 @@ import '../village/village_save.dart';
 import '../village/village_save_migration.dart';
 import '../letterra/globe_painter.dart';
 import '../letterra/globe_view.dart';
-import '../letterra/planet.dart' show harborCell, kLanternCell;
+import '../letterra/planet.dart' show harborCell, harborTurn, kLanternCell;
 import '../letterra/planet_data.dart';
 import '../letterra/something_to_find.dart';
 import 'daily_challenge_screen.dart';
@@ -70,7 +70,8 @@ import '../ui/next_daily.dart';
 import 'journey_screen.dart';
 import 'saved_villagers_host.dart';
 import 'villager_album.dart';
-import '../ui/xp_pop.dart';
+import '../ui/xp_pop.dart';
+
 import '../villagers/villager_look.dart' show ownVillagerHarbor;
 
 typedef _Village = ({
@@ -406,7 +407,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
             held: saved.held,
             inFamily: online.stage == OnlineStage.member,
             joinExempt: saved.keptBuildings,
-            home: harborCell(saved.planetSlot ?? 0));
+            home: harborCell(saved.planetSlot ?? 0),
+            turn: harborTurn(saved.planetSlot ?? 0));
     if (!mounted || generation != _loadGeneration) return;
     final runs = read?.board.settledRuns ?? const <WordRun>[];
     final structures = computeStructures(read?.mine ?? const [], kept: saved.keptBuildings);
@@ -517,7 +519,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         player: p,
         slot: saved.planetSlot ?? 0,
         letters: letters,
-        runs: magicRunsOn(letters, kept: saved.keptBuildings),
+        runs: magicRunsOn(letters, kept: saved.keptBuildings, turn: harborTurn(saved.planetSlot ?? 0)),
         fog: saved.cleared == null ? null : FogMap.fromBase64(saved.cleared!),
         footbridges: await footbridgesOf(p),
       ));

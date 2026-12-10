@@ -213,6 +213,16 @@ VillageSaveData migrateVillageSave(
     data = data.copyWith(saveVersion: 10);
   }
 
+  // ── spec-41: a village on a turned harbor is turned once, to stand its
+  // harbor's way up (none existed before). Harbors 0, 1 and 7 are never
+  // touched, so their saves read and write exactly as before.
+  if (planetSlot != null && cameIn >= 6) {
+    final quarters = (harborTurn(data.planetSlot ?? planetSlot) - data.turn) % 4;
+    if (quarters != 0) {
+      data = turnVillage(data, quarters).copyWith(turn: harborTurn(data.planetSlot ?? planetSlot), saveVersion: 11);
+    }
+  }
+
   // On Letterra: if any letter stands in the sea (an earlier build let old
   // words rest there), the village slides onto land.
   if (planetSlot != null && cameIn >= 6) {
@@ -318,6 +328,13 @@ VillageSaveData moveToHarbor(
 }) {
   final from = data.planetSlot ?? 0;
   final land = {...landSlots, to};
+  // spec-41: a harbor with a turn of its own gets the village turned, round
+  // its letters' middle, before it slides. Harbors 0, 1 and 7 have no turn, so
+  // nothing about their moves changes.
+  final quarters = (harborTurn(to) - data.turn) % 4;
+  if (quarters != 0) {
+    data = turnVillage(data, quarters).copyWith(turn: harborTurn(to), saveVersion: 11);
+  }
   if (from == to) {
     final all = {...data.landSlots, ...land};
     return all.length == data.landSlots.length ? data : data.copyWith(landSlots: all);
@@ -392,6 +409,78 @@ VillageSaveData shiftVillage(
     return r * boardWidth + c;
   }
 
+  // A villager is never lost: one who would fall off the board stops at its
+  // edge.
+  int atEdge(int idx) =>
+      (idx ~/ boardWidth + dRow).clamp(0, boardHeight - 1) * boardWidth +
+      (idx % boardWidth + dCol).clamp(0, boardWidth - 1);
+  final fog = data.cleared == null
+      ? null
+      : FogMap.fromBase64(data.cleared!, boardWidth: boardWidth, boardHeight: boardHeight)
+          .shifted(dRow, dCol)
+          .toBase64();
+  return _remapVillage(data, shift, atEdge, fog, boardWidth: boardWidth, boardHeight: boardHeight);
+}
+
+/// spec-41: turns the village [quarters] quarter turns counter-clockwise round
+/// the middle of its letters, so a word that read across still reads across in
+/// the new harbor's turn (see `readingOf`). Letters, squares ever used,
+/// villager homes, kept and held words turn; cleared fog stays where it was,
+/// with fog cleared round every turned letter. Nothing else changes.
+VillageSaveData turnVillage(VillageSaveData data, int quarters, {int boardWidth = 500, int boardHeight = 500}) {
+  final q = quarters % 4;
+  if (q == 0) return data;
+  var minR = boardHeight, maxR = -1, minC = boardWidth, maxC = -1;
+  for (var i = 0; i < data.boardCells.length; i++) {
+    if (data.boardCells[i] == null) continue;
+    final r = i ~/ boardWidth, c = i % boardWidth;
+    minR = math.min(minR, r);
+    maxR = math.max(maxR, r);
+    minC = math.min(minC, c);
+    maxC = math.max(maxC, c);
+  }
+  if (maxR < 0) return data;
+  final pr = (minR + maxR) ~/ 2, pc = (minC + maxC) ~/ 2;
+  (int, int) spin(int r, int c) {
+    var dr = r - pr, dc = c - pc;
+    for (var k = 0; k < q; k++) {
+      final nr = -dc;
+      dc = dr;
+      dr = nr;
+    }
+    return (pr + dr, pc + dc);
+  }
+
+  int? turned(int idx) {
+    final (r, c) = spin(idx ~/ boardWidth, idx % boardWidth);
+    if (r < 0 || c < 0 || r >= boardHeight || c >= boardWidth) return null;
+    return r * boardWidth + c;
+  }
+
+  int atEdge(int idx) {
+    final (r, c) = spin(idx ~/ boardWidth, idx % boardWidth);
+    return r.clamp(0, boardHeight - 1) * boardWidth + c.clamp(0, boardWidth - 1);
+  }
+
+  final lettersNow = <int>[
+    for (var i = 0; i < data.boardCells.length; i++)
+      if (data.boardCells[i] != null && turned(i) != null) turned(i)!,
+  ];
+  final fog = FogMap.fromBase64(data.cleared ?? FogMap.empty(boardWidth: boardWidth, boardHeight: boardHeight).toBase64(),
+          boardWidth: boardWidth, boardHeight: boardHeight)
+      .clearAround(lettersNow, radius: 1)
+      .toBase64();
+  return _remapVillage(data, turned, atEdge, fog, boardWidth: boardWidth, boardHeight: boardHeight);
+}
+
+VillageSaveData _remapVillage(
+  VillageSaveData data,
+  int? Function(int idx) shift,
+  int Function(int idx) atEdge,
+  String? fog, {
+  required int boardWidth,
+  required int boardHeight,
+}) {
   final board = List<String?>.filled(data.boardCells.length, null);
   final pool = List<String>.from(data.pool);
   final dealt = List<String>.from(data.dealtLetters);
@@ -407,22 +496,11 @@ VillageSaveData shiftVillage(
     }
   }
 
-  final fog = data.cleared == null
-      ? null
-      : FogMap.fromBase64(data.cleared!, boardWidth: boardWidth, boardHeight: boardHeight)
-          .shifted(dRow, dCol)
-          .toBase64();
-
   final used = {
     for (final i in data.everUsed)
       if (shift(i) case final n?) n,
   };
 
-  // A villager is never lost: one who would fall off the board stops at its
-  // edge.
-  int atEdge(int idx) =>
-      (idx ~/ boardWidth + dRow).clamp(0, boardHeight - 1) * boardWidth +
-      (idx % boardWidth + dCol).clamp(0, boardWidth - 1);
   final villagers = VillagerBook([
     for (final v in data.villagers.villagers) v.moved(shift(v.cell) ?? atEdge(v.cell)),
   ]);

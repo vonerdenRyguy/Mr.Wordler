@@ -24,10 +24,33 @@ class WordRun {
   }
 }
 
+/// spec-41: how a run along a row ([isRow]) or a column reads for a harbor
+/// whose "up" is [turn] quarter turns from harbor 0's. Returns whether the
+/// positions are reversed and whether the run counts as "across".
+/// Turn 0 is the old rule: rows read left to right (across), columns top to
+/// bottom (down).
+({bool reversed, bool across}) readingOf(bool isRow, int turn) {
+  final t = turn % 4;
+  return isRow
+      ? (reversed: t >= 2, across: t.isEven)
+      : (reversed: t == 1 || t == 2, across: t.isOdd);
+}
+
+/// Builds the [WordRun] for the cells [line] (grid order) read in [turn].
+WordRun runInTurn(List<String?> board, List<int> line, bool isRow, int turn) {
+  final r = readingOf(isRow, turn);
+  final ordered = r.reversed ? line.reversed.toList() : line;
+  return WordRun(ordered.map((i) => board[i]!).join(), ordered, r.across);
+}
+
+/// Whether [run] lies along a row of the grid when read in [turn].
+bool runIsRow(WordRun run, int turn) => run.across == (turn % 2 == 0);
+
 /// The across run and the down run that pass through [index], each kept
 /// only if it is 2+ letters long. A run stops at an empty cell or the
-/// board edge, and never wraps to the next row.
-List<WordRun> runsThrough(List<String?> board, int width, int height, int index) {
+/// board edge, and never wraps to the next row. In a [turn] the same lines
+/// are read from the other end and "across" is a column (spec-41).
+List<WordRun> runsThrough(List<String?> board, int width, int height, int index, {int turn = 0}) {
   if (index < 0 || index >= board.length || board[index] == null) return const [];
   final row = index ~/ width;
   final col = index % width;
@@ -43,7 +66,7 @@ List<WordRun> runsThrough(List<String?> board, int width, int height, int index)
     across.add(row * width + c);
   }
   if (across.length >= 2) {
-    runs.add(WordRun(across.map((i) => board[i]!).join(), across, true));
+    runs.add(runInTurn(board, across, true, turn));
   }
 
   // Down: same, by rows.
@@ -56,7 +79,11 @@ List<WordRun> runsThrough(List<String?> board, int width, int height, int index)
     down.add(r * width + col);
   }
   if (down.length >= 2) {
-    runs.add(WordRun(down.map((i) => board[i]!).join(), down, false));
+    runs.add(runInTurn(board, down, false, turn));
+  }
+  if (turn % 4 != 0) {
+    // Across first, as at turn 0.
+    runs.sort((a, b) => (a.across ? 0 : 1).compareTo(b.across ? 0 : 1));
   }
 
   return runs;
@@ -267,6 +294,7 @@ Future<BoardWords> settle(
   List<WordRun> kept = const [],
   Map<int, String> fixed = const {},
   List<HeldRun> held = const [],
+  int turn = 0,
 }) async {
   assert(cells.length == w * h);
   final valid = <WordRun>[];
@@ -285,12 +313,12 @@ Future<BoardWords> settle(
         if (own(p)) p,
   };
 
-  Future<void> scanLine(int count, int Function(int i) indexAt, bool across) async {
+  Future<void> scanLine(int count, int Function(int i) indexAt, bool isRow) async {
     var positions = <int>[];
     Future<void> flush() async {
       if (positions.length > 1 && (family.isEmpty || positions.any(own))) {
-        final word = positions.map((i) => board[i]!).join();
-        final run = WordRun(word, positions, across);
+        final run = runInTurn(board, positions, isRow, turn);
+        final word = run.word;
         // A kept word counts even if the word list no longer has it (spec-23).
         if (keptSet.contains(run) || await isValid(word)) {
           valid.add(run);
@@ -328,10 +356,13 @@ Future<BoardWords> settle(
   for (final held in holding) {
     final r = held.run;
     if (found.contains(r)) continue;
-    final step = r.across ? 1 : w;
-    final before = r.positions.first - step, after = r.positions.last + step;
-    final startsLine = r.across ? r.positions.first % w == 0 : r.positions.first < w;
-    final endsLine = r.across ? r.positions.last % w == w - 1 : r.positions.last >= w * (h - 1);
+    final isRow = runIsRow(r, turn);
+    final step = isRow ? 1 : w;
+    final lo = r.positions.first < r.positions.last ? r.positions.first : r.positions.last;
+    final hi = r.positions.first < r.positions.last ? r.positions.last : r.positions.first;
+    final before = lo - step, after = hi + step;
+    final startsLine = isRow ? lo % w == 0 : lo < w;
+    final endsLine = isRow ? hi % w == w - 1 : hi >= w * (h - 1);
     if ((!startsLine && own(before)) || (!endsLine && own(after))) continue;
     final theirDoing = r.positions.any((p) => !own(p)) ||
         (!startsLine && family.containsKey(before)) ||

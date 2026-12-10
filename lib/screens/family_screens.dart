@@ -510,7 +510,7 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
       const size = InfiniteEstateScreen.boardSize;
       final board = saved.starActive
           ? null
-          : joinedOnly(await settle(saved.boardCells, size, size, ref.read(wordCheckProvider), kept: saved.keptRuns),
+          : joinedOnly(await settle(saved.boardCells, size, size, ref.read(wordCheckProvider), kept: saved.keptRuns, turn: harborTurn(saved.planetSlot ?? 0)),
               saved.boardCells, size,
               exempt: saved.keptBuildings,
               home: harborCell(saved.planetSlot ?? 0));
@@ -562,7 +562,7 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
       final board = List<String?>.filled(size * size, null);
       land.letters.forEach((i, letter) => board[i] = letter);
       final words = await settle(board, size, size, ref.read(wordCheckProvider),
-          fixed: {for (final other in others) ...other.letters});
+          fixed: {for (final other in others) ...other.letters}, turn: harborTurn(land.slot));
       _words = words.settledRuns;
       _structures = [
         for (final b in land.buildings)

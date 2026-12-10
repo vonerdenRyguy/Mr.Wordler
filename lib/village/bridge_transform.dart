@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart' show Matrix4, Size;
 
+import '../game/board_turn.dart';
+
 // Bridge structure ability: computes the InteractiveViewer transform that
 // centers a given board cell in the viewport at `scale`. Pure and testable
 // on its own -- no BuildContext/RenderBox needed, just the viewport size a
@@ -21,9 +23,15 @@ Matrix4 computeCenterTransform({
   required int boardWidth,
   required double cellSize,
   required double scale,
+  int turn = 0,
 }) {
-  final col = boardIndex % boardWidth;
-  final row = boardIndex ~/ boardWidth;
+  var col = boardIndex % boardWidth;
+  var row = boardIndex ~/ boardWidth;
+  if (turn % 4 != 0) {
+    final s = screenOfBoard(row, col, turn, boardWidth);
+    row = s.row;
+    col = s.col;
+  }
   final cellCenterX = (col + 0.5) * cellSize;
   final cellCenterY = (row + 0.5) * cellSize;
 

@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 
 import '../explore/fog.dart';
-import '../game/word_runs.dart' show WordRun;
+import '../game/word_runs.dart' show WordRun, readingOf;
 import '../village/magic_word.dart';
 import '../ui/tokens.dart';
 import 'close_up.dart';
@@ -935,14 +935,17 @@ class GlobePainter extends CustomPainter {
     }
     blocks.sort((a, b) => b.z.compareTo(a.z));
     final pos = <double>[], tex = <double>[];
-    void quad(List<Offset> o, Rect t) {
+    // [turn] (spec-41): the harbor's quarter turns. Its board is shown turned,
+    // so the letter's picture is turned the other way to stand upright.
+    void quad(List<Offset> o, Rect t, [int turn = 0]) {
       for (final i in const [0, 1, 2, 0, 2, 3]) {
         pos
           ..add(o[i].dx)
           ..add(o[i].dy);
+        final c = (i + turn) % 4; // texture corner: 0 TL, 1 TR, 2 BR, 3 BL
         tex
-          ..add(i == 0 || i == 3 ? t.left : t.right)
-          ..add(i < 2 ? t.top : t.bottom);
+          ..add(c == 0 || c == 3 ? t.left : t.right)
+          ..add(c < 2 ? t.top : t.bottom);
       }
     }
 
@@ -1006,7 +1009,8 @@ class GlobePainter extends CustomPainter {
         if (area(face) > 0) quad(face, i.isEven ? side : dark);
       }
       final letter = v.letters[b.cell]!.codeUnitAt(0) - 65;
-      quad(top, Rect.fromLTWH(letter * kBlockCell, color * kBlockCell, kBlockCell, kBlockCell).deflate(1));
+      quad(top, Rect.fromLTWH(letter * kBlockCell, color * kBlockCell, kBlockCell, kBlockCell).deflate(1),
+          harborTurn(v.slot));
     }
     flush();
     _drawStands(canvas, look, between.sublist(next));
@@ -1638,11 +1642,13 @@ List<Offset>? blockTop(GlobeProjection proj, int cell) {
 /// The magic-word runs on a board, for colouring a village's building tiles
 /// on the globe. Only exact runs (a whole across or down line) count, and
 /// only in their own region (spec-22 E) unless [kept] from before.
-List<({String word, List<int> cells})> magicRunsOn(Map<int, String> letters, {List<WordRun> kept = const []}) {
+List<({String word, List<int> cells})> magicRunsOn(Map<int, String> letters,
+    {List<WordRun> kept = const [], int turn = 0}) {
   final out = <({String word, List<int> cells})>[];
   bool builds(String word, List<int> cells, bool across) =>
       kept.contains(WordRun(word, cells, across)) || buildingAt(word, cells) != null;
   void scan(bool across) {
+    // [across] here is a row of the grid; the reading (spec-41) may differ.
     final keys = letters.keys.toList()..sort();
     final seen = <int>{};
     for (final k in keys) {
@@ -1661,8 +1667,10 @@ List<({String word, List<int> cells})> magicRunsOn(Map<int, String> letters, {Li
         if (across && (i + 1) % kPlanetBoard == 0) break;
         i += step;
       }
-      final word = cells.map((c) => letters[c]!).join();
-      if (cells.length > 1 && builds(word, cells, across)) out.add((word: word, cells: cells));
+      final reading = readingOf(across, turn);
+      final ordered = reading.reversed ? cells.reversed.toList() : cells;
+      final word = ordered.map((c) => letters[c]!).join();
+      if (cells.length > 1 && builds(word, ordered, reading.across)) out.add((word: word, cells: ordered));
     }
   }
 
@@ -1718,6 +1726,19 @@ String reachName(int reach) {
 }
 
 /// A [GlobeView] (see globe_view.dart) turns the planet with a short ease.
+/// Which way a quarter turn of a harbor's board rolls the camera (spec-41).
+const double kRollSign = 1;
+
+/// The close-up camera's turn when looking at longitude [lon]: the nearest
+/// harbor's angle (the board's rows run straight across), less that harbor's
+/// own quarter turns, so its Peak is up and its turned words read straight.
+/// Harbors 0, 1 and 7 have no quarter turns: the angle alone, as before.
+double harborRollNear(double lon) {
+  const step = 2 * math.pi / kHarborSlots;
+  final n = (wrapLon(lon) / step).round();
+  return wrapLon(n * step - harborTurn(n % kHarborSlots) * math.pi / 2 * kRollSign);
+}
+
 double wrapLon(double lon) {
   var l = lon % (2 * math.pi);
   if (l < 0) l += 2 * math.pi;

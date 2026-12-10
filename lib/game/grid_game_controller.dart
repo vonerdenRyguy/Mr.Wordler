@@ -23,6 +23,9 @@ class GridGameController extends StateNotifier<GridGameState> {
   final WordValidator _validator = WordValidator();
   final Random _random;
 
+  /// spec-41: the harbor's quarter turns; words are read in it. 0 = as always.
+  int readingTurn = 0;
+
   static GridGameState _initialState(GridConfig config) {
     final fixedRack = config.initialRack;
     if (fixedRack != null) {
@@ -414,6 +417,7 @@ class GridGameController extends StateNotifier<GridGameState> {
       state.config.boardHeight,
       isValid ?? _validator.isValidWord,
       kept: kept,
+      turn: readingTurn,
     );
   }
 

@@ -23,6 +23,9 @@ final fixedLettersProvider = StateProvider<Map<int, String>>((ref) => const {}, 
 
 /// The gold star's square while a brand-new village's first word must cover
 /// it (spec-18b); null everywhere else. The village has its own copy.
+/// spec-41: the harbor's quarter turns, so words land the way they read.
+final readingTurnProvider = StateProvider<int>((ref) => 0, dependencies: const []);
+
 final startCellProvider = StateProvider<int?>((ref) => null, dependencies: const []);
 
 class TileLanding {
@@ -33,7 +36,8 @@ class TileLanding {
 }
 
 class TileLandingNotifier extends StateNotifier<TileLanding?> {
-  TileLandingNotifier(this._wordCheck, [this._startCell, this._fixed]) : super(null);
+  TileLandingNotifier(this._wordCheck, [this._startCell, this._fixed, this._turn]) : super(null);
+  final int Function()? _turn;
 
   final int? Function()? _startCell;
   final Map<int, String> Function()? _fixed;
@@ -129,11 +133,11 @@ class TileLandingNotifier extends StateNotifier<TileLanding?> {
     Future<bool> ok(String word) async => cache[word] ??= await _wordCheck(word);
     final out = <WordRun>[];
     for (final idx in indices) {
-      for (final run in runsThrough(cells, w, h, idx)) {
+      for (final run in runsThrough(cells, w, h, idx, turn: _turn?.call() ?? 0)) {
         if (out.contains(run) || !await ok(run.word)) continue;
         var settled = true;
         for (final p in run.positions) {
-          for (final cross in runsThrough(cells, w, h, p)) {
+          for (final cross in runsThrough(cells, w, h, p, turn: _turn?.call() ?? 0)) {
             if (!await ok(cross.word)) {
               settled = false;
               break;
@@ -150,10 +154,10 @@ class TileLandingNotifier extends StateNotifier<TileLanding?> {
 
 final tileLandingProvider = StateNotifierProvider.autoDispose<TileLandingNotifier, TileLanding?>((ref) {
   final notifier = TileLandingNotifier(
-      ref.read(wordCheckProvider), () => ref.read(startCellProvider), () => ref.read(fixedLettersProvider));
+      ref.read(wordCheckProvider), () => ref.read(startCellProvider), () => ref.read(fixedLettersProvider), () => ref.read(readingTurnProvider));
   ref.listen<GridGameState>(gridGameControllerProvider, (prev, next) => notifier.onStateChanged(prev, next));
   return notifier;
-}, dependencies: [gridGameControllerProvider, wordCheckProvider, startCellProvider, fixedLettersProvider]);
+}, dependencies: [gridGameControllerProvider, wordCheckProvider, startCellProvider, fixedLettersProvider, readingTurnProvider]);
 
 /// What the board tile at [index] should animate for [landing], or null if
 /// it isn't involved. popOrder is the tile's position across all new words
