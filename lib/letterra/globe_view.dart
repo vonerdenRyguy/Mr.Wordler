@@ -402,12 +402,23 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
     return best;
   }
 
+  // Close up the camera is turned (GlobeProjection.roll): a drag is turned
+  // the same way, so the ground follows the finger. (east, north) in pixels.
+  (double, double) _unroll(Offset d) {
+    final th = widget.closeUp
+        ? GlobeProjection(size: _size, centerLon: _lon, centerLat: _lat, zoom: _zoom, closeUp: true).roll
+        : 0.0;
+    final ex = -d.dx, nu = d.dy;
+    return (ex * math.cos(th) + nu * math.sin(th), nu * math.cos(th) - ex * math.sin(th));
+  }
+
   void _panBy(Offset delta) {
     final r = _pxPerRad;
     final cosLat = math.max(0.25, math.cos(_lat));
+    final (east, north) = _unroll(delta);
     setState(() {
-      _lon = wrapLon(_lon - delta.dx / (r * cosLat));
-      _lat = (_lat + delta.dy / r).clamp(-0.25, _maxLat).toDouble();
+      _lon = wrapLon(_lon + east / (r * cosLat));
+      _lat = (_lat + north / r).clamp(-0.25, _maxLat).toDouble();
     });
   }
 
@@ -416,8 +427,9 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
   void _glide(Offset velocity) {
     if (widget.reduceMotion || velocity.distance < 120) return;
     final r = _pxPerRad;
-    final turn = (-velocity.dx * 0.3 / (r * math.max(0.25, math.cos(_lat)))).clamp(-2.4, 2.4).toDouble();
-    final lat = (_lat + velocity.dy * 0.3 / r).clamp(-0.25, _maxLat).toDouble();
+    final (east, north) = _unroll(velocity);
+    final turn = (east * 0.3 / (r * math.max(0.25, math.cos(_lat)))).clamp(-2.4, 2.4).toDouble();
+    final lat = (_lat + north * 0.3 / r).clamp(-0.25, _maxLat).toDouble();
     _flyTo(lon: _lon + turn, zoom: _zoom, lat: lat, glide: true);
   }
 

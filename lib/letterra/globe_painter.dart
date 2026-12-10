@@ -76,7 +76,7 @@ class GlobeVillage {
 const _deg = math.pi / 180;
 
 /// Highest zoom (1 = the whole planet fits the box).
-const double kGlobeMaxZoom = 7.0 * kPlanetGrow;
+const double kGlobeMaxZoom = 7.0 * kZoomGrow;
 const double kGlobeMinZoom = 1.0;
 
 /// Latitude / longitude (radians) of a board position (fractional allowed).
@@ -84,13 +84,13 @@ const double kGlobeMinZoom = 1.0;
   final dr = row - kLanternRow, dc = col - kLanternCol;
   final d = math.sqrt(dr * dr + dc * dc);
   final lon = d == 0 ? 0.0 : math.atan2(dc, dr);
-  final lat = (math.pi / 2) * (1 - d / kHarborDistance);
+  final lat = latOfDistance(d);
   return (lat: lat.clamp(-math.pi / 2, math.pi / 2).toDouble(), lon: lon);
 }
 
 /// The board position of a latitude / longitude (radians).
 ({double row, double col}) sphereToBoard(double lat, double lon) {
-  final d = (1 - lat / (math.pi / 2)) * kHarborDistance;
+  final d = distanceOfLat(lat);
   return (row: kLanternRow + d * math.cos(lon), col: kLanternCol + d * math.sin(lon));
 }
 
@@ -112,10 +112,13 @@ class GlobeProjection {
   })  : radius = math.min(size.width, size.height) * 0.46 * zoom,
         cx = size.width / 2,
         _alt = (_e0 - 1) / zoom {
-    final t = (((zoom - 1.2) / 4.0).clamp(0.0, 1.0)).toDouble();
+    // Close up, zooms go pi/2 further than they did before squares were made
+    // square (kZoomGrow), so the camera tilts by the old zoom: same look.
+    final z = closeUp ? zoom / (math.pi / 2) : zoom;
+    final t = (((z - 1.2) / 4.0).clamp(0.0, 1.0)).toDouble();
     final smooth = t * t * (3 - 2 * t);
     // Down at the streets, look down more: ground rather than sky.
-    final u = closeUp ? (((zoom - 3) / 4).clamp(0.0, 1.0)).toDouble() : 0.0;
+    final u = closeUp ? (((z - 3) / 4).clamp(0.0, 1.0)).toDouble() : 0.0;
     final down = u * u * (3 - 2 * u);
     tilt = 0.95 * smooth - 0.62 * down;
     cy = size.height * (0.5 + 0.12 * smooth - 0.08 * down);
@@ -124,7 +127,15 @@ class GlobeProjection {
     final sinLat = math.sin(centerLat), cosLat = math.cos(centerLat);
     final sinLon = math.sin(centerLon), cosLon = math.cos(centerLon);
     final target = _V(cosLat * sinLon, sinLat, cosLat * cosLon);
-    final north = _V(-sinLat * sinLon, cosLat, -sinLat * cosLon);
+    final pole = _V(-sinLat * sinLon, cosLat, -sinLat * cosLon);
+    // The board is laid round the Lantern, so at longitude L its rows and
+    // columns are turned by L against north (the first harbor, at 0, is the
+    // only one that lines up). Coming down to the streets the camera turns by
+    // L too, so every village reads straight across like Words; far out the
+    // planet stays upright.
+    roll = closeUp ? centerLon * smooth : 0.0;
+    final east = _V(cosLon, 0, -sinLon);
+    final north = pole * math.cos(roll) + east * math.sin(roll);
     _eye = target + (target * math.cos(tilt) - north * math.sin(tilt)) * _alt;
     final fwd = (target - _eye).unit();
     _f = fwd;
@@ -151,6 +162,9 @@ class GlobeProjection {
   late final double cy;
   late final double focal;
   late final double tilt;
+
+  /// How far the camera is turned about its view (radians): see above.
+  late final double roll;
   late final _V _eye;
   late final _V _f, _r, _u;
   late final double _eyeLen;
@@ -353,7 +367,7 @@ Set<int> _cellsNearLetters(List<GlobeVillage> villages) {
 const double kHouseRow = 0.3;
 
 /// How far from the planet's middle the top of a letter block is.
-const double kBlockLift = 1 + (math.pi / 2) / kHarborDistance * 0.34;
+const double kBlockLift = 1 + kShoreCellRad * 0.34;
 
 final _quays = Expando<double>();
 final _homes = Expando<Map<int, ({int cell, double scale})>>();
@@ -630,7 +644,7 @@ class GlobePainter extends CustomPainter {
       if (st != null) stands.add(st);
     }
 
-    const cellRad = (math.pi / 2) / kHarborDistance;
+    const cellRad = kShoreCellRad;
     double pxAt(_V p) {
       final z = (p - proj._eye).dot(proj._f);
       return z <= 0.02 ? 0 : proj.focal * cellRad / z;
@@ -783,7 +797,7 @@ class GlobePainter extends CustomPainter {
     }
   }
 
-  static const _cellRad = (math.pi / 2) / kHarborDistance;
+  static const _cellRad = kShoreCellRad;
 
   static _V _point(double row, double col) {
     final s = boardToSphere(row, col);
@@ -1049,7 +1063,7 @@ class GlobePainter extends CustomPainter {
           final t = i / 48;
           // It dips inland in the middle, clear of the bays.
           final d = kHarborDistance - 4.0 - 14 * math.sin(math.pi * t);
-          final p = proj.project((math.pi / 2) * (1 - d / kHarborDistance), from + turn * t);
+          final p = proj.project(latOfDistance(d), from + turn * t);
           if (!p.front) {
             drawing = false;
           } else if (drawing) {
@@ -1081,7 +1095,7 @@ class GlobePainter extends CustomPainter {
         ({Offset p, bool front, double depth}) at(double d, double side) {
           // [side] in squares across the bridge, along the river.
           final lon = spot.angle + side / d;
-          return proj.project((math.pi / 2) * (1 - d / kHarborDistance), lon);
+          return proj.project(latOfDistance(d), lon);
         }
 
         final a = at(spot.from, 0), b = at(spot.to, 0);

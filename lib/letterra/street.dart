@@ -5,16 +5,16 @@ import 'package:flutter/scheduler.dart';
 import '../village/village_layout.dart' show VillagerSprite, paintVillagerFigure;
 import '../villagers/walkers.dart';
 import 'globe_painter.dart';
-import 'planet.dart' show kPlanetGrow;
+import 'planet.dart' show kZoomGrow;
 
 // The streets of a village on the planet (spec-22 C): what a tap finds, and
 // the villagers walking on the blocks.
 
 /// Zoom from which Build shows and the village is no longer one tap area.
-const double kBuildZoom = 3 * kPlanetGrow;
+const double kBuildZoom = 3 * kZoomGrow;
 
 /// Zoom from which the streets answer taps and villagers walk.
-const double kStreetZoom = 7 * kPlanetGrow;
+const double kStreetZoom = 7 * kZoomGrow;
 
 /// How near a tap has to be.
 const double kTapReach = 28;

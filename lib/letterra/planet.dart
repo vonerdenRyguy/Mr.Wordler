@@ -20,6 +20,26 @@ const int kShoreEdge = 220;
 /// is as big on screen as before.
 const double kPlanetGrow = kHarborDistance / 120;
 
+/// The latitude (radians) of a square [d] squares from the Lantern. The board
+/// is laid on the planet so that a square stays square everywhere (a
+/// stereographic map from the North Peak): the harbors sit on the equator, and
+/// a square near the Peak is at most twice as big as one at the shore. Before
+/// 2026-12-10 latitude fell evenly with distance, which made squares 1.57
+/// times taller than wide at the shore, so villages on the turned harbors
+/// looked skewed.
+double latOfDistance(double d) => math.pi / 2 - 2 * math.atan(d / kHarborDistance);
+
+/// The distance from the Lantern (squares) of a latitude: [latOfDistance]
+/// undone.
+double distanceOfLat(double lat) => kHarborDistance * math.tan(math.pi / 4 - lat / 2);
+
+/// The size (radians) of a square at the shore.
+const double kShoreCellRad = 1 / kHarborDistance;
+
+/// How much further in the close-up zooms go than they did before squares
+/// were made square, so letters up close keep their size.
+const double kZoomGrow = kPlanetGrow * math.pi / 2;
+
 /// How many harbor spots sit around the Sunny Shore.
 const int kHarborSlots = 8;
 

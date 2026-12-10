@@ -172,7 +172,7 @@ List<GlobeDecor> globeDecorFor(Set<int> taken) {
       if (bandAt(r, c) == Band.deep || isBay(r, c, taken)) return;
       final dr = row - kLanternRow, dc = col - kLanternCol;
       final d = math.sqrt(dr * dr + dc * dc);
-      final lat = math.pi / 2 * (1 - d / kHarborDistance), lon = math.atan2(dc, dr);
+      final lat = latOfDistance(d), lon = math.atan2(dc, dr);
       out.add(GlobeDecor(
           r, c, math.cos(lat) * math.sin(lon), math.sin(lat), math.cos(lat) * math.cos(lon), sprite, cells * kPlanetGrow,
           hush: hush));
@@ -183,7 +183,7 @@ List<GlobeDecor> globeDecorFor(Set<int> taken) {
     void rings(double from, double to, double gap, void Function(double r, double c, double u) place) {
       gap *= kPlanetGrow;
       for (var d = from; d < to; d += gap) {
-        final lat = math.pi / 2 * (1 - d / kHarborDistance);
+        final lat = latOfDistance(d);
         final around = 4 * kHarborDistance * math.cos(lat).abs();
         final n = math.max(1, (around / gap).round());
         for (var i = 0; i < n; i++) {
