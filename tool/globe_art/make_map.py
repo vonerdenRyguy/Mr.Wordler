@@ -61,8 +61,31 @@ lon = np.arctan2(dc, dr)
 n1, n2, n3 = fbm(col / 22, row / 22), fbm(col / 7 + 50, row / 7), fbm(col / 2.2, row / 2.2 + 90, 3)
 
 
+# The level beaches at the diagonal harbors (flatBeachLand in
+# lib/letterra/planet.dart): the coast eases into a short stretch along a grid
+# row through the harbor's bit of coast, then curves back into the circle.
+SHORE_E, HX, FLAT_HALF, FLAT_BLEND = 220.5, 213 * np.sqrt(.5), 10, 42
+fx, fy = np.abs(dc), np.abs(dr)
+off = np.abs(fx - HX)
+near_flat = (off < FLAT_BLEND) & (fy >= 100)
+circle = np.sqrt(np.maximum(SHORE_E ** 2 - fx ** 2, 0))
+level = np.sqrt(SHORE_E ** 2 - HX ** 2)
+t = np.clip((off - FLAT_HALF) / (FLAT_BLEND - FLAT_HALF), 0, 1)
+flat_land = fy <= level + (circle - level) * (t * t * (3 - 2 * t))
+land_new = np.where(near_flat, flat_land, d_real <= SHORE_E)
+# Where the coast changed, measure each spot's distance to it (squares;
+# squeezed 8:14 on land as the painting is near the shore, 1:1 out at sea).
+from scipy.ndimage import distance_transform_edt
+px = SPAN / N
+coast = np.where(land_new, distance_transform_edt(land_new) * px * (8 / 14),
+                 -distance_transform_edt(~land_new) * px)
+near_coast = (off < FLAT_BLEND + 25) & (fy >= 80)
+
+
 def paint(bays):
     edge = 124.4 - d  # cells inland from the sea
+    if not bays:
+        edge = np.where(near_coast, coast, edge)
     if bays:
         a = np.abs((lon + np.pi / 8) % (np.pi / 4) - np.pi / 8)
         bay = np.maximum((a - np.radians(16)) * np.maximum(d_real, 107), 94.4 - d)
@@ -85,7 +108,8 @@ def paint(bays):
     foam = ss(-1.3, -.7, e) * (1 - ss(-.4, .2, e))
     ring = ss(.5, .2, np.abs(e + 3.2 + n2)) * .45
     sea = mix(sea, C('#ffffff'), np.maximum(foam * .9, ring))
-    sea = mix(sea, C('#2383cf'), ss(136, 147, d))
+    far = d if bays else np.where(near_coast, 124.4 - coast, d)
+    sea = mix(sea, C('#2383cf'), ss(136, 147, far))
     land = mix(C('#fae6ac'), C('#edcf8b'), n2)
     grass = mix(C('#9ade5c'), C('#6fc54a'), n1)
     grass = mix(grass, C('#b8e56a'), ss(.62, .78, n2))
