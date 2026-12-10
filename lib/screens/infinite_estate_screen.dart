@@ -329,6 +329,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   List<WordRun> _wordRuns = const [];
   // spec-17: runs that aren't words, and letters that aren't settled.
   List<WordRun> _badRuns = const [];
+  // Real words that don't touch the rest of the village yet.
+  List<WordRun> _apartRuns = const [];
   Set<int> _looseCells = const {};
   // Loose letters that are in no real word at all: the only ones tidied away.
   Set<int> _strayCells = const {};
@@ -592,6 +594,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   // spec-17: an old village is tidied once; the note about letters Mr. W put
   // back waits here (and in the save) until the player has seen it.
   bool _tidiedLoose = true;
+  // Every word must join the village; false only on an older save's first load.
+  bool _joinRule = true;
   // The latest board/rack/pool, kept so leaving can save without touching ref
   // (which dispose() may not use).
   GridGameState? _lastGrid;
@@ -1285,6 +1289,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       _levelTreats = Set<int>.from(migrated.levelTreats);
       _bookNotifier.value = migrated.villagers;
       _tidiedLoose = migrated.tidiedLoose;
+      _joinRule = migrated.joinRule;
       _looseNote = migrated.looseNote;
       _keptRuns = migrated.keptRuns;
       _keptBuildings = migrated.keptBuildings;
@@ -1330,6 +1335,22 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       if (!mounted) return;
       _looseNote += n;
       _tidiedLoose = true;
+      needsSave = true;
+    }
+    // Every word must join the village (2026-12-10). The first time an older
+    // village loads, a building word standing apart stays a building.
+    if (saved != null && !_joinRule) {
+      const size = InfiniteEstateScreen.boardSize;
+      final cells = ref.read(gridGameControllerProvider).boardCells;
+      final read = joinedOnly(await settle(cells, size, size, ref.read(wordCheckProvider), kept: _keptRuns), cells, size,
+          home: _harborIndex);
+      if (!mounted) return;
+      _keptBuildings = [
+        ..._keptBuildings,
+        for (final r in read.unjoinedRuns)
+          if (!_keptBuildings.contains(r) && buildingAt(r.word, r.positions) != null) r,
+      ];
+      _joinRule = true;
       needsSave = true;
     }
     if (saved == null) {
@@ -1487,6 +1508,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       levelTreats: Set<int>.unmodifiable(_levelTreats),
       villagers: _book,
       tidiedLoose: _tidiedLoose,
+      joinRule: _joinRule,
       looseNote: note ?? _looseNote,
       bag: bag ?? gridState.bag,
       keptRuns: _keptRuns,
@@ -1664,6 +1686,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         held: _held,
         placed: placed,
         inFamily: _inOnlineFamily,
+        joinExempt: _keptBuildings,
+        home: _starStart ? _starCell : _harborIndex,
       );
       if (!mounted) return;
       _scannedBoard = cellsNow;
@@ -1699,6 +1723,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         _wordRuns = runs;
         _myRuns = mine;
         _badRuns = board.badRuns;
+        _apartRuns = board.unjoinedRuns;
         _looseCells = offStar.isEmpty ? board.looseCells : {...board.looseCells, ...offStar};
         _offStarCells = offStar;
         _strayCells = board.strayCells;
@@ -2371,9 +2396,11 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       ..sort((a, b) => (a.across ? 0 : 1).compareTo(b.across ? 0 : 1));
     if (runs.isEmpty || _looseCells.contains(index)) {
       final bad = _badRuns.where((r) => r.positions.contains(index)).toList();
+      final apart = _apartRuns.where((r) => r.positions.contains(index)).toList();
       await showVillageSheet<void>(context, NotAWordCard(
             run: bad.isEmpty ? null : bad.first.word,
             offStar: _offStarCells.contains(index),
+            apart: apart.isEmpty ? null : apart.first.word,
           ));
       return;
     }

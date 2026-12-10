@@ -31,6 +31,8 @@ Future<VillageWords> readVillageWords(
   List<HeldRun> held = const [],
   Set<int> placed = const {},
   bool inFamily = false,
+  Iterable<WordRun> joinExempt = const [],
+  int? home,
 }) async {
   var remembered = held;
   if (inFamily && held.isEmpty && family.isNotEmpty) {
@@ -42,7 +44,16 @@ Future<VillageWords> readVillageWords(
         if (!run.positions.any(placed.contains)) HeldRun(run),
     ];
   }
-  final board = await settle(cells, width, height, isValid, kept: kept, fixed: family, held: remembered);
+  final board = joinedOnly(
+    await settle(cells, width, height, isValid, kept: kept, fixed: family, held: remembered),
+    cells,
+    width,
+    fixed: family,
+    home: home,
+    // A word that shared family letters stays: if they move theirs it must
+    // not cut yours off (nothing a family member does breaks your word).
+    exempt: [...joinExempt, for (final h in remembered) if (h.borrowed.isNotEmpty) h.run],
+  );
   final before = {for (final h in remembered) h.run: h};
   final mine = <WordRun>[];
   final next = <HeldRun>[];

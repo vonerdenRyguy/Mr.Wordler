@@ -168,6 +168,10 @@ class VillageSaveData {
   /// spec-19: see [HeldRun].
   final List<HeldRun> held;
 
+  /// Every word must join the village (2026-12-10). False on older saves: on
+  /// their first load, building words standing apart are kept as buildings.
+  final bool joinRule;
+
   static const int currentVersion = 10;
 
   /// The fixed seed for the spec-15 island map.
@@ -209,6 +213,7 @@ class VillageSaveData {
     this.landSlots = const {},
     this.familyCleared,
     this.held = const [],
+    this.joinRule = false,
   });
 
   VillageSaveData copyWith({
@@ -266,6 +271,7 @@ class VillageSaveData {
         landSlots: landSlots ?? this.landSlots,
         familyCleared: familyCleared ?? this.familyCleared,
         held: held ?? this.held,
+        joinRule: joinRule,
       );
 
   Map<String, dynamic> toJson() => {
@@ -319,6 +325,7 @@ class VillageSaveData {
         if (landSlots.isNotEmpty) 'landSlots': landSlots.toList(),
         if (familyCleared != null) 'familyCleared': familyCleared,
         if (held.isNotEmpty) 'held': [for (final h in held) h.toJson()],
+        if (joinRule) 'joinRule': true,
       };
 
   factory VillageSaveData.fromJson(Map<String, dynamic> json) => VillageSaveData(
@@ -370,6 +377,7 @@ class VillageSaveData {
         landSlots: (json['landSlots'] as List?)?.map((e) => e as int).toSet() ?? const {},
         familyCleared: json['familyCleared'] as String?,
         held: [for (final h in (json['held'] as List?) ?? const []) HeldRun.fromJson(h as Map)],
+        joinRule: json['joinRule'] as bool? ?? false,
       );
 
   static List<WordRun> _runs(Object? raw) => [

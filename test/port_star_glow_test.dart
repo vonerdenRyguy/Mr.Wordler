@@ -232,7 +232,9 @@ void main() {
     expect(find.text('Your first word must cover the gold star'), findsNothing);
     var s = await saved();
     expect(s['starDone'], isTrue);
-    expect(s['everUsed'], containsAll([star, star + 1, off, off + 1]));
+    expect(s['everUsed'], containsAll([star, star + 1]));
+    // The word off the star doesn't touch it: it waits until it joins.
+    expect(s['everUsed'], isNot(contains(off)));
 
     // Taking the word away later changes nothing.
     final c = box(tester).read(gridGameControllerProvider.notifier);
@@ -266,16 +268,17 @@ void main() {
     await start(tester, save: save);
     await enter(tester);
     await closeMoments(tester);
-    // A four-letter word up in the Woods.
+    // A four-letter word up in the Woods, standing on WELL's W (every word
+    // must join the village).
     for (var i = 0; i < 4; i++) {
-      await put(tester, i, _c(410, 248 + i));
+      await put(tester, i, _c(413 + i, 248));
       if (i < 3) await closeMoments(tester);
     }
     expect(find.text('You reached the Woods!'), findsOneWidget);
     await closeMoments(tester);
     expect((await saved())['bandsReached'], contains(2));
     for (var i = 0; i < 4; i++) {
-      await put(tester, 5 + i, _c(410, 254 + i));
+      await put(tester, 5 + i, _c(413 + i, 249));
     }
     expect(find.text('You reached the Woods!'), findsNothing);
   });

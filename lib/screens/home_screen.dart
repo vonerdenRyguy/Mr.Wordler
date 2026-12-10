@@ -48,7 +48,7 @@ import '../village/village_save.dart';
 import '../village/village_save_migration.dart';
 import '../letterra/globe_painter.dart';
 import '../letterra/globe_view.dart';
-import '../letterra/planet.dart' show kLanternCell;
+import '../letterra/planet.dart' show harborCell, kLanternCell;
 import '../letterra/planet_data.dart';
 import '../letterra/something_to_find.dart';
 import 'daily_challenge_screen.dart';
@@ -392,7 +392,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                 ? {for (final e in familyLettersOf(online).entries) e.key: e.value.letter}
                 : const {},
             held: saved.held,
-            inFamily: online.stage == OnlineStage.member);
+            inFamily: online.stage == OnlineStage.member,
+            joinExempt: saved.keptBuildings,
+            home: harborCell(saved.planetSlot ?? 0));
     if (!mounted || generation != _loadGeneration) return;
     final runs = read?.board.settledRuns ?? const <WordRun>[];
     final structures = computeStructures(read?.mine ?? const [], kept: saved.keptBuildings);

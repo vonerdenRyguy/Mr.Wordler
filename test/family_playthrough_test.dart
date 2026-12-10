@@ -14,7 +14,7 @@ import 'package:namer_app/game/grid_board_widget.dart';
 import 'package:namer_app/game/tile_location.dart';
 import 'package:namer_app/game/word_landing.dart' show wordCheckProvider;
 import 'package:namer_app/game/word_runs.dart' show WordRun;
-import 'package:namer_app/game/word_runs.dart' as runs_lib show settle;
+import 'package:namer_app/game/word_runs.dart' as runs_lib show joinedOnly, settle;
 import 'package:namer_app/letterra/port_view.dart' show GoldStarMark;
 import 'package:namer_app/letterra/planet.dart';
 import 'package:namer_app/main.dart';
@@ -155,7 +155,12 @@ Future<void> _place(WidgetTester tester, int rackIndex, int cell) async {
 }
 
 /// A village saved as it stood before it joined a family.
-VillageSaveData _village(Map<int, String> letters, {int version = VillageSaveData.currentVersion, int slot = 0, List<String>? rack, Set<int> landSlots = const {}}) {
+VillageSaveData _village(Map<int, String> letters,
+    {int version = VillageSaveData.currentVersion,
+    int slot = 0,
+    List<String>? rack,
+    Set<int> landSlots = const {},
+    int cashedOut = 0}) {
   final board = List<String?>.filled(_bw * _bw, null);
   letters.forEach((i, l) => board[i] = l);
   final cells = letters.keys.toList()..sort();
@@ -164,7 +169,7 @@ VillageSaveData _village(Map<int, String> letters, {int version = VillageSaveDat
     rackCells: rack ?? List<String?>.filled(10, 'Z'),
     pool: List<String>.filled(30, 'Z'),
     dealtLetters: letters.values.toList(),
-    lastCashedOutScore: 0,
+    lastCashedOutScore: cashedOut,
     saveVersion: version,
     planetSlot: slot,
     landSlots: landSlots,
@@ -297,8 +302,14 @@ void main() {
         expect(p.letters[e.key], e.value, reason: p.name);
       }
       // Exactly the words that count go to the family; loose letters stay private.
-      final read = await tester.runAsync(
-          () => runs_lib.settle(save.boardCells, _bw, _bw, (w) async => words.contains(w), kept: save.keptRuns, held: save.held));
+      // Every word must join the village: a word standing apart isn't sent.
+      final read = await tester.runAsync(() async => runs_lib.joinedOnly(
+          await runs_lib.settle(save.boardCells, _bw, _bw, (w) async => words.contains(w),
+              kept: save.keptRuns, held: save.held),
+          save.boardCells,
+          _bw,
+          exempt: save.keptBuildings,
+          home: harborCell(save.planetSlot!)));
       expect(land.letters.keys.toSet(), {for (final run in read!.settledRuns) ...run.positions}, reason: p.name);
     }
   });
@@ -308,7 +319,7 @@ void main() {
     phoneSize(tester);
     late FakeFamily f;
     await tester.runAsync(() async => f = await fakeFamily(3));
-    const words = {'PEN', 'PEA', 'NET', 'TEA', 'AT'};
+    final words = {'PEN', 'PEA', 'NET', 'TEA', 'AT'};
     final land = {slotForJoinIndex(0)!, slotForJoinIndex(1)!, slotForJoinIndex(2)!};
     final (nanaSlot, ryanSlot, samSlot) = (slotForJoinIndex(0)!, slotForJoinIndex(1)!, slotForJoinIndex(2)!);
     // Everyone builds only on their own land, so the roads are made where two
@@ -331,17 +342,26 @@ void main() {
     }
 
     final east = edge(ryanSlot, 1), west = edge(samSlot, -1);
-    // Nana: PEA down from the edge with Ryan, TEA down from the edge with Sam.
-    final nanaLetters = {east: 'P', east + _bw: 'E', east + 2 * _bw: 'A', west: 'T', west + _bw: 'E', west + 2 * _bw: 'A'};
-    final ryanWord = {east - 2 * _bw + 2: 'A', east - 2 * _bw + 3: 'T'};
-    final samWord = {west - 2 * _bw - 3: 'A', west - 2 * _bw - 2: 'T'};
+    // Nana: PEA down from the edge with Ryan, TEA down from the edge with Sam,
+    // and one long row joining their A's (every word must join her village).
+    expect(east ~/ _bw, west ~/ _bw, reason: 'the two edges are on one row');
+    final nanaLetters = {
+      east: 'P', east + _bw: 'E', //
+      west: 'T', west + _bw: 'E',
+      for (var c = west + 2 * _bw; c <= east + 2 * _bw; c++) c: 'A',
+    };
+    words.add('A' * (east - west + 1));
+    // Each road grows out of the builder's own village (every word must join
+    // it): Ryan's NET and Sam's NET stand one square from the line.
+    final ryanWord = {east + 2: 'N', east + 2 + _bw: 'E', east + 2 + 2 * _bw: 'T'};
+    final samWord = {west - 2: 'N', west - 2 + _bw: 'E', west - 2 + 2 * _bw: 'T'};
     for (final c in nanaLetters.keys) {
       expect(owner(c), nanaSlot);
     }
-    for (final c in [...ryanWord.keys, east + 1, east + 2]) {
+    for (final c in [...ryanWord.keys, east + 1]) {
       expect(owner(c), ryanSlot);
     }
-    for (final c in [...samWord.keys, west - 1, west - 2]) {
+    for (final c in [...samWord.keys, west - 1]) {
       expect(owner(c), samSlot);
     }
     VillageSaveData start(int i, Map<int, String> letters, List<String> rack) => _village(
@@ -349,10 +369,13 @@ void main() {
           slot: slotForJoinIndex(i)!,
           landSlots: land,
           rack: [...rack, ...List<String>.filled(10 - rack.length, 'Z')],
+          // Nana's long row is worth a lot of growth coins: they aren't what
+          // this checks, so they count as paid already.
+          cashedOut: 1 << 20,
         );
     final nana = _phone(f, 0, start(0, nanaLetters, []));
-    final ryan = _phone(f, 1, start(1, ryanWord, ['E', 'N']));
-    final sam = _phone(f, 2, start(2, samWord, ['N', 'E']));
+    final ryan = _phone(f, 1, start(1, ryanWord, ['E']));
+    final sam = _phone(f, 2, start(2, samWord, ['E']));
 
     Future<void> look(Phone p) => _visit(tester, p, words, play: (_) async {
           await _openVillage(tester);
@@ -365,7 +388,7 @@ void main() {
     await look(sam);
     expect([nana.coins, sam.coins], [0, 0]);
 
-    // Ryan spells PEN from Nana's P, on his side of the line: one road.
+    // Ryan puts an E between Nana's P and his own N: PEN, one road.
     await _visit(tester, ryan, words, play: (_) async {
       await _openVillage(tester);
       await _answerCards(tester, ryan);
@@ -378,7 +401,6 @@ void main() {
       expect(canDrop(east + 3 * _bw), isFalse);
       expect(canDrop(east + 1), isTrue);
       await _place(tester, 0, east + 1);
-      await _place(tester, 1, east + 2);
       await _answerCards(tester, ryan);
       await _leaveVillage(tester);
     });
@@ -386,13 +408,12 @@ void main() {
     expect(ryan.cards, contains('Your roads meet!'));
     expect(f.members[0].planetOf(f.id).wallOpen, isFalse, reason: "Sam isn't joined yet");
 
-    // Sam spells NET up to Nana's T, on his side of the other line: everyone
-    // is joined.
+    // Sam puts an E between his own N and Nana's T: NET, and everyone is
+    // joined.
     await _visit(tester, sam, words, play: (_) async {
       await _openVillage(tester);
       await _answerCards(tester, sam);
-      await _place(tester, 0, west - 2);
-      await _place(tester, 1, west - 1);
+      await _place(tester, 0, west - 1);
       await _answerCards(tester, sam);
       await _leaveVillage(tester);
     });
@@ -449,8 +470,8 @@ void main() {
     }
     // Nobody's own letters changed because of anybody else's.
     expect(nana.letters, nanaLetters);
-    expect(ryan.letters, {...ryanWord, east + 1: 'E', east + 2: 'N'});
-    expect(sam.letters, {...samWord, west - 2: 'N', west - 1: 'E'});
+    expect(ryan.letters, {...ryanWord, east + 1: 'E'});
+    expect(sam.letters, {...samWord, west - 1: 'E'});
   });
 
   testWidgets("letters built on someone else's land go back to the builder's bag", (tester) async {

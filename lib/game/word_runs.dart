@@ -152,6 +152,10 @@ class BoardWords {
   /// spec-19: for each run that uses family letters, the squares it borrows.
   final Map<WordRun, Set<int>> borrowed;
 
+  /// Real words that don't touch the rest of the village (see [joinedOnly]).
+  /// They are not settled: their letters are loose until joined.
+  final List<WordRun> unjoinedRuns;
+
   const BoardWords(
     this.settledRuns,
     this.badRuns,
@@ -159,7 +163,85 @@ class BoardWords {
     this.validRuns = const [],
     this.strayCells = const {},
     this.borrowed = const {},
+    this.unjoinedRuns = const [],
   ]);
+}
+
+/// Every word must join the rest of the village: of the groups of touching
+/// letters (yours and [fixed] family letters together), the one holding most
+/// of your letters is the village (a tie goes to the group nearest [home]: the
+/// gold star, or the harbor), and a settled word in any other group is
+/// unsure until it joins it. [exempt] words count wherever they stand (a
+/// building that stood before this rule, or a word a family member's change
+/// cut off: nothing they do can break your word).
+BoardWords joinedOnly(
+  BoardWords words,
+  List<String?> cells,
+  int w, {
+  Map<int, String> fixed = const {},
+  Iterable<WordRun> exempt = const [],
+  int? home,
+}) {
+  if (words.settledRuns.isEmpty) return words;
+  int far(int i) {
+    if (home == null) return 0;
+    final dr = i ~/ w - home ~/ w, dc = i % w - home % w;
+    return dr * dr + dc * dc;
+  }
+  final near = <int>[];
+  bool filled(int i) => i >= 0 && i < cells.length && (cells[i] != null || fixed.containsKey(i));
+  final group = <int, int>{};
+  final mineIn = <int>[];
+  for (var start = 0; start < cells.length; start++) {
+    if (cells[start] == null || group.containsKey(start)) continue;
+    final id = mineIn.length;
+    var mine = 0;
+    var closest = far(start);
+    final stack = [start];
+    group[start] = id;
+    while (stack.isNotEmpty) {
+      final i = stack.removeLast();
+      if (cells[i] != null) {
+        mine++;
+        if (far(i) < closest) closest = far(i);
+      }
+      final col = i % w;
+      for (final j in [if (col > 0) i - 1, if (col < w - 1) i + 1, i - w, i + w]) {
+        if (filled(j) && !group.containsKey(j)) {
+          group[j] = id;
+          stack.add(j);
+        }
+      }
+    }
+    mineIn.add(mine);
+    near.add(closest);
+  }
+  if (mineIn.length < 2) return words;
+  var village = 0;
+  for (var id = 1; id < mineIn.length; id++) {
+    if (mineIn[id] > mineIn[village] || (mineIn[id] == mineIn[village] && near[id] < near[village])) village = id;
+  }
+  final free = exempt.toSet();
+  final apart = [
+    for (final r in words.settledRuns)
+      if (!free.contains(r) && group[r.positions.firstWhere((p) => cells[p] != null, orElse: () => r.positions.first)] != village) r,
+  ];
+  if (apart.isEmpty) return words;
+  final out = apart.toSet();
+  return BoardWords(
+    [for (final r in words.settledRuns) if (!out.contains(r)) r],
+    words.badRuns,
+    {
+      ...words.looseCells,
+      for (final r in apart)
+        for (final p in r.positions)
+          if (cells[p] != null) p,
+    },
+    words.validRuns,
+    words.strayCells,
+    {for (final e in words.borrowed.entries) if (!out.contains(e.key)) e.key: e.value},
+    apart,
+  );
 }
 
 /// Splits the board into settled and loose letters. A letter is settled

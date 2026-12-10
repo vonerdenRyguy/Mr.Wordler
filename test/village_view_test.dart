@@ -28,18 +28,18 @@ int _idx(int r, int c) => r * _size + c;
 
 void main() {
   setUp(() {
-    // A version-2 village: WELL across the middle, CAT across 3 rows
-    // below, joined by an E down... (connection doesn't matter here).
+    // WELL across the middle and LET down from its last L (every word must
+    // join the village).
     final board = List<String?>.filled(_size * _size, null);
     'WELL'.split('').asMap().forEach((i, l) => board[_idx(_mid, _mid - 2 + i)] = l);
-    'CAT'.split('').asMap().forEach((i, l) => board[_idx(_mid + 3, _mid - 2 + i)] = l);
+    'LET'.split('').asMap().forEach((i, l) => board[_idx(_mid + i, _mid + 1)] = l);
     SharedPreferences.setMockInitialValues({
       'homeIntroSeen': true,
       'infiniteEstateVillageSave': jsonEncode({
         'boardCells': board,
         'rackCells': List<String>.filled(10, 'E'),
         'pool': List<String>.filled(50, 'E'),
-        'dealtLetters': [...'WELLCAT'.split(''), ...List<String>.filled(10, 'E')],
+        'dealtLetters': [...'WELLET'.split(''), ...List<String>.filled(10, 'E')],
         'lastCashedOutScore': 0,
         'discoveredWords': ['WELL'],
         'saveVersion': 6,
@@ -55,7 +55,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(ProviderScope(
       overrides: [
-        wordCheckProvider.overrideWithValue((w) async => {'WELL', 'CAT'}.contains(w)),
+        wordCheckProvider.overrideWithValue((w) async => {'WELL', 'LET'}.contains(w)),
         definitionServiceProvider.overrideWithValue(_FakeDefinitions()),
       ],
       child: ChangeNotifierProvider(create: (_) => ThemeNotifier(), child: const MyApp()),
@@ -122,11 +122,12 @@ void main() {
     final cat = v.letters.keys.where((c) => !run.cells.contains(c)).toList()..sort();
     await tester.tapAt(middleOf(blockTop(projection(tester), cat[1])!));
     await tester.pumpAndSettle();
-    expect(find.text('CAT means'), findsOneWidget);
-    expect(find.text('A test meaning of CAT.'), findsOneWidget);
+    expect(find.text('LET means'), findsOneWidget);
+    expect(find.text('A test meaning of LET.'), findsOneWidget);
     await tester.tap(find.text('Build here'));
     await tester.pumpAndSettle();
-    expect(wordsCenter(tester), cat[1]);
+    // Words opens on LET's middle letter, its E.
+    expect(wordsCenter(tester), cat[0]);
     expect(tester.takeException(), isNull);
   });
 

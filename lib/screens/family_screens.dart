@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../game/word_runs.dart' show WordRun, settle;
+import '../game/word_runs.dart' show WordRun, joinedOnly, settle;
 import '../daily/word_of_the_day.dart';
 import '../dictionary/word_speaker.dart';
 import '../game/word_landing.dart' show wordCheckProvider;
@@ -497,7 +497,10 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
       const size = InfiniteEstateScreen.boardSize;
       final board = saved.starActive
           ? null
-          : await settle(saved.boardCells, size, size, ref.read(wordCheckProvider), kept: saved.keptRuns);
+          : joinedOnly(await settle(saved.boardCells, size, size, ref.read(wordCheckProvider), kept: saved.keptRuns),
+              saved.boardCells, size,
+              exempt: saved.keptBuildings,
+              home: harborCell(saved.planetSlot ?? 0));
       _structures = computeStructures(board?.settledRuns ?? const [], kept: saved.keptBuildings);
       _words = board?.settledRuns ?? const [];
       final letters = {

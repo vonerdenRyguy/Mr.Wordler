@@ -514,8 +514,11 @@ class RoomForFamilyCard extends StatelessWidget {
 
 class NotAWordCard extends StatelessWidget {
   /// The misspelled run this letter is in ("AQ"), if any.
-  const NotAWordCard({super.key, this.run, this.offStar = false});
+  const NotAWordCard({super.key, this.run, this.offStar = false, this.apart});
   final String? run;
+
+  /// A real word that doesn't touch the rest of the village ("MAIM").
+  final String? apart;
 
   /// A real word that isn't on a new village's gold star.
   final bool offStar;
@@ -528,7 +531,13 @@ class NotAWordCard extends StatelessWidget {
         Expanded(
           child: Text.rich(
             TextSpan(children: [
-              if (run != null) ...[
+              if (apart != null && run == null) ...[
+                TextSpan(text: '$apart needs to join your village. ', style: WText.bodyBold),
+                TextSpan(
+                    text: 'Every word must touch your other words. Spell a word that links $apart to them, '
+                        'and it counts.',
+                    style: WText.body),
+              ] else if (run != null) ...[
                 TextSpan(text: "$run isn't a word yet. ", style: WText.bodyBold),
                 TextSpan(
                     text: 'Change a letter or move one away, and the words around it count again.',
