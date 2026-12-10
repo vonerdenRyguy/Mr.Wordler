@@ -48,9 +48,9 @@ design, architecture, tricky bugs) or Sonnet (building from a spec, tests,
 installs, small fixes). If I'm on the wrong one, tell me to switch with
 `/model`.
 
-## Current state (as of 2026-12-07)
+## Current state (as of 2026-12-10)
 
-Built from specs 01-15, **all merged to master**. Specs 04 and 05 were
+Built from specs 01-39 and the planet fixes at the end of this list, **all merged to master** (except spec-40, see Known open items). Specs 04 and 05 were
 merged together on 2026-11-14 after Ryan checked them on the phone
 (spec-05's branch sat on top of spec-04's):
 - **spec-01:** Infinite Estate's 10-tile rack with balanced refill
@@ -939,13 +939,14 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   - Tests open a game's sheet with `openTent` / `lookAt` (`test/fair_test_helpers.dart`). `tool/fair_island_shots_test.dart` renders PNGs.
   - Not done: Picture Post WebP (no converter on this computer; needs Pillow), the Fair island on the planet.
 
-- **Own land and drawing order** (2026-12-10). Merged to master: the planet close-up draws every village's blocks in one far-to-near pass (one person's block used to cover a nearer block of someone else's), and looks more straight down when zoomed in. On branch `own-ground-rules` (not merged, waiting for Ryan): everyone builds only on their own land, the side of the planet nearer their own harbor (`landOwner` / `onOthersLand` in `planet.dart`; Cloud Cap and Peak are everyone's), so roads now meet on the line halfway between neighbours (`family_playthrough_test` builds its roads there). The planet's Build button hides over someone else's land, and opening the village says how many of your letters already stand on someone else's land (they are not moved). Trees, ports, flags and mist take turns with the letter blocks by depth (`_paintStreet`), so a pier lamp behind a word never stands on it.
+- **Own land and drawing order** (2026-12-10). Merged to master: the planet close-up draws every village's blocks in one far-to-near pass (one person's block used to cover a nearer block of someone else's), and looks more straight down when zoomed in. Then (branch `own-ground-rules`, merged 2026-12-10, see below): everyone builds only on their own land, the side of the planet nearer their own harbor (`landOwner` / `onOthersLand` in `planet.dart`; Cloud Cap and Peak are everyone's), so roads now meet on the line halfway between neighbours (`family_playthrough_test` builds its roads there). The planet's Build button hides over someone else's land, and opening the village says how many of your letters already stand on someone else's land (they are not moved). Trees, ports, flags and mist take turns with the letter blocks by depth (`_paintStreet`), so a pier lamp behind a word never stands on it.
   - Found on the phones: Brocc (A53) is at harbor 0, Ryan (S24) at harbor 1. Ryan had built letters among Brocc's at harbor 0 through the shared fog; they stay in Ryan's save until he picks them up.
 
 - **Own land, merged 2026-12-10:** letters you built on someone else's land go back to your bag with a note (`_bringHomeFromOthersLand`). Ryan's I, N, E left Brocc's village that way.
 - **Every word must join the village** (Ryan's pick, merged 2026-12-10): `joinedOnly` in `word_runs.dart`. The biggest group of touching letters (family letters join too; a tie goes to the group nearer the gold star or harbor) is the village; a real word in any other group is unsure (dashed, earns nothing, stays on the board) and its card says "MAIM needs to join your village". Buildings standing apart when an older village first loads are kept (`joinRule` in the save, `keptBuildings`). Roads must now grow out of your own village to the line.
 
-- **Straight letters in the planet close-up** (merged 2026-12-10 after Ryan checked both phones). The board lies on the planet stereographically (`latOfDistance` / `distanceOfLat` in `planet.dart`), so squares stay square; zooms grew by `kZoomGrow` so letters keep their size. Close up, the camera turns to the harbor nearest the view (`GlobeView._roll`, `_settleRoll`): it holds still while dragging and eases round once the planet stops, so every village reads straight and both phones show it the same. At the diagonal harbors the beach then runs at 45 degrees; Ryan accepted that. Squared-off capes and a bent coast were tried and rejected (he wants the coast round).
+- **Straight letters in the planet close-up** (merged 2026-12-10 after Ryan checked both phones). The board lies on the planet stereographically (`latOfDistance` / `distanceOfLat` in `planet.dart`), so squares stay square; zooms grew by `kZoomGrow` so letters keep their size. Close up, the camera turns to the harbor nearest the view (`GlobeView._roll`, `_settleRoll`): it holds still while dragging and eases round once the planet stops, so every village reads straight and both phones show it the same. At the diagonal harbors the beach then runs at 45 degrees; Ryan accepted that ("not perfect but it works good for now"). Squared-off capes and a bent coast were tried and rejected (he wants the coast round); their branches `harbor-capes` and the reverted commits on `flat-beach` are kept only for reference. Build 2028 is on the S24 and the A53.
+- **Fresh screenshots** (2026-12-10): `Desktop\MrWordlerScreenshots\2026-12-10\` (both phones: Play, Me, Family, Fair, Words, planet close-up, zoomed out, whole planet) and the same on the design canvas as the top row "Real screens, as the app looks now (both phones, 2026-12-10)".
 
 ## Product direction (set by Ryan, 2026-11-14)
 
@@ -1196,7 +1197,7 @@ as it was before it moved harbor).
 
 - `flutter analyze` — clean except the pre-existing `bananagramsTiles.dart`
   filename-casing lint.
-- `flutter test` — 899 tests as of spec-36/37, 889+ as of spec-34/35 (889 before the Journal removal), 873 as of the XP pop, 869 as of the Daily countdown, 864 as of spec-33, 806 as of the UI cut list, 806 as of spec-29, 774 as of spec-28, 740 as of spec-27, 703 as of spec-26, 665 as of spec-25, 623 as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
+- `flutter test` — 931 tests as of 2026-12-10 (straight letters), 899 tests as of spec-36/37, 889+ as of spec-34/35 (889 before the Journal removal), 873 as of the XP pop, 869 as of the Daily countdown, 864 as of spec-33, 806 as of the UI cut list, 806 as of spec-29, 774 as of spec-28, 740 as of spec-27, 703 as of spec-26, 665 as of spec-25, 623 as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
   `test/family_word_online_test.dart` and `test/helping_test.dart` play
   out the family word, map and helping on the fake server.
   `test/family_online_test.dart` plays out families on the fake server. `widget_test.dart` loads the
@@ -1219,6 +1220,8 @@ as it was before it moved harbor).
    early guess) and step 8 (the shared list when someone asks to join);
    the spec-10 gift box for several letters on the Samsung (it was
    interrupted by another app on 2026-11-16; a widget test covers it).
+1. **spec-40** (`specs\spec-40-level-shores.md`, branch `spec-40-words-turn`, NOT merged): square rings / a turned Words board. Superseded by the straight-letters camera turn; Ryan rejected reshaping the coast, so don't merge it without asking.
+1. **Test phones now (2026-12-10):** the S24 (`R5CX213D2EJ`, Ryan, harbor 1) and a Galaxy A53 (`R5CT40DE3QF`, Brocc, harbor 0), both in the online family "Test With Max", app `com.wordler.mrwordler`. Install with `flutter build apk --release --build-number=N` then `adb -s <serial> install -r ...`; force-stop the app before screenshots.
 1. **Second test phone:** a Pixel 7 (`2B141FDH2006VR`) on a secondary
    user profile: install with `adb -s 2B141FDH2006VR install -r --user
    10 ...` and read prefs with `run-as com.example.namer_app --user 10`.
