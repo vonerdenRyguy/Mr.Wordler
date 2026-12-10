@@ -1222,7 +1222,7 @@ as it was before it moved harbor).
    interrupted by another app on 2026-11-16; a widget test covers it).
 1. **spec-40** (`specs\spec-40-level-shores.md`, branch `spec-40-words-turn`, NOT merged): square rings / a turned Words board. Superseded by the straight-letters camera turn; Ryan rejected reshaping the coast, so don't merge it without asking.
 1. **Test phones now (2026-12-10):** the S24 (`R5CX213D2EJ`, Ryan, harbor 1) and a Galaxy A53 (`R5CT40DE3QF`, Brocc, harbor 0), both in the online family "Test With Max", app `com.wordler.mrwordler`. Install with `flutter build apk --release --build-number=N` then `adb -s <serial> install -r ...`; force-stop the app before screenshots.
-1. **Second test phone:** a Pixel 7 (`2B141FDH2006VR`) on a secondary
+1. **Retired 2026-12-10 (Ryan: not used for testing any more):** a Pixel 7 (`2B141FDH2006VR`) on a secondary
    user profile: install with `adb -s 2B141FDH2006VR install -r --user
    10 ...` and read prefs with `run-as com.example.namer_app --user 10`.
 1. **Left out of spec-07:** removing a player, and tapping a word for its
