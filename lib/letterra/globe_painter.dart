@@ -44,8 +44,9 @@ class GlobeVillage {
     this.roadsTo = const [],
   });
 
-  /// spec-19: harbors this village has a road to along the shore (each road
-  /// listed at one of its ends).
+  /// spec-19: harbors this village has a road to (no longer drawn on the
+  /// planet, Ryan 2026-12-10; the joined words themselves show it), each
+  /// listed at one of its ends.
   final List<int> roadsTo;
 
   /// Letters not settled into real words yet (spec-17), drawn unsure.
@@ -623,7 +624,6 @@ class GlobePainter extends CustomPainter {
     canvas.clipPath(outline);
     _paintMap(canvas, size, proj, look);
     _paintFootbridges(canvas, proj);
-    _paintRoads(canvas, proj);
     // The light on a ball; close in there is no round edge left to shade.
     final round = (1 - (zoom - 1.5) / 1.5).clamp(0.0, 1.0).toDouble();
     canvas.drawRect(
@@ -1056,41 +1056,6 @@ class GlobePainter extends CustomPainter {
             GlobeSprite.housePurple,
           ][word.codeUnits.fold<int>(0, (a, b) => a + b) % 5],
       };
-
-  /// spec-19: a sandy road along the shore between two joined villages.
-  void _paintRoads(Canvas canvas, GlobeProjection proj) {
-    for (final v in villages) {
-      for (final other in v.roadsTo) {
-        final from = slotAngle(v.slot);
-        final turn = lonDelta(from, slotAngle(other));
-        final path = Path();
-        var drawing = false;
-        for (var i = 0; i <= 48; i++) {
-          final t = i / 48;
-          // It dips inland in the middle, clear of the bays.
-          final d = kHarborDistance - 4.0 - 14 * math.sin(math.pi * t);
-          final p = proj.project(latOfDistance(d), from + turn * t);
-          if (!p.front) {
-            drawing = false;
-          } else if (drawing) {
-            path.lineTo(p.p.dx, p.p.dy);
-          } else {
-            path.moveTo(p.p.dx, p.p.dy);
-            drawing = true;
-          }
-        }
-        final w = math.max(2.5, math.min(proj.cellPixels * 1.4, 14.0));
-        Paint line(double width, Color color) => Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round
-          ..strokeWidth = width
-          ..color = color;
-        canvas.drawPath(path, line(w + 2, const Color(0xFF8A6A45)));
-        canvas.drawPath(path, line(w, const Color(0xFFF3DFAE)));
-      }
-    }
-  }
 
   /// Footbridges over the Ribbon River (spec-21): wooden planks with a rail
   /// each side, drawn flat on the ground, like the river itself.
