@@ -31,6 +31,7 @@ import '../game/grid_board_widget.dart';
 import '../game/grid_config.dart';
 import '../game/grid_game_state.dart';
 import '../game/grid_providers.dart';
+import '../game/word_landing_banner.dart' show showLandingXp;
 import '../game/word_landing.dart' show fixedLettersProvider, startCellProvider, wordCheckProvider;
 import '../game/word_runs.dart';
 import '../online/family_online_controller.dart';
@@ -1822,17 +1823,11 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 
   int get _freeSwapsLeft => freeSwapsLeft(used: _freeSwapsUsed, hasFarm: _hasFarm);
 
-  // spec-15: flash a small "+N XP" SnackBar after a word rewards XP.
+  // A small gold "+N XP" sticker under the word banner (was a purple
+  // SnackBar until 2026-12-10: Ryan found it too big).
   void _showXpFloat(int xp) {
     if (!mounted || xp <= 0) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('+$xp XP', style: WText.bodyBold.copyWith(color: WColors.white)),
-        duration: const Duration(seconds: 1),
-        backgroundColor: const Color(0xFF6A4FB6),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    showLandingXp(ref, xp);
   }
 
   // spec-15: show a level-up reward moment for reaching [level] and apply

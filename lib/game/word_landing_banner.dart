@@ -11,6 +11,19 @@ import 'word_landing.dart';
 /// overrides this in its own ProviderScope.
 final landingNoteProvider = Provider<String? Function(String word)>((ref) => (_) => null);
 
+/// XP a word just earned, shown as a small gold sticker under the word
+/// banner (the village sets it after working out the reward). [seq] goes up
+/// with every gain so two equal gains in a row both show.
+typedef LandingXp = ({int xp, int seq});
+final landingXpProvider = StateProvider<LandingXp?>((ref) => null);
+
+/// Sets [landingXpProvider] to a new gain of [xp].
+void showLandingXp(WidgetRef ref, int xp) {
+  if (xp <= 0) return;
+  final last = ref.read(landingXpProvider);
+  ref.read(landingXpProvider.notifier).state = (xp: xp, seq: (last?.seq ?? 0) + 1);
+}
+
 const _bannerMs = 1400;
 const _inMs = 200;
 const _outMs = 300;
@@ -28,6 +41,8 @@ class WordLandingBanner extends ConsumerStatefulWidget {
 class _WordLandingBannerState extends ConsumerState<WordLandingBanner> with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   String? _text;
+  int? _xp;
+  int _lastXpSeq = 0;
   int _lastSeq = -1;
   int _lastClackSeq = -1;
 
@@ -36,7 +51,12 @@ class _WordLandingBannerState extends ConsumerState<WordLandingBanner> with Sing
     super.initState();
     _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: _bannerMs))
       ..addStatusListener((status) {
-        if (status == AnimationStatus.completed && mounted) setState(() => _text = null);
+        if (status == AnimationStatus.completed && mounted) {
+          setState(() {
+            _text = null;
+            _xp = null;
+          });
+        }
       });
   }
 
@@ -64,16 +84,33 @@ class _WordLandingBannerState extends ConsumerState<WordLandingBanner> with Sing
       _lastSeq = next.seq;
       sound.play(next.words.any((w) => magicWordFor(w.word) != null) ? Sfx.magic : Sfx.word);
       final noteFor = ref.read(landingNoteProvider);
-      setState(() => _text = next.words.map((w) {
-            final note = noteFor(w.word);
-            return note == null ? w.word : '${w.word} · $note';
-          }).join(' · '));
+      setState(() {
+        _xp = null;
+        _text = next.words.map((w) {
+          final note = noteFor(w.word);
+          return note == null ? w.word : '${w.word} · $note';
+        }).join(' · ');
+      });
       HapticFeedback.lightImpact();
       _controller.forward(from: 0);
     });
 
+    ref.listen<LandingXp?>(landingXpProvider, (prev, next) {
+      if (next == null || next.seq == _lastXpSeq) return;
+      _lastXpSeq = next.seq;
+      final showing = _text != null && _controller.isAnimating;
+      setState(() {
+        // Gains while the word is still up add to its sticker; a gain after
+        // it has gone shows the sticker on its own.
+        _xp = (showing ? (_xp ?? 0) : 0) + next.xp;
+        _text ??= '';
+      });
+      if (!showing || _controller.value > 0.5) _controller.forward(from: showing ? 0.3 : 0);
+    });
+
     final text = _text;
     if (text == null) return const SizedBox.shrink();
+    final xp = _xp;
     final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
 
     return IgnorePointer(
@@ -92,7 +129,19 @@ class _WordLandingBannerState extends ConsumerState<WordLandingBanner> with Sing
               child: Transform.translate(offset: Offset(0, slide), child: child),
             );
           },
-          child: Container(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (text.isNotEmpty) _wordBox(text),
+              if (xp != null) _XpSticker(key: ValueKey('xp-sticker-$_lastXpSeq'), xp: xp, reduceMotion: reduceMotion),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _wordBox(String text) => Container(
             padding: const EdgeInsets.fromLTRB(18, 6, 18, 8),
             decoration: BoxDecoration(
               color: const Color(0xFFFFF6E0),
@@ -111,9 +160,69 @@ class _WordLandingBannerState extends ConsumerState<WordLandingBanner> with Sing
                 height: 1.1,
               ),
             ),
-          ),
+          );
+}
+
+/// "★ +12 XP": a small gold sticker that pops in under the word.
+class _XpSticker extends StatefulWidget {
+  const _XpSticker({super.key, required this.xp, required this.reduceMotion});
+
+  final int xp;
+  final bool reduceMotion;
+
+  @override
+  State<_XpSticker> createState() => _XpStickerState();
+}
+
+class _XpStickerState extends State<_XpSticker> with SingleTickerProviderStateMixin {
+  late final AnimationController _pop;
+
+  @override
+  void initState() {
+    super.initState();
+    _pop = AnimationController(vsync: this, duration: const Duration(milliseconds: 420))..forward();
+  }
+
+  @override
+  void dispose() {
+    _pop.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const ink = Color(0xFF3B2A1E);
+    final sticker = Semantics(
+      label: 'Plus ${widget.xp} XP',
+      excludeSemantics: true,
+      child: Container(
+        key: const ValueKey('xp-pop'),
+        margin: const EdgeInsets.only(top: 6),
+        padding: const EdgeInsets.fromLTRB(8, 2, 12, 3),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF6C443),
+          border: Border.all(color: ink, width: 2.5),
+          borderRadius: BorderRadius.circular(999),
+          boxShadow: const [BoxShadow(color: ink, offset: Offset(0, 3), blurRadius: 0)],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.star_rounded, size: 20, color: Color(0xFFFFF6E0)),
+            const SizedBox(width: 3),
+            Text(
+              '+${widget.xp} XP',
+              textScaler: TextScaler.noScaling,
+              style: const TextStyle(fontFamily: 'LilitaOne', fontSize: 18, color: ink, height: 1.1),
+            ),
+          ],
         ),
       ),
+    );
+    if (widget.reduceMotion) return sticker;
+    return ScaleTransition(
+      scale: CurvedAnimation(parent: _pop, curve: Curves.elasticOut),
+      child: sticker,
     );
   }
 }

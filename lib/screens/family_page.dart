@@ -19,6 +19,7 @@ import '../players/player_summary.dart';
 import '../players/players.dart';
 import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
+import '../ui/home_rows.dart';
 import '../ui/tokens.dart';
 import 'family_online_screens.dart' show FamilyCodeScreen, FamilyOnlineScreen;
 import 'family_screens.dart' show FamilyScreen, FamilyWordScreen, VisitVillageScreen;
@@ -260,7 +261,7 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
         if (_scroll.position.maxScrollExtent > 0.5) setState(() => _tooTall = shown);
       });
     }
-    const gap = SizedBox(height: 6);
+    const gap = SizedBox(height: 12);
     return ScrollConfiguration(
       behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
       child: SingleChildScrollView(
@@ -270,24 +271,33 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (join != null) ...[_JoinCard(line: join, onLook: onLook!), gap],
+            // One look for every group (2026-12-10, as on Me): the family's
+            // name, then today's word and games, the people, and the goals.
+            if (join != null) ...[_JoinCard(line: join, onLook: onLook!), const SizedBox(height: 10)],
             _Title(name: title, streak: streak),
-            gap,
-            if (word != null) ...[
-              _WordCard(
-                word: word,
-                onTap: () => _openThenRead(const FamilyWordScreen()),
-                onButton: switch (word.card.button) {
-                  WordButton.none => null,
-                  WordButton.play => widget.onPlay,
-                  WordButton.guess => () => widget.onOpen(const FamilyWordScreen()),
-                  WordButton.pass => () => ref.read(playerPickedProvider.notifier).state = false,
-                },
+            const SizedBox(height: 10),
+            GroupCard(children: [
+              if (word != null)
+                _WordRow(
+                  word: word,
+                  onTap: () => _openThenRead(const FamilyWordScreen()),
+                  onButton: switch (word.card.button) {
+                    WordButton.none => null,
+                    WordButton.play => widget.onPlay,
+                    WordButton.guess => () => widget.onOpen(const FamilyWordScreen()),
+                    WordButton.pass => () => ref.read(playerPickedProvider.notifier).state = false,
+                  },
+                ),
+              HomeRow(
+                key: const ValueKey('play-together'),
+                leading: const RowIcon(icon: Icons.celebration, color: WColors.leafTint),
+                title: 'Play a game together',
+                subtitle: games,
+                onTap: () => _openThenRead(const FairScreen()),
               ),
-              gap,
-            ],
-            _PlayTogetherCard(line: games, onTap: () => _openThenRead(const FairScreen())),
+            ]),
             gap,
+            const SectionHeading('OUR FAMILY'),
             _PeopleCard(
               lines: lines,
               shared: shared,
@@ -296,7 +306,11 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
               onButton: onButton,
               onInvite: onInvite,
             ),
-            for (final card in below) ...[gap, card],
+            if (below.isNotEmpty) ...[
+              gap,
+              const SectionHeading('GOALS'),
+              GroupCard(children: below),
+            ],
           ],
         ),
       ),
@@ -315,7 +329,6 @@ class _Label extends StatelessWidget {
 }
 
 final _cardTitle = WText.heading.copyWith(fontSize: 19);
-final _cardLine = WText.body.copyWith(fontSize: 15, height: 1.25);
 const _cardPadding = EdgeInsets.symmetric(horizontal: 12, vertical: 6);
 
 /// Someone is asking to join (only grown-ups are told).
@@ -360,7 +373,7 @@ class _Title extends StatelessWidget {
           ),
           if (streak >= 2) ...[
             const SizedBox(width: WSize.gap2),
-            Text('$streak days in a row', style: WText.label.copyWith(fontSize: 15)),
+            RowChip(text: '$streak days in a row', color: WColors.card, icon: Icons.local_fire_department),
           ],
         ]),
       );
@@ -378,8 +391,8 @@ class _Word {
   String get slots => [for (var i = 0; i < word.length; i++) solved || revealed.contains(i) ? word[i] : '_'].join(' ');
 }
 
-class _WordCard extends StatelessWidget {
-  const _WordCard({required this.word, required this.onTap, required this.onButton});
+class _WordRow extends StatelessWidget {
+  const _WordRow({required this.word, required this.onTap, required this.onButton});
 
   final _Word word;
   final VoidCallback onTap;
@@ -388,68 +401,46 @@ class _WordCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final button = onButton;
-    return ChunkyCard(
+    return GestureDetector(
       key: const ValueKey('family-word-card'),
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      padding: _cardPadding,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const _Label("TODAY'S FAMILY WORD"),
-        Row(children: [
-          Expanded(
-            child: Semantics(
-              label: word.solved
-                  ? 'Family word found: ${word.word}'
-                  : 'Family word, ${word.word.length} letters: ${word.slots}',
-              excludeSemantics: true,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(word.slots, maxLines: 1, style: WText.title.copyWith(fontSize: 32, letterSpacing: 4)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const _Label("TODAY'S FAMILY WORD"),
+          Row(children: [
+            Expanded(
+              child: Semantics(
+                label: word.solved
+                    ? 'Family word found: ${word.word}'
+                    : 'Family word, ${word.word.length} letters: ${word.slots}',
+                excludeSemantics: true,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(word.slots, maxLines: 1, style: WText.title.copyWith(fontSize: 32, letterSpacing: 4)),
+                ),
               ),
             ),
-          ),
-          if (button != null) ...[
-            const SizedBox(width: WSize.gap2),
-            ChunkyButton(
-              label: switch (word.card.button) {
-                WordButton.play => 'Play',
-                WordButton.guess => 'Guess',
-                WordButton.pass => 'Pass',
-                WordButton.none => '',
-              },
-              onPressed: button,
-            ),
-          ],
+            if (button != null) ...[
+              const SizedBox(width: WSize.gap2),
+              ChunkyButton(
+                label: switch (word.card.button) {
+                  WordButton.play => 'Play',
+                  WordButton.guess => 'Guess',
+                  WordButton.pass => 'Pass',
+                  WordButton.none => '',
+                },
+                onPressed: button,
+              ),
+            ],
+          ]),
+          Text(word.card.line, style: HomeRow.subtitleStyle),
         ]),
-        Text(word.card.line, style: _cardLine),
-      ]),
+      ),
     );
   }
-}
-
-/// One button into the Letter Fair, saying who is waiting.
-class _PlayTogetherCard extends StatelessWidget {
-  const _PlayTogetherCard({required this.line, required this.onTap});
-
-  final String line;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => ChunkyCard(
-        key: const ValueKey('play-together'),
-        color: WColors.leafTint,
-        padding: _cardPadding,
-        onTap: onTap,
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Play a game together', style: _cardTitle),
-              Text(line, style: _cardLine),
-            ]),
-          ),
-          const Icon(Icons.chevron_right, color: WColors.ink),
-        ]),
-      );
 }
 
 /// The family: one line each, or two names to a line when there are many.
@@ -471,8 +462,6 @@ class _PeopleCard extends StatelessWidget {
 
   /// Set when you are alone in the family.
   final VoidCallback? onInvite;
-
-  static const _rule = Divider(height: 2, thickness: 2, color: WColors.boardCell);
 
   @override
   Widget build(BuildContext context) {
@@ -499,12 +488,7 @@ class _PeopleCard extends StatelessWidget {
           ),
       if (onInvite != null) _InviteRow(onTap: onInvite!),
     ];
-    return ChunkyCard(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (var i = 0; i < rows.length; i++) ...[if (i > 0) _rule, rows[i]],
-      ]),
-    );
+    return GroupCard(children: rows);
   }
 }
 
@@ -523,9 +507,9 @@ class _PersonRow extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 52),
+        constraints: const BoxConstraints(minHeight: 60),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
+          padding: const EdgeInsets.symmetric(vertical: 7),
           child: Row(children: [
             Expanded(
               child: Semantics(
@@ -534,12 +518,12 @@ class _PersonRow extends StatelessWidget {
                 excludeSemantics: true,
                 onTap: onTap,
                 child: Row(children: [
-                  PlayerAvatar(player: player, size: 36),
-                  const SizedBox(width: WSize.gap2),
+                  PlayerAvatar(player: player, size: RowIcon.size),
+                  const SizedBox(width: WSize.gap3),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(line.name, style: _cardTitle),
-                      Text(line.text, style: WText.label.copyWith(height: 1.2)),
+                      Text(line.name, style: HomeRow.titleStyle),
+                      Text(line.text, style: HomeRow.subtitleStyle),
                     ]),
                   ),
                 ]),
@@ -664,58 +648,52 @@ class FamilyWeekCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final week = this.week;
-    const color = WColors.tileGlow;
+    const icon = RowIcon(icon: Icons.flag_rounded, color: WColors.sunTint);
     if (week == null) {
-      return ChunkyCard(
-        color: color,
-        padding: _cardPadding,
-        child: Text("This week's goal is on its way.", style: _cardLine),
-      );
+      return const HomeRow(leading: icon, title: 'This week', subtitle: "This week's goal is on its way.");
     }
     final goal = week.goal;
-    final Widget child;
     if (goal == null) {
       final mine = week.picks.containsKey(me);
       final voted = members.where(week.picks.containsKey).length;
-      child = Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const _Label('THIS WEEK'),
-            Text('Pick our family goal', style: _cardTitle),
-            Text(mine ? '$voted of ${members.length} voted' : '+$kGoalCoins coins each when done', style: _cardLine),
-          ]),
-        ),
-        const SizedBox(width: WSize.gap2),
-        ChunkyButton(label: mine ? 'Change' : 'Vote', onPressed: onTap),
-      ]);
-    } else {
-      final total = math.min(week.total, week.target);
-      final bar = ClipRRect(
-        borderRadius: BorderRadius.circular(6),
-        child: LinearProgressIndicator(
-          value: week.done || week.target == 0 ? 1 : total / week.target,
-          minHeight: 12,
-          color: WColors.grass,
-          backgroundColor: WColors.boardCell,
-        ),
+      return HomeRow(
+        leading: icon,
+        title: 'Pick our family goal',
+        subtitle: mine ? '$voted of ${members.length} voted' : '+$kGoalCoins coins each when done',
+        // The whole line is the button; the chip says what it does.
+        trailing: RowChip(text: mine ? 'Change' : 'Vote', color: mine ? WColors.card : WColors.sun),
+        onTap: onTap,
       );
-      child = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const _Label('THIS WEEK'),
-        Text(goalTitle(goal, week.target), style: _cardTitle),
-        const SizedBox(height: 4),
-        if (week.done) ...[
-          bar,
-          const SizedBox(height: 2),
-          Text('Done! +$kGoalCoins coins each', style: _cardLine.copyWith(fontWeight: FontWeight.w700)),
-        ] else
-          Row(children: [
-            Expanded(child: bar),
-            const SizedBox(width: WSize.gap2),
-            Text('$total of ${week.target}', style: _cardLine.copyWith(fontWeight: FontWeight.w700)),
-          ]),
-      ]);
     }
-    return ChunkyCard(color: color, padding: _cardPadding, onTap: onTap, child: child);
+    final total = math.min(week.total, week.target);
+    final bar = ClipRRect(
+      borderRadius: BorderRadius.circular(6),
+      child: LinearProgressIndicator(
+        value: week.done || week.target == 0 ? 1 : total / week.target,
+        minHeight: 10,
+        color: WColors.grass,
+        backgroundColor: WColors.boardCell,
+      ),
+    );
+    return HomeRow(
+      leading: icon,
+      title: goalTitle(goal, week.target),
+      subtitleWidget: Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: week.done
+            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                bar,
+                const SizedBox(height: 2),
+                Text('Done! +$kGoalCoins coins each', style: HomeRow.subtitleStyle),
+              ])
+            : Row(children: [
+                Expanded(child: bar),
+                const SizedBox(width: WSize.gap2),
+                Text('$total of ${week.target}', style: HomeRow.subtitleStyle),
+              ]),
+      ),
+      onTap: onTap,
+    );
   }
 }
 
@@ -727,20 +705,11 @@ class _TowardCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => ChunkyCard(
+  Widget build(BuildContext context) => HomeRow(
         key: const ValueKey('toward-the-lantern'),
-        color: WColors.sunTint,
-        padding: _cardPadding,
+        leading: const RowIcon(icon: Icons.wb_incandescent, color: WColors.sunTint),
+        title: card.title,
+        subtitle: card.line,
         onTap: card.opensLantern ? onTap : null,
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const _Label('TOWARD THE LANTERN'),
-              Text(card.title, style: _cardTitle),
-              Text(card.line, style: _cardLine),
-            ]),
-          ),
-          if (card.opensLantern) const Icon(Icons.chevron_right, color: WColors.ink),
-        ]),
       );
 }

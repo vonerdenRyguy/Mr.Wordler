@@ -133,7 +133,7 @@ void main() {
     await goToHomePage(tester, 'Me');
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    onScreen(['Word of the day', today.word, '+10', 'Journey', 'Villagers']);
+    onScreen(['Word of the day', today.word, 'Word to learn', 'Journey', 'Villagers']);
 
     // Family, with no family yet: two ways to start one.
     await goToHomePage(tester, 'Family');

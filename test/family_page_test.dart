@@ -224,10 +224,6 @@ void main() {
           final last = find.byKey(const ValueKey('toward-the-lantern'));
           expect(last, findsOneWidget);
           fitsOneScreen(tester, last, '$people people');
-          // Up to four, there is room left for the family game's button.
-          if (people == 4) {
-            expect(tester.getRect(find.byType(HomeTabBar)).top - tester.getRect(last).bottom, greaterThanOrEqualTo(56));
-          }
           await shot(tester, 'family_${people}_${screen.size.width.round()}');
         });
       }

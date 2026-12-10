@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../game/word_runs.dart' show WordRun;
+import '../ui/home_rows.dart';
 import '../ui/loading_screen.dart';
 import '../daily/daily_challenge_controller.dart';
 import '../daily/daily_seed.dart' show isConsecutiveDay;
@@ -35,7 +36,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../lore/lore_data.dart';
 import '../lore/postcards.dart';
 import '../ui/chunky_button.dart';
-import '../ui/chunky_card.dart';
 import '../ui/home_nav.dart';
 import '../ui/tokens.dart';
 import '../ui/wallpaper.dart';
@@ -1319,16 +1319,19 @@ class _FloatingHeart extends StatelessWidget {
 }
 
 class _CalendarTile extends StatelessWidget {
-  const _CalendarTile({required this.month, required this.day});
+  const _CalendarTile({required this.month, required this.day, this.small = false});
 
   final String month;
   final int day;
 
+  /// A row's size (Me's Today card), else the old card's.
+  final bool small;
+
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 48,
-      height: 52,
+      width: small ? 42 : 48,
+      height: small ? 44 : 52,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: WColors.white,
@@ -1348,30 +1351,10 @@ class _CalendarTile extends StatelessWidget {
         Expanded(
           child: Center(
             child: Text('$day',
-                textScaler: TextScaler.noScaling, style: WText.number.copyWith(fontSize: 24, color: WColors.ink)),
+                textScaler: TextScaler.noScaling, style: WText.number.copyWith(fontSize: small ? 20 : 24, color: WColors.ink)),
           ),
         ),
       ]),
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip({required this.text, this.color = WColors.sun});
-
-  final String text;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-      decoration: BoxDecoration(
-        color: color,
-        border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
-        borderRadius: BorderRadius.circular(WSize.radiusChip),
-      ),
-      child: Text(text, maxLines: 1, style: WText.label.copyWith(color: WColors.ink)),
     );
   }
 }
@@ -1447,24 +1430,120 @@ class _MePage extends StatelessWidget {
   final VoidCallback onJourney;
   final VoidCallback onVillagers;
 
+  static const _months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
   @override
   Widget build(BuildContext context) {
     final toNext = (level.xpForNextLevel - level.xpIntoLevel).clamp(0, 1 << 30);
     final word = wordOfDay;
-    // A profile, like a game's (spec-12b): you in the middle, one strip,
-    // one row of round buttons.
+    // Three groups, each a heading over one card (2026-12-10): you, today's
+    // three things, and where to explore.
     return _PageBody(children: [
-      if (!playedToday) _DailyCard(now: now, streak: streak, onTap: onDaily),
-      Spacer(flex: playedToday ? 2 : 1),
-      Semantics(
-        label: '${player.name}. Level ${level.level}. $toNext points to Level ${level.level + 1}.'
-            '${lanternLighter ? ' Lantern lighter.' : ''}',
-        excludeSemantics: true,
-        child: ExcludeSemantics(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            SizedBox(
-              width: 150,
-              height: 150,
+      _ProfileCard(
+        reduceMotion: reduceMotion,
+        level: level,
+        player: player,
+        toNext: toNext,
+        lanternLighter: lanternLighter,
+        onRename: onRename,
+      ),
+      const SizedBox(height: kHomeGroupGap),
+      SectionHeading('TODAY',
+          trailing: playedToday ? const NextDailyText() : null),
+      GroupCard(children: [
+        HomeRow(
+          key: ValueKey(playedToday ? 'daily-done' : 'daily-card'),
+          semanticsLabel: playedToday
+              ? 'Daily puzzle. Done for today${streak >= 2 ? '. $streak-day streak' : ''}'
+              : 'Daily puzzle. Not played yet${streak >= 2 ? '. $streak-day streak' : ''}',
+          leading: _CalendarTile(month: _months[now.month - 1], day: now.day, small: true),
+          title: 'Daily puzzle',
+          subtitle: playedToday
+              ? (streak >= 2 ? '$streak days in a row' : 'Played today')
+              : (streak >= 2 ? '$streak-day streak. Keep it going!' : 'A new one is ready!'),
+          trailing: playedToday
+              ? const RowDone()
+              : const RowChip(text: 'Play', color: WColors.sun, icon: Icons.play_arrow_rounded),
+          onTap: onDaily,
+        ),
+        HomeRow(
+          semanticsLabel: word == null
+              ? 'Word of the day'
+              : 'Word of the day: ${word.word}. ${wordClaimed ? 'Done' : 'Spell it in your village for $kWordOfDayCoins coins'}. Open.',
+          leading: const RowIcon(icon: Icons.eco, color: WColors.leafTint, iconColor: WColors.grass),
+          title: 'Word of the day',
+          titleWidget: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Word of the day', maxLines: 1, style: WText.label),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(word?.word ?? '', maxLines: 1, style: WText.heading.copyWith(fontSize: 22, letterSpacing: 2)),
+            ),
+          ]),
+          trailing: word == null
+              ? null
+              : wordClaimed
+                  ? const RowDone()
+                  : const RowChip(text: '+$kWordOfDayCoins', icon: Icons.monetization_on),
+          onTap: onWordOfDay,
+        ),
+        HomeRow(
+          key: const ValueKey('me-learn'),
+          semanticsLabel: learnDone
+              ? 'Word to learn. Done today${learnStreak >= 2 ? ', $learnStreak-day streak' : ''}. Open the Word Book'
+              : "Word to learn. Learn today's word for $kLearnCoins coins",
+          leading: RowIcon(icon: learnDone ? Icons.menu_book : Icons.school, color: WColors.skyTint),
+          title: learnDone ? 'Word Book${bookCount > 0 ? ' · $bookCount' : ''}' : 'Word to learn',
+          subtitle: learnDone
+              ? (learnStreak >= 2 ? 'Learned today · $learnStreak days in a row' : 'Learned today')
+              : 'Learn a new word',
+          trailing: learnDone ? const RowDone() : const RowChip(text: '+$kLearnCoins', icon: Icons.monetization_on),
+          onTap: learnDone ? onBook : onLearn,
+        ),
+      ]),
+      const SizedBox(height: kHomeGroupGap),
+      const SectionHeading('EXPLORE'),
+      Row(children: [
+        Expanded(child: _ExploreTile(icon: Icons.landscape_rounded, label: 'Journey', onTap: onJourney)),
+        const SizedBox(width: WSize.gap3),
+        Expanded(child: _ExploreTile(icon: Icons.people, label: 'Villagers', onTap: onVillagers)),
+      ]),
+      const Spacer(),
+    ]);
+  }
+}
+
+/// You: picture in a level ring, name, level and how far to the next one.
+class _ProfileCard extends StatelessWidget {
+  const _ProfileCard({
+    required this.reduceMotion,
+    required this.level,
+    required this.player,
+    required this.toNext,
+    required this.lanternLighter,
+    required this.onRename,
+  });
+
+  final bool reduceMotion;
+  final LevelInfo level;
+  final Player player;
+  final int toNext;
+  final bool lanternLighter;
+  final VoidCallback onRename;
+
+  @override
+  Widget build(BuildContext context) {
+    return GroupCard(
+      padding: const EdgeInsets.fromLTRB(14, 14, 6, 14),
+      children: [
+        Row(children: [
+          Semantics(
+            label: '${player.name}. Level ${level.level}. $toNext points to Level ${level.level + 1}.'
+                '${lanternLighter ? ' Lantern lighter.' : ''}',
+            excludeSemantics: true,
+            child: SizedBox(
+              width: 84,
+              height: 84,
               child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
                 SizedBox.expand(
                   // The ring fills to where you are each time Me opens.
@@ -1474,268 +1553,60 @@ class _MePage extends StatelessWidget {
                     curve: Curves.easeOutCubic,
                     builder: (_, v, __) => CircularProgressIndicator(
                       value: v,
-                      strokeWidth: 12,
+                      strokeWidth: 8,
                       color: WColors.grass,
                       backgroundColor: WColors.boardCell,
                     ),
                   ),
                 ),
-                PlayerAvatar(player: player, size: 112),
+                PlayerAvatar(player: player, size: 62),
                 if (lanternLighter)
-                  const Positioned(right: -2, top: -2, child: _LanternBadge()),
-                Positioned(
-                  bottom: -14,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: WColors.card,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: WColors.ink, width: WSize.outline),
-                      boxShadow: wLip(WSize.lipSmall),
-                    ),
-                    child: Text('Level ${level.level}', style: WText.button.copyWith(color: WColors.ink)),
-                  ),
-                ),
+                  const Positioned(right: -10, top: -10, child: _LanternBadge()),
               ]),
             ),
-            const SizedBox(height: 24),
-            Text(player.name,
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: WText.heading.copyWith(fontSize: 30)),
-            Text('$toNext points to Level ${level.level + 1}', style: WText.label),
-          ]),
-        ),
-      ),
-      // spec-37b: your name, in your own words (the family sees it too).
-      Semantics(
-        button: true,
-        label: 'Change your name',
-        excludeSemantics: true,
-        child: TextButton.icon(
-          key: const ValueKey('me-rename'),
-          onPressed: onRename,
-          icon: const Icon(Icons.edit, size: 18, color: WColors.ink),
-          label: Text('Change name', style: WText.label.copyWith(color: WColors.ink)),
-        ),
-      ),
-      const Spacer(),
-      Semantics(
-        button: word != null,
-        label: word == null
-            ? 'Word of the day'
-            : 'Word of the day: ${word.word}. ${wordClaimed ? 'Done' : 'Spell it in your village for $kWordOfDayCoins coins'}. Open.',
-        excludeSemantics: true,
-        child: ChunkyCard(
-          color: WColors.card,
-          onTap: onWordOfDay,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: WColors.leafTint,
-                shape: BoxShape.circle,
-                border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
-              ),
-              child: const Icon(Icons.eco, color: WColors.grass, size: 26),
-            ),
-            const SizedBox(width: WSize.gap3),
-            Expanded(
+          ),
+          const SizedBox(width: WSize.gap4),
+          Expanded(
+            child: ExcludeSemantics(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Word of the day', maxLines: 1, style: WText.label),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(word?.word ?? '',
-                      maxLines: 1, style: WText.heading.copyWith(fontSize: 26, letterSpacing: 2)),
-                ),
+                Text(player.name,
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: WText.heading.copyWith(fontSize: 28)),
+                Text('Level ${level.level}', style: WText.button.copyWith(color: WColors.ink)),
+                Text('$toNext points to Level ${level.level + 1}', style: WText.label),
               ]),
             ),
-            if (word != null)
-              _Chip(
-                text: wordClaimed ? 'Done' : '+$kWordOfDayCoins',
-                color: wordClaimed ? WColors.card : WColors.sun,
-              ),
-          ]),
-        ),
-      ),
-      if (playedToday) ...[
-        const SizedBox(height: WSize.gap2),
-        _DailyDone(streak: streak, onTap: onDaily),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(Icons.local_fire_department, size: 22, color: streak > 0 ? WColors.flame : WColors.boardBed),
-          Text(' $streak', textScaler: TextScaler.noScaling, style: WText.button.copyWith(fontSize: 17)),
-          const SizedBox(width: 10),
-          const NextDailyText(),
+          ),
+          // spec-37b: your name, in your own words (the family sees it too).
+          Semantics(
+            button: true,
+            label: 'Change your name',
+            excludeSemantics: true,
+            child: IconButton(
+              key: const ValueKey('me-rename'),
+              onPressed: onRename,
+              tooltip: 'Change name',
+              icon: const Icon(Icons.edit, size: 22, color: WColors.muted),
+            ),
+          ),
         ]),
       ],
-      const Spacer(),
-      _LearnStrip(done: learnDone, streak: learnStreak, bookCount: bookCount, onLearn: onLearn, onBook: onBook),
-      const Spacer(),
-      Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _RoundButton(icon: Icons.landscape_rounded, color: WColors.sunTint, label: 'Journey', onTap: onJourney),
-          _RoundButton(icon: Icons.people, color: WColors.sunTint, label: 'Villagers', onTap: onVillagers),
-        ],
-      ),
-      const Spacer(),
-    ]);
-  }
-}
-
-/// Today's Daily, big and bright until it's played (spec-22).
-class _DailyCard extends StatelessWidget {
-  const _DailyCard({required this.now, required this.streak, required this.onTap});
-
-  final DateTime now;
-  final int streak;
-  final VoidCallback onTap;
-
-  static const _months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Daily puzzle. Not played yet${streak >= 2 ? '. $streak-day streak' : ''}',
-      excludeSemantics: true,
-      child: ChunkyCard(
-        key: const ValueKey('daily-card'),
-        color: WColors.sun,
-        onTap: onTap,
-        padding: const EdgeInsets.all(14),
-        child: _Shine(
-          child: Row(children: [
-            _CalendarTile(month: _months[now.month - 1], day: now.day),
-            const SizedBox(width: WSize.gap3),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text('Daily puzzle', maxLines: 1, style: WText.heading.copyWith(fontSize: 26)),
-                ),
-                Text(streak >= 2 ? '$streak-day streak. Keep it going!' : 'A new one is ready!',
-                    style: WText.bodyBold.copyWith(fontSize: 16, color: WColors.ink)),
-              ]),
-            ),
-            const Icon(Icons.play_arrow_rounded, color: WColors.ink, size: 40),
-          ]),
-        ),
-      ),
     );
   }
 }
 
-/// The same once it's played: one quiet line.
-class _DailyDone extends StatelessWidget {
-  const _DailyDone({required this.streak, required this.onTap});
-
-  final int streak;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Daily puzzle. Done for today${streak >= 2 ? '. $streak-day streak' : ''}',
-      excludeSemantics: true,
-      child: GestureDetector(
-        key: const ValueKey('daily-done'),
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: SizedBox(
-          height: WSize.tapTarget,
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            const Icon(Icons.check_circle, color: WColors.grass, size: 20),
-            const SizedBox(width: 6),
-            const Text('Daily puzzle', style: WText.label),
-            Text(streak >= 2 ? ' done, $streak-day streak' : ' done', style: WText.label),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
-/// Word to learn (spec-39): today's uncommon word. Bright until learned,
-/// then a quiet line with the streak and a way into the Word Book.
-class _LearnStrip extends StatelessWidget {
-  const _LearnStrip({
-    required this.done,
-    required this.streak,
-    required this.bookCount,
-    required this.onLearn,
-    required this.onBook,
-  });
-
-  final bool done;
-  final int streak;
-  final int bookCount;
-  final VoidCallback onLearn;
-  final VoidCallback onBook;
-
-  @override
-  Widget build(BuildContext context) {
-    final label = done
-        ? 'Word to learn. Done today${streak >= 2 ? ', $streak-day streak' : ''}. Open the Word Book'
-        : "Word to learn. Learn today's word for $kLearnCoins coins";
-    return Semantics(
-      button: true,
-      label: label,
-      excludeSemantics: true,
-      child: GestureDetector(
-        key: const ValueKey('me-learn'),
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          playSfx(context, Sfx.tap);
-          (done ? onBook : onLearn)();
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: done ? WColors.card : WColors.sun,
-            border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
-            borderRadius: BorderRadius.circular(WSize.radiusChip),
-            boxShadow: wLip(WSize.lipSmall),
-          ),
-          child: Row(children: [
-            Icon(done ? Icons.menu_book : Icons.school, color: WColors.ink, size: 26),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                done ? 'Word Book${bookCount > 0 ? ' · $bookCount' : ''}' : 'Word to learn',
-                textScaler: TextScaler.noScaling,
-                style: WText.heading.copyWith(fontSize: 20),
-              ),
-            ),
-            if (done) ...[
-              Icon(Icons.local_fire_department, size: 22, color: streak > 0 ? WColors.flame : WColors.boardBed),
-              Text('$streak', textScaler: TextScaler.noScaling, style: WText.button.copyWith(fontSize: 17)),
-            ] else
-              const _Chip(text: '$kLearnCoins coins', color: WColors.card),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
-/// A round button with a word under it (Me's row, spec-12b).
-class _RoundButton extends StatefulWidget {
-  const _RoundButton({required this.icon, required this.color, required this.label, required this.onTap});
+/// One of Me's two big buttons: Journey, Villagers.
+class _ExploreTile extends StatefulWidget {
+  const _ExploreTile({required this.icon, required this.label, required this.onTap});
 
   final IconData icon;
-  final Color color;
   final String label;
   final VoidCallback onTap;
 
   @override
-  State<_RoundButton> createState() => _RoundButtonState();
+  State<_ExploreTile> createState() => _ExploreTileState();
 }
 
-class _RoundButtonState extends State<_RoundButton> {
+class _ExploreTileState extends State<_ExploreTile> {
   bool _pressed = false;
 
   @override
@@ -1755,30 +1626,26 @@ class _RoundButtonState extends State<_RoundButton> {
           widget.onTap();
         },
         child: AnimatedScale(
-          scale: _pressed && !reduce ? 0.92 : 1,
+          scale: _pressed && !reduce ? 0.95 : 1,
           duration: const Duration(milliseconds: 90),
-          child: SizedBox(
-            width: 70,
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Container(
-                width: 60,
-                height: 60,
-                margin: const EdgeInsets.only(bottom: WSize.lip),
-                decoration: BoxDecoration(
-                  color: widget.color,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: WColors.ink, width: WSize.outline),
-                  boxShadow: wLip(WSize.lip),
+          child: Container(
+            margin: const EdgeInsets.only(bottom: WSize.lip),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+            decoration: BoxDecoration(
+              color: WColors.card,
+              borderRadius: BorderRadius.circular(WSize.radiusCard),
+              border: Border.all(color: WColors.ink, width: WSize.outline),
+              boxShadow: wLip(WSize.lip),
+            ),
+            child: Row(children: [
+              RowIcon(icon: widget.icon),
+              const SizedBox(width: WSize.gap2),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(widget.label, maxLines: 1, style: HomeRow.titleStyle),
                 ),
-                child: Icon(widget.icon, size: 32, color: WColors.ink),
-              ),
-              const SizedBox(height: 4),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(widget.label,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    style: WText.buttonSmall.copyWith(color: WColors.ink, fontSize: 16)),
               ),
             ]),
           ),
