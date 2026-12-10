@@ -131,8 +131,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   /// runs while one of those pages is showing and Reduce motion is off.
   late final AnimationController _clock = AnimationController(vsync: this, duration: const Duration(seconds: 90));
 
-  /// A heart floats up from the Family tab when something new arrives.
-  int _lastHelp = -1;
+  /// A heart floats up from the Family tab once for each gift or cheer that
+  /// is new: not yet seen in From your family (the saved `seenNotes`) and not
+  /// already greeted by a heart since the app started. Counting the list
+  /// instead made old gifts pop a heart on every start, as the family's notes
+  /// load a moment after Home (Ryan, 2026-12-10).
+  final _hearted = <String>{};
   int _heartTick = 0;
 
   // Yours first, then the other players on this phone; theirs can't change
@@ -146,9 +150,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   final _pages = PageController(initialPage: HomePage.play.index);
   int _page = HomePage.play.index;
 
-  /// How many family items were on screen when the Family page was last
-  /// open; the tab's red number counts the ones since.
-  int _familySeen = 0;
+  /// Gifts and cheers looked at on the Family page since the app started; with
+  /// the saved `seenNotes` they stop counting in the tab's red number.
+  final _tabSeen = <String>{};
+
+  /// How many open letter requests were on screen when the Family page was
+  /// last open; the tab's red number counts the ones since.
+  int _requestsSeen = 0;
 
   bool _waited = false;
 
@@ -693,9 +701,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
 
     // Gifts, cheers and requests (spec-10); the tab counts the new ones.
     final helpItems = onlineFamily == null ? const <HelpItem>[] : myHelpItems(online);
-    if (_page == HomePage.family.index) _familySeen = helpItems.length;
-    if (helpItems.length < _familySeen) _familySeen = helpItems.length;
-    final unseen = helpItems.length - _familySeen;
+    final newNotes = {
+      for (final item in helpItems)
+        if (item.note case final note? when !online.seenNotes.contains(note.id)) note.id,
+    };
+    final requests = helpItems.where((i) => i.note == null).length;
+    if (_page == HomePage.family.index) {
+      _tabSeen.addAll(newNotes);
+      _requestsSeen = requests;
+    }
+    if (requests < _requestsSeen) _requestsSeen = requests;
+    final unseen = newNotes.difference(_tabSeen).length + requests - _requestsSeen;
     final facts = TipFacts(
       playedToday: playedToday,
       buildings: _village?.buildings,
@@ -713,8 +729,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     } else if (!wantClock && _clock.isAnimating) {
       _clock.stop();
     }
-    if (_lastHelp >= 0 && helpItems.length > _lastHelp && ambient) _heartTick++;
-    _lastHelp = helpItems.length;
+    final toGreet = newNotes.difference(_hearted);
+    if (toGreet.isNotEmpty) {
+      _hearted.addAll(toGreet);
+      if (ambient) _heartTick++;
+    }
 
     final pages = <Widget>[
       Wallpaper(
