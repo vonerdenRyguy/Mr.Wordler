@@ -945,6 +945,8 @@ merged together on 2026-11-14 after Ryan checked them on the phone
 - **Own land, merged 2026-12-10:** letters you built on someone else's land go back to your bag with a note (`_bringHomeFromOthersLand`). Ryan's I, N, E left Brocc's village that way.
 - **Every word must join the village** (Ryan's pick, merged 2026-12-10): `joinedOnly` in `word_runs.dart`. The biggest group of touching letters (family letters join too; a tie goes to the group nearer the gold star or harbor) is the village; a real word in any other group is unsure (dashed, earns nothing, stays on the board) and its card says "MAIM needs to join your village". Buildings standing apart when an older village first loads are kept (`joinRule` in the save, `keptBuildings`). Roads must now grow out of your own village to the line.
 
+- **Straight letters in the planet close-up** (merged 2026-12-10 after Ryan checked both phones). The board lies on the planet stereographically (`latOfDistance` / `distanceOfLat` in `planet.dart`), so squares stay square; zooms grew by `kZoomGrow` so letters keep their size. Close up, the camera turns to the harbor nearest the view (`GlobeView._roll`, `_settleRoll`): it holds still while dragging and eases round once the planet stops, so every village reads straight and both phones show it the same. At the diagonal harbors the beach then runs at 45 degrees; Ryan accepted that. Squared-off capes and a bent coast were tried and rejected (he wants the coast round).
+
 ## Product direction (set by Ryan, 2026-11-14)
 
 Mr. Wordler is becoming a **cooperative word game for families**, aimed
