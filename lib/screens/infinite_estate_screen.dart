@@ -2012,6 +2012,21 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 
   // The planet with your village as it is right now. The same object until
   // something on it changes, so nothing is worked out or painted again.
+  /// Whether square [i] is in another person's village (the players on this
+  /// phone or in the family): you only build on your own ground.
+  bool _onOthersGround(int i) {
+    final taken = _planetData?.takenSlots;
+    if (taken == null) return false;
+    final r = i ~/ kPlanetBoard, c = i % kPlanetBoard;
+    for (final s in taken) {
+      if (s == _slot) continue;
+      final h = harborCell(s);
+      final dr = r - h ~/ kPlanetBoard, dc = c - h % kPlanetBoard;
+      if (dr * dr + dc * dc <= 90 * 90) return true;
+    }
+    return false;
+  }
+
   PlanetData _livePlanet() {
     final board = ref.read(gridGameControllerProvider).boardCells;
     // spec-19: an online family shares one planet; on one phone the others are
@@ -2244,7 +2259,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                 )
               else if (helper)
                 _firstBuildingHelper(cell)
-              else if (!_restoring)
+              else if (!_restoring && !_onOthersGround(cell))
                 ChunkyButton(
                   key: const ValueKey('planet-build'),
                   label: 'Build',
@@ -2557,6 +2572,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                                   !_islandMap.isSeaIndex(i) &&
                                   !_islandMap.isReservedIndex(i) &&
                                   !_family.containsKey(i) &&
+                                  !_onOthersGround(i) &&
                                   !(_underClouds(i) && _cloudsClosed),
                               guests: guests,
                               onGuestTap: _openFamilyLetter,
