@@ -105,42 +105,12 @@ Band bandAt(int row, int col) {
   }
   final dr = row - kLanternRow, dc = col - kLanternCol;
   final d2 = dr * dr + dc * dc;
-  final flat = flatBeachLand(row, col);
-  if (flat == false) return Band.deep;
   for (final b in Band.values) {
     if (b == Band.deep) break;
     final e = b.outerEdge;
     if (d2 <= e * e) return b;
   }
-  return flat == true ? Band.sunnyShore : Band.deep;
-}
-
-/// Half the length of the level beach at a diagonal harbor, and how far either
-/// side of the harbor the coast takes to curve back into the circle (squares).
-const double kFlatBeachHalf = 10, kFlatBeachBlend = 42;
-
-/// The coast is a circle, so at the diagonal harbors (1, 3, 5, 7) it runs at
-/// 45 degrees to the letters' grid. There it eases into a short level stretch
-/// instead: straight along a grid row through the harbor's own bit of coast,
-/// curving smoothly back into the circle either side. Close up, with the
-/// camera turned to the village, the beach then runs straight across the
-/// screen like the letters. Near those harbors this says whether a square is
-/// land (true) or sea (false); null elsewhere, where the circle decides.
-bool? flatBeachLand(int row, int col) {
-  final r = row - kLanternRow, c = col - kLanternCol;
-  if (r == 0 || c == 0) return null;
-  // Fold onto the harbor at row +, col + (slot 1): x along the columns, y down
-  // the rows, both seaward.
-  final x = c.abs().toDouble(), y = r.abs().toDouble();
-  const e = kShoreEdge + 0.5;
-  const hx = kHarborDistance * math.sqrt1_2;
-  final off = (x - hx).abs();
-  if (off >= kFlatBeachBlend || y < 100) return null;
-  final circle = math.sqrt(e * e - x * x);
-  final level = math.sqrt(e * e - hx * hx);
-  final t = ((off - kFlatBeachHalf) / (kFlatBeachBlend - kFlatBeachHalf)).clamp(0.0, 1.0);
-  final w = t * t * (3 - 2 * t);
-  return y <= level + (circle - level) * w;
+  return Band.deep;
 }
 
 /// Whether ([row], [col]) is up in the clouds (the Cloud Cap and the North
