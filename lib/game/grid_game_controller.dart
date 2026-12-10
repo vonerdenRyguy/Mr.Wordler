@@ -438,6 +438,14 @@ class GridGameController extends StateNotifier<GridGameState> {
     return moved.count;
   }
 
+  /// Takes the letters on [cells] off the board into the rack, then the bag.
+  int returnCellsToBag(Set<int> cells) {
+    if (cells.isEmpty) return 0;
+    final moved = returnLoose(state.boardCells, state.rackCells, state.bag, cells, rackSize: state.config.rackSize);
+    state = state.copyWith(boardCells: moved.board, rackCells: moved.rack, bag: moved.bag);
+    return moved.count;
+  }
+
   Future<Map<String, Set<int>>> currentWordPositions() async {
     await _validator.findValidWords(
       state.boardCells,

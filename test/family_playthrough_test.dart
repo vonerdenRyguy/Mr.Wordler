@@ -453,6 +453,46 @@ void main() {
     expect(sam.letters, {...samWord, west - 2: 'N', west - 1: 'E'});
   });
 
+  testWidgets("letters built on someone else's land go back to the builder's bag", (tester) async {
+    phoneSize(tester);
+    late FakeFamily f;
+    await tester.runAsync(() async => f = await fakeFamily(2));
+    const words = {'CAT', 'AT', 'TO'};
+    final (nanaSlot, ryanSlot) = (slotForJoinIndex(0)!, slotForJoinIndex(1)!);
+    final land = {nanaSlot, ryanSlot};
+    // [steps] squares inland of [slot]'s harbor, toward the Lantern.
+    int inland(int slot, int steps, [int across = 0]) {
+      final h = harborCell(slot);
+      final (r, c) = (h ~/ _bw, h % _bw);
+      final len = sqrt(pow(250 - r, 2) + pow(250 - c, 2));
+      final (dr, dc) = ((250 - r) / len, (250 - c) / len);
+      return (r + dr * steps).round() * _bw + (c + dc * steps).round() + across;
+    }
+
+    final nanaWord = {inland(nanaSlot, 12): 'C', inland(nanaSlot, 12, 1): 'A', inland(nanaSlot, 12, 2): 'T'};
+    final ryanHome = {inland(ryanSlot, 12): 'A', inland(ryanSlot, 12, 1): 'T'};
+    final ryanAway = {inland(nanaSlot, 16): 'T', inland(nanaSlot, 16, 1): 'O'};
+    for (final c in ryanAway.keys) {
+      expect(landOwner(c ~/ _bw, c % _bw, ryanSlot, land), nanaSlot);
+    }
+    VillageSaveData start(int slot, Map<int, String> letters) =>
+        _village(letters, slot: slot, landSlots: land, rack: List<String>.filled(10, 'Z'));
+    final nana = _phone(f, 0, start(nanaSlot, nanaWord));
+    final ryan = _phone(f, 1, start(ryanSlot, {...ryanHome, ...ryanAway}));
+
+    Future<void> look(Phone p) => _visit(tester, p, words, play: (_) async {
+          await _openVillage(tester);
+          await _answerCards(tester, p);
+          await _leaveVillage(tester);
+        });
+    await look(nana);
+    await look(ryan);
+
+    expect(ryan.letters, ryanHome);
+    expect(ryan.save!.bag, containsAll(['T', 'O']));
+    expect(nana.letters, nanaWord);
+  });
+
   testWidgets('an old save that was never built in starts on a clear shore with the gold star', (tester) async {
     phoneSize(tester);
     late FakeFamily f;

@@ -508,7 +508,12 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     ref.read(fixedLettersProvider.notifier).state = _familyText();
     setState(() => _walkable = null);
     if (fogChanged) _saveVillage();
-    if (read) _refreshStructures();
+    if (read) {
+      _refreshStructures();
+      // Their harbor may only now be known: anything of yours on their land
+      // goes home.
+      unawaited(_bringHomeFromOthersLand());
+    }
   }
 
   // Their letters as Words draws them, and faint ones your words still use.
@@ -1350,7 +1355,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     // once.
     if (needsSave) await _saveVillage();
     _showLooseNote();
-    _showOthersLandNote();
+    await _bringHomeFromOthersLand();
     // Bring score/structures in sync with whatever board we ended up
     // with (restored or fresh).
     await _refreshStructures();
@@ -1367,34 +1372,48 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     if (widget.openVillagers && mounted) _openVillagersPage();
   }
 
-  // "Mr. W put 3 letters back in your rack", once.
-  // Letters of yours that stand on someone else's land (built before the
-  // own-land rule): a gentle note once a visit. They stay where they are, and
-  // can be picked up and used at home.
-  void _showOthersLandNote() {
-    if (!mounted || _restoring) return;
+  // Letters of yours that stand on someone else's land (built there before
+  // the own-land rule) go back into your bag, with a note. Their land is
+  // theirs: your letters there would only sit in the middle of their village.
+  bool _bringingHome = false;
+  Future<void> _bringHomeFromOthersLand() async {
+    if (!mounted || _restoring || _bringingHome) return;
     final data = _livePlanet();
     if (data.takenSlots.length < 2) return;
     final board = ref.read(gridGameControllerProvider).boardCells;
-    final owners = <int, int>{};
+    final cells = <int>{};
+    final owners = <int>{};
     for (var i = 0; i < board.length; i++) {
       if (board[i] == null || _family.containsKey(i)) continue;
       final owner = landOwner(i ~/ kPlanetBoard, i % kPlanetBoard, _slot, data.takenSlots);
-      if (owner != null) owners[owner] = (owners[owner] ?? 0) + 1;
+      if (owner == null) continue;
+      cells.add(i);
+      owners.add(owner);
     }
-    if (owners.isEmpty) return;
-    final n = owners.values.fold<int>(0, (a, b) => a + b);
-    final names = [for (final s in owners.keys) data.players[s]?.name ?? 'someone'];
-    final whose = names.length == 1 ? "${names.first}'s" : 'other people\'s';
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      duration: const Duration(seconds: 6),
-      content: Text(
-        n == 1
-            ? 'One of your letters stands on $whose land. Bring it home: everyone builds on their own land.'
-            : '$n of your letters stand on $whose land. Bring them home: everyone builds on their own land.',
-      ),
-    ));
+    if (cells.isEmpty) return;
+    _bringingHome = true;
+    try {
+      final n = ref.read(gridGameControllerProvider.notifier).returnCellsToBag(cells);
+      if (n == 0) return;
+      await _refreshStructures();
+      await _saveVillage();
+      if (!mounted) return;
+      final names = [for (final s in owners) data.players[s]?.name ?? 'someone'];
+      final whose = names.length == 1 ? "${names.first}'s" : "other people's";
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        duration: const Duration(seconds: 6),
+        content: Text(
+          n == 1
+              ? "Mr. W brought 1 of your letters home from $whose land: it's in your bag."
+              : "Mr. W brought $n of your letters home from $whose land: they're in your bag.",
+        ),
+      ));
+    } finally {
+      _bringingHome = false;
+    }
   }
+
+  // "Mr. W put 3 letters back in your rack", once.
 
   void _showLooseNote() {
     if (!mounted || _looseNote <= 0) return;
