@@ -1232,8 +1232,11 @@ as it was before it moved harbor).
    early guess) and step 8 (the shared list when someone asks to join);
    the spec-10 gift box for several letters on the Samsung (it was
    interrupted by another app on 2026-11-16; a widget test covers it).
+1. **spec-41 far side, still to see on a phone:** harbors 2-6 (a family's 4th member or later) are checked only by tests and `tool/own_way_up_shots_test.dart`. Look at one when a 4th person joins.
+1. **`tool/family_server` not run since the tile-colour rule** (2026-12-10): its new checks (tile kept, too-long or non-text tile refused) are written but unrun; the live rules were published and Ryan's Sky colour reaching Brocc's phone shows the field is allowed.
+1. **Visiting right after both phones start** once opened on empty grass (2026-12-10); a second try was fine. Not looked into.
 1. **spec-40** (`specs\spec-40-level-shores.md`, branch `spec-40-words-turn`, NOT merged): square rings / a turned Words board. Superseded by the straight-letters camera turn and spec-41 (own way up); Ryan rejected reshaping the coast, so don't merge it.
-1. **Test phones now (2026-12-10):** the S24 (`R5CX213D2EJ`, Ryan, harbor 1) and a Galaxy A53 (`R5CT40DE3QF`, Brocc, harbor 0), both in the online family "Test With Max", app `com.wordler.mrwordler`. Install with `flutter build apk --release --build-number=N` then `adb -s <serial> install -r ...`; force-stop the app before screenshots.
+1. **Test phones now (2026-12-10):** the S24 (`R5CX213D2EJ`, Ryan, harbor 1) and a Galaxy A53 (`R5CT40DE3QF`, Brocc, harbor 0), both in the online family "Test With Max", app `com.wordler.mrwordler`. Both have build **2041** (master `9882a05`); the next build number is 2042. Install with `flutter build apk --release --build-number=N` then `adb -s <serial> install -r ...`; force-stop the app before screenshots.
 1. **Retired 2026-12-10 (Ryan: not used for testing any more):** a Pixel 7 (`2B141FDH2006VR`) on a secondary
    user profile: install with `adb -s 2B141FDH2006VR install -r --user
    10 ...` and read prefs with `run-as com.example.namer_app --user 10`.
