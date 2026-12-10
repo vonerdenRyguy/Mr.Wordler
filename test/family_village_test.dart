@@ -74,7 +74,7 @@ void main() {
         cleared: FogMap.empty().clearAround([_at(0, 0)], radius: 1).toBase64(),
         bandsReached: const {0, 1},
         tidiedLoose: true,
-        // One villager of your own: they stay in your save, never in the family's.
+        // One villager of your own: the family sees them, in your village.
         villagers: VillagerBook([Villager(id: 'v1', name: 'Moss', cell: _at(3, 0))]),
       ).toJson()),
     });
@@ -162,8 +162,8 @@ void main() {
     late Map<String, FamilyLand> lands;
     await tester.runAsync(() async => lands = await f.members[0].getLands(f.id));
     expect(lands[f.uid(1)]!.letters, {_at(0, 0): 'O', _at(0, 2): 'E', _at(0, 3): 'N'});
-    // Villagers stay in their own village: yours are not shared (2026-12-10).
-    expect(lands[f.uid(1)]!.villagers, isEmpty);
+    // Your villager is shared, so the family can watch them in your village.
+    expect(lands[f.uid(1)]!.villagers, [(id: 'v1', name: 'Moss')]);
     // Home never pays the same road again.
     expect(find.text('Your roads meet!'), findsNothing);
   });

@@ -59,6 +59,7 @@ import '../village/village_save.dart';
 import '../village/village_save_migration.dart';
 import '../villagers/village_book.dart';
 import '../villagers/villager_look.dart';
+import '../villagers/family_walkers.dart';
 import '../villagers/walkers.dart';
 import 'journey_screen.dart';
 import 'villager_album.dart';
@@ -279,6 +280,12 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   final ValueNotifier<VillagerBook> _bookNotifier = ValueNotifier(const VillagerBook());
   VillagerBook get _book => _bookNotifier.value;
   final VillagerWalkers _walkers = VillagerWalkers();
+
+  // Each family member's villagers stroll on that person's own letters (Ryan,
+  // 2026-12-10): one walker group per person, walking only their squares, so
+  // nobody's villagers can wander into another village, yours included.
+  final Map<String, VillagerWalkers> _familyWalkers = {};
+  Map<String, List<VillagerSprite>> _familySprites = const {};
   Set<int> _reachedLandmarks = {};
   Set<String> _discoveredWords = {};
   // Rack pinning is a pure UI affordance (no mechanical effect), so it's
@@ -473,6 +480,18 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     _clouding = false;
   }
 
+  // The family's villagers, each group walking its owner's letters only.
+  void _syncFamilyVillagers(FamilyOnlineState online) {
+    final walks = familyWalks(online.stage == OnlineStage.member ? online.familyLands : const []);
+    walks.forEach((uid, w) => _familyWalkers.putIfAbsent(uid, VillagerWalkers.new).sync(w.homes, w.walk));
+    for (final uid in [..._familyWalkers.keys]) {
+      if (!walks.containsKey(uid)) _familyWalkers.remove(uid)!.dispose();
+    }
+    _familySprites = {
+      for (final e in walks.entries) e.key: [for (final v in e.value.villagers) VillagerSprite(id: v.id, name: v.name)],
+    };
+  }
+
   // The family letters your words may use.
   Map<int, String> _familyText() => {for (final e in _family.entries) e.key: e.value.letter};
 
@@ -480,6 +499,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   // words are about to be read anyway.
   void _applyFamily({bool read = true}) {
     final online = ref.read(familyOnlineProvider);
+    _syncFamilyVillagers(online);
     if (online.stage != OnlineStage.member) {
       if (_family.isEmpty) return;
       _family = const {};
@@ -649,6 +669,9 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     _dropAnim.dispose();
     _bookNotifier.dispose();
     _walkers.dispose();
+    for (final w in _familyWalkers.values) {
+      w.dispose();
+    }
     super.dispose();
   }
 
@@ -2246,6 +2269,13 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                 overlay: (proj, cell) => [
                   if (!_restoring && proj.zoom >= kStreetZoom)
                     Positioned.fill(child: StreetVillagers(proj: proj, walkers: _walkers, sprites: _sprites())),
+                  if (!_restoring && proj.zoom >= kStreetZoom)
+                    for (final e in _familySprites.entries)
+                      if (_familyWalkers[e.key] case final walkers?)
+                        Positioned.fill(
+                          child: StreetVillagers(
+                              key: ValueKey('family-villagers-${e.key}'), proj: proj, walkers: walkers, sprites: e.value),
+                        ),
                   if (!_planetBusy) _planetControls(data, proj.zoom, cell, helper),
                 ],
               ),

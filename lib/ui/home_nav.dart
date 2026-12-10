@@ -125,25 +125,12 @@ class _Tab extends StatelessWidget {
               Positioned(
                 top: -8,
                 right: -4,
-                child: Container(
-                  constraints: const BoxConstraints(minWidth: 22),
-                  height: 22,
-                  padding: const EdgeInsets.symmetric(horizontal: 5),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: WColors.brick,
-                    border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: Text(
-                    info.badge == 0
-                        ? '!'
-                        : info.badge > 9
-                            ? '9+'
-                            : '${info.badge}',
-                    textScaler: TextScaler.noScaling,
-                    style: WText.buttonSmall.copyWith(fontSize: 13, color: WColors.white),
-                  ),
+                child: AlertBadge(
+                  info.badge == 0
+                      ? '!'
+                      : info.badge > 9
+                          ? '9+'
+                          : '${info.badge}',
                 ),
               ),
           ],
@@ -373,6 +360,34 @@ class _HomeIntroCardState extends State<HomeIntroCard> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The small red badge of the tabs ("!" or a count). Also pinned to the
+/// thing it points at, so the "!" on Me matches the Daily puzzle's.
+class AlertBadge extends StatelessWidget {
+  const AlertBadge(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(minWidth: 22),
+      height: 22,
+      padding: const EdgeInsets.symmetric(horizontal: 5),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: WColors.brick,
+        border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
+        borderRadius: BorderRadius.circular(11),
+      ),
+      child: Text(
+        text,
+        textScaler: TextScaler.noScaling,
+        style: WText.buttonSmall.copyWith(fontSize: 13, color: WColors.white),
       ),
     );
   }

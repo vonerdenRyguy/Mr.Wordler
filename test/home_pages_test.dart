@@ -218,6 +218,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.byKey(const ValueKey('daily-card')), findsOneWidget);
+    // The same red "!" as the Me tab sits on the Daily puzzle.
+    expect(find.descendant(of: find.byKey(const ValueKey('daily-card')), matching: find.byKey(const ValueKey('daily-alert'))),
+        findsOneWidget);
     expect(find.byType(TipBar), findsNothing);
     for (final label in ['Journey', 'Villagers']) {
       final box = tester.getRect(find.text(label));

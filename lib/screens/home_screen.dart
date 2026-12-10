@@ -320,7 +320,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
           },
           fog: saved.cleared,
           buildings: [for (final s in structures) (word: s.def.word, cells: s.ordered)],
-          // Villagers stay in your own village; they are not shared (2026-12-10).
+          // Your villagers, so the family sees them walking in your village
+          // (only ever there: each group walks its owner's letters).
+          villagers: [for (final v in saved.villagers.villagers) (id: v.id, name: v.name)],
           farm: structures.any((s) => s.def.word == 'FARM'),
           well: structures.any((s) => s.def.word == 'WELL'),
         ));
@@ -1475,7 +1477,12 @@ class _MePage extends StatelessWidget {
           semanticsLabel: playedToday
               ? 'Daily puzzle. Done for today${streak >= 2 ? '. $streak-day streak' : ''}'
               : 'Daily puzzle. Not played yet${streak >= 2 ? '. $streak-day streak' : ''}',
-          leading: _CalendarTile(month: _months[now.month - 1], day: now.day, small: true),
+          // The same red "!" as the Me tab, so it's clear what that one is for.
+          leading: Stack(clipBehavior: Clip.none, children: [
+            _CalendarTile(month: _months[now.month - 1], day: now.day, small: true),
+            if (!playedToday)
+              const Positioned(top: -9, right: -11, child: AlertBadge('!', key: ValueKey('daily-alert'))),
+          ]),
           title: 'Daily puzzle',
           subtitle: playedToday
               ? (streak >= 2 ? '$streak days in a row' : 'Played today')

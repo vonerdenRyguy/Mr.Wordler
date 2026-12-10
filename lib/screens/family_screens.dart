@@ -32,6 +32,9 @@ import '../letterra/globe_painter.dart';
 import '../letterra/planet.dart';
 import '../letterra/planet_data.dart';
 import '../letterra/street.dart';
+import '../village/village_layout.dart';
+import '../villagers/family_walkers.dart';
+import '../villagers/walkers.dart';
 import '../settings/settings_controller.dart';
 import '../online/family_online_controller.dart';
 import 'family_online_screens.dart';
@@ -475,10 +478,20 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
   Map<String, SpriteMeta> _meta = const {};
   Set<int> _highlight = const {};
 
+  // Their villagers, strolling on their own letters only (Ryan, 2026-12-10).
+  final VillagerWalkers _walkers = VillagerWalkers();
+  List<VillagerSprite> _sprites = const [];
+
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _walkers.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -517,6 +530,9 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
         footbridges: await footbridgesOf(widget.player),
       ));
       focus = _structures.isNotEmpty ? _structures.last.middle : _middleLetter(letters.keys);
+      final villagers = saved.villagers.villagers;
+      _walkers.sync({for (final v in villagers) v.id: v.cell}, walkableCells(saved.boardCells, _structures));
+      _sprites = [for (final v in villagers) VillagerSprite(id: v.id, name: v.name, best: v.bestFriend)];
     }
     if (mounted) {
       setState(() {
@@ -565,6 +581,10 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
         [for (final other in others) familyVillage(online, other)],
       );
       focus = _structures.isNotEmpty ? _structures.last.middle : _middleLetter(land.letters.keys);
+      if (familyWalks([land])[land.uid] case final FamilyWalk walk) {
+        _walkers.sync(walk.homes, walk.walk);
+        _sprites = [for (final v in walk.villagers) VillagerSprite(id: v.id, name: v.name)];
+      }
     }
     if (mounted) {
       setState(() {
@@ -658,6 +678,8 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
           zoomButtonsBottomFor: (_) => MediaQuery.paddingOf(context).bottom + 24,
           onStreetTap: (at, proj) => _tap(at, proj, data),
           overlay: (proj, cell) => [
+            if (proj.zoom >= kStreetZoom && _sprites.isNotEmpty)
+              Positioned.fill(child: StreetVillagers(proj: proj, walkers: _walkers, sprites: _sprites)),
             Positioned.fill(
               child: SafeArea(
                 child: Padding(
