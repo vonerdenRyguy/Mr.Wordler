@@ -793,10 +793,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         ),
         )
       else
-        FamilyPageView(
-          onOpen: _open,
-          onPlay: () => _openDaily(playedToday),
-          onGoToPane: (cell) => _open(InfiniteEstateScreen(focusCell: cell, planet: _planet)),
+        // The letter pattern behind the family's page too (Ryan, 2026-12-10;
+        // spec-24 had it plain).
+        Wallpaper(
+          kind: WallpaperKind.pattern,
+          clock: _clock,
+          child: FamilyPageView(
+            onOpen: _open,
+            onPlay: () => _openDaily(playedToday),
+            onGoToPane: (cell) => _open(InfiniteEstateScreen(focusCell: cell, planet: _planet)),
+          ),
         ),
     ];
 
@@ -839,7 +845,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                 clock: _clock,
                 page: _page,
                 top: true,
-                plainFamily: hasFamily,
                 child: _ReportSize(
                   onSize: (s) => _setChrome(top: s.height),
                   child: SafeArea(
@@ -878,7 +883,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                       clock: _clock,
                       page: _page,
                       top: false,
-                      plainFamily: hasFamily,
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                         if (shownTip != null)
                           Padding(
@@ -959,7 +963,6 @@ class _ChromeBackdrop extends StatelessWidget {
       required this.clock,
       required this.page,
       required this.top,
-      required this.plainFamily,
       required this.child});
 
   final PageController pages;
@@ -967,8 +970,6 @@ class _ChromeBackdrop extends StatelessWidget {
   final int page;
   // At the top of the screen (else the bottom).
   final bool top;
-  // A family's page is plain paper (spec-24).
-  final bool plainFamily;
   final Widget child;
 
   @override
@@ -984,9 +985,7 @@ class _ChromeBackdrop extends StatelessWidget {
             Positioned.fill(
               child: Opacity(
                 opacity: cover,
-                child: plainFamily && kind == WallpaperKind.pattern
-                    ? const ColoredBox(color: WColors.paper)
-                    : WallpaperSlice(kind: kind, top: top, clock: clock, child: const SizedBox.expand()),
+                child: WallpaperSlice(kind: kind, top: top, clock: clock, child: const SizedBox.expand()),
               ),
             ),
           child!,

@@ -195,7 +195,8 @@ void main() {
     expect(find.byTooltip('From your family'), findsNothing);
     expect(find.bySemanticsLabel('The Great Lantern'), findsNothing);
     expect(find.byType(SquareBuildingArt), findsNothing);
-    expect(find.byWidgetPredicate((w) => w is Wallpaper || w is WallpaperSlice), findsNothing);
+    // The letter pattern behind the page (Ryan, 2026-12-10; spec-24 had none).
+    expect(find.byWidgetPredicate((w) => w is Wallpaper && w.kind == WallpaperKind.pattern), findsWidgets);
     expect(find.byType(TipBar), findsNothing);
     fitsOneScreen(tester, find.text('+20 coins each when done'), 'day one');
     await shot(tester, 'family_day_one');

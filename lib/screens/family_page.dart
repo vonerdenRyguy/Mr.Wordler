@@ -27,7 +27,8 @@ import 'family_word_online_screens.dart' show PlotScreen;
 import 'helping_screens.dart' show FromFamilyScreen, sendLetter;
 import 'lantern_screens.dart' show GoalVoteScreen, LanternScreen;
 
-// spec-24: the plain Family tab. No pictures and no wallpaper: a title, today's
+// spec-24: the plain Family tab. No pictures (Home puts the letter wallpaper
+// behind it since 2026-12-10): a title, today's
 // family word, the way into the Letter Fair (spec-25), one line for each
 // person, then (online) this week's goal and the card that grows toward the
 // Lantern. A family on one phone gets the same page without those last two.
