@@ -1,0 +1,42 @@
+# Builds an UNSIGNED iPhone app (.ipa) on GitHub's free Mac machines.
+# Install it on an iPhone from a Windows PC with Sideloadly and a free
+# Apple ID (it then works for 7 days; reinstall to renew). Steps: docs/IPHONE.md.
+#
+# Runs when you press "Run workflow" on the Actions tab, or on a push to
+# the ios-build branch. The .ipa is under the run's "Artifacts".
+name: iPhone build (unsigned)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ios-build]
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.1'
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Build the iPhone app (no signing)
+        run: flutter build ios --release --no-codesign --build-number=${{ github.run_number }}
+
+      - name: Pack it as an .ipa
+        run: |
+          mkdir -p out/Payload
+          cp -R build/ios/iphoneos/Runner.app out/Payload/
+          cd out && zip -qry MrWordler-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MrWordler-iPhone-${{ github.run_number }}
+          path: out/MrWordler-unsigned.ipa
+          retention-days: 30
