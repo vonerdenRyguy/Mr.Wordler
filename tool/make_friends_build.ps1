@@ -1,11 +1,16 @@
 # Builds the friends' APKs and puts them in one folder, ready to send.
-#   powershell -File tool\make_friends_build.ps1
+#   powershell -File tool\make_friends_build.ps1 -Build 2042
+# -Build is Android's build number: use one higher than any build already on a
+# phone (friends' and ours), or Android refuses it as a downgrade. The split
+# APKs add to it (arm64 +2000, arm32 +1000): -Build 2042 gives arm64 4042.
 # Output: Desktop\MrWordlerScreenshots\builds\friends-<version>\
 #   MrWordler-<version>-arm64.apk   (send this one: almost every phone)
 #   MrWordler-<version>-arm32.apk   (very old phones only)
 #   README.txt                      (install steps to paste along with it)
 # Needs google-services.json in android\app (it is not in git), so run it on
 # the computer that has it. Never pass test --dart-define flags here.
+
+param([int]$Build = 0)
 
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)
@@ -22,7 +27,8 @@ $env:JAVA_TOOL_OPTIONS = "-Djdk.net.unixdomain.tmpdir=$sock"
 # OneDrive leaves stale intermediates behind; a clean build avoids it.
 if (Test-Path build) { Remove-Item -Recurse -Force build }
 
-flutter build apk --release --split-per-abi
+$extra = @(); if ($Build -gt 0) { $extra = @("--build-number=$Build") }
+flutter build apk --release --split-per-abi @extra
 if ($LASTEXITCODE -ne 0) { throw 'flutter build failed' }
 
 $apks = 'build\app\outputs\flutter-apk'
