@@ -54,3 +54,7 @@ test/preview/
 # spec-23 meanings script working files
 tool/dictionary/meanings_state.json
 tool/dictionary/meanings_rejected.txt
+
+# Firebase config for the iPhone app (spec-08 keeps these out of the public repo; the
+# GitHub build gets it from the IOS_GOOGLE_SERVICE_INFO secret).
+ios/Runner/GoogleService-Info.plist

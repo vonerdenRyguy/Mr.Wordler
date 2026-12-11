@@ -29,6 +29,29 @@ jobs:
       - name: Build the iPhone app (no signing)
         run: flutter build ios --release --no-codesign --build-number=${{ github.run_number }}
 
+      # Family online: the Firebase config comes from the repo secret
+      # IOS_GOOGLE_SERVICE_INFO (the GoogleService-Info.plist file, base64).
+      # Without it the app builds anyway and Family online stays off.
+      - name: Add Firebase and Google sign-in
+        env:
+          PLIST_B64: ${{ secrets.IOS_GOOGLE_SERVICE_INFO }}
+        run: |
+          if [ -z "$PLIST_B64" ]; then echo "No IOS_GOOGLE_SERVICE_INFO secret: Family online stays off."; exit 0; fi
+          APP=build/ios/iphoneos/Runner.app
+          echo "$PLIST_B64" | base64 --decode > "$APP/GoogleService-Info.plist"
+          plutil -lint "$APP/GoogleService-Info.plist"
+          REVERSED=$(/usr/libexec/PlistBuddy -c 'Print :REVERSED_CLIENT_ID' "$APP/GoogleService-Info.plist" 2>/dev/null || true)
+          if [ -n "$REVERSED" ]; then
+            /usr/libexec/PlistBuddy -c 'Add :CFBundleURLTypes array' "$APP/Info.plist" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c 'Add :CFBundleURLTypes:0 dict' "$APP/Info.plist"
+            /usr/libexec/PlistBuddy -c 'Add :CFBundleURLTypes:0:CFBundleURLSchemes array' "$APP/Info.plist"
+            /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string $REVERSED" "$APP/Info.plist"
+            echo "Google sign-in URL scheme added."
+          else
+            echo "No REVERSED_CLIENT_ID in the plist: Google sign-in won't work on iPhone (anonymous sign-in still does)."
+          fi
+          echo "Firebase config added."
+
       - name: Pack it as an .ipa
         run: |
           mkdir -p out/Payload
