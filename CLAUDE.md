@@ -1235,6 +1235,7 @@ as it was before it moved harbor).
    early guess) and step 8 (the shared list when someone asks to join);
    the spec-10 gift box for several letters on the Samsung (it was
    interrupted by another app on 2026-11-16; a widget test covers it).
+1. **iPhone, never installed yet** (2026-12-11): the first Sideloadly install of a GitHub build (run #5 or later, with Firebase) is the first real check of the app on iOS: layout, sounds, the planet, Google sign-in and joining the family online. Steps: `docs/IPHONE.md`.
 1. **spec-41 far side, still to see on a phone:** harbors 2-6 (a family's 4th member or later) are checked only by tests and `tool/own_way_up_shots_test.dart`. Look at one when a 4th person joins.
 1. **`tool/family_server` not run since the tile-colour rule** (2026-12-10): its new checks (tile kept, too-long or non-text tile refused) are written but unrun; the live rules were published and Ryan's Sky colour reaching Brocc's phone shows the field is allowed.
 1. **Visiting right after both phones start** once opened on empty grass (2026-12-10); a second try was fine. Not looked into.

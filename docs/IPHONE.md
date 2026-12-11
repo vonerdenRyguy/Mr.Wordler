@@ -5,7 +5,7 @@ GitHub's free Mac machines build the iPhone app, and Sideloadly on a Windows PC 
 **Limits of the free route:**
 - The app stops opening after **7 days**. Reinstall it the same way to get another 7 days; the save is kept.
 - At most 3 apps installed this way per iPhone.
-- **Family online is off on iPhone for now**, because Firebase isn't set up for iOS yet. Everything else should work: the village, the planet, the Daily, the Fair with Mr. W, and one-phone family play.
+- **Family online works on iPhone** (Google sign-in, or the under-13 sign-in without an email), as long as the build's run shows the notice "Firebase config added". It hasn't been tried on a real iPhone yet.
 - Emailed sign-in links will never work on the free route; they need a paid Apple account.
 
 ## 1. Get the iPhone app file
