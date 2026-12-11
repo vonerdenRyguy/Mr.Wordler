@@ -36,7 +36,7 @@ jobs:
         env:
           PLIST_B64: ${{ secrets.IOS_GOOGLE_SERVICE_INFO }}
         run: |
-          if [ -z "$PLIST_B64" ]; then echo "No IOS_GOOGLE_SERVICE_INFO secret: Family online stays off."; exit 0; fi
+          if [ -z "$PLIST_B64" ]; then echo "::warning::No IOS_GOOGLE_SERVICE_INFO secret: Family online stays off."; exit 0; fi
           APP=build/ios/iphoneos/Runner.app
           echo "$PLIST_B64" | base64 --decode > "$APP/GoogleService-Info.plist"
           plutil -lint "$APP/GoogleService-Info.plist"
@@ -50,7 +50,7 @@ jobs:
           else
             echo "No REVERSED_CLIENT_ID in the plist: Google sign-in won't work on iPhone (anonymous sign-in still does)."
           fi
-          echo "Firebase config added."
+          echo "::notice::Firebase config added (Family online on)."
 
       - name: Pack it as an .ipa
         run: |
