@@ -1745,6 +1745,12 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         await _saveVillage();
         _celebrateNewBuildings(newlyDiscovered);
       }
+      // A building word that just landed outside its region: say where it goes.
+      if (wrongRegionNote(mine, placed, structures) case final note? when mounted) {
+        final messenger = ScaffoldMessenger.of(context);
+        messenger.hideCurrentSnackBar();
+        messenger.showSnackBar(SnackBar(duration: const Duration(seconds: 5), content: Text(note)));
+      }
       await _checkRegionsDone();
       _syncWalkers();
       // A road is made as soon as a word of yours reaches them; its moment

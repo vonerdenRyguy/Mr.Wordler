@@ -47,3 +47,21 @@ List<BoardStructure> computeStructures(List<WordRun> runs, {List<WordRun> kept =
   }
   return structures;
 }
+
+/// The line to show when a letter in [placed] has just finished a building
+/// word that can't build where it stands, or null. [built] are the buildings
+/// standing now, so a kept one says nothing.
+String? wrongRegionNote(List<WordRun> runs, Set<int> placed, List<BoardStructure> built) {
+  for (final run in runs) {
+    if (!run.positions.any(placed.contains)) continue;
+    final def = magicWordFor(run.word);
+    if (def == null) continue;
+    if (built.any((b) => b.def.word == def.word && b.positions.containsAll(run.positions))) continue;
+    return wrongRegionLine(def);
+  }
+  return null;
+}
+
+/// "GARDEN is a Meadow building. Spell it in the Meadow to build it."
+String wrongRegionLine(MagicWordDef def) =>
+    '${def.word} is ${regionBuildingName(def.band)}. Spell it ${whereToBuild(def.band)} to build it.';

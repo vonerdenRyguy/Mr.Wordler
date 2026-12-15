@@ -12,6 +12,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart' hide ChangeNotifierProvi
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/daily/daily_seed.dart' show dailyDateKey;
 import 'package:namer_app/daily/word_of_the_day.dart';
+import 'package:namer_app/game/word_landing.dart' show wordCheckProvider;
+import 'package:namer_app/letterra/globe_view.dart';
 import 'package:namer_app/letterra/planet.dart';
 import 'package:namer_app/main.dart';
 import 'package:namer_app/online/family_online_controller.dart';
@@ -107,7 +109,7 @@ void main() {
   }
 
   Future<void> pumpHome(WidgetTester tester,
-      {Size size = const Size(411, 891), double text = 1.15, int phone = 0}) async {
+      {Size size = const Size(411, 891), double text = 1.15, int phone = 0, bool fakeWords = false}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     tester.platformDispatcher.textScaleFactorTestValue = text;
@@ -118,6 +120,7 @@ void main() {
       overrides: [
         wordsOfTheDayProvider.overrideWith((ref) async => words),
         familyBackendFactoryProvider.overrideWithValue((id) async => f.members[phone]),
+        if (fakeWords) wordCheckProvider.overrideWithValue((w) async => w == 'CAT'),
       ],
       child: ChangeNotifierProvider(create: (_) => ThemeNotifier(), child: const MyApp()),
     ));
@@ -304,6 +307,29 @@ void main() {
     await tester.tap(person(0));
     await tester.pumpAndSettle();
     expect(find.text('Ask for a letter'), findsOneWidget);
+  });
+
+  testWidgets('visiting: when their village turns out to stand elsewhere, the view goes to it', (tester) async {
+    await family(tester);
+    await pumpHome(tester, fakeWords: true);
+    await tester.tap(find.text('Ryan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Visit Ryan's village"));
+    await tester.pumpAndSettle();
+    GlobeViewState globe() => tester.state<GlobeViewState>(find.byType(GlobeView));
+    final ryan = f.members[1];
+    final old = (await ryan.getLands(f.id))[f.uid(1)]!;
+    expect(old.letters, contains(globe().centerCell));
+    // The copy this phone opened with was old: really it stands 30 rows on.
+    final moved = {for (final e in old.letters.entries) e.key - 30 * kPlanetBoard: e.value};
+    await ryan.putLand(f.id, FamilyLand(uid: old.uid, slot: old.slot, letters: moved, fog: old.fog));
+    await tester.pumpAndSettle();
+    expect(moved, contains(globe().centerCell));
+    // News that changes nothing where you look leaves the view alone.
+    final at = globe().centerCell;
+    await ryan.putLand(f.id, FamilyLand(uid: old.uid, slot: old.slot, letters: moved, fog: old.fog, farm: true));
+    await tester.pumpAndSettle();
+    expect(globe().centerCell, at);
   });
 
   testWidgets('a gift: Open leads to From your family, then the arrow is back', (tester) async {

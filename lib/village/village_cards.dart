@@ -10,6 +10,7 @@ import '../letterra/sprite_picture.dart';
 import '../ui/chunky_button.dart';
 import '../ui/tokens.dart';
 import 'magic_word.dart';
+import 'structures.dart' show wrongRegionLine;
 
 // How many of `word`'s letters (two A's needed means two A's in hand) are in
 // the player's rack: "3 of 4 letters needed" on a building's card.
@@ -373,7 +374,7 @@ class _WordCardState extends State<WordCard> {
         if (magicWordFor(run.word) case final def?)
           // spec-22 E: a building word in the wrong region.
           Text(
-            '${run.word} is ${regionBuildingName(def.band)}. Spell it ${whereToBuild(def.band)} to build it.',
+            wrongRegionLine(def),
             key: const ValueKey('wrong-region'),
             style: WText.bodyBold,
           )

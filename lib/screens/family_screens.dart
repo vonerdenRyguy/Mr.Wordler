@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -454,6 +455,21 @@ class _FamilyRow extends StatelessWidget {
   }
 }
 
+/// Where a visit looks: the newest building, or the letter nearest the middle
+/// of the village, but always a square that has a letter on it. [now] is where
+/// it looks already, kept while a letter still stands there.
+int visitFocus(Map<int, String> letters, List<BoardStructure> buildings, {int? now}) {
+  if (now != null && letters.containsKey(now)) return now;
+  for (final b in buildings.reversed) {
+    if (letters.containsKey(b.middle)) return b.middle;
+  }
+  final list = letters.keys.toList();
+  final r = list.fold<double>(0, (t, i) => t + i ~/ kPlanetBoard) / list.length;
+  final c = list.fold<double>(0, (t, i) => t + i % kPlanetBoard) / list.length;
+  double d(int i) => math.pow(i ~/ kPlanetBoard - r, 2) + math.pow(i % kPlanetBoard - c, 2).toDouble();
+  return list.reduce((a, b) => d(a) <= d(b) ? a : b);
+}
+
 /// Another player's village, to look at (spec-22 C): their streets on the
 /// planet, close up. Pan and zoom, tap a building or word for its card;
 /// nothing can be moved or built.
@@ -532,7 +548,7 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
         footbridges: await footbridgesOf(widget.player),
         tile: await tileOf(widget.player),
       ));
-      focus = _structures.isNotEmpty ? _structures.last.middle : _middleLetter(letters.keys);
+      focus = visitFocus(letters, _structures);
       final villagers = saved.villagers.villagers;
       _walkers.sync({for (final v in villagers) v.id: v.cell}, walkableCells(saved.boardCells, _structures));
       _sprites = [
@@ -550,9 +566,14 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
   }
 
   // spec-19: a family member's village on the family planet.
+  // Read again whenever their shared village changes while you look (the first
+  // copy right after the app starts can be an old one kept on this phone).
+  int _reading = 0;
   Future<void> _loadShared(String uid) async {
+    final reading = ++_reading;
     final online = ref.read(familyOnlineProvider);
     final land = online.lands[uid];
+    if (land == null && _planet != null) return; // signed out meanwhile: keep the picture
     PlanetData? planet;
     int? focus;
     if (land != null && land.letters.isNotEmpty) {
@@ -565,6 +586,7 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
       land.letters.forEach((i, letter) => board[i] = letter);
       final words = await settle(board, size, size, ref.read(wordCheckProvider),
           fixed: {for (final other in others) ...other.letters}, turn: harborTurn(land.slot));
+      if (!mounted || reading != _reading) return; // newer news is being read
       _words = words.settledRuns;
       _structures = [
         for (final b in land.buildings)
@@ -588,7 +610,8 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
         ),
         [for (final other in others) familyVillage(online, other)],
       );
-      focus = _structures.isNotEmpty ? _structures.last.middle : _middleLetter(land.letters.keys);
+      // Stay where you are looking while their letters are still there.
+      focus = visitFocus(land.letters, _structures, now: _focus);
       if (familyWalks([land])[land.uid] case final FamilyWalk walk) {
         _walkers.sync(walk.homes, walk.walk);
         _sprites = [for (final v in walk.villagers) VillagerSprite(id: v.id, name: v.name, harbor: walk.harbor)];
@@ -601,15 +624,6 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
         _loaded = true;
       });
     }
-  }
-
-  // The letter nearest the middle of all of them.
-  static int _middleLetter(Iterable<int> cells) {
-    final list = cells.toList();
-    final r = list.fold<double>(0, (t, i) => t + i ~/ kPlanetBoard) / list.length;
-    final c = list.fold<double>(0, (t, i) => t + i % kPlanetBoard) / list.length;
-    double d(int i) => math.pow(i ~/ kPlanetBoard - r, 2) + math.pow(i % kPlanetBoard - c, 2).toDouble();
-    return list.reduce((a, b) => d(a) <= d(b) ? a : b);
   }
 
   Future<String?> _meaning(String word) => ref.read(definitionServiceProvider).getDefinition(word);
@@ -649,6 +663,9 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.familyUid case final uid?) {
+      ref.listen(familyOnlineProvider.select((s) => s.lands), (_, __) => unawaited(_loadShared(uid)));
+    }
     final data = _planet;
     if (!_loaded || data == null) {
       return WordlerScaffold(
@@ -673,6 +690,8 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
       child: Scaffold(
         backgroundColor: kGlobeSky,
         body: GlobeView(
+          // Their village moved while you looked: look again where it is now.
+          key: ValueKey('visit-$_focus'),
           villages: data.villages,
           takenSlots: data.takenSlots,
           focusSlot: data.mySlot,

@@ -3,6 +3,10 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:namer_app/village/structures.dart';
+import 'package:namer_app/village/magic_word.dart';
+import 'package:namer_app/letterra/planet.dart';
+import 'package:namer_app/game/word_runs.dart';
 import 'package:namer_app/game/board_grid.dart';
 import 'package:namer_app/letterra/globe_painter.dart';
 import 'package:namer_app/players/players.dart';
@@ -155,6 +159,31 @@ void main() {
       final a = GlobeProjection(size: phone, centerLon: 0, zoom: 6, rollBase: 2 * math.pi - 0.01, closeUp: true);
       final b = GlobeProjection(size: phone, centerLon: 0, zoom: 6, rollBase: -0.01, closeUp: true);
       expect(a.roll, closeTo(b.roll, 1e-9));
+    });
+  });
+
+  group('a building word outside its region', () {
+    const edge = kShoreEdge; // the shore starts just inside this
+    WordRun run(String word, int row) =>
+        WordRun(word, [for (var i = 0; i < word.length; i++) row * kPlanetBoard + kLanternCol - 2 + i], true);
+
+    test('says where it builds as it lands, once', () {
+      final garden = run('GARDEN', kLanternRow + edge - 5);
+      expect(regionOfRun(garden.positions), Band.sunnyShore);
+      final built = computeStructures([garden]);
+      expect(built, isEmpty);
+      expect(wrongRegionNote([garden], {garden.positions.last}, built),
+          'GARDEN is a Meadow building. Spell it in the Meadow to build it.');
+      expect(wrongRegionNote([garden], {}, built), isNull); // a later word says nothing
+    });
+
+    test('a building that stands, a kept one and an ordinary word say nothing', () {
+      final hut = run('HUT', kLanternRow + edge - 5);
+      expect(wrongRegionNote([hut], hut.positions.toSet(), computeStructures([hut])), isNull);
+      final garden = run('GARDEN', kLanternRow + edge - 5);
+      expect(wrongRegionNote([garden], garden.positions.toSet(), computeStructures([garden], kept: [garden])), isNull);
+      final cat = run('CAT', kLanternRow + edge - 5);
+      expect(wrongRegionNote([cat], cat.positions.toSet(), const []), isNull);
     });
   });
 }
