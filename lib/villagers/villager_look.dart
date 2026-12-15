@@ -314,11 +314,14 @@ void _hairFront(Canvas canvas, Offset head, double r, VillagerLook look, Color F
 /// A villager as a widget: head-to-toe or, with [portrait], head and
 /// shoulders cropped for cards. [size] is the height.
 class VillagerFace extends StatelessWidget {
-  const VillagerFace({super.key, required this.id, required this.name, this.size = 56, this.happy = false, this.wave = 0});
+  const VillagerFace({super.key, required this.id, required this.name, this.size = 56, this.happy = false, this.wave = 0, this.harbor});
 
   final String id;
   final String name;
   final double size;
+
+  /// Whose village they live in, by harbor; null for your own.
+  final int? harbor;
 
   /// A best friend wears a gold scarf.
   final bool happy;
@@ -328,7 +331,7 @@ class VillagerFace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final look = VillagerLook.of(id);
+    final look = VillagerLook.of(id, harbor: harbor);
     return ExcludeSemantics(
       child: SizedBox(
         width: size * 0.9,

@@ -14,6 +14,7 @@ import 'package:namer_app/online/family_online_controller.dart';
 import 'package:namer_app/online/firebase_family_backend.dart';
 import 'package:namer_app/players/family_widgets.dart';
 import 'package:namer_app/players/players.dart';
+import 'package:namer_app/reminders/reminder_controller.dart';
 import 'package:namer_app/screens/home_screen.dart';
 import 'package:namer_app/screens/players_screens.dart';
 import 'package:namer_app/settings/settings_controller.dart';
@@ -116,7 +117,7 @@ class MyApp extends StatelessWidget {
       }),
       // The village tune plays from the start (spec-12); the Daily and
       // Time Attack bring their own while they're open.
-      home: const SoundLifecycle(child: MusicScope(track: MusicTrack.village, child: AppRoot())),
+      home: const SoundLifecycle(child: ReminderLifecycle(child: MusicScope(track: MusicTrack.village, child: AppRoot()))),
     );
   }
 }

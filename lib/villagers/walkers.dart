@@ -28,6 +28,13 @@ class _Walker {
   /// The last direction walked, (row, col).
   int dr = 0, dc = 1;
 
+  /// Seconds left inside their home; they are out of sight while it is above 0.
+  double inside = 0;
+
+  /// On the way home, and how long until they next feel like going.
+  bool homeward = false;
+  double outing = 0;
+
   /// 1 = facing right on screen, -1 = left. Kept while walking up or down.
   double facing = 1;
 }
@@ -40,16 +47,33 @@ class VillagerWalkers extends ChangeNotifier {
   final Map<String, _Walker> _walkers = {};
   Set<int> _walkable = const {};
 
+  // Villager homes: each one's front door, and how far every slab near it is
+  // from that door.
+  Map<String, int> _doors = const {};
+  final Map<int, Map<int, int>> _toDoor = {};
+
   bool get isEmpty => _walkers.isEmpty;
 
   /// Updates who lives where ([homes]: id -> the square they moved in on)
   /// and which squares they may walk on. Anyone whose square is no longer
   /// walkable is put on the nearest one.
-  void sync(Map<String, int> homes, Set<int> walkable) {
+  ///
+  /// [doors] is the slab before each housed villager's front door: now and
+  /// then they walk home, go in for a while, and come out again.
+  void sync(Map<String, int> homes, Set<int> walkable, {Map<String, int> doors = const {}}) {
     _walkable = walkable;
+    _doors = doors;
+    _toDoor
+      ..clear()
+      ..addAll({for (final d in doors.values.toSet()) d: _stepsTo(d)});
     _walkers.removeWhere((id, _) => !homes.containsKey(id));
     homes.forEach((id, home) {
       final w = _walkers.putIfAbsent(id, () => _Walker(home, math.Random(Object.hash(_seed, id))));
+      if (doors[id] == null || w.cur != doors[id]) {
+        w.inside = 0;
+        w.homeward = false;
+      }
+      if (w.outing <= 0) w.outing = 4 + w.rng.nextDouble() * 14;
       final c = w.cur;
       if (c == null || !walkable.contains(c) || (w.next != null && !walkable.contains(w.next))) {
         w.cur = _nearest(home, walkable);
@@ -59,6 +83,32 @@ class VillagerWalkers extends ChangeNotifier {
       }
     });
     notifyListeners();
+  }
+
+  /// Whether [id] is inside their home just now.
+  bool isInside(String id) => (_walkers[id]?.inside ?? 0) > 0;
+
+  /// How many slabs a villager will walk to get home.
+  static const homeReach = 24;
+
+  Map<int, int> _stepsTo(int door) {
+    if (!_walkable.contains(door)) return const {};
+    final steps = {door: 0};
+    var edge = [door];
+    for (var d = 1; d <= homeReach && edge.isNotEmpty; d++) {
+      final next = <int>[];
+      for (final c in edge) {
+        final col = c % boardWidth;
+        for (final n in [if (col + 1 < boardWidth) c + 1, if (col > 0) c - 1, c + boardWidth, c - boardWidth]) {
+          if (_walkable.contains(n) && !steps.containsKey(n)) {
+            steps[n] = d;
+            next.add(n);
+          }
+        }
+      }
+      edge = next;
+    }
+    return steps;
   }
 
   int? _nearest(int home, Set<int> walkable) {
@@ -110,8 +160,28 @@ class VillagerWalkers extends ChangeNotifier {
 
   /// Moves everyone on by [dt] seconds.
   void tick(double dt) {
-    for (final w in _walkers.values) {
-      if (w.cur == null) continue;
+    _walkers.forEach((id, w) {
+      if (w.cur == null) return;
+      if (w.inside > 0) {
+        w.inside -= dt;
+        if (w.inside <= 0) {
+          w.outing = 12 + w.rng.nextDouble() * 25;
+          w.wait = 0.4;
+        }
+        return;
+      }
+      final door = _doors[id];
+      if (door != null) {
+        w.outing -= dt;
+        if (w.outing <= 0) w.homeward = _toDoor[door]?.containsKey(w.cur) ?? false;
+        if (w.outing <= 0 && !w.homeward) w.outing = 10;
+        // At the door, unless they are only passing through it.
+        if (w.homeward && w.next == null && w.cur == door) {
+          w.homeward = false;
+          w.inside = 5 + w.rng.nextDouble() * 9;
+          return;
+        }
+      }
       if (w.next != null) {
         w.t += dt / kSecondsPerStep;
         if (w.t >= 1) {
@@ -129,7 +199,7 @@ class VillagerWalkers extends ChangeNotifier {
           if (options.isEmpty) {
             w.wait = 2; // nowhere to go; look again later
           } else {
-            w.next = _pick(w, options);
+            w.next = _homeStep(w, door, options) ?? _pick(w, options);
             final n = w.next!;
             w.dr = n ~/ boardWidth - w.cur! ~/ boardWidth;
             w.dc = n % boardWidth - w.cur! % boardWidth;
@@ -138,8 +208,19 @@ class VillagerWalkers extends ChangeNotifier {
           }
         }
       }
-    }
+    });
     notifyListeners(); // every frame: standing villagers bob too
+  }
+
+  // The next slab on the way home, if they are going there.
+  int? _homeStep(_Walker w, int? door, List<int> options) {
+    if (!w.homeward || door == null) return null;
+    final steps = _toDoor[door]!;
+    final here = steps[w.cur] ?? 1 << 30;
+    for (final o in options) {
+      if ((steps[o] ?? 1 << 30) < here) return o;
+    }
+    return null;
   }
 
   /// Mostly straight on, sometimes a turn, going back only at a dead end.
@@ -157,7 +238,8 @@ class VillagerWalkers extends ChangeNotifier {
   List<int> _neighbours(int cell, {_Walker? except}) {
     final taken = <int>{
       for (final o in _walkers.values)
-        if (!identical(o, except)) ...[if (o.cur != null) o.cur!, if (o.next != null) o.next!],
+        // Whoever is indoors is in nobody's way.
+        if (!identical(o, except) && o.inside <= 0) ...[if (o.cur != null) o.cur!, if (o.next != null) o.next!],
     };
     final r = cell ~/ boardWidth, c = cell % boardWidth;
     return [

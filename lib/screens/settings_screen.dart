@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../game/board_grid.dart';
+import '../reminders/reminder_controller.dart';
+import '../reminders/reminder_screens.dart';
 import '../game/letter_tile.dart';
 import '../settings/settings_controller.dart';
 import '../settings/word_level.dart';
@@ -137,6 +139,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     onOn: controller.setSoundsOn,
                     onVolume: controller.setSoundsVolume,
                     onVolumeEnd: (_) => ref.read(soundProvider).play(Sfx.coin),
+                  ),
+                  const SizedBox(height: WSize.gap3),
+                  ChunkyCard(
+                    key: const ValueKey('settings-reminders'),
+                    onTap: () =>
+                        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RemindersScreen())),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Reminders', style: WText.heading.copyWith(fontSize: 22)),
+                              Text(
+                                  (ref.watch(reminderProvider).on ?? false)
+                                      ? 'On. Notes about the Daily puzzle and more.'
+                                      : 'Off. Short notes when something is waiting.',
+                                  style: WText.body.copyWith(color: WColors.muted)),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.chevron_right, color: WColors.ink),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: WSize.gap3),
                   // Mr. W's tips on Home (spec-11).

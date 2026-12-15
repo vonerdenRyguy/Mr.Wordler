@@ -8,10 +8,13 @@ import '../explore/island_map.dart';
 import '../ui/chunky_card.dart';
 import '../ui/tokens.dart';
 import '../ui/wordler_scaffold.dart';
+import '../letterra/planet.dart' show Band;
+import '../village/block_homes.dart' show HomeKind;
 import '../village/magic_word.dart' show whereToBuild;
 import '../villagers/village_book.dart';
 import '../villagers/villager_look.dart';
-import 'villagers_screens.dart' show VillagerHost;
+import 'homes_screens.dart';
+import 'villagers_screens.dart' show VillagerHomes, VillagerHost;
 
 // spec-35: the Villager Album. A little green where the villagers you have
 // met wander about, today's wishes, and a sticker album of everybody on the
@@ -48,6 +51,28 @@ class VillagerAlbumPage extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(WSize.screenPadding, 4, WSize.screenPadding, WSize.screenPadding),
             children: [
               VillagerGreen(key: const ValueKey('album-green'), villagers: met, onOpen: host.openVillagerCard),
+              if (host case final VillagerHomes homes) ...[
+                const SizedBox(height: WSize.gap3),
+                ChunkyCard(
+                  key: const ValueKey('album-homes'),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  onTap: () => Navigator.of(context)
+                      .push(MaterialPageRoute<void>(builder: (_) => HomesPage(reached: homes.homesSoFar))),
+                  child: Row(children: [
+                    const SizedBox(
+                        width: 52, height: 52, child: HomePicture(kind: HomeKind.cottage, band: Band.sunnyShore)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Text('Villager homes', style: WText.button),
+                        Text('${homes.homesSoFar.where((n) => n > 0).length} of ${HomeKind.values.length} kinds grown',
+                            style: WText.label),
+                      ]),
+                    ),
+                    const Icon(Icons.chevron_right, color: WColors.ink),
+                  ]),
+                ),
+              ],
               if (wishes.isNotEmpty) ...[
                 const SizedBox(height: WSize.gap3),
                 Text('WISHES TODAY', style: WText.label.copyWith(letterSpacing: 1.1)),

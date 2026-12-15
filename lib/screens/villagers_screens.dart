@@ -39,6 +39,15 @@ abstract class VillagerHost {
   void openVillagerCard(String id);
 }
 
+/// Hosts that know the villager homes standing now (the village screen).
+abstract class VillagerHomes {
+  /// "Lives in Stone Cottage", or null with no homes to speak of yet.
+  String? homeLine(String id);
+
+  /// How many of each home there have been (see `homesReached`).
+  List<int> get homesSoFar;
+}
+
 // ── Move-in ──────────────────────────────────────────────────────────────────
 
 /// The "Someone moved in!" moment, then the naming sheet. Returns the name
@@ -218,6 +227,7 @@ Future<void> showWishGranted(BuildContext context, WishGranted g) {
   final lines = <String>[
     '${v.name} wished for ${g.wish.describe()}, and ${g.word} did it.',
     if (g.becameBestFriend) '${v.name} is now your best friend and brought a present!',
+    if (g.homeBonus > 0) 'A cosy home: +${g.homeBonus} more ${g.homeBonus == 1 ? 'coin' : 'coins'}.',
     '+1 heart  ·  +${g.xp} XP${g.becameBestFriend ? '  ·  +$kBestFriendCoins present' : ''}',
     if (!g.becameBestFriend) 'A new wish comes tomorrow.',
   ];
@@ -339,6 +349,13 @@ class _VillagerCardState extends State<VillagerCard> {
                         ].join(' · '),
                         style: WText.label,
                       ),
+                      if (widget.host case final VillagerHomes homes)
+                        if (homes.homeLine(v.id) case final line?)
+                          Row(key: const ValueKey('villager-home'), children: [
+                            const Icon(Icons.cottage_rounded, size: 18, color: Color(0xFFB86A0C)),
+                            const SizedBox(width: 4),
+                            Flexible(child: Text(line, style: WText.label)),
+                          ]),
                     ],
                   ),
                 ),

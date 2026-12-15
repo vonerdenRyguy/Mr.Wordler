@@ -279,6 +279,9 @@ void main() {
     expect((await saved())['bandsReached'], contains(2));
     for (var i = 0; i < 4; i++) {
       await put(tester, 5 + i, _c(413 + i, 249));
+      expect(find.text('You reached the Woods!'), findsNothing);
+      // Two letters by two: a villager home grows as well.
+      await closeMoments(tester);
     }
     expect(find.text('You reached the Woods!'), findsNothing);
   });

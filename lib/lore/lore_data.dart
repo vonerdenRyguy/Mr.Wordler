@@ -28,6 +28,11 @@ const kStoryIntro =
     'and the Hush fell over the land. Mr. W is looking for people who can spell the '
     'light back, one region at a time.';
 
+/// Why a block of letters becomes a house (the homes page and the Lore Book).
+const kHomesLore =
+    'When the Hush came, the villagers\' homes came apart, letter by letter. But letters '
+    'remember. Set them close, side by side and row on row, and they lean together into walls again.';
+
 /// Chapter number (1-based) and total for a region's arrival card.
 int chapterOf(int reach) => reach + 1;
 const kChapterCount = 8;

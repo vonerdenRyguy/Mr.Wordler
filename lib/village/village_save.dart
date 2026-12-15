@@ -177,6 +177,11 @@ class VillageSaveData {
   /// harbor's save is version 11 and records it).
   final int turn;
 
+  /// How many villager homes of each kind (or better) have been paid for, by
+  /// `HomeKind.index` (see `homesReached`). Null before homes existed: the
+  /// first visit pays for every home the village already had.
+  final List<int>? homesPaid;
+
   static const int currentVersion = 10;
 
   /// The fixed seed for the spec-15 island map.
@@ -220,6 +225,7 @@ class VillageSaveData {
     this.held = const [],
     this.joinRule = false,
     this.turn = 0,
+    this.homesPaid,
   });
 
   VillageSaveData copyWith({
@@ -280,6 +286,7 @@ class VillageSaveData {
         held: held ?? this.held,
         joinRule: joinRule,
         turn: turn ?? this.turn,
+        homesPaid: homesPaid,
       );
 
   Map<String, dynamic> toJson() => {
@@ -336,6 +343,7 @@ class VillageSaveData {
         if (joinRule) 'joinRule': true,
         // spec-41
         if (turn != 0) 'turn': turn,
+        if (homesPaid != null) 'homesPaid': homesPaid,
       };
 
   factory VillageSaveData.fromJson(Map<String, dynamic> json) => VillageSaveData(
@@ -389,6 +397,7 @@ class VillageSaveData {
         held: [for (final h in (json['held'] as List?) ?? const []) HeldRun.fromJson(h as Map)],
         joinRule: json['joinRule'] as bool? ?? false,
         turn: json['turn'] as int? ?? 0,
+        homesPaid: (json['homesPaid'] as List?)?.cast<int>(),
       );
 
   static List<WordRun> _runs(Object? raw) => [

@@ -68,6 +68,10 @@ import '../shop/shop_controller.dart';
 import 'word_level_screen.dart';
 import '../ui/next_daily.dart';
 import 'journey_screen.dart';
+import '../reminders/reminder_controller.dart';
+import '../reminders/reminder_screens.dart' show askAboutReminders;
+import '../reminders/reminders.dart';
+import '../villagers/village_book.dart' show Villager;
 import 'saved_villagers_host.dart';
 import 'villager_album.dart';
 import '../ui/xp_pop.dart';
@@ -353,6 +357,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         ? null
         : migrateVillageSave(raw, rackSize: InfiniteEstateScreen.rackSize, planetSlot: raw.planetSlot ?? 0);
     ownVillagerHarbor = saved?.planetSlot ?? 0;
+    // Who may write a reminder, and the week's notes with today's news.
+    ref.read(newsFromProvider.notifier).state = [
+      for (final v in saved?.villagers.villagers ?? const <Villager>[]) (name: v.name, wish: v.wish?.describe()),
+    ];
+    unawaited(ref.read(reminderProvider.notifier).plan());
+    unawaited(_openTappedNote());
     _find = _findIn(saved);
     final prefs = await SharedPreferences.getInstance();
     _postcard = postcardFor(saved, {...?prefs.getStringList(PlayerKeys.of('postcardsSeen'))});
@@ -584,6 +594,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     if (!playedToday) await showFirstTip(context, ref, FirstTip.daily);
     if (!mounted) return;
     await _open(const DailyChallengeScreen());
+    if (!mounted || !_onTop || !ref.read(reminderQuestionProvider)) return;
+    if (!ref.read(dailyChallengeProvider.notifier).hasPlayedToday(DateTime.now())) return;
+    await askAboutReminders(context, ref);
+  }
+
+  // A tapped reminder opens what it is about, from Home. Anywhere else the
+  // player is already busy, so it only brings the app back.
+  bool _openingNote = false;
+
+  Future<void> _openTappedNote() async {
+    final kind = ref.read(tappedReminderProvider);
+    if (kind == null || _openingNote || !mounted) return;
+    final settings = ref.read(settingsProvider);
+    if (!_onTop || !settings.loaded || !settings.storySeen || !settings.homeIntroSeen) return;
+    _openingNote = true;
+    ref.read(tappedReminderProvider.notifier).state = null;
+    switch (kind) {
+      case ReminderKind.daily || ReminderKind.streak:
+        await _openDaily(ref.read(dailyChallengeProvider.notifier).hasPlayedToday(DateTime.now()));
+      case ReminderKind.word:
+        await _open(InfiniteEstateScreen(planet: _planet));
+      case ReminderKind.friends:
+        await _openVillagers();
+    }
+    _openingNote = false;
   }
 
   // The measured heights of the floating top bar and bottom bars.
@@ -725,6 +760,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     final wordClaimed = ref.read(wordOfDayProvider.notifier).claimedToday(now);
     final learn = ref.watch(learnProvider);
     final players = ref.watch(playersProvider);
+    ref.listen(tappedReminderProvider, (_, __) => _openTappedNote());
     // This week's goal done (spec-19): coins and a card.
     ref.listen(familyOnlineProvider.select((s) => s.week?.done), (_, done) {
       if (done == true) _joinFamilyPlanet();

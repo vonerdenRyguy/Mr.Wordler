@@ -10,13 +10,14 @@ import '../village/village_save.dart';
 import '../village/village_save_migration.dart';
 import '../villagers/village_book.dart';
 import '../villagers/wish.dart';
-import 'villagers_screens.dart';
+import 'villagers_screens.dart';
+
 import '../villagers/villager_look.dart' show ownVillagerHarbor;
 
 /// Lets the Villager Album open straight from Home, without opening the
 /// village first: the villagers are read from the saved village and a rename
 /// or a different wish is written back to it.
-class SavedVillagersHost implements VillagerHost {
+class SavedVillagersHost implements VillagerHost, VillagerHomes {
   SavedVillagersHost({
     required VillageSaveData save,
     required this.level,
@@ -41,6 +42,13 @@ class SavedVillagersHost implements VillagerHost {
   final IslandMap _map;
   final ValueNotifier<VillagerBook> _book;
   final Map<String, int> _cells;
+
+  // Which homes stand now is only known inside the village.
+  @override
+  String? homeLine(String id) => null;
+
+  @override
+  List<int> get homesSoFar => _save.homesPaid ?? const [];
 
   @override
   ValueListenable<VillagerBook> get villagerBook => _book;

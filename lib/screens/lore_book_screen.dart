@@ -39,6 +39,24 @@ class LoreBookScreen extends StatelessWidget {
             onPressed: () => OpeningStory.open(context),
           ),
           const SizedBox(height: WSize.gap3),
+          Container(
+            key: const ValueKey('lore-homes'),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: WColors.sunTint,
+              border: Border.all(color: WColors.ink, width: WSize.outline),
+              borderRadius: BorderRadius.circular(WSize.radiusCard),
+            ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('The villagers\' homes', style: WText.bodyBold),
+                SizedBox(height: 4),
+                Text(kHomesLore, style: WText.body),
+              ],
+            ),
+          ),
+          const SizedBox(height: WSize.gap2),
           for (var r = 0; r < kKeepers.length; r++) ...[
             _RegionPage(reach: r, open: r == 7 ? false : _open(r), found: found),
             const SizedBox(height: WSize.gap2),

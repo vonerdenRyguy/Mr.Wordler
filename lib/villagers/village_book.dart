@@ -122,6 +122,7 @@ class WishGranted {
     required this.wish,
     required this.word,
     required this.becameBestFriend,
+    this.homeBonus = 0,
   });
 
   /// The villager as they are now (hearts already added).
@@ -130,7 +131,13 @@ class WishGranted {
   final String word;
   final bool becameBestFriend;
 
-  int get coins => kWishCoins + (becameBestFriend ? kBestFriendCoins : 0);
+  /// Extra coins for living in a villager home (`HomeKind.wishBonus`).
+  final int homeBonus;
+
+  WishGranted withHome(int bonus) => WishGranted(
+      villager: villager, wish: wish, word: word, becameBestFriend: becameBestFriend, homeBonus: bonus);
+
+  int get coins => kWishCoins + homeBonus + (becameBestFriend ? kBestFriendCoins : 0);
   int get xp => kWishXp;
 }
 

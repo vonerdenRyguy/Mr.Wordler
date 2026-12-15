@@ -78,11 +78,14 @@ enum GlobeSprite {
 }
 
 class GlobeArt {
-  GlobeArt._(this._land, this._bays, this.sprites);
+  GlobeArt._(this._land, this._bays, this.sprites, this.homes);
 
   final ui.Image _land;
   final ui.Image _bays;
   final ui.Image sprites;
+
+  /// The villagers' homes (block homes): a row per kind, a column per region.
+  final ui.Image homes;
 
   /// The art once it is loaded (null until then, and always in tests).
   static GlobeArt? loaded;
@@ -97,7 +100,8 @@ class GlobeArt {
       return (await codec.getNextFrame()).image;
     }
 
-    return loaded = GlobeArt._(await image('map_land.jpg'), await image('map_bays.jpg'), await image('sprites.png'));
+    return loaded = GlobeArt._(await image('map_land.jpg'), await image('map_bays.jpg'), await image('sprites.png'),
+        await image('homes.png'));
   }
 
   final _maps = <int, ui.Image>{};
@@ -126,6 +130,21 @@ class GlobeArt {
       return recorder.endRecording().toImageSync(_land.width, _land.height);
     });
   }
+}
+
+/// The picture on homes.png of the home in row [kind] (`HomeKind.index`) in
+/// [band]'s own style: shore, meadow, woods, river, hills, mountains, clouds.
+ui.Rect homeArtRect(int kind, Band band) {
+  final style = switch (band) {
+    Band.sunnyShore || Band.deep => 0,
+    Band.meadow => 1,
+    Band.whisperWoods => 2,
+    Band.ribbonRiver => 3,
+    Band.ruinHills => 4,
+    Band.echoMountains => 5,
+    Band.cloudCap || Band.northPeak => 6,
+  };
+  return ui.Rect.fromLTWH(style * GlobeSprite.cell, kind * GlobeSprite.cell, GlobeSprite.cell, GlobeSprite.cell);
 }
 
 /// How thickly the planet draws the Hush over still-covered land, 0-1. (Inside

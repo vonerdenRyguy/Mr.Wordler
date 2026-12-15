@@ -19,6 +19,7 @@ import '../ui/chunky_card.dart';
 import '../ui/tokens.dart';
 import '../ui/wordler_dialog.dart';
 import '../ui/wordler_scaffold.dart';
+import '../village/block_homes.dart';
 import '../village/magic_word.dart';
 import '../village/structures.dart';
 import '../village/village_art.dart';
@@ -41,9 +42,11 @@ import '../online/family_online_controller.dart';
 import 'family_online_screens.dart';
 import 'family_word_online_screens.dart';
 import 'family_word_play.dart';
+import 'homes_screens.dart';
 import 'infinite_estate_screen.dart';
 import '../fair/fair_controller.dart' show footbridgesOf;
-import 'players_screens.dart';
+import 'players_screens.dart';
+
 import '../shop/shop_controller.dart' show tileOf;
 
 // The family screens (spec-07): today's family word, and the family page
@@ -498,6 +501,9 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
   // Their villagers, strolling on their own letters only (Ryan, 2026-12-10).
   final VillagerWalkers _walkers = VillagerWalkers();
   List<VillagerSprite> _sprites = const [];
+  // Their villager homes: who lives in which.
+  Map<String, BlockHome> _livesIn = const {};
+  List<Resident> _people = const [];
 
   @override
   void initState() {
@@ -550,7 +556,17 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
       ));
       focus = visitFocus(letters, _structures);
       final villagers = saved.villagers.villagers;
-      _walkers.sync({for (final v in villagers) v.id: v.cell}, walkableCells(saved.boardCells, _structures));
+      final turn = harborTurn(saved.planetSlot ?? 0);
+      final homes = blockHomesOf(planet.villages.first);
+      _livesIn = whoLivesWhere(homes, [for (final v in villagers) (id: v.id, cell: v.cell)]);
+      _people = [
+        for (final v in villagers) (id: v.id, name: v.name, best: v.bestFriend, harbor: saved.planetSlot ?? 0),
+      ];
+      _walkers.sync(
+        {for (final v in villagers) v.id: v.cell},
+        offHomes(walkableCells(saved.boardCells, _structures), homes, turn),
+        doors: {for (final e in _livesIn.entries) e.key: e.value.door(turn)},
+      );
       _sprites = [
         for (final v in villagers)
           VillagerSprite(id: v.id, name: v.name, best: v.bestFriend, harbor: saved.planetSlot ?? 0),
@@ -613,7 +629,9 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
       // Stay where you are looking while their letters are still there.
       focus = visitFocus(land.letters, _structures, now: _focus);
       if (familyWalks([land])[land.uid] case final FamilyWalk walk) {
-        _walkers.sync(walk.homes, walk.walk);
+        _walkers.sync(walk.homes, walk.walk, doors: walk.doors);
+        _livesIn = residentsOf(land, blockHomesOn(land.letters.keys.toSet()));
+        _people = [for (final v in walk.villagers) (id: v.id, name: v.name, best: false, harbor: walk.harbor)];
         _sprites = [for (final v in walk.villagers) VillagerSprite(id: v.id, name: v.name, harbor: walk.harbor)];
       }
     }
@@ -640,6 +658,21 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
             def: structure.def,
             cardImagePath: _meta[structure.def.word]?.cardPath,
             loadDefinition: _meaning,
+          ),
+        );
+      case StreetHome(:final home):
+        final v = data.villages.first;
+        setState(() => _highlight = home.cells.toSet());
+        await showVillageSheet<void>(
+          context,
+          HomeCard(
+            home: home,
+            name: homeName(home, _words),
+            rows: rowsOfHome(home, (i) => v.letters[i], harborTurn(v.slot)),
+            residents: [
+              for (final p in _people)
+                if (_livesIn[p.id] == home) p,
+            ],
           ),
         );
       case StreetLetter(:final cell):
@@ -706,7 +739,8 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
           onStreetTap: (at, proj) => _tap(at, proj, data),
           overlay: (proj, cell) => [
             if (proj.zoom >= kStreetZoom && _sprites.isNotEmpty)
-              Positioned.fill(child: StreetVillagers(proj: proj, walkers: _walkers, sprites: _sprites)),
+              Positioned.fill(child: StreetVillagers(
+                    proj: proj, walkers: _walkers, sprites: _sprites, village: data.villages.first)),
             Positioned.fill(
               child: SafeArea(
                 child: Padding(

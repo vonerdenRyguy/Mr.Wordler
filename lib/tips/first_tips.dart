@@ -24,6 +24,7 @@ enum FirstTip {
   firstBuilding,
   journey,
   villager,
+  villagerHome,
   newRegion,
   riddleStone,
   daily,
@@ -34,7 +35,7 @@ enum FirstTip {
 }
 
 class FirstTipInfo {
-  const FirstTipInfo({required this.title, required this.text, this.tiles = '', this.icon});
+  const FirstTipInfo({required this.title, required this.text, this.tiles = '', this.block = const [], this.icon});
 
   final String title;
 
@@ -43,6 +44,9 @@ class FirstTipInfo {
 
   /// Letters drawn as tiles for the picture ('' to use [icon]).
   final String tiles;
+
+  /// Rows of letters drawn as a block of tiles instead.
+  final List<String> block;
   final IconData? icon;
 }
 
@@ -64,6 +68,10 @@ extension FirstTipText on FirstTip {
             title: 'A villager moved in!',
             text: 'Villagers move in when a word reaches them. Spell a word they wish for to make them happy.',
             icon: Icons.emoji_people_rounded),
+        FirstTip.villagerHome => const FirstTipInfo(
+            title: 'Letters remember homes',
+            text: 'Fill a 2 by 2 block with real words and a villager home grows on it. Bigger blocks grow grander homes!',
+            block: ['TO', 'ON']),
         FirstTip.newRegion => const FirstTipInfo(
             title: 'A new region!',
             text: 'Each new region needs longer words. It has its own building words to find, too.',
@@ -264,6 +272,18 @@ class _TipPicture extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (info.block.isNotEmpty) {
+      return Column(mainAxisSize: MainAxisSize.min, children: [
+        for (final row in info.block)
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            for (final l in row.split(''))
+              Padding(
+                padding: const EdgeInsets.all(2),
+                child: SizedBox(width: 44, height: 44, child: LetterTile(letter: l)),
+              ),
+          ]),
+      ]);
+    }
     if (info.tiles.isNotEmpty) {
       return Row(mainAxisSize: MainAxisSize.min, children: [
         for (final l in info.tiles.split(''))

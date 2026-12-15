@@ -48,7 +48,7 @@ void main() {
       expect(info.title, isNotEmpty, reason: tip.name);
       final sentences = RegExp(r'[.!?](\s|$)').allMatches(info.text).length;
       expect(sentences, inInclusiveRange(1, 2), reason: '${tip.name}: ${info.text}');
-      expect(info.tiles.isNotEmpty || info.icon != null, isTrue, reason: '${tip.name} has a picture');
+      expect(info.tiles.isNotEmpty || info.block.isNotEmpty || info.icon != null, isTrue, reason: '${tip.name} has a picture');
     }
   });
 

@@ -11,6 +11,8 @@ import 'package:namer_app/letterra/globe_painter.dart';
 import 'package:namer_app/letterra/globe_view.dart';
 import 'package:namer_app/main.dart';
 import 'package:namer_app/portfolio/portfolio_controller.dart';
+import 'package:namer_app/reminders/reminder_controller.dart';
+import 'package:namer_app/reminders/reminders.dart';
 import 'package:namer_app/util/theme_notifier.dart';
 import 'package:namer_app/village/words_camera.dart';
 import 'package:provider/provider.dart';
@@ -129,6 +131,22 @@ void main() {
     // Words opens on LET's middle letter, its E.
     expect(wordsCenter(tester), cat[0]);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a tapped Word of the day note opens the village from Home', (tester) async {
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        wordCheckProvider.overrideWithValue((w) async => {'WELL', 'LET'}.contains(w)),
+        definitionServiceProvider.overrideWithValue(_FakeDefinitions()),
+      ],
+      child: ChangeNotifierProvider(create: (_) => ThemeNotifier(), child: const MyApp()),
+    ));
+    await tester.pumpAndSettle();
+    final ref = ProviderScope.containerOf(tester.element(find.byKey(const ValueKey('home-my-village'))));
+    ref.read(tappedReminderProvider.notifier).state = ReminderKind.word;
+    await tester.pumpAndSettle();
+    expect(find.byType(GridBoardView), findsOneWidget);
+    expect(ref.read(tappedReminderProvider), isNull);
   });
 
   testWidgets('far out, the village is one tap: it flies down and stays', (tester) async {
