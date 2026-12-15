@@ -9,6 +9,7 @@ import 'package:namer_app/fair/fair_screen.dart';
 import 'package:namer_app/fair/fair_controller.dart';
 import 'package:namer_app/fair/word_bridge.dart';
 import 'package:namer_app/fair/word_bridge_screen.dart';
+import 'package:namer_app/tips/first_tips.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'tug_helpers.dart';
@@ -62,23 +63,33 @@ void main() {
     expect(find.byType(WordBridgeScreen), findsOneWidget);
   });
 
-  testWidgets('Mr. W greets a first visit once', (tester) async {
+  testWidgets('Mr. W greets a first visit once, as a first tip', (tester) async {
     tugPhone(tester);
     SharedPreferences.setMockInitialValues({});
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        tugRulesProvider.overrideWith((ref) async => tugRules),
-        bridgeRulesProvider.overrideWith((ref) async => BridgeRules(BridgeWords(['CATS']))),
-        definitionServiceProvider.overrideWithValue(tugMeanings),
-      ],
-      child: const MaterialApp(home: FairScreen(forceTour: true)),
-    ));
+    resetFirstTipTimer();
+    Widget app() => ProviderScope(
+          overrides: [
+            firstTipsOnProvider.overrideWithValue(true),
+            tugRulesProvider.overrideWith((ref) async => tugRules),
+            bridgeRulesProvider.overrideWith((ref) async => BridgeRules(BridgeWords(['CATS']))),
+            definitionServiceProvider.overrideWithValue(tugMeanings),
+          ],
+          child: const MaterialApp(home: FairScreen()),
+        );
+    await tester.pumpWidget(app());
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('fair-tour')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('fair-tour-done')));
+    expect(find.byKey(const ValueKey('first-tip')), findsOneWidget);
+    expect(find.text('The Letter Fair'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('first-tip-ok')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('fair-tour')), findsNothing);
-    expect((await SharedPreferences.getInstance()).getBool('fairTourSeen'), isTrue);
+    expect(find.byKey(const ValueKey('first-tip')), findsNothing);
+    expect((await SharedPreferences.getInstance()).getStringList('firstTipsSeen'), contains('fair'));
+
+    resetFirstTipTimer();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('first-tip')), findsNothing);
   });
 
   test('the picture fills a phone and never crops a wide box', () {

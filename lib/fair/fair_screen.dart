@@ -1,9 +1,7 @@
 import 'dart:async';
-import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../online/family_online_controller.dart';
 import '../online/family_online_models.dart';
@@ -28,6 +26,7 @@ import 'tug_of_words.dart';
 import 'tug_screen.dart';
 import 'word_bridge.dart';
 import 'word_bridge_screen.dart';
+import '../tips/first_tips.dart';
 
 // The Letter Fair (spec-21 K332): the fair picture fills the page; Back, the
 // title, and cards at the bottom: games waiting for you first, then the
@@ -36,10 +35,7 @@ import 'word_bridge_screen.dart';
 /// The fair picture.
 
 class FairScreen extends ConsumerStatefulWidget {
-  const FairScreen({super.key, this.forceTour = false});
-
-  /// Show Mr. W's first-visit tour even under tests.
-  final bool forceTour;
+  const FairScreen({super.key});
 
   @override
   ConsumerState<FairScreen> createState() => _FairScreenState();
@@ -48,27 +44,12 @@ class FairScreen extends ConsumerStatefulWidget {
 class _FairScreenState extends ConsumerState<FairScreen> {
   bool _collecting = false;
 
-  // spec-37: Mr. W greets a first visit once per phone.
-  bool _tour = false;
-
-  Future<void> _loadTour() async {
-    if (!widget.forceTour && Platform.environment.containsKey('FLUTTER_TEST')) return;
-    final prefs = await SharedPreferences.getInstance();
-    if (!mounted || prefs.getBool('fairTourSeen') == true) return;
-    setState(() => _tour = true);
-  }
-
-  Future<void> _endTour() async {
-    setState(() => _tour = false);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('fairTourSeen', true);
-  }
-
   @override
   void initState() {
     super.initState();
-    _loadTour();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // Mr. W's first-visit card (spec-37's tour, now a first tip).
+      if (mounted) unawaited(showFirstTip(context, ref, FirstTip.fair));
       await ref.read(fairProvider.notifier).ready;
       if (mounted) await receiveOnlineBottles(ref);
       if (mounted) unawaited(ensureMrWPosts(ref));
@@ -778,26 +759,6 @@ class _FairScreenState extends ConsumerState<FairScreen> {
                   ),
               ],
             ),
-            if (_tour)
-              Positioned(
-                left: WSize.screenPadding,
-                right: WSize.screenPadding,
-                top: MediaQuery.paddingOf(context).top + 70,
-                child: ChunkyCard(
-                  key: const ValueKey('fair-tour'),
-                  color: WColors.sunTint,
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Text('Pick a tent!', style: WText.heading.copyWith(fontSize: 22)),
-                    const SizedBox(height: 4),
-                    Text(
-                      "Hi, I'm Mr. W. Tap a flag to see how that game works. A red number means something is waiting for you, and a gold star is a daily game you haven't played yet. The tickets by the dock show your prizes for today.",
-                      style: WText.body.copyWith(fontSize: 16, height: 1.25),
-                    ),
-                    const SizedBox(height: 8),
-                    ChunkyButton(key: const ValueKey('fair-tour-done'), label: 'Got it', onPressed: _endTour),
-                  ]),
-                ),
-              ),
             Positioned(
               top: 0,
               left: 0,

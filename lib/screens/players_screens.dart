@@ -283,6 +283,9 @@ class _AddPlayerScreenState extends ConsumerState<AddPlayerScreen> {
                 if (editing == null) ...[
                   const SizedBox(height: WSize.gap3),
                   const Text('WORD LEVEL', style: WText.label),
+                  const SizedBox(height: 2),
+                  const Text('It sets the size of their Daily puzzle and the words their villagers wish for.',
+                      style: WText.label),
                   const SizedBox(height: 6),
                   for (final level in WordLevel.values)
                     Padding(
@@ -290,17 +293,24 @@ class _AddPlayerScreenState extends ConsumerState<AddPlayerScreen> {
                       child: Semantics(
                         button: true,
                         selected: level == _level,
-                        label: '${level.info.name}. ${level.info.goodFor}',
+                        label: '${level.info.name}. ${level.info.howItPlays} ${level.info.goodFor}',
                         excludeSemantics: true,
                         child: ChunkyCard(
                           color: level == _level ? WColors.sun : WColors.card,
                           onTap: () => setState(() => _level = level),
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          child: Row(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(child: Text(level.info.name, style: WText.button.copyWith(color: WColors.ink))),
-                              Text(level.info.goodFor.replaceFirst('Good for ', ''),
-                                  style: WText.label.copyWith(color: WColors.ink)),
+                              Row(
+                                children: [
+                                  Expanded(
+                                      child: Text(level.info.name, style: WText.button.copyWith(color: WColors.ink))),
+                                  Text(level.info.goodFor.replaceFirst('Good for ', ''),
+                                      style: WText.label.copyWith(color: WColors.ink)),
+                                ],
+                              ),
+                              Text(level.info.howItPlays, style: WText.body.copyWith(fontSize: 15)),
                             ],
                           ),
                         ),

@@ -8,13 +8,16 @@ import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
 import '../ui/tokens.dart';
 import '../ui/wordler_scaffold.dart';
+import '../tips/first_tips.dart';
 
 /// Mr. W's Shop: spend coins on a streak freeze or a new tile colour.
 class ShopScreen extends ConsumerWidget {
   const ShopScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context, WidgetRef ref) => FirstTipOnOpen(tip: FirstTip.shop, child: _page(context, ref));
+
+  Widget _page(BuildContext context, WidgetRef ref) {
     final coins = ref.watch(portfolioProvider.select((p) => p.currency));
     final shop = ref.watch(shopProvider);
     return WordlerScaffold(

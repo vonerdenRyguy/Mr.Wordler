@@ -19,6 +19,8 @@ import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
 import '../ui/tokens.dart';
 import '../ui/wordler_scaffold.dart';
+import '../tips/first_tips.dart';
+import 'home_tips.dart';
 
 // Text size, Reduce motion and How to play. The Dark Mode switch stays
 // hidden until there's a proper dark palette; ThemeNotifier and its saved
@@ -154,6 +156,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         Switch(value: settings.showTips, onChanged: controller.setShowTips),
                       ],
                     ),
+                  ),
+                  const SizedBox(height: WSize.gap2),
+                  ChunkyButton(
+                    key: const ValueKey('settings-tips-again'),
+                    label: 'Show tips again',
+                    icon: Icons.replay_rounded,
+                    kind: ChunkyKind.secondary,
+                    expand: true,
+                    onPressed: () async {
+                      await ref.read(firstTipsProvider.notifier).reset();
+                      await ref.read(hiddenTipsProvider.notifier).showAll();
+                      if (!settings.showTips) await controller.setShowTips(true);
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text("Mr. W's tips will show again, one at a time.")));
+                    },
                   ),
                   const SizedBox(height: WSize.gap3),
                   ChunkyCard(

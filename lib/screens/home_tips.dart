@@ -92,6 +92,13 @@ class HiddenTipsController extends StateNotifier<Set<String>> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(prefsKey, jsonEncode({'day': _today, 'ids': state.toList()}));
   }
+
+  /// Settings > Show tips again: nothing hidden any more.
+  Future<void> showAll() async {
+    state = const {};
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(prefsKey);
+  }
 }
 
 final hiddenTipsProvider = StateNotifierProvider<HiddenTipsController, Set<String>>((ref) => HiddenTipsController());

@@ -161,9 +161,47 @@ class MrW extends StatelessWidget {
             borderRadius: BorderRadius.circular(9),
           ),
           child: Text('W',
+              key: const ValueKey('mr-w'),
               textScaler: TextScaler.noScaling,
               style: WText.button.copyWith(fontSize: size * 0.6, color: WColors.ink)),
         ),
+      ),
+    );
+  }
+}
+
+/// The one look every Mr. W tip has: white, ink edge, a small lip.
+BoxDecoration mrWBoxDecoration() => BoxDecoration(
+      color: WColors.white,
+      border: Border.all(color: WColors.ink, width: WSize.outline),
+      borderRadius: BorderRadius.circular(18),
+      boxShadow: wLip(WSize.lipSmall),
+    );
+
+/// A one-line note from Mr. W that stays on screen while it holds (the gold
+/// star in the village), in the same look as [TipBar].
+class MrWNote extends StatelessWidget {
+  const MrWNote({super.key, required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      label: 'Tip: $text',
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
+        decoration: mrWBoxDecoration(),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const MrW(size: 30),
+          const SizedBox(width: 8),
+          Flexible(
+            child: ExcludeSemantics(
+              child: Text(text, style: WText.bodyBold.copyWith(fontSize: 16, color: WColors.ink)),
+            ),
+          ),
+        ]),
       ),
     );
   }
@@ -183,12 +221,7 @@ class TipBar extends StatelessWidget {
       label: 'Tip: $text',
       child: Container(
         padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
-        decoration: BoxDecoration(
-          color: WColors.white,
-          border: Border.all(color: WColors.ink, width: WSize.outline),
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: wLip(WSize.lipSmall),
-        ),
+        decoration: mrWBoxDecoration(),
         child: Row(children: [
           const MrW(),
           const SizedBox(width: 10),

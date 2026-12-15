@@ -16,6 +16,7 @@ class WordLevelInfo {
     required this.goodFor,
     required this.summary,
     required this.detail,
+    required this.howItPlays,
     required this.letters,
     required this.boardSize,
     required this.clues,
@@ -28,6 +29,9 @@ class WordLevelInfo {
   final String goodFor;
   final String summary;
   final String detail;
+
+  /// One line on how this level plays, for the level picker.
+  final String howItPlays;
 
   /// Letters dealt, all at once (no pool, no Swap).
   final int letters;
@@ -65,6 +69,7 @@ extension WordLevelDetails on WordLevel {
             goodFor: 'Good for about 5 to 7',
             summary: '8 letters. Find the hidden word.',
             detail: 'Short words, as many clues as you like.',
+            howItPlays: 'Short words, with the meaning shown.',
             letters: 8,
             boardSize: 6,
             clues: [],
@@ -77,6 +82,7 @@ extension WordLevelDetails on WordLevel {
             goodFor: 'Good for about 8 to 11',
             summary: '12 letters. 5 clues.',
             detail: 'You can finish with 2 letters left over.',
+            howItPlays: 'Medium words and a few clues. Two letters can be left over.',
             letters: 12,
             boardSize: 8,
             clues: [
@@ -95,6 +101,7 @@ extension WordLevelDetails on WordLevel {
             goodFor: 'Good for about 12 to 17',
             summary: '16 letters. 3 clues.',
             detail: 'Use every letter.',
+            howItPlays: 'Longer words. Use every letter, with 3 clues to help.',
             letters: 16,
             boardSize: 10,
             clues: _standardClues,
@@ -107,6 +114,7 @@ extension WordLevelDetails on WordLevel {
             goodFor: 'Good for grown-ups',
             summary: '21 letters. 3 clues.',
             detail: 'The full puzzle.',
+            howItPlays: 'The full puzzle, no hand-holding.',
             letters: 21,
             boardSize: 10,
             clues: _standardClues,

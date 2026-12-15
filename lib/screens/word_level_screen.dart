@@ -9,11 +9,21 @@ import '../ui/chunky_card.dart';
 import '../ui/tokens.dart';
 import '../ui/wordler_scaffold.dart';
 
-// Pick your word level (spec-06): the size of your Daily puzzle. Opened
-// from Settings, and once before a new player's first Daily. Pops with
-// true when a level was saved.
+// Pick your word level (spec-06): the size of your Daily puzzle and of the
+// words villagers wish for. Opened from Settings, right after the welcome
+// story for a new player ([firstTime]), and before a new player's first
+// Daily. Each player on the phone has their own level. Pops with true when
+// a level was saved.
 class WordLevelScreen extends ConsumerStatefulWidget {
-  const WordLevelScreen({super.key});
+  const WordLevelScreen({super.key, this.firstTime = false});
+
+  /// A new player: a friendlier title and a note that this is their own.
+  final bool firstTime;
+
+  /// What the level changes, said on the screen.
+  static const intro = 'Your word level sets the size of your Daily puzzle and the words your villagers wish for. '
+      'It is not a test, and you can change it any time in Settings.';
+  static const ownLevel = 'Everyone on this phone has their own level.';
 
   @override
   ConsumerState<WordLevelScreen> createState() => _WordLevelScreenState();
@@ -30,17 +40,16 @@ class _WordLevelScreenState extends ConsumerState<WordLevelScreen> {
   @override
   Widget build(BuildContext context) {
     return WordlerScaffold(
-      title: 'Your word level',
+      title: widget.firstTime ? 'Pick your word level' : 'Your word level',
       body: Column(
         children: [
           Expanded(
             child: ListView(
               padding: const EdgeInsets.all(WSize.screenPadding),
               children: [
-                const Text(
-                  'This sets the size of your Daily puzzle. It is not a test, and you can change it any time.',
-                  style: WText.body,
-                ),
+                const Text(WordLevelScreen.intro, key: ValueKey('level-intro'), style: WText.body),
+                const SizedBox(height: WSize.gap1),
+                const Text(WordLevelScreen.ownLevel, style: WText.bodyBold),
                 const SizedBox(height: WSize.gap3),
                 for (final level in WordLevel.values)
                   Padding(
@@ -86,7 +95,7 @@ class _LevelCard extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: '${info.name}. ${info.summary} ${info.detail} ${info.goodFor}.',
+      label: '${info.name}. ${info.howItPlays} ${info.summary} ${info.goodFor}.',
       excludeSemantics: true,
       child: ChunkyCard(
         color: selected ? WColors.sunTint : WColors.card,
@@ -109,8 +118,8 @@ class _LevelCard extends StatelessWidget {
                       ],
                     ],
                   ),
-                  Text(info.summary, style: WText.bodyBold.copyWith(fontSize: 15)),
-                  Text(info.detail, style: WText.body.copyWith(fontSize: 15)),
+                  Text(info.howItPlays, style: WText.bodyBold.copyWith(fontSize: 15)),
+                  Text(info.summary, style: WText.body.copyWith(fontSize: 15)),
                   Text(info.goodFor, style: WText.label),
                 ],
               ),

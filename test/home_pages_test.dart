@@ -68,6 +68,15 @@ void main() {
     expect(find.text('Swipe to look around'), findsNothing);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool(SettingsController.homeIntroSeenKey), isTrue);
+
+    // A new player picks a word level straight after the story.
+    expect(find.text('Pick your word level'), findsOneWidget);
+    await tester.tap(find.text('Sprout'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Use Sprout'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pick your word level'), findsNothing);
+    expect(prefs.getString(SettingsController.wordLevelKey), 'sprout');
   });
 
   testWidgets('tapping the coins opens the Shop, and Me no longer has a Shop button', (tester) async {

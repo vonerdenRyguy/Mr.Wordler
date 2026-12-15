@@ -75,6 +75,7 @@ import '../ui/xp_pop.dart';
 import '../shop/shop_items.dart' show kClassicTile;
 
 import '../villagers/villager_look.dart' show ownVillagerHarbor;
+import '../tips/first_tips.dart';
 
 typedef _Village = ({
   bool hasSave,
@@ -544,6 +545,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     await claimFamilyCoins(ref, context);
   }
 
+  // The welcome story is over: a player who has never picked a word level
+  // picks one now (they can keep Wordsmith by going back).
+  Future<void> _introDone() async {
+    await ref.read(settingsProvider.notifier).markHomeIntroSeen();
+    if (!mounted || ref.read(settingsProvider).chosenWordLevel != null) return;
+    await Navigator.of(context)
+        .push(MaterialPageRoute<bool>(builder: (_) => const WordLevelScreen(firstTime: true)));
+  }
+
   // A brand-new player picks a word level before their first Daily.
   // Anyone who has played before stays on Wordsmith (the puzzle as it
   // was) until they change it in Settings.
@@ -555,6 +565,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       final picked = await Navigator.of(context).push(MaterialPageRoute<bool>(builder: (_) => const WordLevelScreen()));
       if (picked != true || !mounted) return;
     }
+    // A first-time card here, not over the Daily: its clock may be running.
+    if (!playedToday) await showFirstTip(context, ref, FirstTip.daily);
+    if (!mounted) return;
     await _open(const DailyChallengeScreen());
   }
 
@@ -832,6 +845,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                   onPageChanged: (i) {
                     ref.read(soundProvider).play(Sfx.whoosh);
                     setState(() => _page = i);
+                    if (i == HomePage.family.index) showFirstTip(context, ref, FirstTip.family);
                   },
                   children: pages,
                 ),
@@ -920,7 +934,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
               ),
             if (settings.loaded && !settings.homeIntroSeen)
               Positioned.fill(
-                child: HomeIntroCard(onDone: () => ref.read(settingsProvider.notifier).markHomeIntroSeen()),
+                child: HomeIntroCard(onDone: _introDone),
               ),
           ],
         ),

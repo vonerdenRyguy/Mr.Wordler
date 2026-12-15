@@ -4,6 +4,7 @@ import '../journey/journey.dart';
 import '../lore/lore_data.dart';
 import '../ui/tokens.dart';
 import '../ui/wordler_scaffold.dart';
+import '../tips/first_tips.dart';
 
 /// The Lore Book (spec-36): the story so far. Each region shows its Keeper's
 /// line once you have been there, and its two riddle stones: the page when
@@ -17,7 +18,9 @@ class LoreBookScreen extends StatelessWidget {
   bool _open(int reach) => reach < stops.length && (stops[reach].state == StopState.here || stops[reach].state == StopState.done);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => FirstTipOnOpen(tip: FirstTip.loreBook, child: _page(context));
+
+  Widget _page(BuildContext context) {
     return WordlerScaffold(
       title: 'Lore Book',
       body: ListView(

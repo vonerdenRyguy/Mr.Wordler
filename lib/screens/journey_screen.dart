@@ -21,6 +21,7 @@ import '../village/magic_word.dart';
 import '../village/village_cards.dart' show MeaningCard, showVillageSheet;
 import '../village/village_save.dart';
 import '../village/village_save_migration.dart';
+import '../tips/first_tips.dart';
 
 // spec-34: The Journey. The climb from the Shore to the Peak, one stop per
 // region, each with its own checklist. What is further up shows as
@@ -99,7 +100,9 @@ class _JourneyScreenState extends ConsumerState<JourneyScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => FirstTipOnOpen(tip: FirstTip.journey, child: _page(context));
+
+  Widget _page(BuildContext context) {
     final level = ref.watch(settingsProvider).wordLevel;
     final online = ref.watch(familyOnlineProvider);
     final save = _save;

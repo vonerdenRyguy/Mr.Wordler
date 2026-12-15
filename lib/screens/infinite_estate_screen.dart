@@ -70,8 +70,10 @@ import '../villagers/wish.dart';
 import '../settings/word_level.dart' show WordLevel;
 import 'villagers_screens.dart';
 
+import '../tips/first_tips.dart';
 import '../ui/chunky_button.dart';
 import '../ui/letter_bag.dart';
+import '../ui/home_nav.dart';
 import '../shop/shop_controller.dart';
 import '../shop/shop_items.dart';
 import '../sound/sound_service.dart';
@@ -1753,6 +1755,48 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       await _claimWordOfDay(mine);
       await _claimClouds();
       unawaited(_lightLantern());
+      unawaited(_nextFirstTip());
+  }
+
+  // First-time tips (Sprint 1): at most one per quiet moment, after any
+  // moment already waiting. The first that applies wins; the rest wait for
+  // the next word or visit.
+  bool _tipQueued = false;
+
+  FirstTip? _firstTipNow() {
+    bool want(FirstTip t) => firstTipWanted(ref, t);
+    if (want(FirstTip.village)) return FirstTip.village;
+    if (_structures.isNotEmpty && want(FirstTip.firstBuilding)) return FirstTip.firstBuilding;
+    if (!_book.isEmpty && want(FirstTip.villager)) return FirstTip.villager;
+    if ((_bandsReached ?? const {}).any((b) => b >= 2) && want(FirstTip.newRegion)) return FirstTip.newRegion;
+    if (want(FirstTip.riddleStone) &&
+        _islandMap.specials.any((s) =>
+            s.kind == SpecialKind.lore && !_foundSpecials.contains(s.id) && _fog.isCleared(s.cell))) {
+      return FirstTip.riddleStone;
+    }
+    return null;
+  }
+
+  Future<void> _nextFirstTip() async {
+    if (_tipQueued || !mounted) return;
+    await ref.read(settingsProvider.notifier).ready;
+    if (!mounted) return;
+    await ref.read(firstTipsProvider.notifier).ready;
+    if (!mounted || _firstTipNow() == null) return;
+    _tipQueued = true;
+    try {
+      await _inTurn(() async {
+        // Worked out again: a moment may have changed what is new.
+        final tip = _firstTipNow();
+        if (tip == null || !mounted) return;
+        await showFirstTip(context, ref, tip,
+            text: tip == FirstTip.village && !_starActive
+                ? 'Every new word must touch your village. Words standing apart earn nothing.'
+                : null);
+      });
+    } finally {
+      _tipQueued = false;
+    }
   }
 
   static bool _sameHeld(List<HeldRun> a, List<HeldRun> b) {
@@ -2826,21 +2870,7 @@ class _StarHint extends StatelessWidget {
   const _StarHint();
 
   @override
-  Widget build(BuildContext context) => Center(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(
-            color: WColors.card,
-            border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Text(
-            'Your first word must cover the gold star',
-            textAlign: TextAlign.center,
-            style: WText.bodyBold.copyWith(fontSize: 16, color: WColors.ink),
-          ),
-        ),
-      );
+  Widget build(BuildContext context) => const Center(child: MrWNote(text: 'Your first word must cover the gold star'));
 }
 
 // The row under the top bar: village score plus every structure ability

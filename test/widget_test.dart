@@ -53,6 +53,7 @@ Future<void> pumpUntilFound(WidgetTester tester, Finder finder,
 
 Finder oneLetterTileFinder() => find.byWidgetPredicate((widget) =>
     widget is Text &&
+    widget.key != const ValueKey('mr-w') && // Mr. W's badge, not a tile
     widget.data != null &&
     widget.data!.length == 1 &&
     RegExp(r'^[A-Z]$').hasMatch(widget.data!));
