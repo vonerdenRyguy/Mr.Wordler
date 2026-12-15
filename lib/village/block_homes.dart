@@ -11,16 +11,16 @@ import '../letterra/planet.dart';
 // nothing extra. The only thing saved is how many of each have been paid for
 // ([homesReached], [newHomeCoins]).
 
-/// The kinds of home, smallest first. [index] is the row on homes.png.
+/// The kinds of home, smallest first.
 enum HomeKind {
-  cottage('Cottage', '2 by 2', room: 2, coins: 10, wishBonus: 1, across: 2.0),
-  longhouse('Longhouse', '2 by 3', room: 3, coins: 15, wishBonus: 2, across: 3.0),
-  manor('Manor', '3 by 3', room: 5, coins: 30, wishBonus: 3, across: 3.0),
-  greatHall('Great Hall', '3 by 4', room: 7, coins: 50, wishBonus: 4, across: 4.0),
-  palace('Word Palace', '4 by 4', room: 10, coins: 100, wishBonus: 5, across: 4.0);
+  cottage('Cottage', '2 by 2', room: 2, coins: 10, wishBonus: 1),
+  longhouse('Longhouse', '2 by 3', room: 3, coins: 15, wishBonus: 2),
+  manor('Manor', '3 by 3', room: 5, coins: 30, wishBonus: 3),
+  greatHall('Great Hall', '3 by 4', room: 7, coins: 50, wishBonus: 4),
+  palace('Word Palace', '4 by 4', room: 10, coins: 100, wishBonus: 5);
 
   const HomeKind(this.title, this.size,
-      {required this.room, required this.coins, required this.wishBonus, required this.across});
+      {required this.room, required this.coins, required this.wishBonus});
 
   final String title;
 
@@ -35,9 +35,6 @@ enum HomeKind {
 
   /// Extra coins when a wish of someone living here comes true.
   final int wishBonus;
-
-  /// How many squares wide the picture is drawn for.
-  final double across;
 
   HomeKind? get next => index + 1 < values.length ? values[index + 1] : null;
 

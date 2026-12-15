@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../game/letter_tile.dart';
+import '../letterra/home_house.dart';
 import '../letterra/planet.dart';
-import '../letterra/sprite_picture.dart';
 import '../lore/lore_data.dart' show kHomesLore;
 import '../ui/chunky_button.dart';
 import '../ui/tokens.dart';
@@ -21,20 +21,37 @@ String nameList(List<String> names) => names.length < 2
     ? names.join()
     : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
 
-/// A home's picture in [band]'s style ([shadow]: not grown yet, a grey shape).
+/// The letters in each kind's sample picture (real words, across and down).
+const kSampleHomes = {
+  HomeKind.cottage: ['TO', 'ON'],
+  HomeKind.longhouse: ['TAB', 'ONE'],
+  HomeKind.manor: ['VAN', 'ARE', 'NET'],
+  HomeKind.greatHall: ['HATS', 'AREA', 'TENT'],
+  HomeKind.palace: ['CARE', 'AREA', 'REAR', 'EARS'],
+};
+
+/// A home's picture in [band]'s style, its roof made of [rows] (a sample block
+/// without them). [shadow]: not grown yet, a grey shape.
 class HomePicture extends StatelessWidget {
-  const HomePicture({super.key, required this.kind, required this.band, this.shadow = false});
+  const HomePicture({super.key, required this.kind, required this.band, this.rows, this.tile, this.shadow = false});
 
   final HomeKind kind;
   final Band band;
+  final List<String>? rows;
+
+  /// The Shop colour of the tiles (null: the usual clay).
+  final Color? tile;
   final bool shadow;
 
   @override
-  Widget build(BuildContext context) => SpritePicture.home(
-        kind.index,
-        band,
-        silhouette: shadow ? const Color(0xFFB9AE96) : null,
-        fallback: Icon(Icons.cottage_rounded, size: 48, color: shadow ? WColors.muted : WColors.ink),
+  Widget build(BuildContext context) => CustomPaint(
+        size: Size.infinite,
+        painter: HomeHousePainter(
+          rows: rows ?? kSampleHomes[kind]!,
+          band: band,
+          tile: tile,
+          silhouette: shadow ? const Color(0xFFB9AE96) : null,
+        ),
       );
 }
 
@@ -68,8 +85,8 @@ class BlockTiles extends StatelessWidget {
       );
 }
 
-/// What a tap on a home shows: its name, who lives there, the letters it
-/// stands on (the house covers the back ones) and how it can grow.
+/// What a tap on a home shows: the house with its own letters for a roof, its
+/// name, who lives there and how it can grow.
 class HomeCard extends StatelessWidget {
   const HomeCard({
     super.key,
@@ -77,6 +94,7 @@ class HomeCard extends StatelessWidget {
     required this.name,
     required this.rows,
     required this.residents,
+    this.tile,
     this.onBuild,
     this.onAllHomes,
     this.onResident,
@@ -86,6 +104,9 @@ class HomeCard extends StatelessWidget {
   final String name;
   final List<String> rows;
   final List<Resident> residents;
+
+  /// The Shop colour its letters wear (null: the usual clay).
+  final Color? tile;
 
   /// Null when only looking (another player's village).
   final VoidCallback? onBuild;
@@ -106,15 +127,21 @@ class HomeCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              width: 116,
-              height: 116,
+              width: 148,
+              height: 148,
               decoration: BoxDecoration(
                 color: WColors.skyTint,
                 border: Border.all(color: WColors.ink, width: WSize.outline),
                 borderRadius: BorderRadius.circular(16),
               ),
               clipBehavior: Clip.antiAlias,
-              child: Padding(padding: const EdgeInsets.all(2), child: HomePicture(kind: kind, band: home.band)),
+              child: Semantics(
+                label: 'A house with a roof of letters: ${rows.join(', ')}',
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: HomePicture(kind: kind, band: home.band, rows: rows, tile: tile),
+                ),
+              ),
             ),
             const SizedBox(width: WSize.gap3),
             Expanded(
@@ -124,14 +151,6 @@ class HomeCard extends StatelessWidget {
                   Semantics(header: true, child: Text(name, style: WText.heading)),
                   const SizedBox(height: 4),
                   Text('Grown ${whereToBuild(home.band)} from a ${kind.size} block', style: WText.label),
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 92),
-                      child: BlockTiles(rows: rows, tile: 30),
-                    ),
-                  ),
                 ],
               ),
             ),

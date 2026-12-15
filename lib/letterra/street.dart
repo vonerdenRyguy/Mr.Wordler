@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -8,7 +7,8 @@ import '../village/block_homes.dart';
 import '../village/village_layout.dart' show VillagerSprite, paintVillagerFigure;
 import '../villagers/walkers.dart';
 import 'globe_painter.dart';
-import 'planet.dart' show harborTurn, kZoomGrow;
+import 'home_house.dart';
+import 'planet.dart' show harborTurn, kPlanetBoard, kZoomGrow;
 
 // The streets of a village on the planet (spec-22 C): what a tap finds, and
 // the villagers walking on the blocks.
@@ -38,7 +38,7 @@ class StreetBuilding extends StreetHit {
   final int run;
 }
 
-/// A villager home (its house, not the letters round it).
+/// A villager home: the house, and the letters that are its roof.
 class StreetHome extends StreetHit {
   const StreetHome(this.home);
   final BlockHome home;
@@ -60,7 +60,7 @@ StreetHit? streetHit(
   String? who;
   var whoD = kTapReach;
   villagers.forEach((id, at) {
-    final spot = blockSpot(proj, at.r, at.c);
+    final spot = villagerSpot(proj, village, at);
     if (spot == null) return;
     // Half way up the figure.
     final d = (spot.at.translate(0, -spot.cell * 0.5) - p).distance;
@@ -71,14 +71,13 @@ StreetHit? streetHit(
   });
   if (who != null) return StreetVillager(who!);
 
-  // A home stands on its letters, so it comes before them; the nearest one
-  // (lowest on the screen) is drawn last.
+  // A home is one thing, roof letters and all; the nearest is drawn last.
   BlockHome? home;
-  var homeY = double.negativeInfinity;
+  var homeZ = double.infinity;
   for (final h in blockHomesOf(village)) {
-    final spot = homeSpot(proj, village, h);
-    if (spot != null && spot.house.contains(p) && spot.house.bottom > homeY) {
-      homeY = spot.house.bottom;
+    final house = HomeHouse.of(proj, village, h);
+    if (house != null && house.z < homeZ && house.outline.contains(p)) {
+      homeZ = house.z;
       home = h;
     }
   }
@@ -120,6 +119,46 @@ StreetHit? streetHit(
   return near == null ? null : _letter(village, near);
 }
 
+/// Where a villager at [pos] stands on the screen. Their own block's top, but
+/// before a home (whose front letters are its eaves) they step down onto the
+/// grass, past the door.
+VillagerSpot? villagerSpot(GlobeProjection proj, GlobeVillage? v, ({double r, double c}) pos) {
+  var out = 0.0, high = 0.34;
+  if (v != null) {
+    final turn = harborTurn(v.slot);
+    final r0 = pos.r.floor(), c0 = pos.c.floor();
+    final fr = pos.r - r0, fc = pos.c - c0;
+    double before(int r, int c) {
+      final cell = r * kPlanetBoard + c;
+      return blockHomesOf(v).any((h) => h.contains(cell)) ? 1 : 0;
+    }
+
+    out = before(r0, c0) * (1 - fr) * (1 - fc) +
+        (fr > 0 ? before(r0 + 1, c0) * fr : 0) +
+        (fc > 0 ? before(r0, c0 + 1) * fc : 0);
+    final (dr, dc) = switch (turn % 4) { 0 => (1, 0), 1 => (0, 1), 2 => (-1, 0), _ => (0, -1) };
+    final ahead = (pos.r + dr).round() * kPlanetBoard + (pos.c + dc).round();
+    // Over the letter before the house, if a word carries on there.
+    if (!v.letters.containsKey(ahead)) high *= 1 - out;
+    pos = (r: pos.r + dr * out * 0.95, c: pos.c + dc * out * 0.95);
+  }
+  final at = boardPoint(proj, pos.r + 0.5, pos.c + 0.5, high);
+  final size = blockSpot(proj, pos.r, pos.c);
+  if (!at.front || size == null) return null;
+  return VillagerSpot(at.p, size.cell, at.z);
+}
+
+class VillagerSpot {
+  const VillagerSpot(this.at, this.cell, this.z);
+  final Offset at;
+  final double cell;
+  final double z;
+
+  /// Whether [house] stands between you and them.
+  bool behind(HomeHouse house) =>
+      z > house.z && house.outline.getBounds().overlaps(Rect.fromCircle(center: at, radius: cell));
+}
+
 StreetHit _letter(GlobeVillage v, int cell) {
   if (!v.loose.contains(cell)) {
     final run = v.buildingRuns.indexWhere((r) => r.cells.contains(cell));
@@ -137,8 +176,8 @@ class StreetVillagers extends StatefulWidget {
   final VillagerWalkers walkers;
   final List<VillagerSprite> sprites;
 
-  /// Whose homes they live in: smoke rises while someone is in, and nobody is
-  /// drawn over a house they are walking behind.
+  /// Whose homes they live in: smoke rises while someone is in, and they pass
+  /// a house on the grass before its door.
   final GlobeVillage? village;
 
   @override
@@ -223,25 +262,23 @@ class _VillagersPainter extends CustomPainter {
     final homes = [
       if (v != null)
         for (final h in blockHomesOf(v))
-          if (homeSpot(proj, v, h) case final spot?) (h, spot),
+          if (HomeHouse.of(proj, v, h) case final house?) house,
     ];
-    for (final (h, spot) in homes) {
-      final door = h.door(turn);
+    for (final house in homes) {
+      final door = house.home.door(turn);
       if (sprites.any((s) => walkers.isInside(s.id) && walkers.cellOf(s.id) == door)) {
-        _smoke(canvas, spot.chimney, spot.cell);
+        _smoke(canvas, house.chimney, house.cell);
       }
     }
     final seen = [
       for (final s in sprites)
         if (!walkers.isInside(s.id))
-          if (blockSpot(proj, walkers.positionOf(s.id).r, walkers.positionOf(s.id).c) case final at?) (s, at),
+          if (villagerSpot(proj, v, walkers.positionOf(s.id)) case final at?) (s, at),
     ]..sort((a, b) => a.$2.at.dy.compareTo(b.$2.at.dy));
     for (final (s, at) in seen) {
       canvas.save();
-      for (final (_, spot) in homes) {
-        if (at.at.dy < spot.house.bottom && spot.house.overlaps(Rect.fromCircle(center: at.at, radius: at.cell))) {
-          canvas.clipRect(spot.house, clipOp: ui.ClipOp.difference);
-        }
+      for (final house in homes) {
+        if (at.behind(house)) canvas.clipPath(house.notHouse);
       }
       canvas.translate(at.at.dx, at.at.dy);
       canvas.scale(at.cell / 40);

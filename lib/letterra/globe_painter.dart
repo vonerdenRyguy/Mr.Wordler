@@ -13,6 +13,7 @@ import '../ui/tokens.dart';
 import 'close_up.dart';
 import 'footbridge.dart';
 import 'globe_art.dart';
+import 'home_house.dart';
 import 'planet.dart';
 import 'port.dart';
 import 'port_view.dart' show paintGoldStar;
@@ -401,14 +402,7 @@ class GroundMark {
 
 /// A picture standing on the planet, ready to draw.
 class _Stand {
-  const _Stand(this.z, this.sprite, this.at, this.width, this.lean, [this.tint = 0, this.fade = 1]) : home = null;
-  const _Stand.home(this.z, Rect this.home, this.at, this.width, this.lean)
-      : sprite = GlobeSprite.houseRed,
-        tint = 0,
-        fade = 1;
-
-  /// Its picture on homes.png, when this is a villager home.
-  final Rect? home;
+  const _Stand(this.z, this.sprite, this.at, this.width, this.lean, [this.tint = 0, this.fade = 1]);
 
   /// How solid it is (mist lifting from a harbor fades out).
   final double fade;
@@ -755,7 +749,7 @@ class GlobePainter extends CustomPainter {
       stand((zoomedIn ? -1.6 : 0.6) * _deg, lon + (zoomedIn ? -2.0 : -6) * _deg, GlobeSprite.flagBlank, unit * 0.85);
     }
     var houseZ = double.infinity;
-    final homes = <_Stand>[];
+    final houses = <HomeHouse>[];
     if (zoomedIn) {
       if (closeUp) _paintGround(canvas, size, proj);
       for (final v in villages) {
@@ -789,16 +783,9 @@ class GlobePainter extends CustomPainter {
         }
         if (closeUp) {
           for (final home in blockHomesOf(v)) {
-            final st = _homeStand(proj, v, home);
-            if (st == null) continue;
             final falling = drop;
-            if (falling != null && falling.cells.join() == home.cells.join()) {
-              if (falling.t <= 0) continue;
-              final up = (1 - falling.t) * proj.size.height * 0.5;
-              homes.add(_Stand.home(st.z, st.home!, st.at.translate(0, -up), st.width, st.lean));
-            } else {
-              homes.add(st);
-            }
+            final rise = falling != null && falling.cells.join() == home.cells.join() ? falling.t : 1.0;
+            if (HomeHouse.of(proj, v, home, rise: rise) case final house?) houses.add(house);
           }
         }
       }
@@ -824,11 +811,9 @@ class GlobePainter extends CustomPainter {
       _drawStands(canvas, look, stands.sublist(0, split));
       // The rest (trees, ports, flags, mist) take turns with the blocks by
       // how far off they are, so a pier lamp behind a word never stands on it.
-      // Villager homes stand on their own letters, so they take turns too.
-      final between = homes.isEmpty
-          ? stands.sublist(split)
-          : ([...stands.sublist(split), ...homes]..sort((a, b) => depth(b).compareTo(depth(a))));
-      _paintStreet(canvas, size, proj, villages, look, between, depth);
+      final between = stands.sublist(split);
+      houses.sort((a, b) => b.z.compareTo(a.z));
+      _paintStreet(canvas, size, proj, villages, look, between, houses, depth);
       _paintMarks(canvas, proj);
     } else {
       _drawStands(canvas, look, stands);
@@ -930,7 +915,7 @@ class GlobePainter extends CustomPainter {
       if (spot(star) case final s?) paintGoldStar(canvas, s.at, s.cell * 0.8, quiet: starQuiet);
     }
     for (final cell in highlight) {
-      final top = blockTop(proj, cell);
+      final top = letterTop(proj, cell);
       if (top == null) continue;
       canvas.drawPath(
         Path()..addPolygon(top, true),
@@ -947,20 +932,18 @@ class GlobePainter extends CustomPainter {
   // front always covers the one behind it, also where two people's letters
   // stand side by side.
   void _paintStreet(Canvas canvas, Size size, GlobeProjection proj, List<GlobeVillage> villages, GlobeArt look,
-      List<_Stand> between, double Function(_Stand) depth) {
+      List<_Stand> between, List<HomeHouse> houses, double Function(_Stand) depth) {
     const point = _point;
     const cellRad = _cellRad;
     final screen = (Offset.zero & size).inflate(40);
     const lift = kBlockLift;
     final blocks = <({double z, int cell, GlobeVillage v, Map<int, int> walls})>[];
     for (final v in villages) {
-      final walls = <int, int>{};
-      for (final run in v.buildingRuns) {
-        for (final c in run.cells) {
-          walls[c] = 1 + run.word.codeUnits.fold<int>(0, (a, b) => a + b) % (kBlockColors.length - 1);
-        }
-      }
+      final walls = wallsOfVillage(v);
+      // A home's letters are its roof, so the house draws them itself.
+      final roofs = {for (final h in blockHomesOf(v)) ...h.cells};
       for (final cell in v.letters.keys) {
+        if (roofs.contains(cell)) continue;
         final p = point(cell ~/ kPlanetBoard + 0.5, cell % kPlanetBoard + 0.5);
         final r = proj._projectPoint(p);
         if (!r.front) continue;
@@ -1008,8 +991,23 @@ class GlobePainter extends CustomPainter {
       tex.clear();
     }
 
+    int colorOf(GlobeVillage v, Map<int, int> walls, int cell) => v.loose.contains(cell)
+        ? kLooseRow
+        : walls[cell] ?? (v.mine ? tintRowFor(myTileTint) : tintRowForTile(v.tile));
+    final wallsOf = {for (final v in villages) v: wallsOfVillage(v)};
+    var nextHouse = 0;
+    // Homes take turns with the blocks and everything else, far to near.
+    void housesBefore(double z) {
+      while (nextHouse < houses.length && houses[nextHouse].z > z) {
+        final h = houses[nextHouse++];
+        flush();
+        h.paint(canvas, colorOf: (cell) => colorOf(h.village, wallsOf[h.village]!, cell));
+      }
+    }
+
     var next = 0;
     for (final b in blocks) {
+      housesBefore(b.z);
       // Whatever stands further off than this block goes down first.
       var upTo = next;
       while (upTo < between.length && depth(between[upTo]) > b.z) {
@@ -1023,7 +1021,7 @@ class GlobePainter extends CustomPainter {
       final v = b.v;
       final row = b.cell ~/ kPlanetBoard, col = b.cell % kPlanetBoard;
       final loose = v.loose.contains(b.cell);
-      final color = loose ? kLooseRow : b.walls[b.cell] ?? (v.mine ? tintRowFor(myTileTint) : tintRowForTile(v.tile));
+      final color = colorOf(v, b.walls, b.cell);
       const g = 0.03;
       // A letter that isn't settled stands a little crooked, as in Words.
       final k = loose ? 0.07 : 0.0;
@@ -1048,8 +1046,19 @@ class GlobePainter extends CustomPainter {
       quad(top, Rect.fromLTWH(letter * kBlockCell, color * kBlockCell, kBlockCell, kBlockCell).deflate(1),
           harborTurn(v.slot));
     }
+    housesBefore(double.negativeInfinity);
     flush();
     _drawStands(canvas, look, between.sublist(next));
+  }
+
+  // A letter's face on the screen: on its block, or on the roof of its home.
+  List<Offset>? letterTop(GlobeProjection proj, int cell) {
+    for (final v in villages) {
+      for (final h in blockHomesOf(v)) {
+        if (h.contains(cell)) return HomeHouse.of(proj, v, h)?.tile(cell);
+      }
+    }
+    return blockTop(proj, cell);
   }
 
   bool _byHarbor(GlobeDecor d) {
@@ -1167,22 +1176,9 @@ class GlobePainter extends CustomPainter {
   }
 
   void _drawStands(Canvas canvas, GlobeArt look, List<_Stand> stands) {
-    // Homes have a sheet of their own, so each run of one sheet is one call.
-    for (var from = 0; from < stands.length;) {
-      final homes = stands[from].home != null;
-      var to = from + 1;
-      while (to < stands.length && (stands[to].home != null) == homes) {
-        to++;
-      }
-      _drawSheet(canvas, homes ? look.homes : look.sprites, stands.sublist(from, to));
-      from = to;
-    }
-  }
-
-  void _drawSheet(Canvas canvas, ui.Image sheet, List<_Stand> stands) {
     const c = GlobeSprite.cell;
     canvas.drawAtlas(
-      sheet,
+      look.sprites,
       [
         for (final s in stands)
           RSTransform.fromComponents(
@@ -1194,7 +1190,7 @@ class GlobePainter extends CustomPainter {
             translateY: s.at.dy,
           ),
       ],
-      [for (final s in stands) s.home ?? s.sprite.rect],
+      [for (final s in stands) s.sprite.rect],
       [
         // Puffs get a touch of lilac and blue so a bank of Hush has depth.
         for (final s in stands)
@@ -1673,60 +1669,20 @@ List<BlockHome> blockHomesOf(GlobeVillage v) => _blockHomes[v] ??= blockHomesOn(
 
 final _blockHomes = Expando<List<BlockHome>>();
 
-/// How many squares wide each home's picture is (the house itself is about
-/// half of it), by [HomeKind.index].
-const _homePictureCells = [3.45, 3.85, 4.2, 5.2, 5.2];
+/// The block colour of each letter in a building word.
+Map<int, int> wallsOfVillage(GlobeVillage v) => _walls[v] ??= {
+      for (final run in v.buildingRuns)
+        for (final c in run.cells) c: 1 + run.word.codeUnits.fold<int>(0, (a, b) => a + b) % (kBlockColors.length - 1),
+    };
 
-/// The house itself within its picture, as parts of the picture's width from
-/// the middle of its doorstep (left, top, right, bottom).
-const _homeBody = [
-  Rect.fromLTRB(-0.25, -0.60, 0.24, 0.0),
-  Rect.fromLTRB(-0.35, -0.51, 0.37, 0.0),
-  Rect.fromLTRB(-0.30, -0.65, 0.32, 0.0),
-  Rect.fromLTRB(-0.33, -0.66, 0.33, 0.0),
-  Rect.fromLTRB(-0.34, -0.71, 0.35, 0.0),
-];
+final _walls = Expando<Map<int, int>>();
 
-/// Where each home's smoke comes out, as parts of the picture's width.
-const _homeChimney = [Offset(0.13, -0.52), Offset(0.24, -0.49), Offset(0.21, -0.62), Offset(0.21, -0.55), Offset(0.14, -0.58)];
-
-double _homeWidthCells(BlockHome home, int turn) {
-  // A longer block gets a bigger house; one seen end on, a slightly smaller.
-  final grow = (home.wide(turn) / home.kind.across).clamp(0.82, 1.5).toDouble();
-  return _homePictureCells[home.kind.index] * grow;
-}
-
-_Stand? _homeStand(GlobeProjection proj, GlobeVillage v, BlockHome home) {
-  final turn = harborTurn(v.slot);
-  final step = home.doorstep(turn);
-  final ground = GlobePainter._point(step.row, step.col);
-  final p = ground * kBlockLift;
+/// A spot on the screen, [height] squares above the ground at ([row], [col]),
+/// and how far off it is.
+({Offset p, bool front, double z}) boardPoint(GlobeProjection proj, double row, double col, double height) {
+  final p = GlobePainter._point(row, col) * (1 + kShoreCellRad * height);
   final r = proj._projectPoint(p);
-  if (!r.front) return null;
-  // Squares stretch sideways towards the Lantern, so the block is measured as
-  // it shows on the screen.
-  final half = home.wide(turn) / 2;
-  final dr = turn.isOdd ? half : 0.0, dc = turn.isOdd ? 0.0 : half;
-  final a = proj._projectPoint(GlobePainter._point(step.row - dr, step.col - dc) * kBlockLift).p;
-  final b = proj._projectPoint(GlobePainter._point(step.row + dr, step.col + dc) * kBlockLift).p;
-  final w = (a - b).distance / home.wide(turn) * _homeWidthCells(home, turn);
-  if (!(Offset.zero & proj.size).inflate(w).contains(r.p)) return null;
-  final lean = math.atan2(p.dot(proj._r), p.dot(proj._u) + 1.1);
-  return _Stand.home((ground - proj._eye).dot(proj._f), homeArtRect(home.kind.index, home.band), r.p, w, lean);
-}
-
-/// The home's house on the screen and where its smoke rises, or null when it
-/// is out of sight.
-({Rect house, Offset chimney, double cell})? homeSpot(GlobeProjection proj, GlobeVillage v, BlockHome home) {
-  final st = _homeStand(proj, v, home);
-  if (st == null) return null;
-  final b = _homeBody[home.kind.index], c = _homeChimney[home.kind.index];
-  final w = st.width;
-  return (
-    house: Rect.fromLTRB(st.at.dx + b.left * w, st.at.dy + b.top * w, st.at.dx + b.right * w, st.at.dy + b.bottom * w),
-    chimney: st.at + c * w,
-    cell: w / _homeWidthCells(home, harborTurn(v.slot)),
-  );
+  return (p: r.p, front: r.front, z: (p - proj._eye).dot(proj._f));
 }
 
 /// The four corners of a letter's block top on the screen (back left first),

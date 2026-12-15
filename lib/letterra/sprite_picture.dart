@@ -3,25 +3,14 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 
 import 'globe_art.dart';
-import 'planet.dart' show Band;
 
 /// spec-22 E: one picture from the planet's sprite sheet, for cards and the
 /// Journal. With [silhouette] it is a flat shape in that colour (a building
 /// not made yet). Shows [fallback] until the art is loaded (and in tests).
 class SpritePicture extends StatelessWidget {
-  const SpritePicture(GlobeSprite this.sprite, {super.key, this.silhouette, this.crop, required this.fallback})
-      : homeKind = 0,
-        homeBand = Band.sunnyShore;
+  const SpritePicture(this.sprite, {super.key, this.silhouette, this.crop, required this.fallback});
 
-  /// A villager home (`HomeKind.index`) in [band]'s style, from homes.png.
-  const SpritePicture.home(int kind, Band band, {super.key, this.silhouette, this.crop, required this.fallback})
-      : sprite = null,
-        homeKind = kind,
-        homeBand = band;
-
-  final GlobeSprite? sprite;
-  final int homeKind;
-  final Band homeBand;
+  final GlobeSprite sprite;
   final Color? silhouette;
   final Widget fallback;
 
@@ -32,11 +21,8 @@ class SpritePicture extends StatelessWidget {
   Widget build(BuildContext context) {
     final art = GlobeArt.loaded;
     if (art == null) return fallback;
-    final one = sprite;
     return CustomPaint(
-      painter: one == null
-          ? _SpritePainter(art.homes, homeArtRect(homeKind, homeBand), silhouette)
-          : _SpritePainter(art.sprites, crop?.shift(one.rect.topLeft) ?? one.rect, silhouette),
+      painter: _SpritePainter(art.sprites, crop?.shift(sprite.rect.topLeft) ?? sprite.rect, silhouette),
       size: Size.infinite,
     );
   }

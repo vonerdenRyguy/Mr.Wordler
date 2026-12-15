@@ -14,6 +14,7 @@ import '../players/family_word.dart';
 import '../players/player_summary.dart';
 import '../players/players.dart';
 import '../settings/word_level.dart';
+import '../shop/shop_items.dart' show shopItemById;
 import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
 import '../ui/tokens.dart';
@@ -669,6 +670,7 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
             home: home,
             name: homeName(home, _words),
             rows: rowsOfHome(home, (i) => v.letters[i], harborTurn(v.slot)),
+            tile: v.tile == null ? null : shopItemById(v.tile!)?.color,
             residents: [
               for (final p in _people)
                 if (_livesIn[p.id] == home) p,

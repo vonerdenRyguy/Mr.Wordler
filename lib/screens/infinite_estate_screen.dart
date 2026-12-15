@@ -12,7 +12,7 @@ import '../explore/fog.dart';
 import '../explore/island_map.dart';
 import '../letterra/band_info.dart';
 import '../explore/regions.dart';
-import '../letterra/close_up.dart' show kCloseUpMaxZoom;
+import '../letterra/close_up.dart' show kCloseUpMaxZoom, myTileTint;
 import '../letterra/globe_painter.dart';
 import '../letterra/globe_view.dart';
 import '../letterra/planet_data.dart';
@@ -1037,6 +1037,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
           home: home,
           name: homeName(home, _wordRuns),
           rows: _rowsOf(home),
+          tile: myTileTint,
           residents: [
             for (final v in _book.villagers)
               if (_livesIn[v.id] == home) (id: v.id, name: v.name, best: v.bestFriend, harbor: null),

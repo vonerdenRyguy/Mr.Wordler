@@ -9,6 +9,7 @@ import 'package:namer_app/game/letter_tile.dart';
 import 'package:namer_app/letterra/close_up.dart';
 import 'package:namer_app/letterra/globe_art.dart';
 import 'package:namer_app/letterra/globe_painter.dart';
+import 'package:namer_app/letterra/home_house.dart';
 import 'package:namer_app/letterra/planet.dart';
 import 'package:namer_app/letterra/street.dart';
 import 'package:namer_app/screens/homes_screens.dart';
@@ -43,7 +44,7 @@ void main() {
   testWidgets('homes', (tester) async {
     await tester.runAsync(GlobeArt.load);
     Future<void> shot(String name, Map<int, String> letters, double row, double col, double zoom,
-        {bool people = false, int slot = 0}) async {
+        {bool people = false, int slot = 0, double? fold}) async {
       final v = GlobeVillage(slot: slot, name: 'Leo', letters: letters, mine: true);
       final s = boardToSphere(row, col);
       const size = Size(411, 891);
@@ -59,6 +60,7 @@ void main() {
           isHushed: (r, c, _) => false,
           showTags: false,
           closeUp: true,
+          drop: fold == null ? null : (cells: blockHomesOf(v).first.cells, t: fold),
           art: GlobeArt.loaded,
         ).paint(canvas, size);
         final image = await rec.endRecording().toImage(822, 1782);
@@ -72,7 +74,30 @@ void main() {
     for (final (name, row) in const [('shore', 452), ('meadow', 430), ('woods', 390), ('hills', 350), ('mountains', 305), ('cloud', 278)]) {
       await shot(name, homesAround(row), row + 5.0, 248, kCloseUpMaxZoom * 0.62);
     }
-    await shot('near', homesAround(430), 433, 246, kCloseUpMaxZoom);
+    await shot('near', homesAround(430), 431, 251.5, kCloseUpMaxZoom);
+    for (final (i, t) in const [0.0, 0.35, 0.7].indexed) {
+      await shot('fold$i', _lay(430, 250, ['VANS', 'ARE ', 'NET ']), 431, 251.5, kCloseUpMaxZoom, fold: t);
+    }
+    // As crowded as it gets: homes, words and more homes, wall to wall.
+    await shot('crowd', _lay(427, 246, ['STONE  VAN', 'TO N STARE', 'ON CARENET', 'P  AREA  S', 'TOPREAR  T', 'ONE EARS O', ' D TO  TAB', ' SEONS ONE']),
+        431, 251, kCloseUpMaxZoom * 0.7);
+    // Every home in every region's style.
+    await tester.runAsync(() async {
+      final rec = ui.PictureRecorder();
+      final canvas = Canvas(rec)..drawColor(const Color(0xFF8FD65A), BlendMode.src);
+      for (final k in HomeKind.values) {
+        for (final (x, b) in Band.values.skip(1).take(7).indexed) {
+          canvas
+            ..save()
+            ..translate(x * 260 + 15, k.index * 260 + 15);
+          HomeHousePainter(rows: kSampleHomes[k]!, band: b).paint(canvas, const Size(230, 230));
+          canvas.restore();
+        }
+      }
+      final image = await rec.endRecording().toImage(260 * 7, 260 * 5);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      File('build/shots/bh-all.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+    });
     // A harbor a quarter turn round: its letters read another way up.
     final turned = <int, String>{};
     const h = BlockHome(cell: 250 * kPlanetBoard + 440, rows: 3, cols: 2);
