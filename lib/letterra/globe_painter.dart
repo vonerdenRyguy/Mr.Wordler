@@ -133,7 +133,8 @@ class GlobeProjection {
     // Down at the streets, look down more: ground rather than sky.
     final u = closeUp ? (((z - 3) / 4).clamp(0.0, 1.0)).toDouble() : 0.0;
     final down = u * u * (3 - 2 * u);
-    tilt = 0.95 * smooth - 0.62 * down;
+    // Coming down, land fills the screen, not sky.
+    tilt = closeUp ? 0.5 * smooth - 0.17 * down : 0.95 * smooth;
     cy = size.height * (0.5 + 0.12 * smooth - 0.08 * down);
     focal = math.min(size.width, size.height) * 0.46 * math.sqrt(_e0 * _e0 - 1);
 
@@ -381,14 +382,10 @@ Set<int> _cellsNearLetters(List<GlobeVillage> villages) {
   };
 }
 
-/// How far down its square a house's foot is.
-const double kHouseRow = 0.3;
-
 /// How far from the planet's middle the top of a letter block is.
 const double kBlockLift = 1 + kShoreCellRad * 0.34;
 
 final _quays = Expando<double>();
-final _homes = Expando<Map<int, ({int cell, double scale})>>();
 
 /// Something not found yet, outlined on the ground close up.
 class GroundMark {
@@ -673,10 +670,14 @@ class GlobePainter extends CustomPainter {
 
     // What must stay clear: every letter, and a village's little houses.
     final zoomedIn = proj.cellPixels >= 5;
-    final near = _cellsNearLetters(villages);
+    // Too far off to read a letter, a village is a little cluster of its
+    // houses; coming down, the cluster melts into the real streets.
+    final town = closeUp ? ((proj.cellPixels - 5) / 1.2).clamp(0.0, 1.0).toDouble() : (zoomedIn ? 1.0 : 0.0);
+    final near = town > 0;
+    final nearLetters = _cellsNearLetters(villages);
     // Trees are huge next to a word from space; walking down to the streets
     // they come to a street's size.
-    final shrink = closeUp ? 1 - 0.62 * ((zoom - 3) / 9).clamp(0.0, 1.0) : 1.0;
+    final shrink = closeUp ? 1 - 0.72 * ((zoom - 3) / 9).clamp(0.0, 1.0) : 1.0;
     for (final d in globeDecorFor(takenSlots)) {
       final p = _V(d.x, d.y, d.z);
       if (p.dot(proj._eye) < 0.97) continue;
@@ -688,7 +689,7 @@ class GlobePainter extends CustomPainter {
       } else if (!peak && hushThickness(bandAt(d.row, d.col)) > 0.9 && isHushed(d.row, d.col, 0)) {
         continue; // out of sight under solid Hush
       }
-      if (near.contains(d.row * kPlanetBoard + d.col)) continue;
+      if (nearLetters.contains(d.row * kPlanetBoard + d.col)) continue;
       if (!zoomedIn && _byHarbor(d)) continue;
       final st = _standAt(proj, size, p, d.sprite, px, tint: d.row * 7 + d.col * 3);
       if (st != null) stands.add(st);
@@ -699,30 +700,38 @@ class GlobePainter extends CustomPainter {
     stand(-15 * _deg, 112 * _deg, GlobeSprite.whale, proj.radius * 0.28);
     stand(-18 * _deg, 205 * _deg, GlobeSprite.octopus, proj.radius * 0.26);
 
+    final wide = math.min(proj.radius * 0.19, size.shortestSide * 0.17);
     for (final v in villages) {
       final lon = slotAngle(v.slot);
-      // Closer in, the real letters take over and the port keeps its true size.
-      final unit = zoomedIn ? proj.cellPixels * 5.2 : proj.radius * 0.30;
+      // The port keeps its true size close in, and never grows huge on the way.
+      final unit = math.max(wide, closeUp || zoomedIn ? proj.cellPixels * 5.2 * (zoomedIn ? 1 : 0) : 0.0);
       final k = v.slot % 3;
       // Close in, the port faces the middle of the letters.
-      final quay = zoomedIn ? _quays[v] ??= portAngle(v.slot, v.letters.keys) : lon;
-      stand((zoomedIn ? -3.4 : -3.0) * _deg, quay, GlobeSprite.port, unit);
-      stand((zoomedIn ? -5.2 : -8) * _deg, quay + (zoomedIn ? 2.2 : 8) * _deg,
+      final quay = v.letters.isNotEmpty ? _quays[v] ??= portAngle(v.slot, v.letters.keys) : lon;
+      // Squares of [unit] on the ground here, in radians.
+      final per = proj.pixelsAt(0, quay, 1);
+      if (!per.isFinite || per <= 0) continue;
+      final step = unit / per;
+      stand(-3.0 * _deg - step * 0.1, quay, GlobeSprite.port, unit * 1.1);
+      stand(-3.0 * _deg - step * 0.75, quay + step * 0.95,
           [GlobeSprite.boatGold, GlobeSprite.boatCoral, GlobeSprite.boatGreen][k], unit * 0.95);
-      stand((zoomedIn ? -1.6 : 0.6) * _deg, quay + (zoomedIn ? -2.0 : -8) * _deg,
+      stand(-1.0 * _deg, quay - step * 0.85,
           [GlobeSprite.flagGold, GlobeSprite.flagCoral, GlobeSprite.flagGreen][k], unit * 0.95);
-      if (!zoomedIn) {
-        if (v.letters.isEmpty && v.buildings.isEmpty) {
-          stand(1.5 * _deg, lon, GlobeSprite.star, unit);
-        } else {
-          const spots = [(4.5, -5.5), (9.5, -1.5), (4.0, 5.0), (10.5, 7.0)];
-          final pics = [
-            for (final w in v.buildings.take(4)) spriteForWord(w),
-          ];
-          if (pics.isEmpty) pics.add(GlobeSprite.houseGold);
-          for (var i = 0; i < pics.length; i++) {
-            stand(spots[i].$1 * _deg, lon + spots[i].$2 * _deg, pics[i], unit);
-          }
+      if (town < 1) {
+        // Its houses, side by side in two rows, back row first.
+        final homes = [
+          for (final (i, _) in blockHomesOf(v).take(2).indexed) i == 0 ? GlobeSprite.houseRed : GlobeSprite.houseBlue,
+        ];
+        final pics = [
+          for (final w in v.buildings.take(5 - homes.length)) spriteForWord(w),
+          ...homes,
+        ];
+        if (pics.isEmpty) pics.add(v.letters.isEmpty ? GlobeSprite.star : GlobeSprite.houseGold);
+        final front = pics.length > 2 ? (pics.length + 1) ~/ 2 : pics.length;
+        for (var i = 0; i < pics.length; i++) {
+          final back = i >= front, n = back ? pics.length - front : front, at = back ? i - front : i;
+          stand(3.0 * _deg + step * (back ? 1.25 : 0.55), quay + step * 0.8 * (at - (n - 1) / 2), pics[i], wide * 1.25,
+              fade: town > 0 ? 0.999 * (1 - town) : 1);
         }
       }
     }
@@ -731,7 +740,7 @@ class GlobePainter extends CustomPainter {
     // as the planet turns and lifts when someone moves in.
     void mist(int slot, double fade) {
       final lon = slotAngle(slot);
-      final unit = zoomedIn ? proj.cellPixels * 5.2 : proj.radius * 0.30;
+      final unit = math.max(wide, zoomedIn ? proj.cellPixels * 5.2 : 0.0);
       for (var i = 0; i < _mistPuffs.length; i++) {
         final (lat, dLon, w) = _mistPuffs[i];
         final drift = 1.4 * math.sin(centerLon * 3 + i * 1.7 + slot);
@@ -744,49 +753,24 @@ class GlobePainter extends CustomPainter {
     for (final slot in emptyHarbors) {
       mist(slot, 1);
       final lon = slotAngle(slot);
-      final unit = zoomedIn ? proj.cellPixels * 5.2 : proj.radius * 0.30;
+      final unit = math.max(wide, zoomedIn ? proj.cellPixels * 5.2 : 0.0);
       stand((zoomedIn ? -3.4 : -3.0) * _deg, lon, GlobeSprite.port, unit * 0.7);
       stand((zoomedIn ? -1.6 : 0.6) * _deg, lon + (zoomedIn ? -2.0 : -6) * _deg, GlobeSprite.flagBlank, unit * 0.85);
     }
-    var houseZ = double.infinity;
-    final houses = <HomeHouse>[];
-    if (zoomedIn) {
+    final houses = <TownThing>[];
+    if (near) {
       if (closeUp) _paintGround(canvas, size, proj);
+      final falling = drop;
+      double riseOf(List<int> cells) => falling != null && falling.cells.join() == cells.join() ? falling.t : 1.0;
       for (final v in villages) {
         if (!closeUp) _paintTiles(canvas, proj, v, proj.cellPixels);
-        for (final run in v.buildingRuns) {
-          final down = run.cells.length > 1 && run.cells[1] - run.cells[0] == kPlanetBoard;
-          final mid = down ? run.cells.first : run.cells[run.cells.length ~/ 2];
-          // Behind the word, so no letter is hidden.
-          var row = mid ~/ kPlanetBoard - 0.9, col = mid % kPlanetBoard + 0.5, size = 1.0;
-          if (closeUp) {
-            final home = homeOf(v, run.cells);
-            if (home == null) continue;
-            row = home.cell ~/ kPlanetBoard + kHouseRow;
-            col = home.cell % kPlanetBoard + 0.5;
-            size = home.scale;
-          }
-          final s = boardToSphere(row, col);
-          final cl = math.cos(s.lat);
-          final at = _V(cl * math.sin(s.lon), math.sin(s.lat), cl * math.cos(s.lon));
-          final before = stands.length;
-          stand(s.lat, s.lon, spriteForWord(run.word), closeUp ? pxAt(at) * kHouseCells * size : proj.cellPixels * 3.6);
-          final falling = drop;
-          if (falling != null && stands.length > before && run.cells.join() == falling.cells.join()) {
-            final st = stands.removeLast();
-            final up = (1 - falling.t) * proj.size.height * 0.5;
-            if (falling.t > 0) {
-              stands.add(_Stand(st.z, st.sprite, st.at.translate(0, -up), st.width, st.lean, st.tint));
-            }
-          }
-          if (closeUp && stands.length > before) houseZ = math.min(houseZ, stands.last.z);
+        for (final run in closeUp ? v.buildingRuns : const <({String word, List<int> cells})>[]) {
+          final rise = riseOf(run.cells);
+          if (rise <= 0) continue;
+          if (WordHouse.of(proj, v, run, rise: rise) case final house?) houses.add(house);
         }
-        if (closeUp) {
-          for (final home in blockHomesOf(v)) {
-            final falling = drop;
-            final rise = falling != null && falling.cells.join() == home.cells.join() ? falling.t : 1.0;
-            if (HomeHouse.of(proj, v, home, rise: rise) case final house?) houses.add(house);
-          }
+        for (final home in closeUp ? blockHomesOf(v) : const <BlockHome>[]) {
+          if (HomeHouse.of(proj, v, home, rise: riseOf(home.cells)) case final house?) houses.add(house);
         }
       }
     }
@@ -804,17 +788,24 @@ class GlobePainter extends CustomPainter {
               .createShader(Rect.fromCircle(center: c, radius: r)),
       );
     }
-    if (closeUp && zoomedIn) {
-      // Buildings (and what is further off) first, so no letter is ever hidden.
-      final near = stands.indexWhere((s) => depth(s) < houseZ);
-      final split = near < 0 ? stands.length : near;
-      _drawStands(canvas, look, stands.sublist(0, split));
-      // The rest (trees, ports, flags, mist) take turns with the blocks by
+    if (closeUp && near) {
+      // Trees, ports, flags and mist take turns with the blocks and houses by
       // how far off they are, so a pier lamp behind a word never stands on it.
-      final between = stands.sublist(split);
-      houses.sort((a, b) => b.z.compareTo(a.z));
-      _paintStreet(canvas, size, proj, villages, look, between, houses, depth);
+      houses.sort((a, b) {
+        final by = b.z.compareTo(a.z);
+        if ((a.z - b.z).abs() > kShoreCellRad * 0.2) return by;
+        // On the same row: a home last, and a word running down over one across.
+        int rank(TownThing t) => t is HomeHouse ? 2 : (t.deep > 1 ? 1 : 0);
+        final r = rank(a).compareTo(rank(b));
+        return r != 0 ? r : by;
+      });
+      if (town < 1) {
+        _drawStands(canvas, look, stands);
+        canvas.saveLayer(box, Paint()..color = Color.fromRGBO(0, 0, 0, town));
+      }
+      _paintStreet(canvas, size, proj, villages, look, town < 1 ? const [] : stands, houses, depth);
       _paintMarks(canvas, proj);
+      if (town < 1) canvas.restore();
     } else {
       _drawStands(canvas, look, stands);
     }
@@ -822,7 +813,7 @@ class GlobePainter extends CustomPainter {
       for (final v in villages) {
         final at = proj.harborAt(v.slot);
         if (at == null) continue;
-        final spot = zoomedIn && v.letters.isNotEmpty ? _tagSpot(proj, v, at) : at.translate(0, proj.radius * 0.20);
+        final spot = near && v.letters.isNotEmpty ? _tagSpot(proj, v, at) : at.translate(0, wide * 1.05);
         _tag(canvas, v.name, spot, v.color);
       }
     }
@@ -932,7 +923,7 @@ class GlobePainter extends CustomPainter {
   // front always covers the one behind it, also where two people's letters
   // stand side by side.
   void _paintStreet(Canvas canvas, Size size, GlobeProjection proj, List<GlobeVillage> villages, GlobeArt look,
-      List<_Stand> between, List<HomeHouse> houses, double Function(_Stand) depth) {
+      List<_Stand> between, List<TownThing> houses, double Function(_Stand) depth) {
     const point = _point;
     const cellRad = _cellRad;
     final screen = (Offset.zero & size).inflate(40);
@@ -940,8 +931,17 @@ class GlobePainter extends CustomPainter {
     final blocks = <({double z, int cell, GlobeVillage v, Map<int, int> walls})>[];
     for (final v in villages) {
       final walls = wallsOfVillage(v);
-      // A home's letters are its roof, so the house draws them itself.
-      final roofs = {for (final h in blockHomesOf(v)) ...h.cells};
+      // Homes and buildings are made of their own letters and draw them
+      // themselves (a building on its way down, not yet).
+      final roofs = {
+        for (final h in houses)
+          if (h.village == v)
+            ...switch (h) {
+              HomeHouse(:final home) => home.cells,
+              WordHouse(:final cells, :final rise) => rise < 1 ? const <int>[] : cells,
+              _ => const <int>[],
+            },
+      };
       for (final cell in v.letters.keys) {
         if (roofs.contains(cell)) continue;
         final p = point(cell ~/ kPlanetBoard + 0.5, cell % kPlanetBoard + 0.5);
@@ -1051,11 +1051,14 @@ class GlobePainter extends CustomPainter {
     _drawStands(canvas, look, between.sublist(next));
   }
 
-  // A letter's face on the screen: on its block, or on the roof of its home.
+  // A letter's face on the screen: on its block, or on the wall of its house.
   List<Offset>? letterTop(GlobeProjection proj, int cell) {
     for (final v in villages) {
       for (final h in blockHomesOf(v)) {
         if (h.contains(cell)) return HomeHouse.of(proj, v, h)?.tile(cell);
+      }
+      for (final run in v.buildingRuns) {
+        if (run.cells.contains(cell)) return (WordHouse.of(proj, v, run))?.tile(cell);
       }
     }
     return blockTop(proj, cell);
@@ -1162,7 +1165,7 @@ class GlobePainter extends CustomPainter {
 
   _Stand? _standAt(GlobeProjection proj, Size size, _V p, GlobeSprite s, double width, {int tint = 0, double fade = 1}) {
     // Things grow in over the horizon instead of popping.
-    final over = ((p.dot(proj._eye) - 0.97) / 0.08).clamp(0.0, 1.0).toDouble();
+    final over = ((p.dot(proj._eye) - 1) / (0.13 * (proj._eyeLen - 1))).clamp(0.0, 1.0).toDouble();
     if (over <= 0.05) return null;
     width *= over;
     final v = p - proj._eye;
@@ -1585,80 +1588,6 @@ class GlobePainter extends CustomPainter {
       oldDelegate.starQuiet != starQuiet ||
       oldDelegate.drop != drop ||
       oldDelegate.detail != detail;
-}
-
-// Where each building stands: the nearest open ground to its word, so no
-// house hides a letter. Keyed by the run's first cell and direction. With no
-// room nearby the house is smaller.
-Map<int, ({int cell, double scale})> _homesFor(GlobeVillage v) {
-  final used = <int>{};
-  final out = <int, ({int cell, double scale})>{};
-  bool open(int row, int col, int up, int wide) {
-    for (var r = row - up; r <= row; r++) {
-      for (var c = col - wide; c <= col + wide; c++) {
-        final i = r * kPlanetBoard + c;
-        if (v.letters.containsKey(i) || used.contains(i)) return false;
-      }
-    }
-    return true;
-  }
-
-  for (final run in v.buildingRuns) {
-    if (run.cells.isEmpty) continue;
-    var best = -1, bestUp = 0, bestWide = 0;
-    var bestScale = 0.5, bestD = double.infinity;
-    for (final (scale, up, wide, reach) in const [(1.0, 3, 2, 7), (0.75, 2, 2, 7), (0.5, 2, 1, 9)]) {
-      for (var r = run.cells.first ~/ kPlanetBoard - reach; r <= run.cells.last ~/ kPlanetBoard + reach; r++) {
-        for (var c = run.cells.first % kPlanetBoard - reach; c <= run.cells.last % kPlanetBoard + reach; c++) {
-          if (!open(r, c, up, wide)) continue;
-          for (final i in run.cells) {
-            final dr = r - up / 3 - i ~/ kPlanetBoard, dc = c - i % kPlanetBoard;
-            final d = (dr * dr + dc * dc).toDouble();
-            if (d < bestD) {
-              bestD = d;
-              best = r * kPlanetBoard + c;
-              bestScale = scale;
-              bestUp = up;
-              bestWide = wide;
-            }
-          }
-        }
-      }
-      // Near enough to read as this word's house.
-      if (best >= 0) break;
-    }
-    if (best < 0) best = run.cells.first - kPlanetBoard;
-    final r0 = best ~/ kPlanetBoard, c0 = best % kPlanetBoard;
-    for (var r = r0 - bestUp; r <= r0; r++) {
-      for (var c = c0 - bestWide; c <= c0 + bestWide; c++) {
-        used.add(r * kPlanetBoard + c);
-      }
-    }
-    out[_homeKey(run.cells)] = (cell: best, scale: bestScale);
-  }
-  return out;
-}
-
-int _homeKey(List<int> cells) =>
-    cells.first * 2 + (cells.length > 1 && cells[1] - cells[0] == kPlanetBoard ? 1 : 0);
-
-/// The squares the buildings stand on (and how big), by [homeOf]'s key.
-Map<int, ({int cell, double scale})> homesOf(GlobeVillage v) => _homes[v] ??= _homesFor(v);
-
-/// Where the building of the word on [cells] stands.
-({int cell, double scale})? homeOf(GlobeVillage v, List<int> cells) =>
-    cells.isEmpty ? null : homesOf(v)[_homeKey(cells)];
-
-/// The building's picture on the screen (what isn't see-through), or null when
-/// it is out of sight.
-Rect? houseRect(GlobeProjection proj, GlobeVillage v, List<int> cells) {
-  final home = homeOf(v, cells);
-  if (home == null) return null;
-  final p = GlobePainter._point(home.cell ~/ kPlanetBoard + kHouseRow, home.cell % kPlanetBoard + 0.5);
-  final r = proj._projectPoint(p);
-  if (!r.front) return null;
-  final w = proj.focal * GlobePainter._cellRad / (p - proj._eye).dot(proj._f) * kHouseCells * home.scale;
-  return Rect.fromLTRB(r.p.dx - w * 0.26, r.p.dy - w * 0.5, r.p.dx + w * 0.26, r.p.dy + w * 0.1);
 }
 
 /// The villager homes standing on [v]'s settled letters.

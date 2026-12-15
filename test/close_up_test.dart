@@ -8,9 +8,11 @@ import 'package:namer_app/letterra/close_up.dart';
 import 'package:namer_app/letterra/globe_art.dart';
 import 'package:namer_app/letterra/globe_painter.dart';
 import 'package:namer_app/letterra/globe_view.dart';
+import 'package:namer_app/letterra/home_house.dart';
 import 'package:namer_app/letterra/planet.dart';
 import 'package:namer_app/letterra/planet_data.dart';
 import 'package:namer_app/letterra/street.dart';
+import 'package:namer_app/letterra/town_sheet.dart';
 import 'package:namer_app/players/players.dart';
 import 'package:namer_app/village/village_layout.dart' show VillagerSprite;
 import 'package:namer_app/village/magic_word.dart';
@@ -64,42 +66,53 @@ void main() {
     expect(pictures, contains(GlobeSprite.farm));
   });
 
-  test('a house never stands on a letter or on another house', () {
-    for (final v in _villages()) {
-      final homes = <int>{};
-      expect(v.buildingRuns, isNotEmpty);
-      for (final run in v.buildingRuns) {
-        final home = homeOf(v, run.cells)!;
-        expect(v.letters.containsKey(home.cell), isFalse, reason: '${run.word} in ${v.name}');
-        expect(homes.add(home.cell), isTrue);
+  test('every building word has its own building made of its letters, both ways', () {
+    for (final m in kMagicWords) {
+      expect(kTownSheet, contains('${m.word}_a'));
+      expect(kTownSheet, contains('${m.word}_d'));
+    }
+    // And each region its own cottages.
+    for (final s in const ['shore', 'meadow', 'woods', 'river', 'hills', 'mountains', 'clouds']) {
+      for (final p in const ['wide', 'wideDoor', 'gable', 'gableDoor', 'chimney', 'dormer', 'hall', 'turret']) {
+        expect(kTownSheet, contains('${s}_$p'));
       }
     }
   });
 
-  test('the same letters always give the same place', () {
-    final a = bigTestVillage().first, b = bigTestVillage().first;
-    for (final run in a.buildingRuns) {
-      expect(homeOf(a, run.cells), homeOf(b, run.cells));
-    }
-  });
-
-  test('up close, a house is in plain sight and covers no letter', () {
+  test('a building stands on its own letters, each exactly where its square is', () {
     for (final v in _villages()) {
+      expect(v.buildingRuns, isNotEmpty);
       for (final zoom in const [7.0, kCloseUpMaxZoom]) {
         for (final run in v.buildingRuns) {
-          final proj = _lookAt(homeOf(v, run.cells)!.cell, zoom);
-          final house = houseRect(proj, v, run.cells)!;
-          for (final cell in v.letters.keys) {
-            final top = blockTop(proj, cell);
-            if (top == null) continue;
-            final reason = '${run.word} in ${v.name} at zoom $zoom, letter ${v.letters[cell]} at $cell';
-            expect(_inside(top, house.center), isFalse, reason: reason);
-            final mid = (top[0] + top[1] + top[2] + top[3]) / 4;
-            expect(house.deflate(1).contains(mid), isFalse, reason: reason);
+          final proj = _lookAt(run.cells[run.cells.length ~/ 2], zoom);
+          final house = WordHouse.of(proj, v, run)!;
+          for (final cell in run.cells) {
+            final t = house.tile(cell), top = blockTop(proj, cell)!;
+            final off = (t[0] + t[1] + t[2] + t[3] - top[0] - top[1] - top[2] - top[3]) / 4;
+            expect(off.distance, lessThan(house.cell * 0.3), reason: '${run.word} in ${v.name} at zoom $zoom');
           }
         }
       }
     }
+  });
+
+  test('a roof is pressed low when letters stand right behind it', () {
+    const row = 440, col = 250;
+    final well = [for (var i = 0; i < 4; i++) row * kPlanetBoard + col + i];
+    double height(Map<int, String> more) {
+      final v = GlobeVillage(slot: 0, name: '', letters: {
+        for (final (i, c) in well.indexed) c: 'WELL'[i],
+        ...more,
+      }, buildingRuns: [
+        (word: 'WELL', cells: well)
+      ]);
+      final h = WordHouse.of(_lookAt(well[1], kCloseUpMaxZoom), v, v.buildingRuns.single)!;
+      return (h.at(0, h.foot + 1 + h.crown) - h.at(0, h.foot + 1)).distance / h.cell;
+    }
+
+    expect(height({}), greaterThan(0.9));
+    // Less than half of the letter behind it.
+    expect(height({well[2] - kPlanetBoard: 'E'}), lessThan(0.4));
   });
 
   test('loose letters reach the planet, turned with the village', () {
@@ -131,15 +144,19 @@ void main() {
             expect(v.buildingRuns[run].cells, contains(cell));
           case StreetLetter(cell: final found):
             expect(found, cell);
+          case StreetHome(:final home):
+            expect(home.contains(cell), isTrue);
           default:
             fail('nothing at $cell');
         }
       }
       for (var i = 0; i < v.buildingRuns.length; i++) {
         final cells = v.buildingRuns[i].cells;
-        final proj = _lookAt(homeOf(v, cells)!.cell, zoom);
-        final hit = streetHit(houseRect(proj, v, cells)!.center, proj, v);
-        expect(hit, isA<StreetBuilding>().having((h) => h.run, 'run', i));
+        final proj = _lookAt(cells.last, zoom);
+        final t = WordHouse.of(proj, v, v.buildingRuns[i])!.tile(cells.last);
+        final hit = streetHit((t[0] + t[1] + t[2] + t[3]) / 4, proj, v);
+        // (Where two building words cross, the letter is both.)
+        expect(hit, isA<StreetBuilding>().having((h) => v.buildingRuns[h.run].cells, 'cells', contains(cells.last)));
       }
     }
   });

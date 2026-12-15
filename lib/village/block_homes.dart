@@ -227,10 +227,14 @@ String? nextHomeLine(HomeKind kind) {
 }
 
 /// [walk] without the letters a house stands on (villagers go round, or in by
-/// the door). If that leaves nowhere at all, [walk] as it was.
-Set<int> offHomes(Set<int> walk, List<BlockHome> homes, int turn) {
-  if (homes.isEmpty) return walk;
+/// the door), nor the upper letters of a building word running down. If that
+/// leaves nowhere at all, [walk] as it was.
+Set<int> offHomes(Set<int> walk, List<BlockHome> homes, int turn, {Iterable<List<int>> buildings = const []}) {
   final out = {...walk};
+  final down = switch (turn % 4) { 0 => kPlanetBoard, 1 => 1, 2 => -kPlanetBoard, _ => -1 };
+  for (final cells in buildings) {
+    out.removeAll(cells.where((c) => cells.contains(c + down)));
+  }
   for (final h in homes) {
     out
       ..removeAll(h.under(turn))

@@ -10,9 +10,6 @@ import 'planet.dart';
 // Pictures for the close-up (spec-22 C's phone test): letter blocks and the
 // small things growing on the ground, each drawn once onto a sheet.
 
-/// How wide a house's picture is, in board cells, close up.
-const double kHouseCells = 2.7;
-
 /// The block sheet's row for letters that aren't settled.
 const int kLooseRow = 6;
 
@@ -107,6 +104,42 @@ ui.Image _drawBlocks() {
   return recorder.endRecording().toImageSync((28 * kBlockCell).round(), ((kTintRow + _tileColors.length) * kBlockCell).round());
 }
 
+ui.Image? _plaster;
+
+/// The letters on a cottage's walls, in the same rows as [blockSheet]: plain
+/// words on cream plaster, the rest on plates of their own colour.
+ui.Image plasterSheet() => _plaster ??= _drawPlaster();
+
+ui.Image _drawPlaster() {
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder);
+  final rows = kTintRow + _tileColors.length;
+  for (var row = 0; row < rows; row++) {
+    final base = switch (row) {
+      0 => const Color(0xFFFFF5E1),
+      < kLooseRow => kBlockColors[row],
+      kLooseRow => const Color(0xFFFFF4E6),
+      _ => _tileColors[row - kTintRow],
+    };
+    for (var i = 0; i < 26; i++) {
+      final cell = Rect.fromLTWH(i * kBlockCell, row * kBlockCell, kBlockCell, kBlockCell);
+      final face = RRect.fromRectAndRadius(cell.deflate(3), const Radius.circular(20));
+      canvas.drawRRect(face, Paint()..color = base);
+      if (row > 0) {
+        canvas.drawRRect(
+          face.deflate(4),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 4
+            ..color = const Color(0x73FFFFFF),
+        );
+      }
+      _letter(canvas, cell, i, row == 0 ? const Color(0xFF5B3218) : WColors.ink);
+    }
+  }
+  return recorder.endRecording().toImageSync((26 * kBlockCell).round(), (rows * kBlockCell).round());
+}
+
 void _dashes(Canvas canvas, Rect cell) {
   final path = Path()..addRRect(RRect.fromRectAndRadius(cell.deflate(8), const Radius.circular(12)));
   final paint = Paint()
@@ -120,11 +153,11 @@ void _dashes(Canvas canvas, Rect cell) {
   }
 }
 
-void _letter(Canvas canvas, Rect cell, int i) {
+void _letter(Canvas canvas, Rect cell, int i, [Color color = WColors.ink]) {
   final tp = TextPainter(
     text: TextSpan(
       text: String.fromCharCode(65 + i),
-      style: const TextStyle(fontFamily: 'LilitaOne', fontSize: 72, color: WColors.ink),
+      style: TextStyle(fontFamily: 'LilitaOne', fontSize: 72, color: color),
     ),
     textDirection: TextDirection.ltr,
     textScaler: TextScaler.noScaling,

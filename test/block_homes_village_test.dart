@@ -40,7 +40,7 @@ void main() {
 
   Offset middle(List<Offset> p) => (p[0] + p[1] + p[2] + p[3]) / 4;
 
-  test('a home is one thing: its roof letters and its walls are all the home', () {
+  test('a home is one thing: its letters, its roof and its door are all the home', () {
     for (final (slot, row, col) in const [(0, 430, 250), (2, 250, 430), (4, 70, 250), (6, 250, 70)]) {
       final v = GlobeVillage(slot: slot, name: 'Leo', letters: lay(row, col, ['VAN', 'ARE', 'NET']));
       final proj = over(row + 1.5, col + 1.5);
@@ -50,7 +50,7 @@ void main() {
       for (final c in home.cells) {
         expect(streetHit(middle(house.tile(c)), proj, v), isA<StreetHome>(), reason: 'harbor $slot');
       }
-      // The wall, under the lowest roof letter.
+      // The ground floor, under the lowest letter.
       final b = house.outline.getBounds();
       expect(streetHit(b.bottomCenter.translate(0, -house.cell * 0.2), proj, v), isA<StreetHome>());
       // It stays on its own squares, give or take the eaves.
@@ -58,7 +58,7 @@ void main() {
     }
   });
 
-  test('the roof reads like the block: same rows, same columns, upright', () {
+  test('the walls read like the block: same rows, same columns, upright', () {
     for (final (slot, row, col) in const [(0, 430, 250), (2, 250, 430), (4, 70, 250), (6, 250, 70)]) {
       final v = GlobeVillage(slot: slot, name: 'Leo', letters: lay(row, col, ['ABC', 'DEF']));
       final home = blockHomesOf(v).single;
@@ -79,42 +79,39 @@ void main() {
     }
   });
 
-  test('a home hides no letter round it, up close or from higher up', () {
-    const row = 430, col = 250;
-    final v = GlobeVillage(slot: 0, name: 'Leo', letters: lay(row - 1, col - 1, [
-      ' SS  ',
-      'SVANS',
-      'SARES',
-      'SNETS',
-      '  S  ',
-    ]));
-    final home = blockHomesOf(v).firstWhere((h) => h.kind.index >= HomeKind.manor.index);
-    for (final zoom in [kCloseUpMaxZoom, kCloseUpMaxZoom * 0.62, kStreetZoom]) {
-      for (final look in const [(-3.0, 0.0), (0.0, 0.0), (3.0, 2.0)]) {
-        final proj = over(row + 1.5 + look.$1, col + 1.5 + look.$2, zoom);
-        final house = HomeHouse.of(proj, v, home)!;
-        for (final cell in v.letters.keys) {
-          if (home.contains(cell)) continue;
-          // Letters before the house are drawn over it.
-          if (cell ~/ kPlanetBoard >= home.row + home.rows) continue;
-          final top = blockTop(proj, cell)!;
-          // Not even the foot of the letter (it fills the middle three quarters).
-          for (final down in [0.5, 0.85]) {
-            final at = Offset.lerp((top[0] + top[1]) / 2, (top[2] + top[3]) / 2, down)!;
-            expect(house.outline.contains(at), isFalse, reason: '${v.letters[cell]} at $look, zoom $zoom');
+  test('every letter of a home stands where its square is, so crossing words run straight in', () {
+    for (final (slot, row, col) in const [(0, 430, 250), (2, 250, 430), (4, 70, 250), (6, 250, 70)]) {
+      for (final rows in const [['TO', 'ON'], ['VAN', 'ARE', 'NET'], ['CARE', 'AREA', 'REAR', 'EARS']]) {
+        final v = GlobeVillage(slot: slot, name: 'Leo', letters: lay(row, col, rows));
+        final home = blockHomesOf(v).single;
+        for (final zoom in [kCloseUpMaxZoom, kStreetZoom]) {
+          for (final rise in [0.0, 0.5, 1.0]) {
+            final proj = over(row + 1.5, col + 1.5, zoom);
+            final house = HomeHouse.of(proj, v, home, rise: rise)!;
+            for (final c in home.cells) {
+              expect((middle(house.tile(c)) - middle(blockTop(proj, c)!)).distance, lessThan(house.cell * 0.3));
+            }
           }
         }
       }
     }
   });
 
-  test('the letters fold up into the house', () {
+  test('the house grows round its letters', () {
     final v = GlobeVillage(slot: 0, name: 'Leo', letters: lay(430, 250, ['TO', 'ON']));
     final home = blockHomesOf(v).single, proj = over(431, 251);
-    final flat = HomeHouse.of(proj, v, home, rise: 0)!, up = HomeHouse.of(proj, v, home)!;
-    final letter = home.cells.last;
-    expect((middle(flat.tile(letter)) - middle(blockTop(proj, letter)!)).distance, lessThan(flat.cell * 0.3));
-    expect(up.tile(letter)[3].dy, lessThan(flat.tile(letter)[3].dy));
+    final flat = HomeHouse.of(proj, v, home, rise: 0)!.outline.getBounds();
+    final up = HomeHouse.of(proj, v, home)!.outline.getBounds();
+    expect(up.top, lessThan(flat.top - 20));
+    expect(up.bottom, greaterThan(flat.bottom + 10));
+  });
+
+  test('a letter standing before a home is still a letter to the finger', () {
+    final v = GlobeVillage(slot: 0, name: 'Leo', letters: lay(430, 250, ['TO', 'ON', 'E ']));
+    final proj = over(431, 251);
+    expect(blockHomesOf(v), hasLength(1));
+    const e = 432 * kPlanetBoard + 250;
+    expect(streetHit(middle(blockTop(proj, e)!), proj, v), isA<StreetLetter>().having((h) => h.cell, 'cell', e));
   });
 
   test('villagers pass a home on the grass before its door', () {

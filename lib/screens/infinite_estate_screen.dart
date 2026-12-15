@@ -674,7 +674,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     if (_walkable == null || !identical(board, _walkBoard) || !identical(_structures, _walkStructures)) {
       _walkBoard = board;
       _walkStructures = _structures;
-      _walkable = offHomes(walkableCells(board, _structures), _homes, _turn);
+      _walkable = offHomes(walkableCells(board, _structures), _homes, _turn, buildings: [for (final b in _structures) b.ordered]);
     }
     return _walkable!;
   }
@@ -2128,8 +2128,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     final built = _structures.where((b) => b.def.word == word).toList();
     if (built.isEmpty) return moment();
     final cells = built.last.ordered;
-    final home = homeOf(_livePlanet().villages.first, cells)?.cell ?? built.last.middle;
-    return _dropMoment(cells, home, true, moment);
+    return _dropMoment(cells, built.last.middle, true, moment);
   }
 
   // The same for anything that stands on [cells], looking at square [home].

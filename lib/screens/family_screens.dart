@@ -565,7 +565,8 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
       ];
       _walkers.sync(
         {for (final v in villagers) v.id: v.cell},
-        offHomes(walkableCells(saved.boardCells, _structures), homes, turn),
+        offHomes(walkableCells(saved.boardCells, _structures), homes, turn,
+            buildings: [for (final b in _structures) b.ordered]),
         doors: {for (final e in _livesIn.entries) e.key: e.value.door(turn)},
       );
       _sprites = [

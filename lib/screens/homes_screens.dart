@@ -30,7 +30,7 @@ const kSampleHomes = {
   HomeKind.palace: ['CARE', 'AREA', 'REAR', 'EARS'],
 };
 
-/// A home's picture in [band]'s style, its roof made of [rows] (a sample block
+/// A home's picture in [band]'s style, its walls made of [rows] (a sample block
 /// without them). [shadow]: not grown yet, a grey shape.
 class HomePicture extends StatelessWidget {
   const HomePicture({super.key, required this.kind, required this.band, this.rows, this.tile, this.shadow = false});
@@ -85,7 +85,7 @@ class BlockTiles extends StatelessWidget {
       );
 }
 
-/// What a tap on a home shows: the house with its own letters for a roof, its
+/// What a tap on a home shows: the house with its own letters in its walls, its
 /// name, who lives there and how it can grow.
 class HomeCard extends StatelessWidget {
   const HomeCard({
@@ -136,7 +136,7 @@ class HomeCard extends StatelessWidget {
               ),
               clipBehavior: Clip.antiAlias,
               child: Semantics(
-                label: 'A house with a roof of letters: ${rows.join(', ')}',
+                label: 'A timber house made of letters: ${rows.join(', ')}',
                 child: Padding(
                   padding: const EdgeInsets.all(8),
                   child: HomePicture(kind: kind, band: home.band, rows: rows, tile: tile),

@@ -4,9 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../game/letter_tile.dart';
 import '../game/word_runs.dart';
-import '../letterra/globe_painter.dart' show GlobePainter;
 import '../letterra/planet.dart' show Band;
-import '../letterra/sprite_picture.dart';
+import '../letterra/home_house.dart';
 import '../ui/chunky_button.dart';
 import '../ui/tokens.dart';
 import 'magic_word.dart';
@@ -170,15 +169,16 @@ class BuildingCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(16),
               ),
               clipBehavior: Clip.antiAlias,
-              child: cardImagePath == null
-                  ? Padding(
-                      padding: const EdgeInsets.all(4),
-                      child: SpritePicture(
-                        GlobePainter.spriteForWord(def.word),
-                        fallback: Icon(def.icon, size: 48, color: WColors.ink),
-                      ),
-                    )
-                  : Image.asset(cardImagePath!, fit: BoxFit.contain, excludeFromSemantics: true),
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                // Just as it stands on the planet.
+                child: BuildingPicture(
+                  def.word,
+                  fallback: cardImagePath == null
+                      ? Icon(def.icon, size: 48, color: WColors.ink)
+                      : Image.asset(cardImagePath!, fit: BoxFit.contain, excludeFromSemantics: true),
+                ),
+              ),
             ),
             const SizedBox(width: WSize.gap3),
             Expanded(

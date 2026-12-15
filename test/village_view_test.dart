@@ -9,6 +9,7 @@ import 'package:namer_app/game/word_landing.dart';
 import 'package:namer_app/letterra/close_up.dart';
 import 'package:namer_app/letterra/globe_painter.dart';
 import 'package:namer_app/letterra/globe_view.dart';
+import 'package:namer_app/letterra/home_house.dart';
 import 'package:namer_app/main.dart';
 import 'package:namer_app/portfolio/portfolio_controller.dart';
 import 'package:namer_app/reminders/reminder_controller.dart';
@@ -118,7 +119,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await expectWell(houseRect(projection(tester), v, run.cells)!.center);
+    await expectWell(WordHouse.of(projection(tester), v, run)!.outline.getBounds().center);
     await expectWell(middleOf(blockTop(projection(tester), run.cells[1])!));
 
     final cat = v.letters.keys.where((c) => !run.cells.contains(c)).toList()..sort();

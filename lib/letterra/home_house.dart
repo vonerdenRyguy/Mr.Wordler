@@ -1,94 +1,81 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
 import '../village/block_homes.dart';
 import 'close_up.dart';
+import 'globe_art.dart';
 import 'globe_painter.dart';
 import 'planet.dart';
+import 'town_sheet.dart';
 
-// A villager home on the planet, made of its own letters: the block's letter
-// tiles tip up and become the roof, every one still readable, and walls with
-// a door and lit windows stand under them. Nothing is a picture laid on top:
-// it is drawn on the same squares as the letter blocks around it.
+// The town on the planet. Everything in it is made of its own letters: a
+// building word is one building with its letters on the front wall, and a
+// block of letters is a timber cottage with a letter in every square of the
+// frame. Each letter stands exactly where its square is, so words that cross
+// still read straight on into the house. The pictures are ready-made 3D ones
+// (tool/globe_art/town_part.js); cottages are put together here from parts.
 
-/// What a home is built of in each region.
-class HomeStyle {
-  const HomeStyle(this.wall, this.wallLow, this.roof, this.trim, this.door, this.stone,
-      {this.logs = false, this.bricks = false, this.snow = false, required this.blooms});
+/// How high the foot of a building is, under its letters (squares).
+const double _kFoot = 0.5;
 
-  final Color wall;
-  final Color wallLow;
+/// The same for a cottage: its ground floor, with the door.
+const double _kGroundFloor = 0.62;
 
-  /// Ridge, eaves and tower caps: the part of the roof that isn't letters.
-  final Color roof;
-  final Color trim;
-  final Color door;
+/// Where the cottage's roof starts, over its top row.
+const double _kEaves = 0.22;
 
-  /// Chimney and doorstep.
-  final Color stone;
-  final bool logs;
-  final bool bricks;
-  final bool snow;
+/// Pieces of one picture, each laid on a slanted box of the screen. Drawn as
+/// plain pictures, not as triangles (`drawVertices`): many small triangle
+/// batches in a row crash Flutter's drawing on the A53's graphics chip.
+class _Batch {
+  final _quads = <(List<Offset>, Rect)>[];
 
-  /// What grows beside the door.
-  final List<Color> blooms;
+  /// [o]: where the corners of [t] go, top left first, then clockwise. Its
+  /// opposite sides must be parallel.
+  void quad(List<Offset> o, Rect t) => _quads.add((o, t));
 
-  static HomeStyle of(Band band) => switch (band) {
-        Band.sunnyShore || Band.deep => const HomeStyle(
-            Color(0xFFFFF3DF), Color(0xFFF7CDB6), Color(0xFF2FA9B8), Colors.white, Color(0xFFF2836B), Color(0xFFEBD3AE),
-            blooms: [Color(0xFFF4A9A0), Colors.white, Color(0xFF6CC7A0)]),
-        Band.meadow => const HomeStyle(
-            Color(0xFFFFF4DE), Color(0xFFFFDF9E), Color(0xFFDD4F38), Colors.white, Color(0xFF4FA84A), Color(0xFFC98F6B),
-            blooms: [Color(0xFFFF6F9D), Color(0xFFFFC93C), Colors.white]),
-        Band.whisperWoods => const HomeStyle(
-            Color(0xFFB57B46), Color(0xFF8F5C30), Color(0xFF3F8A46), Color(0xFFEBD3A4), Color(0xFF5A3A20), Color(0xFFA29D96),
-            logs: true, blooms: [Color(0xFFE2573F), Color(0xFFFFF3DF), Color(0xFFE2573F)]),
-        Band.ribbonRiver => const HomeStyle(
-            Color(0xFFE6F3F9), Color(0xFFBFE0EE), Color(0xFF3A6FC0), Colors.white, Color(0xFFE0A15A), Color(0xFFB9B4AC),
-            blooms: [Color(0xFF5F9C4A), Color(0xFF8CC56A), Color(0xFF5F9C4A)]),
-        Band.ruinHills => const HomeStyle(
-            Color(0xFFDCD1B4), Color(0xFFC2B492), Color(0xFF8459C4), Color(0xFFF3EAD2), Color(0xFF7A4A2A), Color(0xFFB3A683),
-            bricks: true, blooms: [Color(0xFF6BA84A), Color(0xFFB79BE8), Color(0xFF8CC56A)]),
-        Band.echoMountains => const HomeStyle(
-            Color(0xFFC08A5E), Color(0xFF9D683F), Color(0xFFEAF4FC), Color(0xFFFFE2AE), Color(0xFFB4372A), Color(0xFF8B8299),
-            snow: true, blooms: [Colors.white, Color(0xFFEAF4FC), Colors.white]),
-        Band.cloudCap || Band.northPeak => const HomeStyle(
-            Color(0xFFFFFDF6), Color(0xFFEDE3FF), Color(0xFFF0AE22), Colors.white, Color(0xFF9A6BD0), Color(0xFFF4EEFF),
-            blooms: [Colors.white, Color(0xFFF7C3E6), Colors.white]),
-      };
+  void draw(Canvas canvas, ui.Image image) {
+    // No soft edges: they would show as hairlines where pieces meet.
+    final paint = Paint()
+      ..isAntiAlias = false
+      ..filterQuality = FilterQuality.medium;
+    for (final (o, t) in _quads) {
+      final x = (o[1] - o[0]) / t.width, y = (o[3] - o[0]) / t.height;
+      canvas.save();
+      canvas.transform(Float64List.fromList([x.dx, x.dy, 0, 0, y.dx, y.dy, 0, 0, 0, 0, 1, 0, o[0].dx, o[0].dy, 0, 1]));
+      canvas.drawImageRect(image, t, Offset.zero & t.size, paint);
+      canvas.restore();
+    }
+    _quads.clear();
+  }
 }
 
-Color _shade(Color c, double by) =>
-    by >= 0 ? Color.lerp(c, Colors.white, by)! : Color.lerp(c, const Color(0xFF3B2A1E), -by)!;
-
-/// One home as it stands on the screen. [rise] 0 is the flat letters, 1 the
-/// finished house: in between they are folding up into it.
-class HomeHouse {
-  HomeHouse._(this.proj, this.village, this.home, this.rise, this.turn, this.band)
-      : wide = home.wide(turn).toDouble(),
-        deep = home.deep(turn).toDouble();
+/// Something standing on its own letters, upright on the screen.
+abstract class TownThing {
+  TownThing(this.proj, this.village, {required this.row, required this.col, required this.rows, required this.cols, this.rise = 1})
+      : turn = harborTurn(village.slot) % 4;
 
   final GlobeProjection proj;
   final GlobeVillage village;
-  final BlockHome home;
+
+  /// Its block of squares on the board.
+  final int row, col, rows, cols;
+
+  /// 0: only the letters; 1: finished. In between it grows round them.
   final double rise;
   final int turn;
 
-  /// Whose style of house it is.
-  final Band band;
+  int get wide => turn.isOdd ? rows : cols;
+  int get deep => turn.isOdd ? cols : rows;
 
-  /// Squares across and back, as you see it.
-  final double wide;
-  final double deep;
+  /// How high its foot is.
+  double get foot;
 
-  // How high the front edge of the roof and its ridge show, in squares.
-  late final double _eaveH, _ridgeH;
-
-  // The wall from its foot to the roof.
-  double get _wallH => _eaveH + (_front - deep);
-  double get _ridgeV => 0;
+  /// How high its roof reaches over its letters.
+  double get crown;
 
   /// Pixels a square is at its door.
   late final double cell;
@@ -96,448 +83,269 @@ class HomeHouse {
   /// How far off its front row is, for taking turns with the blocks.
   late final double z;
 
-  /// Null when the home can't be seen.
-  static HomeHouse? of(GlobeProjection proj, GlobeVillage village, BlockHome home, {double rise = 1, Band? band}) {
-    final h = HomeHouse._(proj, village, home, rise.clamp(0.0, 1.15).toDouble(), harborTurn(village.slot), band ?? home.band);
-    return h._measure() ? h : null;
-  }
+  // The middle of its front row's lower edge, one square right, one square up.
+  late final Offset _base, _right, _up;
 
-  late final Offset _up;
+  // How much the roof is pressed down for letters standing right behind it.
+  late final double _low;
 
-  bool _measure() {
-    final left = _ground(0, deep), right = _ground(wide, deep), back = _ground(wide / 2, 0);
-    if (!left.front || !right.front || !back.front) return false;
-    final across = right.p - left.p;
-    cell = across.distance / wide;
-    if (!(Offset.zero & proj.size).inflate(cell * (wide + deep + 2)).contains(left.p)) return false;
-    // Just after the blocks beside its front row.
+  bool measure() {
+    const h = 0.34;
+    final left = _ground(0, deep + 0.0, h), right = _ground(wide + 0.0, deep + 0.0, h);
+    final back = _ground(wide / 2, 0, h), front = _ground(wide / 2, deep + 0.0, h);
+    if (!left.front || !right.front || !back.front || !front.front) return false;
+    _right = (right.p - left.p) / wide.toDouble();
+    _base = (left.p + right.p) / 2;
+    _up = (back.p - front.p) / deep.toDouble();
+    cell = _right.distance;
+    if (!(Offset.zero & proj.size).inflate(cell * (wide + deep + 3)).contains(_base)) return false;
     z = _ground(wide / 2, deep - 0.4).z;
-    // Homes stand up straight on the screen wherever they are, like the
-    // painted buildings, so the door always faces you. Heights are what you
-    // see: the wall is tall enough for its door, and the ridge comes down when
-    // there are letters behind it.
-    _up = Offset(across.dy, -across.dx) / wide;
-    const flat = 0.14;
-    _eaveH = ui.lerpDouble(flat, deep > 2 ? 0.44 : 0.38, rise)!;
-    final clear = [for (var u = 0.5; u < wide; u++) u].every(_free);
-    _ridgeH = ui.lerpDouble(flat, !clear ? 0.0 : deep > 2 ? 0.30 : 0.24, rise)!;
+    bool letters(int back) => [for (var u = -1; u <= wide; u++) u].any((u) => village.letters.containsKey(_cell(u, -back)));
+    _low = letters(1) ? 0.24 : (letters(2) ? 0.72 : 1);
     return true;
   }
 
-  // [u] squares from the left, [v] from the back.
-  ({Offset p, bool front, double z}) _ground(double u, double v) {
-    final r0 = home.row.toDouble(), c0 = home.col.toDouble();
-    final (row, col) = switch (turn % 4) {
-      0 => (r0 + v, c0 + u),
-      1 => (r0 + home.rows - u, c0 + v),
-      2 => (r0 + home.rows - v, c0 + home.cols - u),
-      _ => (r0 + u, c0 + home.cols - v),
+  // The board square [u] from the left and [v] from the back, as you see it.
+  int _cell(int u, int v) {
+    final (r, c) = switch (turn) {
+      0 => (row + v, col + u),
+      1 => (row + rows - 1 - u, col + v),
+      2 => (row + rows - 1 - v, col + cols - 1 - u),
+      _ => (row + u, col + cols - 1 - v),
     };
-    return boardPoint(proj, row, col, 0);
+    return r * kPlanetBoard + c;
   }
 
-  Offset _at(double u, double v, double h) => _ground(u, v).p + _up * h;
-
-  // Whether the square in column [u], just behind (or before) the house, has
-  // no letter on it.
-  bool _free(double u, {bool front = false}) {
-    final c = u.clamp(0.0, wide - 0.01).floor(), r = front ? deep.round() : -1;
-    final (row, col) = switch (turn % 4) {
-      0 => (home.row + r, home.col + c),
-      1 => (home.row + home.rows - 1 - c, home.col + r),
-      2 => (home.row + home.rows - 1 - r, home.col + home.cols - 1 - c),
-      _ => (home.row + c, home.col + home.cols - 1 - r),
+  ({Offset p, bool front, double z}) _ground(double u, double v, [double h = 0]) {
+    final (r, c) = switch (turn) {
+      0 => (row + v, col + u),
+      1 => (row + rows - u, col + v),
+      2 => (row + rows - v, col + cols - u),
+      _ => (row + u, col + cols - v),
     };
-    return !village.letters.containsKey(row * home.boardWidth + col);
+    return boardPoint(proj, r, c, h);
   }
 
-  // The wall stands a step out on the grass, so the letters keep (nearly) the
-  // rows of the words beside them.
-  double get _front => deep + 0.24 * math.min(1, rise);
-
-  // A spot on the roof: [s] 0 at the ridge, 1 at the eaves.
-  Offset _roof(double u, double s, [double off = 0]) {
-    // A little narrower at the ridge, so it reads as leaning back.
-    final lean = 0.05 * wide * (1 - s) * math.min(1, rise);
-    return _at(u + lean * (1 - 2 * u / wide), deep * s, ui.lerpDouble(_ridgeH, _eaveH, s)! + off);
+  /// The spot [x] squares right of its middle and [y] over the grass.
+  Offset at(double x, double y) {
+    final top = foot + deep, grown = math.max(0.0, rise);
+    var h = y - foot;
+    if (y < foot) h *= grown;
+    if (y > top) h = deep + (y - top) * grown * _low;
+    return _base + _right * x + _up * h;
   }
 
-  // The letters take the roof from just under the ridge to just over the eaves.
-  double _row(double r) => ui.lerpDouble(r / deep, 0.045 + r / deep * 0.865, math.min(1, rise))!;
-
-  /// A letter's tile on the roof, corners from its back left.
+  /// The corners of the letter on [c], its back left first.
   List<Offset> tile(int c) {
-    final r = c ~/ home.boardWidth - home.row, q = c % home.boardWidth - home.col;
-    final (u, v) = switch (turn % 4) {
+    final r = c ~/ kPlanetBoard - row, q = c % kPlanetBoard - col;
+    final (u, v) = switch (turn) {
       0 => (q, r),
-      1 => (home.rows - 1 - r, q),
-      2 => (home.cols - 1 - q, home.rows - 1 - r),
-      _ => (r, home.cols - 1 - q),
+      1 => (rows - 1 - r, q),
+      2 => (cols - 1 - q, rows - 1 - r),
+      _ => (r, cols - 1 - q),
     };
-    const g = 0.03;
-    return [
-      _roof(u + g, _row(v + g), 0.02),
-      _roof(u + 1 - g, _row(v + g), 0.02),
-      _roof(u + 1 - g, _row(v + 1 - g), 0.02),
-      _roof(u + g, _row(v + 1 - g), 0.02),
-    ];
+    final x = u - wide / 2, y = foot + deep - v;
+    return [at(x, y), at(x + 1, y), at(x + 1, y - 1), at(x, y - 1)];
   }
 
-  /// The whole house on the screen, without its chimney and towers.
+  bool contains(int c) {
+    final r = c ~/ kPlanetBoard - row, q = c % kPlanetBoard - col;
+    return r >= 0 && r < rows && q >= 0 && q < cols;
+  }
+
+  /// The whole of it on the screen, towers and chimneys aside.
   late final Path outline = Path()
     ..addPolygon([
-      _roof(-0.07, 0, 0.1),
-      _roof(wide + 0.07, 0, 0.1),
-      _roof(wide + 0.07, 1),
-      _at(wide, _front, 0),
-      _at(0, _front, 0),
-      _roof(-0.07, 1),
+      at(-wide / 2 - 0.1, foot + deep + crown),
+      at(wide / 2 + 0.1, foot + deep + crown),
+      at(wide / 2 + 0.1, 0),
+      at(-wide / 2 - 0.1, 0),
     ], true);
 
-  /// Everywhere on the screen but the house.
-  Path get notHouse => Path()
+  /// Everywhere on the screen but here.
+  Path get notHere => Path()
     ..fillType = PathFillType.evenOdd
     ..addRect((Offset.zero & proj.size).inflate(200))
     ..addPath(outline, Offset.zero);
 
-  /// Where smoke comes out.
-  Offset get chimney => _at(_chimneys.lastOrNull ?? wide / 2, _ridgeV, _ridgeH + (_chimneys.isEmpty ? 0.1 : 0.62));
+  void paint(Canvas canvas, {required int Function(int cell) colorOf});
 
-  // Never before a letter: every one of them can be read.
-  late final List<double> _chimneys = [
-    for (final u in switch (home.kind) {
-      HomeKind.longhouse when wide >= 3 => [0.55, wide - 0.55],
-      HomeKind.greatHall when wide >= 4 => [0.65, wide - 0.65],
-      HomeKind.palace => [wide * 0.34],
-      _ => [wide - 0.55],
-    })
-      if (_free(u)) u else if (_free(wide - u)) wide - u,
-  ];
+  /// Lays the part of picture [name] between heights [y0] and [y1] and from
+  /// [x0] to [x1] (all on the picture) down moved by ([dx], [dy]).
+  void _piece(_Batch batch, String name,
+      {double x0 = -99, double x1 = 99, double y0 = -99, double y1 = 99, double dx = 0, double dy = 0}) {
+    final s = kTownSheet[name]!;
+    final l = math.max(x0, s.$5), r = math.min(x1, s.$5 + s.$3 / kTownPx);
+    final t = math.min(y1, s.$6), b = math.max(y0, s.$6 - s.$4 / kTownPx);
+    if (r <= l || t <= b) return;
+    // Bent where the wall meets its foot and its roof, which grow and shrink.
+    final cuts = [t, for (final c in [foot + deep, foot]) if (c - dy < t && c - dy > b) c - dy, b];
+    for (var i = 0; i + 1 < cuts.length; i++) {
+      batch.quad([
+        at(l + dx, cuts[i] + dy),
+        at(r + dx, cuts[i] + dy),
+        at(r + dx, cuts[i + 1] + dy),
+        at(l + dx, cuts[i + 1] + dy),
+      ], Rect.fromLTRB(s.$1 + (l - s.$5) * kTownPx, s.$2 + (s.$6 - cuts[i]) * kTownPx, s.$1 + (r - s.$5) * kTownPx,
+          s.$2 + (s.$6 - cuts[i + 1]) * kTownPx));
+    }
+  }
+}
 
-  // ── Painting ─────────────────────────────────────────────────────────────
+/// A building word standing as its building: WELL is a well, its four letters
+/// round the wall.
+class WordHouse extends TownThing {
+  WordHouse._(super.proj, super.village, this.word, this.cells,
+      {required super.row, required super.col, required super.rows, required super.cols, super.rise});
 
-  late final HomeStyle _style = HomeStyle.of(band);
+  final String word;
+  final List<int> cells;
 
-  void _poly(Canvas canvas, List<Offset> points, Color color) =>
-      canvas.drawPath(Path()..addPolygon(points, true), Paint()..color = color);
+  @override
+  double get foot => _kFoot;
+  @override
+  double get crown => 1.1;
 
-  // Something flat on the front wall.
-  List<Offset> _onWall(double u, double h, double w, double t, [double out = 0]) => [
-        _at(u - w / 2, _front + out, h + t),
-        _at(u + w / 2, _front + out, h + t),
-        _at(u + w / 2, _front + out, h),
-        _at(u - w / 2, _front + out, h),
-      ];
+  /// Null when it can't be seen (or there is no picture of it).
+  static WordHouse? of(GlobeProjection proj, GlobeVillage village, ({String word, List<int> cells}) run, {double rise = 1}) {
+    if (run.cells.isEmpty || !kTownSheet.containsKey('${run.word}_a')) return null;
+    final a = math.min(run.cells.first, run.cells.last), b = math.max(run.cells.first, run.cells.last);
+    final row = a ~/ kPlanetBoard, col = a % kPlanetBoard;
+    final h = WordHouse._(proj, village, run.word, run.cells,
+        row: row, col: col, rows: b ~/ kPlanetBoard - row + 1, cols: b % kPlanetBoard - col + 1, rise: rise);
+    return h.measure() ? h : null;
+  }
 
-  // The same with a round top.
-  List<Offset> _arch(double u, double h, double w, double t) => [
-        _at(u - w / 2, _front, h),
-        _at(u - w / 2, _front, h + t * 0.62),
-        for (var i = 1; i < 8; i++)
-          _at(u - math.cos(i * math.pi / 8) * w / 2, _front, h + t * 0.62 + math.sin(i * math.pi / 8) * t * 0.38),
-        _at(u + w / 2, _front, h + t * 0.62),
-        _at(u + w / 2, _front, h),
-      ];
-
+  @override
   void paint(Canvas canvas, {required int Function(int cell) colorOf}) {
-    final grown = math.min(1.0, rise);
-    final s = _style;
-    final detail = cell > 12 && grown > 0.45;
-    // Its shadow, over the grass and whatever stands to the right.
-    _poly(canvas, [
-      _at(wide, 0.1, 0),
-      _at(wide + 0.26 * grown, 0.3, 0),
-      _at(wide + 0.26 * grown, _front + 0.13, 0),
-      _at(0.2, _front + 0.13, 0),
-      _at(0, _front, 0),
-    ], Color.fromRGBO(30, 50, 25, 0.22 * grown));
-
-    if (detail) {
-      for (final u in _chimneys) {
-        _chimney(canvas, u);
-      }
-      _crown(canvas);
-    }
-
-    _wall(canvas, detail);
-
-    // The roof under the letters, and its thickness along the eaves.
-    const over = 0.07;
-    final roofSide = _shade(s.roof, -0.28);
-    _poly(canvas, [
-      _roof(-over, 0),
-      _roof(wide + over, 0),
-      _roof(wide + over, 1, -0.05),
-      _roof(-over, 1, -0.05),
-    ], roofSide);
-    _poly(canvas, [_roof(-over, 0), _roof(wide + over, 0), _roof(wide + over, 1), _roof(-over, 1)], s.roof);
-    _tiles(canvas, colorOf);
-    _eaves(canvas, detail, grown);
-    _ridge(canvas, grown);
-    if (detail) _frontTowers(canvas);
-    if (detail) _blooms(canvas);
+    final art = GlobeArt.loaded;
+    if (art == null) return;
+    // It drops in from above, then settles.
+    final up = (1 - rise) * proj.size.height * 0.5;
+    canvas.save();
+    canvas.translate(0, -up);
+    final batch = _Batch();
+    _piece(batch, '$word${deep == 1 ? '_a' : '_d'}');
+    batch.draw(canvas, art.town);
+    canvas.restore();
   }
 
-  // In the middle, or the nearest place with no letter before it.
-  double get _doorAt {
-    if (_free(wide / 2, front: true) && _free(wide / 2 - 0.1, front: true)) return wide / 2;
-    final spots = [for (var u = 0.5; u < wide; u++) if (_free(u, front: true)) u]
-      ..sort((a, b) => (a - wide / 2).abs().compareTo((b - wide / 2).abs()));
-    return spots.firstOrNull ?? wide / 2;
+  // Its shape never bends while it drops.
+  @override
+  Offset at(double x, double y) {
+    final top = foot + deep;
+    final h = y > top ? deep + (y - top) * _low : y - foot;
+    return _base + _right * x + _up * h;
+  }
+}
+
+/// A villager home: a timber cottage with a letter in every square.
+class HomeHouse extends TownThing {
+  HomeHouse._(super.proj, super.village, this.home, this.band, {super.rise})
+      : super(row: home.row, col: home.col, rows: home.rows, cols: home.cols);
+
+  final BlockHome home;
+
+  /// Whose style of house it is.
+  final Band band;
+
+  @override
+  double get foot => _kGroundFloor;
+  @override
+  double get crown => 1.25;
+
+  /// Null when the home can't be seen.
+  static HomeHouse? of(GlobeProjection proj, GlobeVillage village, BlockHome home, {double rise = 1, Band? band}) {
+    final h = HomeHouse._(proj, village, home, band ?? home.band, rise: rise.clamp(0.0, 1.15).toDouble());
+    return h.measure() ? h : null;
   }
 
-  void _wall(Canvas canvas, bool detail) {
-    final s = _style;
-    final top = _at(wide / 2, _front, _wallH), low = _at(wide / 2, _front, 0);
-    canvas.drawPath(
-        Path()..addPolygon([_at(0.02, _front, _wallH), _at(wide - 0.02, _front, _wallH), _at(wide - 0.02, _front, 0), _at(0.02, _front, 0)], true),
-        Paint()
-          ..shader = ui.Gradient.linear(top, low + const Offset(0, 0.5),
-              [_shade(s.wall, -0.3), s.wall, s.wall], const [0.2, 0.5, 1]));
-    if (!detail) return;
-    if (s.logs) {
-      for (var i = 0; i < 6; i++) {
-        final h = _wallH * i / 6;
-        _poly(canvas, _onWall(wide / 2, h, wide - 0.04, _wallH * 0.045), _shade(s.wallLow, -0.12));
-        _poly(canvas, _onWall(wide / 2, h + _wallH * 0.1, wide - 0.04, _wallH * 0.03), _shade(s.wall, 0.16));
-      }
-    } else if (s.bricks) {
-      for (var i = 0; i < wide * 7; i++) {
-        final u = 0.16 + (i * 0.37) % (wide - 0.3), h = _wallH * (0.12 + (i * 0.29) % 0.62);
-        _poly(canvas, _onWall(u, h, 0.16, _wallH * 0.07), i.isEven ? _shade(s.wallLow, -0.04) : _shade(s.wall, 0.35));
-      }
-    } else if (s.snow) {
-      for (var u = 0.06; u < wide; u += (wide - 0.12) / wide) {
-        _poly(canvas, _onWall(u, 0, 0.07, _wallH), const Color(0xFF7A4A2A));
-      }
-    }
-    if (!s.logs) _poly(canvas, _onWall(wide / 2, 0, wide - 0.04, _wallH * 0.12), s.wallLow);
+  String get _style => switch (band) {
+        Band.sunnyShore || Band.deep => 'shore',
+        Band.meadow => 'meadow',
+        Band.whisperWoods => 'woods',
+        Band.ribbonRiver => 'river',
+        Band.ruinHills => 'hills',
+        Band.echoMountains => 'mountains',
+        Band.cloudCap || Band.northPeak => 'clouds',
+      };
 
-    final grand = home.kind.index >= HomeKind.greatHall.index;
-    final doors = home.kind == HomeKind.longhouse && wide >= 3 ? [0.78, wide - 0.78] : [_doorAt];
-    final doorW = grand ? 0.56 : 0.36, doorH = _wallH * (grand ? 0.74 : 0.68);
-    // Windows fill the wall between the doors and the corners.
-    final windows = <double>[];
-    for (final step in [for (var u = 0.36; u < wide / 2 + 0.01; u += 0.56) u]) {
-      for (final u in {step, wide - step}) {
-        if (doors.every((d) => (d - u).abs() > doorW / 2 + 0.2) && windows.every((w) => (w - u).abs() > 0.4)) {
-          windows.add(u);
+  double get _roofY => foot + deep + _kEaves;
+  // On the right, unless a letter stands behind it there; then wherever none
+  // does (null: no room for one).
+  late final double? _chimneyX = [
+    wide == 2 ? 0.62 : wide / 2 - (home.kind == HomeKind.palace ? 1.1 : 0.6),
+    for (var u = wide - 1; u >= 0; u--) u + 0.5 - wide / 2 + (wide == 2 ? (u == 0 ? -0.12 : 0.12) : 0),
+  ].where((x) => !village.letters.containsKey(_cell((x + wide / 2).floor(), -1))).firstOrNull;
+
+  /// Where smoke comes out.
+  Offset get chimney => at(_chimneyX ?? 0, _roofY + (wide == 2 ? 1.75 : 2.0));
+
+  // The column the door is in: the middle, or the nearest with no letter
+  // standing before it.
+  int get _door {
+    final open = [for (var u = 0; u < wide; u++) if (!village.letters.containsKey(_cell(u, deep))) u];
+    final mid = (wide - 1) / 2;
+    open.sort((a, b) => (a - mid).abs().compareTo((b - mid).abs()));
+    return open.firstOrNull ?? (wide - 1) ~/ 2;
+  }
+
+  @override
+  void paint(Canvas canvas, {required int Function(int cell) colorOf}) {
+    final art = GlobeArt.loaded;
+    final s = _style;
+    final batch = _Batch();
+    if (art != null && rise > 0.02) {
+      final top = home.kind;
+      // Behind the roof: what rises over its ridge.
+      if (_chimneyX case final x?) _piece(batch, '${s}_chimney', dx: x, dy: _roofY + (wide == 2 ? 0.75 : 1.0));
+      if (top == HomeKind.palace) {
+        for (final side in const [-1, 1]) {
+          _piece(batch, '${s}_turret', dx: side * (wide / 2 - 0.35), dy: _roofY + 0.2);
+        }
+        _piece(batch, '${s}_turret', dy: _roofY + 0.75);
+      }
+      // The house: end columns from the picture's ends, the middle one
+      // repeated; the same for its floors.
+      final body = wide == 2 ? '${s}_gable' : '${s}_wide';
+      final columns = wide == 2
+          ? const [(-99.0, 99.0, 0.0)]
+          : [
+              (-99.0, -0.5, 1.5 - wide / 2),
+              for (var u = 1; u < wide - 1; u++) (-0.5, 0.5, u + 0.5 - wide / 2),
+              (0.5, 99.0, wide / 2 - 1.5),
+            ];
+      const f = _kGroundFloor;
+      for (final (x0, x1, dx) in columns) {
+        _piece(batch, body, x0: x0, x1: x1, y0: f + 1, dx: dx, dy: deep - 2);
+        for (var v = deep - 2; v >= 0; v--) {
+          _piece(batch, body, x0: x0, x1: x1, y0: v == 0 ? -99 : f, y1: f + 1, dx: dx, dy: v.toDouble());
         }
       }
-    }
-    for (final u in windows) {
-      final h = _wallH * 0.28, t = _wallH * 0.38;
-      _poly(canvas, _onWall(u, h - _wallH * 0.05, 0.34, t + _wallH * 0.09), _shade(s.trim, -0.05));
-      _poly(canvas, _onWall(u, h, 0.25, t), const Color(0xFFFFC44D));
-      _poly(canvas, _onWall(u, h + t * 0.45, 0.25, t * 0.55), const Color(0xFFFFDE8A));
-      _poly(canvas, _onWall(u, h, 0.03, t), s.trim);
-      _poly(canvas, _onWall(u, h + t * 0.44, 0.25, _wallH * 0.035), s.trim);
-    }
-    for (final u in doors) {
-      _poly(canvas, _arch(u, 0, doorW + 0.11, doorH + _wallH * 0.07), s.trim);
-      _poly(canvas, _arch(u, 0, doorW, doorH), s.door);
-      if (grand) {
-        _poly(canvas, _onWall(u, 0, 0.025, doorH), _shade(s.door, -0.35));
-        _poly(canvas, _arch(u, doorH * 0.62, doorW, doorH * 0.38), const Color(0xFFFFD36B));
-      } else {
-        _poly(canvas, _onWall(u, doorH * 0.5, 0.1, doorH * 0.2), const Color(0xFFFFD36B));
+      final door = _door + 0.5 - wide / 2;
+      final from = wide == 2 ? door : 0.0; // which of the picture's doors
+      _piece(batch, '${body}Door', x0: from - 0.36, x1: from + 0.36, dx: door - from);
+      if (wide > 2) {
+        if (top != HomeKind.longhouse) _piece(batch, '${s}_hall', dy: _roofY - 0.1);
+        final dormers = switch (top) {
+          HomeKind.longhouse => [for (var u = 0; u < wide; u++) u + 0.5 - wide / 2],
+          HomeKind.manor || HomeKind.cottage => const <double>[],
+          _ => wide > 3 ? [-wide / 2 + 0.55, wide / 2 - 0.55] : const <double>[],
+        };
+        for (final x in dormers) {
+          _piece(batch, '${s}_dormer', dx: x, dy: _roofY + 0.22);
+        }
       }
-      canvas.drawCircle(_at(u + doorW * (grand ? 0.12 : 0.32), _front, doorH * 0.38), cell * 0.03,
-          Paint()..color = const Color(0xFFFFD257));
-      // The doorstep, out on the grass.
-      _poly(canvas, [
-        _at(u - doorW * 0.75, _front, 0),
-        _at(u + doorW * 0.75, _front, 0),
-        _at(u + doorW * 0.75, _front + 0.14, 0),
-        _at(u - doorW * 0.75, _front + 0.14, 0),
-      ], s.stone);
+      batch.draw(canvas, art.town);
     }
-  }
-
-  // The letters themselves, from the same sheet as every other block.
-  void _tiles(Canvas canvas, int Function(int cell) colorOf) {
-    final pos = <Offset>[], tex = <Offset>[];
-    void quad(List<Offset> o, Rect t) {
-      final c = [t.topLeft, t.topRight, t.bottomRight, t.bottomLeft];
-      for (final i in const [0, 1, 2, 0, 2, 3]) {
-        pos.add(o[i]);
-        tex.add(c[i]);
-      }
-    }
-
-    final cells = [...home.cells]..sort((a, b) => tile(a)[0].dy.compareTo(tile(b)[0].dy));
-    for (final c in cells) {
-      final top = tile(c);
-      final row = colorOf(c);
-      Rect sheet(int i, double by) =>
-          Rect.fromLTWH(i * kBlockCell, row * kBlockCell, kBlockCell, kBlockCell).deflate(by);
-      // Each tile is as thick as a shingle: its lower edge shows.
-      final thick = _up * -0.07;
-      quad([top[3], top[2], top[2] + thick, top[3] + thick], sheet(26, 2));
+    for (final c in home.cells) {
+      final t = tile(c);
+      final mid = (t[0] + t[1] + t[2] + t[3]) / 4;
       final letter = (village.letters[c] ?? 'A').codeUnitAt(0) - 65;
-      quad(top, sheet(letter, 1));
+      batch.quad([for (final p in t) Offset.lerp(mid, p, 0.8)!],
+          Rect.fromLTWH(letter * kBlockCell, colorOf(c) * kBlockCell, kBlockCell, kBlockCell));
     }
-    canvas.drawVertices(
-      ui.Vertices(ui.VertexMode.triangles, pos, textureCoordinates: tex),
-      BlendMode.srcOver,
-      Paint()
-        ..shader = ui.ImageShader(blockSheet(), TileMode.clamp, TileMode.clamp, Matrix4.identity().storage,
-            filterQuality: FilterQuality.medium),
-    );
-  }
-
-  // A row of round shingles under the last letters.
-  void _eaves(Canvas canvas, bool detail, double grown) {
-    if (grown < 0.3) return;
-    final s = _style;
-    final n = (wide * 4).round();
-    const over = 0.07;
-    final w = (wide + over * 2) / n;
-    for (var i = 0; i < n; i++) {
-      final u = -over + i * w;
-      final color = i.isEven ? s.roof : _shade(s.roof, -0.13);
-      final a = _roof(u, 0.925, 0.07), b = _roof(u + w, 0.925, 0.07), c = _roof(u + w, 1, 0.02), d = _roof(u, 1, 0.02);
-      final mid = _roof(u + w / 2, 1.0, -0.12);
-      canvas.drawPath(
-          Path()
-            ..moveTo(a.dx, a.dy)
-            ..lineTo(b.dx, b.dy)
-            ..lineTo(c.dx, c.dy)
-            ..quadraticBezierTo(mid.dx, mid.dy, d.dx, d.dy)
-            ..close(),
-          Paint()..color = color);
-    }
-    if (detail && s.snow) {
-      for (var i = 0; i < wide * 3; i++) {
-        final u = 0.1 + i / 3;
-        _poly(canvas, [_roof(u - 0.04, 1, 0), _roof(u + 0.04, 1, 0), _roof(u, 1, -0.16 - 0.07 * (i % 3))],
-            const Color(0xFFF6FCFF));
-      }
-    }
-  }
-
-  void _ridge(Canvas canvas, double grown) {
-    final s = _style;
-    final line = Paint()
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = cell * 0.15 * grown
-      ..color = _shade(s.roof, -0.2);
-    final a = _roof(-0.05, 0, 0.04), b = _roof(wide + 0.05, 0, 0.04);
-    canvas.drawLine(a, b, line);
-    canvas.drawLine(
-        a.translate(0, -cell * 0.03),
-        b.translate(0, -cell * 0.03),
-        line
-          ..strokeWidth = cell * 0.08 * grown
-          ..color = _shade(s.roof, 0.22));
-    // Boards down both edges hold it all together.
-    for (final u in [-0.05, wide + 0.05]) {
-      canvas.drawLine(
-          _roof(u, 0.02, 0.02),
-          _roof(u, 0.98, 0.02),
-          line
-            ..strokeWidth = cell * 0.075 * grown
-            ..color = s.snow ? const Color(0xFFD6E6F2) : _shade(s.roof, 0.12));
-    }
-  }
-
-  void _chimney(Canvas canvas, double u) {
-    final s = _style;
-    List<Offset> box(double w, double h0, double h1) => [
-          _at(u - w / 2, _ridgeV, _ridgeH + h1),
-          _at(u + w / 2, _ridgeV, _ridgeH + h1),
-          _at(u + w / 2, _ridgeV, _ridgeH + h0),
-          _at(u - w / 2, _ridgeV, _ridgeH + h0),
-        ];
-    _poly(canvas, box(0.26, -0.2, 0.46), s.stone);
-    _poly(canvas, [...box(0.26, -0.2, 0.46)]..[0] = _at(u + 0.05, _ridgeV, _ridgeH + 0.46)..[3] = _at(u + 0.05, _ridgeV, _ridgeH - 0.2),
-        _shade(s.stone, -0.16));
-    _poly(canvas, box(0.36, 0.44, 0.57), s.snow ? Colors.white : _shade(s.trim, -0.04));
-    _poly(canvas, box(0.2, 0.56, 0.61), const Color(0xFF6B5A48));
-  }
-
-  // A round tower from [h0] to [h1] with a pointed cap.
-  void _tower(Canvas canvas, double u, double v, double h0, double h1, double r, double cap,
-      {bool flag = false, bool glow = false, bool window = true}) {
-    if (v == 0 && !_free(u)) return;
-    final s = _style;
-    final low = _at(u, v, h0), high = _at(u, v, h1), tip = _at(u, v, h1 + cap);
-    final px = r * cell;
-    Paint round(Color c) => Paint()
-      ..shader = ui.Gradient.linear(high.translate(-px, 0), high.translate(px, 0),
-          [_shade(c, 0.12), c, _shade(c, -0.24)], const [0, 0.45, 1]);
-    final body = Path()
-      ..moveTo(high.dx - px, high.dy)
-      ..lineTo(low.dx - px, low.dy)
-      ..arcToPoint(Offset(low.dx + px, low.dy), radius: Radius.elliptical(px, px * 0.45), clockwise: false)
-      ..lineTo(high.dx + px, high.dy)
-      ..close();
-    if (glow) {
-      final at = Offset.lerp(high, low, 0.5)!;
-      canvas.drawCircle(
-          at,
-          px * 3,
-          Paint()
-            ..shader = ui.Gradient.radial(at, px * 3, const [Color(0xAAFFE08A), Color(0x00FFE08A)]));
-    }
-    canvas.drawPath(body, round(glow ? const Color(0xFFFFE7A0) : s.wall));
-    if (window && !glow) {
-      final w = Offset.lerp(high, low, 0.36)!;
-      canvas.drawRRect(
-          RRect.fromRectAndRadius(Rect.fromCenter(center: w, width: px * 0.7, height: px * 0.95), Radius.circular(px * 0.35)),
-          Paint()..color = const Color(0xFFFFC44D));
-    }
-    final eave = px * 1.38;
-    canvas.drawPath(
-        Path()
-          ..moveTo(tip.dx, tip.dy)
-          ..lineTo(high.dx + eave, high.dy)
-          ..arcToPoint(Offset(high.dx - eave, high.dy), radius: Radius.elliptical(eave, eave * 0.42))
-          ..close(),
-        round(s.roof));
-    if (flag) {
-      final top = tip.translate(0, -px * 1.5);
-      canvas.drawLine(tip, top, Paint()..color = const Color(0xFF8A5A30)..strokeWidth = math.max(1, px * 0.14));
-      _poly(canvas, [top, top.translate(px * 1.5, px * 0.42), top.translate(0, px * 0.84)], const Color(0xFFF6C443));
-    } else {
-      canvas.drawCircle(tip, px * 0.2, Paint()..color = const Color(0xFFFFD257));
-    }
-  }
-
-  // What stands along the ridge of the grander homes, behind the letters.
-  void _crown(Canvas canvas) {
-    switch (home.kind) {
-      case HomeKind.cottage || HomeKind.longhouse:
-        break;
-      case HomeKind.manor:
-        _tower(canvas, 0.5, _ridgeV, _ridgeH - 0.1, _ridgeH + 0.62, 0.27, 0.85);
-      case HomeKind.greatHall:
-        _tower(canvas, wide / 2, _ridgeV, _ridgeH - 0.1, _ridgeH + 0.62, 0.25, 0.7, glow: true);
-      case HomeKind.palace:
-        _tower(canvas, wide * 0.68, _ridgeV, _ridgeH - 0.1, _ridgeH + 0.5, 0.2, 0.7);
-        _tower(canvas, wide / 2, _ridgeV, _ridgeH - 0.1, _ridgeH + 0.95, 0.3, 0.8, glow: true);
-        _tower(canvas, 0.54, _ridgeV, _ridgeH - 0.1, _ridgeH + 0.75, 0.3, 0.95, flag: true);
-        _tower(canvas, wide - 0.54, _ridgeV, _ridgeH - 0.1, _ridgeH + 0.75, 0.3, 0.95, flag: true);
-    }
-  }
-
-  void _frontTowers(Canvas canvas) {
-    if (home.kind != HomeKind.palace) return;
-    for (final u in [0.06, wide - 0.06]) {
-      _tower(canvas, u, _front, 0, _wallH * 0.92, 0.2, 0.62);
-    }
-  }
-
-  void _blooms(Canvas canvas) {
-    final s = _style;
-    final green = s.snow ? Colors.white : const Color(0xFF5DA64A);
-    for (final (i, u) in [0.16, 0.32, wide - 0.32, wide - 0.16].indexed) {
-      if (home.kind == HomeKind.palace && (i == 0 || i == 3)) continue;
-      final at = _at(u, _front + 0.06, 0.06);
-      canvas.drawCircle(at, cell * 0.085, Paint()..color = green);
-      canvas.drawCircle(at.translate(0, -cell * 0.07), cell * 0.062, Paint()..color = s.blooms[i % s.blooms.length]);
-      canvas.drawCircle(at.translate(0, -cell * 0.07), cell * 0.022, Paint()..color = const Color(0xFFFFF2C2));
-    }
+    batch.draw(canvas, plasterSheet());
   }
 }
 
@@ -550,11 +358,8 @@ class HomeHousePainter extends CustomPainter {
   final Band band;
   final Color? silhouette;
 
-  /// The Shop colour of the tiles (null: the usual clay).
+  /// The Shop colour of the letters (null: plain plaster).
   final Color? tile;
-
-  // How far the towers or chimneys rise over the ridge, in squares.
-  static const _above = [0.62, 0.62, 1.55, 1.4, 2.05];
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -572,9 +377,9 @@ class HomeHousePainter extends CustomPainter {
         home,
         band: band);
     if (house == null) return;
-    final body = house.outline.getBounds();
-    final all = Rect.fromLTRB(body.left - house.cell * 0.12, body.top - house.cell * _above[home.kind.index],
-        body.right + house.cell * 0.22, body.bottom + house.cell * 0.16);
+    final high = switch (home.kind) { HomeKind.palace => 3.9, HomeKind.cottage => 2.1, _ => 2.3 };
+    final top = house.foot + house.deep;
+    final all = Rect.fromPoints(house.at(-house.wide / 2 - 0.35, top + high), house.at(house.wide / 2 + 0.35, -0.25));
     final fit = math.min(size.width / all.width, size.height / all.height);
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
@@ -582,7 +387,7 @@ class HomeHousePainter extends CustomPainter {
     canvas.translate(-all.center.dx, -all.center.dy);
     final flat = silhouette;
     if (flat != null) {
-      canvas.saveLayer(all.inflate(20), Paint()..colorFilter = ColorFilter.mode(flat, BlendMode.srcIn));
+      canvas.saveLayer(all.inflate(40), Paint()..colorFilter = ColorFilter.mode(flat, BlendMode.srcIn));
     }
     house.paint(canvas, colorOf: (_) => tintRowFor(tile));
     if (flat != null) canvas.restore();
@@ -591,5 +396,47 @@ class HomeHousePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(HomeHousePainter oldDelegate) =>
-      oldDelegate.rows.join('/') != rows.join('/') || oldDelegate.band != band || oldDelegate.silhouette != silhouette || oldDelegate.tile != tile;
+      oldDelegate.rows.join('/') != rows.join('/') ||
+      oldDelegate.band != band ||
+      oldDelegate.silhouette != silhouette ||
+      oldDelegate.tile != tile;
+}
+
+/// A building's picture for cards and the Journal: the word itself, built.
+/// [silhouette]: a flat shape (not built yet). Shows [fallback] until the art
+/// is loaded (and in tests).
+class BuildingPicture extends StatelessWidget {
+  const BuildingPicture(this.word, {super.key, this.silhouette, required this.fallback});
+
+  final String word;
+  final Color? silhouette;
+  final Widget fallback;
+
+  @override
+  Widget build(BuildContext context) {
+    final art = GlobeArt.loaded;
+    final spot = kTownSheet['${word}_a'];
+    if (art == null || spot == null) return fallback;
+    return CustomPaint(painter: _BuildingPainter(art.town, spot, silhouette), size: Size.infinite);
+  }
+}
+
+class _BuildingPainter extends CustomPainter {
+  _BuildingPainter(this.image, this.spot, this.silhouette);
+
+  final ui.Image image;
+  final (double, double, double, double, double, double) spot;
+  final Color? silhouette;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final src = Rect.fromLTWH(spot.$1, spot.$2, spot.$3, spot.$4);
+    final fit = applyBoxFit(BoxFit.contain, src.size, size);
+    final paint = Paint()..filterQuality = FilterQuality.medium;
+    if (silhouette != null) paint.colorFilter = ColorFilter.mode(silhouette!, BlendMode.srcIn);
+    canvas.drawImageRect(image, src, Alignment.center.inscribe(fit.destination, Offset.zero & size), paint);
+  }
+
+  @override
+  bool shouldRepaint(_BuildingPainter old) => old.image != image || old.spot != spot || old.silhouette != silhouette;
 }
