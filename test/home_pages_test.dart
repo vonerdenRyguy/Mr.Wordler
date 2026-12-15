@@ -40,7 +40,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  const playTip = 'Visit your village and spell FARM to raise your first building.';
+  const playTip = 'Visit your village and spell HUT or BOAT on the Sunny Shore to raise your first building.';
 
   testWidgets('the first time, a welcome walks through the game; Skip hides it for good', (tester) async {
     SharedPreferences.setMockInitialValues({});

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../game/board_grid.dart';
 import '../game/letter_tile.dart';
 import '../settings/settings_controller.dart';
 import '../settings/word_level.dart';
@@ -71,6 +72,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ),
                         const SizedBox(height: WSize.gap3),
                         const Text('Spell magic words to raise buildings.', style: WText.body),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: WSize.gap3),
+                  // Sprint 1: the Words board's grid.
+                  ChunkyCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text('Board grid', style: WText.heading.copyWith(fontSize: 22)),
+                        const SizedBox(height: WSize.gap2),
+                        _ThreeWayToggle(
+                          key: const ValueKey('settings-grid'),
+                          labels: [for (final g in BoardGridStyle.values) g.label],
+                          selected: settings.boardGrid.index,
+                          semanticPrefix: 'Board grid',
+                          onSelected: (i) => controller.setBoardGrid(BoardGridStyle.values[i]),
+                        ),
+                        const SizedBox(height: WSize.gap2),
+                        Text('Lines on the Words board. Region borders always glow softly.',
+                            style: WText.body.copyWith(color: WColors.muted)),
                       ],
                     ),
                   ),
@@ -334,9 +356,11 @@ class _SoundCard extends StatelessWidget {
 
 /// A soil track with three choices; the selected one is sun-filled.
 class _ThreeWayToggle extends StatelessWidget {
-  const _ThreeWayToggle({required this.labels, required this.selected, required this.onSelected});
+  const _ThreeWayToggle(
+      {super.key, required this.labels, required this.selected, required this.onSelected, this.semanticPrefix = 'Text size'});
 
   final List<String> labels;
+  final String semanticPrefix;
   final int selected;
   final ValueChanged<int> onSelected;
 
@@ -359,7 +383,7 @@ class _ThreeWayToggle extends StatelessWidget {
               child: Semantics(
                 button: true,
                 selected: i == selected,
-                label: 'Text size ${labels[i]}',
+                label: '$semanticPrefix ${labels[i]}',
                 excludeSemantics: true,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -392,7 +416,7 @@ Future<void> showHowToPlay(BuildContext context) {
   const steps = [
     ('CAT', 'Drag letters from your rack onto the board.'),
     ('WORD', 'Make real words across or down. Every word must touch another.'),
-    ('WELL', 'Magic words like WELL and FARM become buildings in your village.'),
+    ('HUT', 'Magic words like HUT and BOAT become buildings. Each builds in its own region; the Sunny Shore is where you start.'),
     ('TAP', 'Tap any word on the planet, up close, to learn what it means.'),
     ('CLUE', "The Daily puzzle has a theme and a secret word. Tap Clue if you'd like help."),
     ('EASY', 'Pick a word level in Settings to make the Daily puzzle smaller or bigger.'),

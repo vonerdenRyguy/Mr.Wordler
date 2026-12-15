@@ -25,7 +25,8 @@ import '../ui/wordler_scaffold.dart';
 MemberInfo currentMemberInfo(WidgetRef ref) {
   final player = ref.read(playersProvider).current;
   return MemberInfo(
-    name: player.name,
+    // Never the default "Me" over a name the family already knows (Sprint 1).
+    name: harborName(player.name, familyName: ref.read(familyOnlineProvider).me?.name, fallback: player.name),
     colorIndex: player.colorIndex,
     level: ref.read(settingsProvider).wordLevel,
   );

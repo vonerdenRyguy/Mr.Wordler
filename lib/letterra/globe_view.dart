@@ -328,6 +328,9 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
 
   double get _maxZoom => widget.closeUp ? kCloseUpMaxZoom : kGlobeMaxZoom;
 
+  /// Down at the streets, where the land is always drawn fine.
+  bool get _steadyCloseUp => widget.closeUp && _zoom >= kStreetZoom;
+
   /// Walks the camera to board square [cell] (the phone test's tour).
   Future<void> walkTo(int cell, double zoom, {int milliseconds = 1500}) {
     final s = boardToSphere(cell ~/ kPlanetBoard + 0.5, cell % kPlanetBoard + 0.5);
@@ -578,7 +581,13 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
                       starCell: widget.starCell,
                       starQuiet: widget.starQuiet,
                       drop: widget.drop,
-                      detail: (_turn != null || _anim.isAnimating || _dragging || _pointers.length > 1)
+                      // Coarser while moving, for speed far out. Down at the
+                      // streets the view is small enough to stay fine: there
+                      // the switch re-cut the painted ground every time you
+                      // started or stopped, so the coast by the harbor jumped
+                      // (Sprint 1, the harbor shake).
+                      detail: !_steadyCloseUp &&
+                              (_turn != null || _anim.isAnimating || _dragging || _pointers.length > 1)
                           ? GlobeDetail.coarse
                           : GlobeDetail.fine,
                     ),

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../game/board_grid.dart';
 import '../players/players.dart';
 import 'word_level.dart';
 
@@ -22,7 +23,11 @@ class SettingsData {
     this.musicVolume = defaultMusicVolume,
     this.soundsOn = true,
     this.soundsVolume = defaultSoundsVolume,
+    this.boardGrid = BoardGridStyle.soft,
   });
+
+  /// How the Words board's squares are marked out (Sprint 1). Per phone.
+  final BoardGridStyle boardGrid;
 
   /// 0 = Normal, 1 = Large, 2 = Extra large.
   final int textSizeStep;
@@ -70,6 +75,7 @@ class SettingsData {
     double? musicVolume,
     bool? soundsOn,
     double? soundsVolume,
+    BoardGridStyle? boardGrid,
   }) =>
       SettingsData(
         textSizeStep: textSizeStep ?? this.textSizeStep,
@@ -82,6 +88,7 @@ class SettingsData {
         musicVolume: musicVolume ?? this.musicVolume,
         soundsOn: soundsOn ?? this.soundsOn,
         soundsVolume: soundsVolume ?? this.soundsVolume,
+        boardGrid: boardGrid ?? this.boardGrid,
       );
 }
 
@@ -99,6 +106,7 @@ class SettingsController extends StateNotifier<SettingsData> {
   static const musicVolumeKey = 'musicVolume';
   static const soundsOnKey = 'soundsOn';
   static const soundsVolumeKey = 'soundsVolume';
+  static const boardGridKey = 'boardGrid';
 
   // The word level is per player (spec-07); text size and Reduce motion
   // belong to the phone.
@@ -124,6 +132,7 @@ class SettingsController extends StateNotifier<SettingsData> {
       musicVolume: (prefs.getDouble(musicVolumeKey) ?? SettingsData.defaultMusicVolume).clamp(0.0, 1.0),
       soundsOn: prefs.getBool(soundsOnKey) ?? true,
       soundsVolume: (prefs.getDouble(soundsVolumeKey) ?? SettingsData.defaultSoundsVolume).clamp(0.0, 1.0),
+      boardGrid: BoardGridStyle.fromName(prefs.getString(boardGridKey)),
     );
   }
 
@@ -180,6 +189,12 @@ class SettingsController extends StateNotifier<SettingsData> {
     state = state.copyWith(textSizeStep: step.clamp(0, 2));
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(textSizeKey, state.textSizeStep);
+  }
+
+  Future<void> setBoardGrid(BoardGridStyle style) async {
+    state = state.copyWith(boardGrid: style);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(boardGridKey, style.name);
   }
 
   Future<void> setReduceMotion(bool value) async {

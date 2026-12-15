@@ -19,6 +19,21 @@ import '../ui/tokens.dart';
 const kFirstPlayerId = 'p1';
 const kMaxPlayers = 6;
 
+/// The name a phone's first player has until they pick one.
+const kDefaultPlayerName = 'Me';
+
+/// Whether [name] is no real name: empty, or the first player's default "Me".
+bool isDefaultPlayerName(String name) => name.trim().isEmpty || name.trim() == kDefaultPlayerName;
+
+/// The name on a harbor's tag (Sprint 1: tags read "Me" on every phone).
+/// The player's own name; else the name the online family knows them by
+/// ([familyName]); else [fallback]. Never the default "Me".
+String harborName(String name, {String? familyName, String fallback = 'You'}) {
+  if (!isDefaultPlayerName(name)) return name.trim();
+  if (familyName != null && !isDefaultPlayerName(familyName)) return familyName.trim();
+  return fallback;
+}
+
 /// The colors a player can pick, by index.
 const kPlayerColors = <Color>[WColors.sun, WColors.sky, WColors.coral, WColors.leaf, WColors.lilac, WColors.white];
 
@@ -64,7 +79,7 @@ class PlayersState {
   final int nextNumber;
 
   static const initial = PlayersState(
-    players: [Player(id: kFirstPlayerId, name: 'Me', colorIndex: 0)],
+    players: [Player(id: kFirstPlayerId, name: kDefaultPlayerName, colorIndex: 0)],
     currentId: kFirstPlayerId,
   );
 

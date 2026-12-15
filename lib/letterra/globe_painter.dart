@@ -145,7 +145,11 @@ class GlobeProjection {
     // by [rollBase], the angle of the village you came to see, so it reads
     // straight across like Words; far out the planet stays upright. The turn
     // follows the zoom only, never a drag, so moving about stays steady.
-    roll = closeUp ? rollBase * smooth : 0.0;
+    // The turn is taken the short way round (-pi..pi): a harbor's angle comes
+    // wrapped to 0..2pi, so harbor 7 (or the roll easing past 0) used to
+    // swing the camera most of a full circle on the way down (Sprint 1, the
+    // harbor shake).
+    roll = closeUp ? lonDelta(0, rollBase) * smooth : 0.0;
     final east = _V(cosLon, 0, -sinLon);
     final north = pole * math.cos(roll) + east * math.sin(roll);
     _eye = target + (target * math.cos(tilt) - north * math.sin(tilt)) * _alt;

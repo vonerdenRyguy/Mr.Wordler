@@ -183,9 +183,16 @@ void main() {
     expect(find.text('Builds in the Woods'), findsOneWidget);
   });
 
-  test('"Build your first building" picks from the Shore and the Meadow', () {
+  test('"Build your first building" picks a Shore building, the one fewest letters away', () {
     final pick = closestBuilding(const ['C', 'A', 'B', 'I', 'N', 'X', 'X', 'X', 'X', 'X'], const []);
-    expect({Band.sunnyShore, Band.meadow}, contains(pick.def.band));
+    expect(pick.def.band, Band.sunnyShore);
+    // GARDEN's letters in hand don't make it the goal: it builds in the Meadow.
+    final garden = closestBuilding(const ['G', 'A', 'R', 'D', 'E', 'N', 'X', 'X', 'X', 'X'], const []);
+    expect(garden.def.band, Band.sunnyShore);
+    // One letter short of BOAT beats two letters of SHELL.
+    final boat = closestBuilding(const ['B', 'O', 'A', 'S', 'H', 'Q', 'Q', 'Q', 'Q', 'Q'], const []);
+    expect(boat.def.word, 'BOAT');
+    expect(boat.have, 3);
   });
 
   test('a region is done once every one of its buildings has been built, and pays once', () {

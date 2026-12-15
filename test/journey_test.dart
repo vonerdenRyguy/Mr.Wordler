@@ -52,8 +52,24 @@ void main() {
     expect(after.progress, greaterThan(before.progress));
   });
 
-  test('the goal names an unbuilt building, then the next region', () {
+  test('a new village is sent to the Shore, naming its building words', () {
     final g = nextGoal(stops())!;
+    expect(g.reach, 0);
+    expect(g.text, 'Spell HUT, DOCK, BOAT or SHELL on the Sunny Shore to raise your first building.');
+    expect(g.text, isNot(contains('GARDEN')));
+  });
+
+  test('after the first building the Shore still comes before the Meadow', () {
+    final g = nextGoal(stops(built: {'WELL'}))!;
+    expect(g.reach, 0);
+    expect(g.text, startsWith('Spell a Shore building'));
+    // Further up, the furthest region comes first.
+    final up = nextGoal(stops(reach: 3, built: {'HUT'}))!;
+    expect(up.reach, 3);
+  });
+
+  test('the goal names an unbuilt building, then the next region', () {
+    final g = nextGoal(stops(built: {'HUT'}))!;
     expect(g.text, startsWith('Spell '));
     final all = {for (final m in kMagicWords) m.word};
     final allDone = stops(built: all);

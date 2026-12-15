@@ -26,6 +26,8 @@ import '../letterra/port_view.dart';
 import '../portfolio/level_info.dart';
 import '../settings/settings_controller.dart' show settingsProvider;
 import 'island_map_screen.dart';
+import '../game/board_grid.dart';
+import '../village/drop_reasons.dart';
 import '../game/grid_board_widget.dart';
 import '../game/grid_config.dart';
 import '../game/grid_game_state.dart';
@@ -1450,11 +1452,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     _looseNote = 0;
     _saveVillage();
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(
-        n == 1
-            ? "Mr. W put 1 letter in your bag: it wasn't in a word yet."
-            : "Mr. W put $n letters in your bag: they weren't in a word yet.",
-      ),
+      content: Text(tidiedLettersNote(n)),
     ));
   }
 
@@ -2007,6 +2005,49 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     );
   }
 
+  // Sprint 1: the region of a square for the Words view's border glow; the
+  // sea and bays have none (the coast is plain to see).
+  int? _regionOfCell(int i) {
+    if (_islandMap.isSeaIndex(i)) return null;
+    final band = bandAt(i ~/ kPlanetBoard, i % kPlanetBoard);
+    return band == Band.deep ? null : band.index;
+  }
+
+  // Sprint 1: a letter let go on a square that can't take it goes back to the
+  // rack; say why in a line, in the same order Words' drop gate checks.
+  void _explainRefusedDrop(int i) {
+    final why = refusedDropReason(
+      fogged: !_seenFog.canSee(i),
+      sea: _islandMap.isSeaIndex(i),
+      savedForFriend: _islandMap.isReservedIndex(i),
+      familyLetter: _family.containsKey(i),
+      othersLand: _onOthersGround(i) ? _ownerNameOf(i) ?? '' : null,
+      cloudsClosed: _underClouds(i) && _cloudsClosed,
+    );
+    if (why == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(duration: const Duration(seconds: 3), content: Text(why)));
+  }
+
+  // Whose land board square [i] is (own-land rule), or null.
+  String? _ownerNameOf(int i) {
+    final data = _livePlanet();
+    final owner = landOwner(i ~/ kPlanetBoard, i % kPlanetBoard, _slot, data.takenSlots);
+    return owner == null ? null : data.players[owner]?.name;
+  }
+
+  void _nextGridStyle() {
+    final next = ref.read(settingsProvider).boardGrid.next;
+    ref.read(settingsProvider.notifier).setBoardGrid(next);
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(
+      duration: const Duration(milliseconds: 1400),
+      content: Text(next == BoardGridStyle.off ? 'Grid off' : 'Grid: ${next.label}'),
+    ));
+  }
+
   void _drawFromWell() {
     if (_wellUsedThisVisit) return;
     // Only spend the once-per-visit draw if a letter actually arrived
@@ -2129,7 +2170,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     };
     return _planetData = PlanetData.of(
       PlanetVillage(
-        player: ref.read(playersProvider).current,
+        player: myPlanetPlayer(ref.read(playersProvider).current, online),
         slot: _slot,
         letters: letters,
         runs: [for (final b in _structures) (word: b.def.word, cells: b.ordered)],
@@ -2587,6 +2628,16 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                       ),
                     ),
                     const SizedBox(width: WSize.gap2),
+                    // Sprint 1: the board's grid, round and round its styles.
+                    ChunkyIconButton(
+                      key: const ValueKey('words-grid'),
+                      icon: ref.watch(settingsProvider.select((s) => s.boardGrid)) == BoardGridStyle.off
+                          ? Icons.grid_off
+                          : Icons.grid_on,
+                      tooltip: 'Board grid: ${ref.watch(settingsProvider.select((s) => s.boardGrid)).label}',
+                      onPressed: _nextGridStyle,
+                    ),
+                    const SizedBox(width: WSize.gap2),
                     ChunkyIconButton(
                       icon: Icons.map,
                       tooltip: 'Island map',
@@ -2647,6 +2698,9 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                               cellSize: InfiniteEstateScreen.cellSize,
                               turn: _turn,
                               stripes: stripes,
+                              // Sprint 1: grid style and the region-border glow.
+                              gridStyle: ref.watch(settingsProvider.select((s) => s.boardGrid)),
+                              regionOf: _regionOfCell,
                               // spec-15: fog overlay and drop gate.
                               cellOverlay: _fogOverlay,
                               canDropAt: (i) =>
@@ -2661,6 +2715,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                               cellMarker: (i) => _wordsMarker(i, standing, panes),
                               looseCells: _looseCells,
                               onLooseTap: _openWordCard,
+                              onRefusedDrop: _explainRefusedDrop,
                             ),
                           ),
                           if (_starActive)

@@ -137,9 +137,27 @@ List<RegionStop> journeyStops({
 
 /// The one thing to suggest next, or null when everything is built.
 JourneyGoal? nextGoal(List<RegionStop> stops) {
-  // The furthest region you are in, then the ones behind it, nearest first.
   final inReach = stops.where((s) => s.state == StopState.here || s.state == StopState.done).toList();
-  for (final s in inReach.reversed) {
+  // A brand-new village stands on the Sunny Shore, and a building word builds
+  // only in its own region: name the Shore's words outright, not a riddle
+  // about a Meadow building (Sprint 1).
+  if (stops.every((s) => s.built.isEmpty)) {
+    final shore = stops.where((s) => s.band == Band.sunnyShore).firstOrNull;
+    if (shore != null && shore.buildings.isNotEmpty) {
+      return JourneyGoal('Spell ${orList([for (final d in shore.buildings) d.word])} on the Sunny Shore '
+          'to raise your first building.',
+          reach: shore.reach);
+    }
+  }
+  // The furthest region you are in, then the ones behind it, nearest first;
+  // of the two starting regions the Shore (where a village begins) comes
+  // before the Meadow.
+  final order = [
+    for (final s in inReach.reversed)
+      if (s.reach > 1) s,
+    ...inReach.where((s) => s.reach <= 1),
+  ];
+  for (final s in order) {
     for (final d in s.buildings) {
       if (!s.isBuilt(d)) {
         return JourneyGoal('Spell ${regionBuildingName(s.band)}: "${d.clue}" (${d.word.length} letters)', reach: s.reach);
@@ -155,3 +173,9 @@ JourneyGoal? nextGoal(List<RegionStop> stops) {
   return null;
 }
 
+
+/// "HUT", "HUT or DOCK", "HUT, DOCK, BOAT or SHELL".
+String orList(List<String> words) {
+  if (words.length <= 1) return words.join();
+  return '${words.sublist(0, words.length - 1).join(', ')} or ${words.last}';
+}

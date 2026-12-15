@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vector_math/vector_math_64.dart' show Quad, Vector3;
 
 import '../dictionary/definition_service.dart';
+import 'board_grid.dart';
 import 'board_turn.dart';
 import 'grid_config.dart';
 import 'grid_providers.dart';
@@ -100,7 +101,19 @@ class GridTileWidget extends ConsumerWidget {
     this.onLooseTap,
     this.guest,
     this.onGuestTap,
+    this.paintSlot = true,
+    this.onRefusedDrop,
   });
+
+  /// Sprint 1: a letter let go over a board square [canDropAt] refuses. It
+  /// still goes back to the rack, but this is told which square, so the
+  /// screen can say why (the sea, fog, someone's land...). Null keeps the
+  /// old silent bounce.
+  final ValueChanged<int>? onRefusedDrop;
+
+  /// False when the board paints its own ground and grid under the squares
+  /// ([BoardGridPainter]), so an empty board square draws nothing itself.
+  final bool paintSlot;
 
   /// Someone else's letter on this square, shown while you have none there.
   final GuestLetter? guest;
@@ -145,8 +158,18 @@ class GridTileWidget extends ConsumerWidget {
     final showPin = !isBoard && isPinned && letter != null;
 
     // The cell is just the slot; the letter is drawn by LetterTile inside.
+    // Only asked while a letter is held over the square (it can be costly).
+    bool refusedHere() => isBoard && canDropAt != null && !canDropAt!(location.index);
     BoxDecoration slotDecoration({required bool dropping}) {
       final radius = isBoardStyle ? BorderRadius.zero : BorderRadius.circular(8.0);
+      if (dropping && refusedHere()) {
+        // Held over a square that won't take it: it will go back to the rack.
+        return BoxDecoration(
+          color: WColors.coral.withOpacity(0.18),
+          border: Border.all(color: WColors.coral, width: 3),
+          borderRadius: radius,
+        );
+      }
       if (dropping) {
         return BoxDecoration(
           color: Colors.blue.shade50,
@@ -154,6 +177,7 @@ class GridTileWidget extends ConsumerWidget {
           borderRadius: radius,
         );
       }
+      if (isBoardStyle && !paintSlot) return const BoxDecoration();
       if (isBoardStyle) {
         return BoxDecoration(
           color: theme.boardColor,
@@ -233,11 +257,16 @@ class GridTileWidget extends ConsumerWidget {
             : ref.read(gridGameControllerProvider).rackCells)[location.index];
         if (currentLetter != null) return false;
         if (guest != null && !guest!.faded) return false;
-        // spec-15: board cells behind solid fog refuse drops.
-        if (isBoard && canDropAt != null && !canDropAt!(location.index)) return false;
+        // spec-15: board cells behind solid fog refuse drops (taken, then
+        // handed back with a word of why, when the screen can say it).
+        if (isBoard && canDropAt != null && !canDropAt!(location.index)) return onRefusedDrop != null;
         return true;
       },
       onAcceptWithDetails: (details) {
+        if (isBoard && canDropAt != null && !canDropAt!(location.index)) {
+          onRefusedDrop?.call(location.index);
+          return;
+        }
         controller.moveTile(details.data, location);
       },
     ));
@@ -287,10 +316,25 @@ class GridBoardView extends ConsumerWidget {
     this.guests = const {},
     this.onGuestTap,
     this.turn = 0,
+    this.gridStyle,
+    this.regionOf,
+    this.onRefusedDrop,
   });
+
+  /// See [GridTileWidget.onRefusedDrop].
+  final ValueChanged<int>? onRefusedDrop;
 
   /// spec-41: quarter turns the board is drawn turned by (the harbor's).
   final int turn;
+
+  /// Lazy path only (Sprint 1): how the squares are marked out, painted in
+  /// one go under the letters. Null keeps each square's own thin border.
+  final BoardGridStyle? gridStyle;
+
+  /// Lazy path only (Sprint 1): the region of a board square, or null (sea).
+  /// A faint glow runs along every border between two regions, with the grid
+  /// on or off.
+  final int? Function(int boardIndex)? regionOf;
 
   /// Board index -> a letter that isn't yours (see [GuestLetter]).
   final Map<int, GuestLetter> guests;
@@ -423,8 +467,13 @@ class GridBoardView extends ConsumerWidget {
             looseCells: looseCells,
             guests: guests,
             turn: turn,
+            regionOf: regionOf,
+            onRefusedDrop: onRefusedDrop,
           );
         }
+
+        final grid = gridStyle;
+        final region = regionOf;
 
         return SizedBox(
           width: config.boardWidth * size,
@@ -432,6 +481,23 @@ class GridBoardView extends ConsumerWidget {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
+              if (grid != null)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: CustomPaint(
+                      painter: BoardGridPainter(
+                        style: grid,
+                        cell: size,
+                        ground: theme.boardColor,
+                        line: theme.boardBorderColor,
+                        firstRow: firstRow,
+                        lastRow: lastRow,
+                        firstCol: firstCol,
+                        lastCol: lastCol,
+                      ),
+                    ),
+                  ),
+                ),
               for (int row = firstRow; row < lastRow; row++)
                 for (int col = firstCol; col < lastCol; col++)
                   Positioned(
@@ -453,9 +519,31 @@ class GridBoardView extends ConsumerWidget {
                         onLooseTap: onLooseTap,
                         guest: guests[index],
                         onGuestTap: onGuestTap,
+                        paintSlot: grid == null,
+                        onRefusedDrop: onRefusedDrop,
                       );
                     }),
                   ),
+              if (region != null)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: CustomPaint(
+                      painter: RegionGlowPainter(
+                        cell: size,
+                        edges: regionEdges(
+                          firstRow: firstRow,
+                          lastRow: lastRow,
+                          firstCol: firstCol,
+                          lastCol: lastCol,
+                          boardWidth: config.boardWidth,
+                          boardHeight: config.boardHeight,
+                          turn: turn,
+                          regionOf: region,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
         );
@@ -483,9 +571,13 @@ class _FarBoard extends ConsumerWidget {
     required this.looseCells,
     required this.guests,
     this.turn = 0,
+    this.regionOf,
+    this.onRefusedDrop,
   });
 
   final int turn;
+  final int? Function(int)? regionOf;
+  final ValueChanged<int>? onRefusedDrop;
   final Map<int, GuestLetter> guests;
 
   final GridConfig config;
@@ -541,12 +633,30 @@ class _FarBoard extends ConsumerWidget {
                   final state = ref.read(gridGameControllerProvider);
                   if (state.boardCells[index] != null) return;
                   if (guests[index] case final g? when !g.faded) return;
-                  if (canDropAt != null && !canDropAt!(index)) return;
+                  if (canDropAt != null && !canDropAt!(index)) {
+                    onRefusedDrop?.call(index);
+                    return;
+                  }
                   ref
                       .read(gridGameControllerProvider.notifier)
                       .moveTile(details.data, TileLocation(TileZone.board, index));
                 },
                 builder: (context, _, __) => CustomPaint(
+                  foregroundPainter: regionOf == null
+                      ? null
+                      : RegionGlowPainter(
+                          cell: size,
+                          edges: regionEdges(
+                            firstRow: firstRow,
+                            lastRow: lastRow,
+                            firstCol: firstCol,
+                            lastCol: lastCol,
+                            boardWidth: w,
+                            boardHeight: config.boardHeight,
+                            turn: turn,
+                            regionOf: regionOf!,
+                          ),
+                        ),
                   painter: _FarBoardPainter(
                     cells: cells,
                     width: w,

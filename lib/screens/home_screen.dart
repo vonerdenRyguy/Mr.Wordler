@@ -70,7 +70,8 @@ import '../ui/next_daily.dart';
 import 'journey_screen.dart';
 import 'saved_villagers_host.dart';
 import 'villager_album.dart';
-import '../ui/xp_pop.dart';
+import '../ui/xp_pop.dart';
+
 import '../shop/shop_items.dart' show kClassicTile;
 
 import '../villagers/villager_look.dart' show ownVillagerHarbor;
@@ -387,7 +388,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     };
     if (_mine == null) {
       _planet.value = PlanetData.of(PlanetVillage(
-        player: ref.read(playersProvider).current,
+        player: myPlanetPlayer(ref.read(playersProvider).current, ref.read(familyOnlineProvider)),
         slot: saved.planetSlot ?? 0,
         letters: letters,
         fog: saved.cleared == null ? null : FogMap.fromBase64(saved.cleared!),
@@ -478,7 +479,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   void _showPlanet() {
     final v = _village!;
     _mine = PlanetVillage(
-      player: ref.read(playersProvider).current,
+      player: myPlanetPlayer(ref.read(playersProvider).current, ref.read(familyOnlineProvider)),
       slot: v.slot,
       letters: v.letters,
       runs: v.runs,
@@ -518,7 +519,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       };
       if (letters.isEmpty) continue;
       found.add(PlanetVillage(
-        player: p,
+        player: phonePlanetPlayer(p),
         slot: saved.planetSlot ?? 0,
         letters: letters,
         runs: magicRunsOn(letters, kept: saved.keptBuildings, turn: harborTurn(saved.planetSlot ?? 0)),

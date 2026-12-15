@@ -51,7 +51,7 @@ void main() {
     sawNote = false;
     for (var i = 0; i < 120; i++) {
       await tester.pump(const Duration(milliseconds: 100));
-      if (find.textContaining('Mr. W put').evaluate().isNotEmpty) sawNote = true;
+      if (find.textContaining('Mr. W tidied').evaluate().isNotEmpty) sawNote = true;
     }
     await tester.pumpAndSettle();
   }

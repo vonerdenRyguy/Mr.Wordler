@@ -562,17 +562,24 @@ class NotAWordCard extends StatelessWidget {
 /// plus board), ties broken by catalog order, and which of its letters you
 /// have.
 ///
-/// spec-22 E: only the Shore's and Meadow's, where every village starts.
+/// Only the Sunny Shore's (HUT, DOCK, BOAT, SHELL): every village starts on
+/// the Shore and a building word builds only in its own region (Sprint 1;
+/// it used to offer the Meadow's too, so a new player was sent after
+/// GARDEN). "Closest" is fewest letters still missing, so a long word with
+/// more letters in hand doesn't beat a short one that is nearly there.
 ({MagicWordDef def, int have, List<bool> haveEach}) closestBuilding(List<String?> rack, List<String?> board) {
   final letters = [...rack, ...board];
-  final near = [...buildingsOf(Band.sunnyShore), ...buildingsOf(Band.meadow)];
+  final near = buildingsOf(Band.sunnyShore);
   MagicWordDef best = near.first;
   var bestHave = -1;
+  var bestMissing = 1 << 30;
   for (final def in near) {
     final have = lettersTowardWord(def.word, letters);
-    if (have > bestHave) {
+    final missing = def.word.length - have;
+    if (missing < bestMissing) {
       best = def;
       bestHave = have;
+      bestMissing = missing;
     }
   }
   final counts = <String, int>{};

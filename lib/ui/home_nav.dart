@@ -231,8 +231,8 @@ const _welcomePages = [
       'Spell words, build a village and explore a whole planet. Play on your own or with your family.'),
   _WelcomePage('Make words', 'CAT',
       'Drag letters from your rack onto the board. Words go across or down, every word must be real, and each one must touch another.'),
-  _WelcomePage('Build your village', 'WELL',
-      'Magic words like WELL and FARM turn into buildings. Longer words clear the fog so you can explore farther from home.'),
+  _WelcomePage('Build your village', 'HUT',
+      'Magic words like HUT and BOAT turn into buildings on the Sunny Shore, where you start. Longer words clear the fog so you can explore farther from home.'),
   _WelcomePage('Come back every day', 'DAILY',
       'The Daily puzzle hides a secret word. Playing earns coins and XP. Spend coins in Mr. W\'s Shop, and keep your streak going.'),
 ];

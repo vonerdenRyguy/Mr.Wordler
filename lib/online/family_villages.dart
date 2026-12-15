@@ -18,10 +18,20 @@ class FamilyLetter {
   final Color color;
 }
 
+/// You, as your own harbor's tag shows you: your name, or the one your
+/// online family knows you by, never the default "Me" (Sprint 1).
+Player myPlanetPlayer(Player me, FamilyOnlineState online) =>
+    me.copyWith(name: harborName(me.name, familyName: online.me?.name));
+
+/// Another player on this phone, as the planet shows them: the first
+/// player who never picked a name is "Player 1", not "Me".
+Player phonePlanetPlayer(Player p) => p.copyWith(name: harborName(p.name, fallback: 'Player 1'));
+
 /// A family member as the planet and the cards show them.
 Player familyPlayer(FamilyOnlineState state, String uid) {
   final m = state.family?.member(uid);
-  return Player(id: uid, name: m?.name ?? 'Family', colorIndex: m?.colorIndex ?? 1);
+  // Someone who never named themselves would read "Me" on everyone's planet.
+  return Player(id: uid, name: harborName(m?.name ?? '', fallback: 'Family'), colorIndex: m?.colorIndex ?? 1);
 }
 
 /// Board cell -> the family letter on it. If two ever share a square, the one

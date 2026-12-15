@@ -47,7 +47,7 @@ HomeTip? homeTipFor(HomePage page, TipFacts f) {
         return const HomeTip('family-waiting', 'Your family sent you something. Swipe to see it \u{1F449}');
       }
       if (f.buildings == 0) {
-        return const HomeTip('first-building', 'Visit your village and spell FARM to raise your first building.');
+        return const HomeTip('first-building', 'Visit your village and spell HUT or BOAT on the Sunny Shore to raise your first building.');
       }
       return null;
     case HomePage.family:
