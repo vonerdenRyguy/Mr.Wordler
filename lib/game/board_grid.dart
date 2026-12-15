@@ -11,7 +11,7 @@ enum BoardGridStyle {
   /// No lines: only the ground and the letters.
   off,
 
-  /// Thin, faint lines (the look the board always had).
+  /// Thin, faint lines (the default).
   soft,
 
   /// Darker, thicker lines, easy to count squares by.

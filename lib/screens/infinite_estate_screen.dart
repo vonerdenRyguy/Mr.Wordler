@@ -180,11 +180,11 @@ class InfiniteEstateScreen extends StatelessWidget {
   }
 }
 
-// A grass field with no grid lines, so Infinite Estate reads as "open
-// land" at a glance.
-const _estateTheme = GridTheme(
+// A grass field: the grid lines (Sprint 1, picked by the player) are a darker
+// brown than the grass, so every style shows on open ground.
+const estateTheme = GridTheme(
   boardColor: WColors.grassFieldCell,
-  boardBorderColor: WColors.grassFieldCell, // no grid lines on the field
+  boardBorderColor: WColors.soilDeep,
   rackColor: WColors.soilDeep,
 );
 
@@ -2728,7 +2728,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                           Positioned.fill(
                             child: GridBoardView(
                               key: const ValueKey('words'),
-                              theme: _estateTheme,
+                              theme: estateTheme,
                               // Same zoom feel as every other mode's board; the
                               // generous pan boundary past the lazily-built
                               // board's own huge extent keeps panning to an edge
@@ -2823,7 +2823,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                                       crossAxisAlignment: CrossAxisAlignment.stretch,
                                       children: [
                                         GridRackView(
-                                          theme: _estateTheme,
+                                          theme: estateTheme,
                                           crossAxisCount: 5,
                                           childAspectRatio: 1.0,
                                           bordered: false,

@@ -1,10 +1,12 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/game/board_grid.dart';
 import 'package:namer_app/letterra/globe_painter.dart';
 import 'package:namer_app/players/players.dart';
+import 'package:namer_app/screens/infinite_estate_screen.dart' show estateTheme;
 import 'package:namer_app/village/drop_reasons.dart';
 
 // Sprint 1: grid styles and region glow, the reason a letter went back, the
@@ -26,6 +28,42 @@ void main() {
       expect(BoardGridStyle.fromName(null), BoardGridStyle.soft);
       expect(BoardGridStyle.fromName('nonsense'), BoardGridStyle.soft);
       expect(BoardGridStyle.fromName('dots'), BoardGridStyle.dots);
+    });
+
+    testWidgets('every style but Off can be seen on the village grass, Bold the most', (tester) async {
+      // How far the painted board's pixels are from the bare ground, at most.
+      Future<int> contrast(BoardGridStyle style) async {
+        final recorder = ui.PictureRecorder();
+        BoardGridPainter(
+          style: style,
+          cell: 40,
+          ground: estateTheme.boardColor,
+          line: estateTheme.boardBorderColor,
+          firstRow: 0,
+          lastRow: 3,
+          firstCol: 0,
+          lastCol: 3,
+        ).paint(Canvas(recorder), const Size(120, 120));
+        final image = await recorder.endRecording().toImage(120, 120);
+        final bytes = (await image.toByteData())!;
+        final ground = estateTheme.boardColor;
+        var most = 0;
+        for (var i = 0; i < bytes.lengthInBytes; i += 4) {
+          final d = (bytes.getUint8(i) - ground.red).abs() +
+              (bytes.getUint8(i + 1) - ground.green).abs() +
+              (bytes.getUint8(i + 2) - ground.blue).abs();
+          most = math.max(most, d);
+        }
+        return most;
+      }
+
+      await tester.runAsync(() async {
+        final soft = await contrast(BoardGridStyle.soft);
+        expect(await contrast(BoardGridStyle.off), lessThan(5));
+        expect(soft, greaterThan(30));
+        expect(await contrast(BoardGridStyle.dots), greaterThan(30));
+        expect(await contrast(BoardGridStyle.bold), greaterThan(soft));
+      });
     });
 
     // A 4x4 board: the left two columns are region 1, the right two region
