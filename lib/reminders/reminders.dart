@@ -10,7 +10,8 @@ import '../daily/word_of_the_day.dart';
 // The rules, all gentle:
 //  * two notes a day at most, one a day after the first few days away;
 //  * nothing at all after a week away (the last note says there's no hurry);
-//  * never a scolding, never "you missed".
+//  * never a scolding, never "you missed";
+//  * titles of about 22 letters: a phone cuts off longer ones.
 
 enum ReminderKind {
   daily('Daily puzzle', 'Fresh letters wash ashore each day'),
@@ -137,7 +138,7 @@ List<Reminder> planReminders({
           id: d * 10 + 2,
           kind: ReminderKind.streak,
           at: at(kStreakMinutes),
-          title: 'Your ${facts.streak}-day lamp is still burning',
+          title: 'Your ${facts.streak}-day lamp glows',
           body: "Finish today's Daily puzzle to keep it lit. Mr. W has the kettle on.",
           face: ReminderFace.lamp,
         ));
@@ -152,7 +153,7 @@ List<Reminder> planReminders({
   if (name == null) return out;
   return [
     for (final r in out)
-      Reminder(id: r.id, kind: r.kind, at: r.at, title: 'For $name: ${r.title}', body: r.body, face: r.face),
+      Reminder(id: r.id, kind: r.kind, at: r.at, title: r.title, body: 'For $name. ${r.body}', face: r.face),
   ];
 }
 
@@ -160,10 +161,10 @@ List<Reminder> planReminders({
   final theme = dailyPuzzleFor(day).theme.name.toLowerCase();
   return switch (n % 5) {
     0 => ('Letters on the shore!', "Today's tide brought a puzzle. The theme: $theme.", ReminderFace.mrw),
-    1 => ('Inky came up with an armful', "Eight arms, and letters in every one. Today's theme: $theme.", ReminderFace.inky),
-    2 => ('A secret word washed in', 'It hides in the Daily puzzle. One clue for free: $theme.', ReminderFace.mrw),
+    1 => ('Inky found letters!', "Eight arms, and a letter in every one. Today's theme: $theme.", ReminderFace.inky),
+    2 => ('A secret word', 'It washed in with the tide and hides in the Daily puzzle. One clue for free: $theme.', ReminderFace.mrw),
     3 => ('Gulp has mail for you', "He swam all the way round with today's puzzle. The theme: $theme.", ReminderFace.gulp),
-    _ => ('Mr. W saved you a seat', "The Daily puzzle is on the table. Today's theme: $theme.", ReminderFace.mrw),
+    _ => ('Mr. W saved a seat', "The Daily puzzle is on the table. Today's theme: $theme.", ReminderFace.mrw),
   };
 }
 
@@ -178,9 +179,9 @@ Reminder? _secondNote(ReminderFacts facts, Set<ReminderKind> on, int d, int n, D
       id: d * 10 + 1,
       kind: ReminderKind.friends,
       at: at,
-      title: wish == null ? '${v.name} left a lamp on for you' : '${v.name} is still wishing',
+      title: 'A note from ${v.name}',
       body: wish == null
-          ? 'All is well in the village. A new word would make the evening.'
+          ? '"All is well in the village. I left a lamp on for you."'
           : '"If you pass by, could you spell $wish?"',
       face: ReminderFace.cottage,
     );
@@ -191,8 +192,8 @@ Reminder? _secondNote(ReminderFacts facts, Set<ReminderKind> on, int d, int n, D
     id: d * 10 + 1,
     kind: ReminderKind.word,
     at: at,
-    title: 'The Lantern remembers ${w.word}',
-    body: '${w.meaning.trim().replaceFirst(RegExp(r'[.]?$'), '.')} Spell it in your village for +10 coins.',
+    title: "Today's word: ${w.word}",
+    body: 'The Lantern remembers it. ${w.meaning.trim().replaceFirst(RegExp(r'[.]?$'), '.')} Spell it in your village for +10 coins.',
     face: ReminderFace.lantern,
   );
 }

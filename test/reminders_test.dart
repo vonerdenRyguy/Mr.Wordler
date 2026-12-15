@@ -75,7 +75,7 @@ void main() {
           }
           for (final r in notes) {
             expect(r.at.hour, inInclusiveRange(9, 20));
-            expect(r.title.length, lessThan(45), reason: r.title);
+            expect(r.title.length, lessThan(23), reason: r.title);
             expect('${r.title} ${r.body}'.toLowerCase(), isNot(contains('miss')));
           }
           expect(notes.last.title, 'No hurry at all');
@@ -101,7 +101,7 @@ void main() {
     final notes = plan(const ReminderFacts(words: _words), on: {ReminderKind.word});
     for (final r in notes.where((r) => r.title != 'No hurry at all')) {
       final w = wordOfDayFor(r.at, _words);
-      expect(r.title, 'The Lantern remembers ${w.word}');
+      expect(r.title, "Today's word: ${w.word}");
       expect(r.body, isNot(contains('..')));
       expect(r.body, endsWith('. Spell it in your village for +10 coins.'));
     }
@@ -122,7 +122,7 @@ void main() {
     }
     expect(plan(busy, on: {}), isEmpty);
     final named = plan(const ReminderFacts(name: 'Leo'));
-    expect(named.every((r) => r.title.startsWith('For Leo: ')), isTrue);
+    expect(named.every((r) => r.body.startsWith('For Leo. ')), isTrue);
   });
 
   test('times read the way people say them', () {
