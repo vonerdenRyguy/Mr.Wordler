@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../journey/journey.dart';
 import '../lore/lore_data.dart';
+import '../story/opening_story.dart';
+import '../ui/chunky_button.dart';
 import '../ui/tokens.dart';
 import '../ui/wordler_scaffold.dart';
 import '../tips/first_tips.dart';
@@ -27,6 +29,15 @@ class LoreBookScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(WSize.gap3, WSize.gap2, WSize.gap3, 32),
         children: [
           Text(kStoryIntro, style: WText.body),
+          const SizedBox(height: WSize.gap2),
+          ChunkyButton(
+            key: const ValueKey('lore-replay-story'),
+            label: 'Watch the story',
+            icon: Icons.play_arrow_rounded,
+            kind: ChunkyKind.secondary,
+            expand: true,
+            onPressed: () => OpeningStory.open(context),
+          ),
           const SizedBox(height: WSize.gap3),
           for (var r = 0; r < kKeepers.length; r++) ...[
             _RegionPage(reach: r, open: r == 7 ? false : _open(r), found: found),

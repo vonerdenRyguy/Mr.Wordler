@@ -73,6 +73,7 @@ import 'villager_album.dart';
 import '../ui/xp_pop.dart';
 
 import '../shop/shop_items.dart' show kClassicTile;
+import '../story/opening_story.dart';
 
 import '../villagers/villager_look.dart' show ownVillagerHarbor;
 import '../tips/first_tips.dart';
@@ -545,11 +546,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     await claimFamilyCoins(ref, context);
   }
 
-  // The welcome story is over: a player who has never picked a word level
-  // picks one now (they can keep Wordsmith by going back).
+  // The opening story is over: the word level comes next, then the welcome
+  // (how to play), which is already waiting underneath.
+  Future<void> _storyDone() async {
+    await ref.read(settingsProvider.notifier).markStorySeen();
+    await _pickFirstLevel();
+  }
+
   Future<void> _introDone() async {
     await ref.read(settingsProvider.notifier).markHomeIntroSeen();
-    if (!mounted || ref.read(settingsProvider).chosenWordLevel != null) return;
+    await _pickFirstLevel();
+  }
+
+  // A player who has never picked a word level picks one now (they can keep
+  // Wordsmith by going back). Asked once, not after both story and welcome.
+  bool _levelAsked = false;
+
+  Future<void> _pickFirstLevel() async {
+    if (!mounted || _levelAsked || ref.read(settingsProvider).chosenWordLevel != null) return;
+    _levelAsked = true;
     await Navigator.of(context)
         .push(MaterialPageRoute<bool>(builder: (_) => const WordLevelScreen(firstTime: true)));
   }
@@ -936,6 +951,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
               Positioned.fill(
                 child: HomeIntroCard(onDone: _introDone),
               ),
+            if (settings.loaded && !settings.storySeen && ref.watch(openingStoryOnProvider))
+              Positioned.fill(child: OpeningStory(onDone: _storyDone)),
           ],
         ),
       ),

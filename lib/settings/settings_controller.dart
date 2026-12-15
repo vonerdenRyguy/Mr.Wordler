@@ -18,6 +18,7 @@ class SettingsData {
     this.chosenWordLevel,
     this.showTips = true,
     this.homeIntroSeen = true,
+    this.storySeen = true,
     this.loaded = false,
     this.musicOn = true,
     this.musicVolume = defaultMusicVolume,
@@ -39,6 +40,10 @@ class SettingsData {
   /// Whether this phone has seen the "swipe to look around" card
   /// (spec-11). True until the saved value is read, so it never flashes.
   final bool homeIntroSeen;
+
+  /// Whether this phone has played the opening story (Sprint 1). A phone
+  /// that saw the welcome before there was a story counts as having seen it.
+  final bool storySeen;
 
   /// True once the saved settings have been read.
   final bool loaded;
@@ -71,6 +76,7 @@ class SettingsData {
     WordLevel? chosenWordLevel,
     bool? showTips,
     bool? homeIntroSeen,
+    bool? storySeen,
     bool? musicOn,
     double? musicVolume,
     bool? soundsOn,
@@ -83,6 +89,7 @@ class SettingsData {
         chosenWordLevel: chosenWordLevel ?? this.chosenWordLevel,
         showTips: showTips ?? this.showTips,
         homeIntroSeen: homeIntroSeen ?? this.homeIntroSeen,
+        storySeen: storySeen ?? this.storySeen,
         loaded: loaded,
         musicOn: musicOn ?? this.musicOn,
         musicVolume: musicVolume ?? this.musicVolume,
@@ -102,6 +109,7 @@ class SettingsController extends StateNotifier<SettingsData> {
   static const wordLevelKey = 'wordLevel';
   static const showTipsKey = 'showTips';
   static const homeIntroSeenKey = 'homeIntroSeen';
+  static const storySeenKey = 'openingStorySeen';
   static const musicOnKey = 'musicOn';
   static const musicVolumeKey = 'musicVolume';
   static const soundsOnKey = 'soundsOn';
@@ -127,6 +135,7 @@ class SettingsController extends StateNotifier<SettingsData> {
       chosenWordLevel: state.chosenWordLevel ?? wordLevelFromName(prefs.getString(_wordLevelKey)),
       showTips: prefs.getBool(showTipsKey) ?? true,
       homeIntroSeen: prefs.getBool(homeIntroSeenKey) ?? false,
+      storySeen: prefs.getBool(storySeenKey) ?? prefs.containsKey(homeIntroSeenKey),
       loaded: true,
       musicOn: prefs.getBool(musicOnKey) ?? true,
       musicVolume: (prefs.getDouble(musicVolumeKey) ?? SettingsData.defaultMusicVolume).clamp(0.0, 1.0),
@@ -140,6 +149,12 @@ class SettingsController extends StateNotifier<SettingsData> {
     state = state.copyWith(showTips: value);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(showTipsKey, value);
+  }
+
+  Future<void> markStorySeen() async {
+    state = state.copyWith(storySeen: true);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(storySeenKey, true);
   }
 
   Future<void> markHomeIntroSeen() async {

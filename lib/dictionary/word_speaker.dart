@@ -18,6 +18,15 @@ class WordSpeaker {
       // No voice engine, or the plugin isn't available on this platform.
     }
   }
+
+  /// Stops whatever is being read aloud.
+  Future<void> stop() async {
+    try {
+      await _tts?.stop();
+    } catch (_) {
+      // As above.
+    }
+  }
 }
 
 /// Overridable in tests.
