@@ -18,10 +18,7 @@ import 'town_sheet.dart';
 // still read straight on into the house. The pictures are ready-made 3D ones
 // (tool/globe_art/town_part.js); cottages are put together here from parts.
 
-/// How high the foot of a building is, under its letters (squares).
-const double _kFoot = 0.5;
-
-/// The same for a cottage: its ground floor, with the door.
+/// How high a cottage's ground floor is, under its letters (squares).
 const double _kGroundFloor = 0.62;
 
 /// Where the cottage's roof starts, over its top row.
@@ -85,7 +82,7 @@ abstract class TownThing {
 
   /// For taking turns with other houses: a cottage goes after (over) a word
   /// that runs into it.
-  double get front => z - (this is HomeHouse ? 0.1 : 0);
+  double get front => z - 0.1;
 
   // The middle of its front row's lower edge, one square right, one square up.
   late final Offset _base, _right, _up;
@@ -105,8 +102,7 @@ abstract class TownThing {
     if (!(Offset.zero & proj.size).inflate(cell * (wide + deep + 3)).contains(_base)) return false;
     z = _ground(wide / 2, deep - 0.4).z;
     bool letters(int back) => [for (var u = -1; u <= wide; u++) u].any((u) => village.letters.containsKey(_cell(u, -back)));
-    // In Build every letter must be easy to read.
-    _low = letters(1) ? (proj is FlatProjection ? 0.16 : 0.24) : (letters(2) ? 0.72 : 1);
+    _low = letters(1) ? 0.24 : (letters(2) ? 0.72 : 1);
     return true;
   }
 
@@ -194,57 +190,6 @@ abstract class TownThing {
       ], Rect.fromLTRB(s.$1 + (l - s.$5) * kTownPx, s.$2 + (s.$6 - cuts[i]) * kTownPx, s.$1 + (r - s.$5) * kTownPx,
           s.$2 + (s.$6 - cuts[i + 1]) * kTownPx));
     }
-  }
-}
-
-/// A building word standing as its building: WELL is a well, its four letters
-/// round the wall.
-class WordHouse extends TownThing {
-  WordHouse._(super.proj, super.village, this.word, this.cells,
-      {required super.row, required super.col, required super.rows, required super.cols, super.rise, this.fall});
-
-  /// How far up it drops in from (pixels); null: half the screen.
-  final double? fall;
-
-  final String word;
-  final List<int> cells;
-
-  @override
-  double get foot => _kFoot;
-  @override
-  double get crown => 1.1;
-
-  /// Null when it can't be seen (or there is no picture of it).
-  static WordHouse? of(GlobeProjection proj, GlobeVillage village, ({String word, List<int> cells}) run,
-      {double rise = 1, double? fall}) {
-    if (run.cells.isEmpty || !kTownSheet.containsKey('${run.word}_a')) return null;
-    final a = math.min(run.cells.first, run.cells.last), b = math.max(run.cells.first, run.cells.last);
-    final row = a ~/ kPlanetBoard, col = a % kPlanetBoard;
-    final h = WordHouse._(proj, village, run.word, run.cells,
-        row: row, col: col, rows: b ~/ kPlanetBoard - row + 1, cols: b % kPlanetBoard - col + 1, rise: rise, fall: fall);
-    return h.measure() ? h : null;
-  }
-
-  @override
-  void paint(Canvas canvas, {required int Function(int cell) colorOf}) {
-    final art = GlobeArt.loaded;
-    if (art == null) return;
-    // It drops in from above, then settles.
-    final up = (1 - rise) * (fall ?? proj.size.height * 0.5);
-    canvas.save();
-    canvas.translate(0, -up);
-    final batch = _Batch();
-    _piece(batch, '$word${deep == 1 ? '_a' : '_d'}');
-    batch.draw(canvas, art.town);
-    canvas.restore();
-  }
-
-  // Its shape never bends while it drops.
-  @override
-  Offset at(double x, double y) {
-    final top = foot + deep;
-    final h = y > top ? deep + (y - top) * _low : y - foot;
-    return _base + _right * x + _up * h;
   }
 }
 
@@ -409,43 +354,4 @@ class HomeHousePainter extends CustomPainter {
       oldDelegate.band != band ||
       oldDelegate.silhouette != silhouette ||
       oldDelegate.tile != tile;
-}
-
-/// A building's picture for cards and the Journal: the word itself, built.
-/// [silhouette]: a flat shape (not built yet). Shows [fallback] until the art
-/// is loaded (and in tests).
-class BuildingPicture extends StatelessWidget {
-  const BuildingPicture(this.word, {super.key, this.silhouette, required this.fallback});
-
-  final String word;
-  final Color? silhouette;
-  final Widget fallback;
-
-  @override
-  Widget build(BuildContext context) {
-    final art = GlobeArt.loaded;
-    final spot = kTownSheet['${word}_a'];
-    if (art == null || spot == null) return fallback;
-    return CustomPaint(painter: _BuildingPainter(art.town, spot, silhouette), size: Size.infinite);
-  }
-}
-
-class _BuildingPainter extends CustomPainter {
-  _BuildingPainter(this.image, this.spot, this.silhouette);
-
-  final ui.Image image;
-  final (double, double, double, double, double, double) spot;
-  final Color? silhouette;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final src = Rect.fromLTWH(spot.$1, spot.$2, spot.$3, spot.$4);
-    final fit = applyBoxFit(BoxFit.contain, src.size, size);
-    final paint = Paint()..filterQuality = FilterQuality.medium;
-    if (silhouette != null) paint.colorFilter = ColorFilter.mode(silhouette!, BlendMode.srcIn);
-    canvas.drawImageRect(image, src, Alignment.center.inscribe(fit.destination, Offset.zero & size), paint);
-  }
-
-  @override
-  bool shouldRepaint(_BuildingPainter old) => old.image != image || old.spot != spot || old.silhouette != silhouette;
 }

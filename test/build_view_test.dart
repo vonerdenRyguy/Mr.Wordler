@@ -13,9 +13,8 @@ import 'package:namer_app/game/grid_providers.dart';
 import 'package:namer_app/game/letter_tile.dart';
 import 'package:namer_app/game/word_landing.dart';
 import 'package:namer_app/letterra/globe_art.dart';
-import 'package:namer_app/letterra/globe_painter.dart';
 import 'package:namer_app/letterra/globe_view.dart';
-import 'package:namer_app/letterra/home_house.dart';
+import 'package:namer_app/letterra/build_scene.dart';
 import 'package:namer_app/letterra/planet.dart';
 import 'package:namer_app/main.dart';
 import 'package:namer_app/util/theme_notifier.dart';
@@ -111,6 +110,13 @@ void main() {
     });
   }
 
+  // What lies under the letters of homes and building words.
+  List<Object> mats(WidgetTester tester) {
+    final board = tester.widget<GridBoardView>(find.byType(GridBoardView));
+    final cells = ProviderScope.containerOf(tester.element(find.byType(GridBoardView))).read(gridGameControllerProvider).boardCells;
+    return (board.scene! as BuildScene).standing(cells, 0).toList();
+  }
+
   void look(WidgetTester tester, int slot, double row, double col, double scale) {
     final v = tester.widget<InteractiveViewer>(
         find.descendant(of: find.byType(GridBoardView), matching: find.byType(InteractiveViewer)));
@@ -137,8 +143,9 @@ void main() {
       expect(find.byType(GlobeView), findsNothing);
       look(tester, slot, row + 10.0, col + 13.5, 0.9);
       await tester.pump();
-      // Plain words are tiles; the garden and the cottage are drawn houses.
+      // Every letter is a tile; the garden, the hut and the cottage lie on mats.
       expect(find.byType(LetterTile).evaluate().length, greaterThan(20));
+      expect(mats(tester), hasLength(3));
       await shot(tester, 'real$slot-close');
       look(tester, slot, row + 8.0, col + 13.5, 0.3);
       await tester.pump();
@@ -147,7 +154,22 @@ void main() {
     });
   }
 
-  testWidgets('letters in houses still pick up, and a tap opens the card', (tester) async {
+  testWidgets('an old village gets its fog pushed back to where it stands now, for nothing', (tester) async {
+    final letters = lay(0, const [('CAT', 0, 0, false)], 445, 249);
+    await open(tester, letters, {'CAT'});
+    Future<VillageSaveData> saved() async => VillageSaveData.fromJson(
+        jsonDecode((await SharedPreferences.getInstance()).getString('infiniteEstateVillageSave')!) as Map<String, dynamic>);
+    final save = (await tester.runAsync(saved))!;
+    final fog = FogMap.fromBase64(save.cleared!);
+    // An eight-letter word fits outward from the last letter.
+    for (var i = 1; i <= 6; i++) {
+      expect(fog.isCleared(445 * _n + 251 + i), isTrue, reason: '$i');
+    }
+    final homes = (await tester.runAsync(SharedPreferences.getInstance))!.getString('portfolioData') ?? '';
+    expect(homes, isNot(contains(RegExp(r'"(xp|totalXp|coins|currency)":[1-9]'))));
+  });
+
+  testWidgets('letters of buildings still pick up, and a tap opens the card', (tester) async {
     final letters = lay(0, _village, 440, 238);
     await open(tester, letters, allWords);
     look(tester, 0, 450, 251, 1);
@@ -170,7 +192,7 @@ void main() {
     await tester.pumpAndSettle();
     // Drag the garden's G away: the garden is only letters again.
     final ref = ProviderScope.containerOf(tester.element(find.byType(GridBoardView)));
-    final before = find.byType(LetterTile).evaluate().length;
+    final before = mats(tester).length;
     final g = 445 * _n + 251;
     expect(ref.read(gridGameControllerProvider).boardCells[g], 'G');
     final drag = await tester.startGesture(on(445, 251));
@@ -181,7 +203,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(ref.read(gridGameControllerProvider).boardCells[g], isNull);
     expect(ref.read(gridGameControllerProvider).boardCells[445 * _n + 253], 'G');
-    expect(find.byType(LetterTile).evaluate().length, greaterThan(before));
+    expect(mats(tester).length, lessThan(before));
     expect(tester.takeException(), isNull);
   });
 
@@ -209,22 +231,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(GridBoardView), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });
-
-  test('straight down, every letter of a house is exactly on its square', () {
-    for (final slot in const [0, 2, 4, 6]) {
-      final turn = harborTurn(slot);
-      final letters = lay(slot, [('VAN', 0, 0, false), ('ARE', 1, 0, false), ('NET', 2, 0, false)], 440, 240);
-      final v = GlobeVillage(slot: slot, name: '', letters: letters);
-      final home = blockHomesOf(v).single;
-      final house = HomeHouse.of(FlatProjection(size: const Size(22000, 22000), cell: 44, turn: turn), v, home)!;
-      for (final c in home.cells) {
-        final s = screenOfBoard(c ~/ _n, c % _n, turn, _n);
-        final t = house.tile(c);
-        expect((t[0] - Offset(s.col * 44, s.row * 44)).distance, lessThan(0.01));
-        expect((t[2] - Offset((s.col + 1) * 44, (s.row + 1) * 44)).distance, lessThan(0.01));
-      }
-    }
   });
 }
 

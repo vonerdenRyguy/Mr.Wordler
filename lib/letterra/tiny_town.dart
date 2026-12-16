@@ -17,7 +17,7 @@ import 'port.dart';
 /// same town is drawn bigger than its ground ([spread]), so its shape can still
 /// be made out from space.
 class TinyTown {
-  TinyTown._(this.things, this.ways, this.cells, this.piers, this.boats, this.anchor, this.middle, this.front,
+  TinyTown._(this.things, this.ways, this.cells, this.piers, this.boats, this.canoes, this.anchor, this.middle, this.front,
       this.right, this.decor, this._most);
 
   final List<TinyThing> things;
@@ -28,8 +28,9 @@ class TinyTown {
   /// Every square that is road (or has a house on it).
   final Set<int> cells;
 
-  /// DOCK and BOAT words also put a pier or a boat on the water: how many.
-  final int piers, boats;
+  /// DOCK, BOAT and CANOE words put a pier or a boat on the water: how many
+  /// ([boats] counts the canoes too).
+  final int piers, boats, canoes;
 
   /// The spot that stays put when the town is drawn bigger: its edge nearest
   /// the sea, so it only ever grows inland. And the middle of its letters.
@@ -65,16 +66,21 @@ class TinyTown {
   static const _afloat = {'DOCK', 'BOAT', 'CANOE'};
 
   /// Pictures that lie on the ground rather than stand on it.
-  static const flat = {'garden', 'field', 'shell'};
+  static const flat = {'garden', 'shell'};
 
   /// The picture for a building word (life_sheet.dart).
-  static String picFor(String word) => switch (word) {
-        // The Cloud Cap borrows pictures until its own are drawn.
-        'WINDMILL' => 'mill',
-        'BELL' => 'tower',
-        'BALLOON' => 'garden',
-        'KITE' => 'field',
-        _ => kLifeSheet.containsKey(word.toLowerCase()) ? word.toLowerCase() : 'cot_meadow1',
+  static String picFor(String word) =>
+      kLifeSheet.containsKey(word.toLowerCase()) ? word.toLowerCase() : 'cot_meadow1';
+
+  /// How far behind its road a building stands, for one drawn at [size]: the
+  /// road runs past its door, or past the edge of its beds or its water.
+  static double _back(String pic, double size) => switch (pic) {
+        'garden' => 0.35 + size,
+        'hut' => 0.65,
+        'shell' => 0.75,
+        // People walk over it.
+        'bridge' => 0,
+        _ => kTownGround[pic] == null ? 0.3 : 0.26 + kTownGround[pic]!.front * size,
       };
 
   static TinyTown _make(GlobeVillage v) {
@@ -104,10 +110,11 @@ class TinyTown {
     }
 
     final things = <TinyThing>[];
-    var piers = 0, boats = 0;
+    var piers = 0, boats = 0, canoes = 0;
     bool afloat(String word) {
       if (word == 'DOCK') piers++;
       if (word == 'BOAT' || word == 'CANOE') boats++;
+      if (word == 'CANOE') canoes++;
       return _afloat.contains(word);
     }
 
@@ -143,7 +150,7 @@ class TinyTown {
       final pic = picFor(run.word);
       final size = across ? (n * 0.31).clamp(0.95, pic == 'garden' ? 1.15 : 1.3).toDouble() : 0.95;
       things.add(TinyThing._(
-          pic, door - front * (pic == 'garden' ? 0.35 + size : pic == 'hut' ? 0.65 : flat.contains(pic) || pic == 'farm' ? 0.75 : 0.3), door, size, run.cells, i, null, [(pic: pic, at: Offset.zero, size: size)]));
+          pic, door - front * _back(pic, size), door, size, run.cells, i, null, [(pic: pic, at: Offset.zero, size: size)]));
     }
     if (v.letters.isEmpty) {
       // Only their names are known (an older phone in the family).
@@ -203,9 +210,9 @@ class TinyTown {
         sunny(p) &&
         decor.every((d) => (d.at - p).distance > gap) && (p - lantern).distance < kShoreEdge - 1.5;
     // A deck chair and a parasol on the grass by every HUT that has room, for
-    // whoever is on holiday.
+    // whoever is on holiday, and a camp fire by every LODGE.
     for (final t in things) {
-      if (t.pic != 'hut') continue;
+      if (t.pic != 'hut' && t.pic != 'lodge') continue;
       for (final (s, d) in const [(2.2, 0.45), (-2.2, 0.45), (0.95, 1.9), (-0.95, 1.9)]) {
         final at = t.far + right * s + front * d;
         final open = [
@@ -214,7 +221,7 @@ class TinyTown {
         ].every((c) => !cells.contains(c) && things.every((o) => !o.holds(TinyTown.spot(c), front, right)));
         if (!open || (at - lantern).distance > kShoreEdge - 1.5) continue;
         t.seat = at;
-        decor.add((pic: 'beach', at: at, size: 1));
+        decor.add((pic: t.pic == 'hut' ? 'beach' : 'camp', at: at, size: 1));
         break;
       }
     }
@@ -253,7 +260,7 @@ class TinyTown {
         decor.add((pic: pic, at: lantern + out * (kShoreEdge - d) + along * s, size: 1));
       }
     }
-    return TinyTown._(things, ways, cells, piers, boats, anchor, middle, front, right, decor, most);
+    return TinyTown._(things, ways, cells, piers, boats, canoes, anchor, middle, front, right, decor, most);
   }
 
   static int _cellAt(Offset p) => p.dy.floor() * kPlanetBoard + p.dx.floor();
@@ -302,12 +309,45 @@ class TinyTown {
 typedef TownPart = ({String pic, Offset at, double size});
 
 /// How a villager gets past something that stands on their road: in at one door
-/// and out at another, or round it.
-enum Passing { doors, around }
+/// and out at another, round it, or over it.
+enum Passing { doors, around, over }
+
+/// The ground of every building that isn't a plain house: left, right, back and
+/// front of where it stands, in squares, for one drawn at size 1.
+const kTownGround = <String, ({double left, double right, double back, double front})>{
+  'farm': (left: -1.4, right: 1.4, back: -1.5, front: 0.5),
+  'mill': (left: -1.05, right: 1.6, back: -1.4, front: 0),
+  'windmill': (left: -1, right: 1, back: -1.7, front: 0),
+  'tower': (left: -0.85, right: 0.85, back: -1.4, front: 0),
+  'fort': (left: -1.35, right: 1.35, back: -1.1, front: 0),
+  'castle': (left: -1.35, right: 1.35, back: -1.2, front: 0),
+  'statue': (left: -0.9, right: 0.9, back: -1, front: 0.1),
+  'bridge': (left: -1.28, right: 1.28, back: -0.85, front: 0.85),
+  'dam': (left: -1.2, right: 1.2, back: -0.95, front: 0.85),
+  'den': (left: -1.15, right: 1.15, back: -1.5, front: 0.1),
+  'cave': (left: -1.2, right: 1.2, back: -1.5, front: 0.1),
+  'mine': (left: -1.2, right: 1.2, back: -1.5, front: 0.2),
+  'igloo': (left: -1.2, right: 1.2, back: -1.5, front: 0.2),
+  'tunnel': (left: -1.25, right: 1.25, back: -1.5, front: 0.1),
+  'swing': (left: -0.95, right: 0.95, back: -0.6, front: 0.35),
+  'bell': (left: -0.9, right: 0.9, back: -0.85, front: 0.15),
+  'kite': (left: -1.05, right: 1.05, back: -1, front: 0.25),
+  'balloon': (left: -1.05, right: 1.05, back: -0.95, front: 0.3),
+};
 
 /// A house or building of a [TinyTown]. Offsets are (col, row) on the board.
 class TinyThing {
   TinyThing._(this.pic, this.far, this.door, this.size, this.cells, this.run, this.block, this.parts);
+
+  /// Just the building itself, for its picture on a card.
+  TinyThing.alone(this.pic)
+      : far = Offset.zero,
+        door = Offset.zero,
+        size = 1,
+        cells = const [],
+        run = null,
+        block = null,
+        parts = [(pic: pic, at: Offset.zero, size: 1)];
 
   /// Its picture (life_sheet.dart).
   final String pic;
@@ -326,20 +366,26 @@ class TinyThing {
   /// What it is drawn with, from the back to the front.
   final List<TownPart> parts;
 
-  /// The deck chair beside a hut.
+  /// The deck chair beside a hut, or the fire beside a lodge.
   Offset? seat;
 
-  Passing get passing =>
-      const {'garden', 'field', 'farm', 'shell', 'well', 'statue', 'swing'}.contains(pic) ? Passing.around : Passing.doors;
+  Passing get passing => switch (pic) {
+        'bridge' => Passing.over,
+        'garden' || 'shell' || 'well' => Passing.around,
+        // Walls with room for a door at the side.
+        'fort' || 'castle' => Passing.doors,
+        _ => kTownGround.containsKey(pic) ? Passing.around : Passing.doors,
+      };
 
   /// The ground it takes up: left, right, back and front of [far], in squares
   /// (to the right and down, as you look at it).
   late final ({double left, double right, double back, double front}) ground = switch (pic) {
     'garden' => (left: -1.35 * size, right: 1.35 * size, back: -1.05 * size, front: 1.02 * size),
-    'farm' => (left: -0.95 * size, right: 0.95 * size, back: -0.8, front: 0.35),
-    'field' => (left: -1.0, right: 1.0, back: -0.8, front: 0.3),
-    'shell' || 'well' || 'statue' || 'swing' => (left: -0.6, right: 0.6, back: -0.8, front: 0.15),
-    _ => _walls(),
+    'shell' || 'well' => (left: -0.6, right: 0.6, back: -0.8, front: 0.15),
+    _ => switch (kTownGround[pic]) {
+        final g? => (left: g.left * size, right: g.right * size, back: g.back * size, front: g.front * size),
+        null => _walls(),
+      },
   };
 
   ({double left, double right, double back, double front}) _walls() {

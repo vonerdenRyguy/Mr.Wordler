@@ -18,7 +18,7 @@ const int kGoalCoins = 20;
 
 /// How much of [kind] a family of [members] aims for.
 int goalTarget(GoalKind kind, int members) => switch (kind) {
-      GoalKind.fog => 100 * members,
+      GoalKind.fog => 180 * members,
       GoalKind.buildings => members + 1,
       GoalKind.words => 7 * members,
     };

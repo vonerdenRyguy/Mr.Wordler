@@ -164,11 +164,6 @@ class GridTileWidget extends ConsumerWidget {
     final isBoard = location.zone == TileZone.board;
     // Only the tiles a landing actually involves rebuild (see fxFor).
     final fx = isBoard ? ref.watch(tileLandingProvider.select((l) => fxFor(l, location.index))) : null;
-    // Its letter is in a house's picture: only something to hold and tap.
-    final scene = this.scene;
-    final housed = scene != null &&
-        letter != null &&
-        ref.watch(gridGameControllerProvider.select((s) => scene.covers(s.boardCells, location.index)));
     final showPin = !isBoard && isPinned && letter != null;
 
     // The cell is just the slot; the letter is drawn by LetterTile inside.
@@ -234,31 +229,26 @@ class GridTileWidget extends ConsumerWidget {
             // A faint face shows where the tile came from.
             childWhenDragging: placed(LetterTile.ghost()),
             child: GestureDetector(
-              behavior: housed ? HitTestBehavior.opaque : null,
               onTap: !isBoard
                   ? null
-                  : housed
-                      ? () => scene.tapHouse(location.index)
-                      : loose && onLooseTap != null
-                          ? () => onLooseTap!(location.index)
-                          : onLetterTap != null
-                              ? () => onLetterTap!(location.index)
-                              : null,
+                  : loose && onLooseTap != null
+                      ? () => onLooseTap!(location.index)
+                      : onLetterTap != null
+                          ? () => onLetterTap!(location.index)
+                          : null,
               // Board tiles can be part of a placed word (long-press for a
               // definition); rack tiles can be pinned instead, if enabled.
               onLongPress: isBoard
                   ? () => _showDefinitionIfAny(context, ref, location.index)
                   : (onTogglePin != null ? () => onTogglePin!(location.index) : null),
-              child: housed
-                  ? Semantics(label: 'Letter $letter', child: const SizedBox.expand())
-                  : placed(LetterTile(
-                      letter: letter,
-                      isBoard: isBoard,
-                      isPinned: showPin,
-                      fx: fx,
-                      stripe: stripe,
-                      loose: isBoard && loose,
-                      soft: scene != null)),
+              child: placed(LetterTile(
+                  letter: letter,
+                  isBoard: isBoard,
+                  isPinned: showPin,
+                  fx: fx,
+                  stripe: stripe,
+                  loose: isBoard && loose,
+                  soft: scene != null)),
             ),
           );
         } else if (guest case final guest?) {
@@ -613,7 +603,7 @@ class GridBoardView extends ConsumerWidget {
   }
 }
 
-// The scene's land and houses, each kept as its own picture while the board is
+// The scene's land and mats, each kept as its own picture while the board is
 // only being moved about.
 List<Widget> _under(BoardScene scene, BoardWindow window) => [
       Positioned.fill(
@@ -624,7 +614,7 @@ List<Widget> _under(BoardScene scene, BoardWindow window) => [
           child: RepaintBoundary(
             child: Consumer(
               builder: (context, ref, _) => CustomPaint(
-                painter: scene.houses(window, ref.watch(gridGameControllerProvider.select((s) => s.boardCells))),
+                painter: scene.mats(window, ref.watch(gridGameControllerProvider.select((s) => s.boardCells))),
               ),
             ),
           ),
@@ -636,7 +626,7 @@ Widget _over(BoardScene scene, BoardWindow window) => Positioned.fill(
       child: IgnorePointer(
         child: Consumer(
           builder: (context, ref, _) => CustomPaint(
-            painter: scene.dropping(window, ref.watch(gridGameControllerProvider.select((s) => s.boardCells))),
+            painter: scene.badges(window, ref.watch(gridGameControllerProvider.select((s) => s.boardCells))),
           ),
         ),
       ),
@@ -854,7 +844,6 @@ class _FarBoardPainter extends CustomPainter {
         final guest = cells[i] == null ? guests[i] : null;
         final l = cells[i] ?? guest?.letter;
         if (l == null) continue;
-        if (scene != null && guest == null && scene!.covers(cells, i)) continue;
         final rect = Rect.fromLTWH(col * size + 2, row * size + 2, size - 4, size - 4);
         final rr = RRect.fromRectAndRadius(rect, const Radius.circular(7));
         if (scene != null) {

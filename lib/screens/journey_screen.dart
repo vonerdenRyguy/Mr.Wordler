@@ -8,8 +8,8 @@ import '../lore/lore_data.dart';
 import 'lore_book_screen.dart';
 import '../letterra/globe_art.dart';
 import '../letterra/planet.dart' show Band;
-import '../letterra/globe_painter.dart' show GlobePainter, reachFromFog;
-import '../letterra/sprite_picture.dart';
+import '../letterra/globe_painter.dart' show reachFromFog;
+import '../letterra/town_layer.dart';
 import '../online/family_online_controller.dart';
 import '../online/planet_state.dart' show kCloudsTestOpen;
 import '../settings/settings_controller.dart';
@@ -426,8 +426,8 @@ class _BuildingLine extends StatelessWidget {
           SizedBox(
             width: 38,
             height: 38,
-            child: SpritePicture(
-              GlobePainter.spriteForWord(def.word),
+            child: BuildingPicture(
+              def.word,
               silhouette: built ? null : WColors.muted,
               fallback: Icon(def.icon, color: built ? def.color : WColors.muted, size: 26),
             ),
@@ -510,7 +510,7 @@ class _Skyline extends StatelessWidget {
           key: ValueKey('shape-${d.word}'),
           width: 40,
           height: 40,
-          child: SpritePicture(GlobePainter.spriteForWord(d.word), silhouette: color, fallback: Icon(d.icon, color: color, size: 28)),
+          child: BuildingPicture(d.word, silhouette: color, fallback: Icon(d.icon, color: color, size: 28)),
         ),
     ]);
   }

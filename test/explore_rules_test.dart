@@ -135,10 +135,10 @@ void main() {
       expect(minLength(Ring.mountains, WordLevel.wordsmith), 7);
     });
 
-    test('clearRadius: 4 for sprout, 3 for all others', () {
-      expect(clearRadius(WordLevel.sprout), 4);
+    test('clearRadius: 7 for sprout, 6 for all others', () {
+      expect(clearRadius(WordLevel.sprout), 7);
       for (final level in [WordLevel.explorer, WordLevel.builder, WordLevel.wordsmith]) {
-        expect(clearRadius(level), 3);
+        expect(clearRadius(level), 6);
       }
     });
   });

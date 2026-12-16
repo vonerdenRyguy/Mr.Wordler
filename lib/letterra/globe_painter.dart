@@ -769,6 +769,7 @@ class GlobePainter extends CustomPainter {
 
     final wide = math.min(proj.radius * 0.19, size.shortestSide * 0.17);
     for (final v in villages) {
+      if (liveTowns) continue; // the town layer draws it, over its waves
       final lon = slotAngle(v.slot);
       // The port keeps its true size close in, and never grows huge on the way.
       final unit = math.max(wide * 0.62, zoomedIn ? proj.cellPixels * 3.4 : 0.0);
@@ -779,7 +780,7 @@ class GlobePainter extends CustomPainter {
       final per = proj.pixelsAt(0, quay, 1);
       if (!per.isFinite || per <= 0) continue;
       final step = unit / per;
-      stand(-3.0 * _deg - step * 0.1, quay, GlobeSprite.port, unit * 1.1);
+      stand(-3.0 * _deg + step * (zoomedIn ? 0.6 : -0.1), quay, GlobeSprite.port, unit * 1.1);
       stand(-3.0 * _deg - step * 0.75, quay + step * 0.95,
           [GlobeSprite.boatGold, GlobeSprite.boatCoral, GlobeSprite.boatGreen][k], unit * 0.95);
       stand(-2.0 * _deg, quay + step * 0.9,
@@ -883,46 +884,6 @@ class GlobePainter extends CustomPainter {
       if (spot(star) case final s?) paintGoldStar(canvas, s.at, s.cell * 0.8, quiet: starQuiet);
     }
   }
-
-  static GlobeSprite spriteForWord(String word) => switch (word) {
-        'BARN' => GlobeSprite.barn,
-        'FARM' => GlobeSprite.farm,
-        'TOWER' => GlobeSprite.tower,
-        'BRIDGE' => GlobeSprite.bridge,
-        'GARDEN' => GlobeSprite.garden,
-        'HOUSE' => GlobeSprite.houseRed,
-        'MILL' => GlobeSprite.mill,
-        'WELL' => GlobeSprite.well,
-        'HUT' => GlobeSprite.hut,
-        'DOCK' => GlobeSprite.dock,
-        'BOAT' => GlobeSprite.boat,
-        'SHELL' => GlobeSprite.shell,
-        'DEN' => GlobeSprite.den,
-        'CABIN' => GlobeSprite.cabin,
-        'SWING' => GlobeSprite.swing,
-        'LODGE' => GlobeSprite.lodge,
-        'DAM' => GlobeSprite.dam,
-        'CANOE' => GlobeSprite.canoe,
-        'FORT' => GlobeSprite.fort,
-        'CASTLE' => GlobeSprite.castle,
-        'STATUE' => GlobeSprite.statue,
-        'CAVE' => GlobeSprite.cave,
-        'MINE' => GlobeSprite.mine,
-        'IGLOO' => GlobeSprite.igloo,
-        'TUNNEL' => GlobeSprite.tunnel,
-        // The Cloud Cap's borrow pictures until the art pass (spec-19).
-        'BELL' => GlobeSprite.tower,
-        'KITE' => GlobeSprite.flagGold,
-        'BALLOON' => GlobeSprite.garden,
-        'WINDMILL' => GlobeSprite.mill,
-        _ => const [
-            GlobeSprite.houseRed,
-            GlobeSprite.houseBlue,
-            GlobeSprite.houseGold,
-            GlobeSprite.houseGreen,
-            GlobeSprite.housePurple,
-          ][word.codeUnits.fold<int>(0, (a, b) => a + b) % 5],
-      };
 
   /// The worn paths of every town, from door to door and down to the pier.
   void _paintTownGround(Canvas canvas, GlobeProjection proj) {

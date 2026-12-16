@@ -1,4 +1,4 @@
-"""Renders the town up close (town_life_part.js): houses, trees and the parts of
+"""Renders the town up close (town_life_part.js, town_buildings_part.js): houses, trees and the parts of
 its people, and packs them into assets/globe/life.webp, with where each one is
 in lib/letterra/life_sheet.dart. Needs Edge, Pillow and the internet (three.js).
 
@@ -10,7 +10,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 FONT = '/assets/fonts/LilitaOne-Regular.ttf'
-UNIT = 240
+UNIT = 220
 
 
 def read(name):
@@ -40,7 +40,7 @@ garden = block(show, '{const g=new T.Group(),w=3.5,d=2.7;put(g,...GA);').replace
 models.append('function gardenG()' + garden[:-1] + ';return g}')
 well = block(show, '{const g=new T.Group();add(g,cyl(.46,.5,.5,26)').replace('put(g,-1.85,.35,0,.95)', '')
 models.append('function wellG()' + well[:-1] + ';return g}')
-page = sprites[:sprites.index('const cam=new T.Perspective')] + town + '\n'.join(models) + '\n' + read('town_life_part.js')
+page = sprites[:sprites.index('const cam=new T.Perspective')] + town + '\n'.join(models) + '\n' + read('town_buildings_part.js') + read('town_life_part.js')
 page = (page + '\n</script></body></html>').replace('../../assets/', '/assets/')
 pics, info, done = {}, [], threading.Event()
 

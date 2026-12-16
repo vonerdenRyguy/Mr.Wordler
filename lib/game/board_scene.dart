@@ -44,24 +44,18 @@ class BoardWindow {
   int get hashCode => Object.hash(firstRow, lastRow, firstCol, lastCol, cell, turn, grid, far);
 }
 
-/// What the village's board is drawn on and in (Ryan, 2026-12-15: one Build
-/// view with the planet's look). Every painter works in the board's own
-/// pixels. The letters themselves stay tiles you can pick up.
+/// What the village's board is drawn on and in (Ryan, 2026-12-15: one simple
+/// Build view on the planet's land; the houses themselves are for the planet).
+/// Every painter works in the board's own pixels. The letters stay tiles.
 abstract class BoardScene {
   const BoardScene();
 
   /// The land, the fog and the grid, under everything.
   CustomPainter ground(BoardWindow window);
 
-  /// Houses, under the plain letters, so no letter is ever hidden.
-  CustomPainter houses(BoardWindow window, List<String?> letters);
+  /// The mats under the letters of homes and building words.
+  CustomPainter mats(BoardWindow window, List<String?> letters);
 
-  /// A house just dropping into place, over the letters (null: none).
-  CustomPainter? dropping(BoardWindow window, List<String?> letters);
-
-  /// Whether the letter on [index] is part of a house's picture.
-  bool covers(List<String?> letters, int index);
-
-  /// A letter in a house was tapped.
-  void tapHouse(int index);
+  /// What says which is which, over the letters.
+  CustomPainter badges(BoardWindow window, List<String?> letters);
 }

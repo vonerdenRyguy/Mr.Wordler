@@ -21,7 +21,7 @@ void main() {
       expect(weekKeyFor(_monday), _week);
       expect(weekKeyFor(DateTime.utc(2026, 12, 6, 23)), _week);
       expect(weekKeyFor(DateTime.utc(2026, 12, 7)), '2026-12-07');
-      expect(goalTarget(GoalKind.fog, 3), 300);
+      expect(goalTarget(GoalKind.fog, 3), 540);
       expect(goalTarget(GoalKind.buildings, 3), 4);
       expect(goalTarget(GoalKind.words, 3), 21);
       expect(goalTitle(GoalKind.fog, 300), 'Clear 300 squares of fog');
@@ -54,11 +54,11 @@ void main() {
     });
 
     test('progress counts from Monday, whichever goal wins, and finishes it once', () {
-      var w = addProgress(const FamilyWeek(week: _week), 'a', {GoalKind.fog: 120, GoalKind.words: 4},
+      var w = addProgress(const FamilyWeek(week: _week), 'a', {GoalKind.fog: 200, GoalKind.words: 4},
           memberUids: _three, now: _monday);
       w = pickGoal(w, 'a', GoalKind.fog, memberUids: ['a'], now: _monday);
-      expect(w.target, 100);
-      expect(w.total, 120);
+      expect(w.target, 180);
+      expect(w.total, 200);
       expect(w.done, isTrue);
       final back = FamilyWeek.fromData(_week, w.toData());
       expect(back.toData(), w.toData());

@@ -8,12 +8,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../ui/tokens.dart';
+import 'globe_art.dart';
 import 'globe_painter.dart';
 import 'life_sheet.dart';
 import 'planet.dart';
+import 'port.dart';
 import 'street.dart';
 import 'tiny_town.dart';
 import 'town_life.dart';
+import 'waves.dart';
 
 /// From this many pixels a square the town is a layer of its own, with its
 /// people about.
@@ -37,6 +40,14 @@ const _doorColor = <String, Color>{
   'cot_mountains1': Color(0xFFB4372A),
   'cot_clouds1': Color(0xFF9A6BD0),
   'house': Color(0xFFE2573F),
+  'barn': Color(0xFFB4372A),
+  'mill': Color(0xFFE0A15A),
+  'windmill': Color(0xFF9A6BD0),
+  'tower': Color(0xFF8A63C9),
+  'fort': Color(0xFF7A4A2A),
+  'castle': Color(0xFF7A4A2A),
+  'cabin': Color(0xFFB4502F),
+  'lodge': Color(0xFF4F8A43),
 };
 
 /// Pictures drawn together, at one distance.
@@ -59,6 +70,149 @@ class _Quad {
 
   /// How wide it is drawn next to how tall (a door half open, a wing).
   final double wide;
+
+  /// A bit of string from [a] to [b].
+  static _Quad line(Offset a, Offset b, double wide, int tint) {
+    final d = b - a, k = d.distance / 8;
+    return _Quad('line', a, k, wide: wide / math.max(d.distance, 1e-3), lean: math.atan2(-d.dx, d.dy), tint: tint);
+  }
+}
+
+// The port: a pier from the sand out over the water, the village's flag, and
+// the boats; one more of each for every DOCK, BOAT and CANOE.
+void _port(List<_Thing> out, Size size, GlobeProjection proj, GlobeVillage v, TinyTown town, double time) {
+  final a = portAngle(v.slot, v.letters.keys), k = v.slot % 3;
+  // From further off it is drawn bigger, as the planet draws it.
+  final grow = math.max(1.0, size.shortestSide * 0.105 / proj.cellPixels / 3.4);
+  void put(String pic, double side, double far, {double scale = 1.2, double bob = 0, double lean = 0}) {
+    final s = standSpot(
+        proj,
+        size,
+        Offset(kLanternCol + 0.5 + math.sin(a) * (kShoreEdge + far * grow) + math.cos(a) * side * grow,
+            kLanternRow + 0.5 + math.cos(a) * (kShoreEdge + far * grow) - math.sin(a) * side * grow));
+    if (s == null) return;
+    final px = s.cell * grow * _unit * scale;
+    out.add(_Thing(s.z)..quads.add(_Quad(pic, s.at.translate(0, bob * px), px / kLifeUnit, lean: s.lean + lean)));
+  }
+
+  final boats = math.min(town.boats, 3), canoes = math.min(town.canoes, boats);
+  void boat(int i, double side, double far) => put(i > boats - canoes ? 'canoe' : 'ship${(k + i) % 3}', side, far,
+      bob: 0.03 * math.sin(time * 1.4 + i * 2), lean: 0.05 * math.sin(time * 1.1 + i * 1.7));
+  put('pflag$k', -1.3, -1.0, scale: 1.6);
+  for (var i = 0; i <= math.min(town.piers, 2); i++) {
+    put('pier', i.isEven ? i * 2.0 : -4.0, -0.7);
+  }
+  for (var i = 0; i <= boats; i++) {
+    boat(i, const [2.2, 6.4, 4.2, -2.4][i], const [3.4, 4.2, 6.6, 6.0][i]);
+  }
+}
+
+// What moves on building [i] ([foot] is where it stands, a unit of its picture
+// is [px] pixels), and whoever is up on it.
+void _moving(_Thing thing, List<_Quad> over, List<(Offset, double, double)> specks, TinyThing t, int i, TownLife? life,
+    Offset foot, double px, double time, Offset? Function(TownWalker) standing) {
+  // The models are drawn at three quarters, seen from 36 degrees up.
+  Offset at(double x, double y, double z) => foot + Offset(x, -(y * 0.809 - z * 0.588)) * (px * 0.75);
+  final k = px / kLifeUnit, stir = life?.stirs[i] ?? 0, seed = i * 1.7;
+  final up = [
+    for (final w in life?.walkers ?? const <TownWalker>[])
+      if (w.perch?.thing == i) w
+  ];
+  void people({Offset by = Offset.zero}) {
+    for (final w in up) {
+      final p = w.perch!;
+      _person(thing, over, w, at(p.x, p.y, p.z) + by, px / t.size, time);
+    }
+  }
+
+  switch (t.pic) {
+    case 'mill':
+      thing.quads.add(_Quad('wheel', at(1.34, 0.62, 0.2), k, lean: time * 0.7 + seed));
+    case 'windmill':
+      thing.quads.add(_Quad('sails', at(0, 2.2, 0.06), k, lean: time * 0.55 + seed));
+    case 'bell':
+      thing.quads.add(_Quad('bellring', at(0, 1.74, -0.3), k, lean: (0.03 + 0.42 * stir) * math.sin(time * 5)));
+    case 'swing':
+      // To and fro, slowly when there is only the wind.
+      final lean = (0.05 + 0.5 * stir) * math.sin(time * TownLife.swinging + seed), top = at(0.3, 1.8, -0.02);
+      thing.quads.add(_Quad('seat', top, k, lean: lean));
+      for (final w in up) {
+        // Sitting on it, their own size whatever the tree's.
+        final seat = top + Offset(-math.sin(lean), math.cos(lean)) * (1.24 * 0.75 * px), own = px / t.size;
+        final hip = const Offset(0.02, 0.27) * own;
+        _person(
+            thing,
+            over,
+            w,
+            seat + Offset(hip.dx * math.cos(lean) - hip.dy * math.sin(lean), hip.dx * math.sin(lean) + hip.dy * math.cos(lean)),
+            own,
+            time,
+            lean: lean);
+      }
+      return;
+    case 'balloon':
+      // It only strains at its rope until somebody is in it.
+      final rise = up.isEmpty ? 0.0 : up.first.lift;
+      final lift = Offset(0.14 * rise * math.sin(time * 0.6),
+              -(0.03 * math.sin(time * 1.3 + seed)) - rise * (0.55 + 0.1 * math.sin(time * 0.9))) *
+          px;
+      final base = at(0, 0.12, -0.45) + lift;
+      thing.quads
+        ..add(_Quad.line(at(0.72, 0.25, -0.2), base.translate(px * 0.2, 0), px * 0.02, 0xFFD9C39A))
+        ..add(_Quad('airship', base, k));
+      people(by: lift);
+      thing.quads.add(_Quad('basket', base, k));
+      return;
+    case 'kite':
+      // Flown by whoever is there, or tied to its post.
+      final flying = life?.walkers.where((w) => w.going == i && w.pose == 'cheer_f3').firstOrNull;
+      final hand = stir > 0 && flying != null ? standing(flying) : null;
+      final from = hand?.translate(px / t.size * 0.28, -px / t.size * 0.72) ?? at(0.5, 1.0, -0.4);
+      final a = foot + Offset(0.45 + 0.35 * math.sin(time * 0.7 + seed), -2.1 - 0.22 * math.sin(time * 1.1 + seed) - 0.25 * stir) * px;
+      over
+        ..add(_Quad.line(from, a, px * 0.015, 0xE6FFFFFF))
+        ..add(_Quad('kiteup', a, k, lean: 0.3 + 0.18 * math.sin(time * 1.6 + seed)));
+    case 'den':
+      // The fox looks out now and then, and comes right out for a visitor.
+      final now = (time * 0.11 + i * 0.37) % 1;
+      final out = math.max(stir, ((0.16 - (now - 0.5).abs()) * 14).clamp(0.0, 1.0)).toDouble();
+      if (out > 0) {
+        final dark = (255 * out).round();
+        thing.quads.add(_Quad(math.sin(time * 5) > 0.2 ? 'fox1' : 'fox0', at(0, 0, -0.05 + 0.3 * out), k * (0.62 + 0.22 * out),
+            tint: Color.fromARGB(math.min(255, dark * 2), dark, dark, dark).value));
+      }
+    case 'cave':
+      for (var n = 0; n < 5 && stir > 0; n++) {
+        final p = (time * 0.42 + n / 5) % 1, side = n.isEven ? 1 : -1;
+        over.add(_Quad('bat', at(side * p * (0.8 + 0.25 * n), 0.6 + 2.2 * p + 0.12 * math.sin(time * 7 + n), 0.1),
+            px * (0.12 + 0.18 * p) / 110,
+            tint: Color.fromRGBO(255, 255, 255, stir * math.min(1.0, (1 - p) * 4)).value,
+            wide: 0.45 + 0.55 * math.sin(time * 16 + n * 2).abs()));
+      }
+    case 'dam':
+      // Up on the logs, hopping when a new one comes.
+      final hop = math.sin(time * (stir > 0.5 ? 7 : 2)).abs() * (0.03 + 0.12 * stir);
+      thing.quads.add(_Quad('beaver', at(0.42, 0.5 + hop, -0.15), k * 0.95));
+    case 'barn':
+      for (final (n, (x, z)) in const [(-0.72, 0.5), (0.62, 0.62), (0.95, 0.38)].indexed) {
+        final peck = math.sin(time * 1.6 + n * 2.2 + seed) > 0.35;
+        thing.quads.add(_Quad(peck ? 'hen1' : 'hen0', at(x + 0.1 * math.sin(time * 0.35 + n * 2), 0, z), k,
+            mirror: math.cos(time * 0.35 + n * 2) < 0));
+      }
+    case 'igloo':
+      // A little snow of its own.
+      for (var n = 0; n < 9; n++) {
+        final p = (time * 0.16 + n * 0.37) % 1;
+        specks.add((
+          at(-1.1 + (n * 0.61) % 2.2 + 0.1 * math.sin(time + n), 2.6 * (1 - p), -0.4),
+          px * 0.028,
+          0.9 * math.min(1.0, (1 - p) * 5) * math.min(1.0, p * 5),
+        ));
+      }
+  }
+  if (up.isEmpty) return;
+  people();
+  if (kLifeSheet.containsKey('${t.pic}_rail')) thing.quads.add(_Quad('${t.pic}_rail', foot, k));
 }
 
 /// Draws [villages]' towns: houses, trees, and their people when [lives] has
@@ -104,6 +258,8 @@ void paintTowns(
           ..add(_Quad('door_in', foot, scale))
           ..add(_Quad('door_leaf', at, scale, tint: door.value, wide: math.cos(open * 1.4)));
       }
+      _moving(thing, over, smoke, t, i, life, foot, px, time,
+          (w) => standSpot(proj, size, town.place(w.at, k))?.at);
       out.add(thing);
       for (final side in const [-1, 1]) {
         // A side door stands out from the wall as it opens.
@@ -130,7 +286,7 @@ void paintTowns(
         }
       }
       if (life == null) continue;
-      if (t.pic == 'house' || t.block != null) {
+      if (t.block != null || const {'house', 'cabin', 'lodge', 'mill'}.contains(t.pic)) {
         final busy = life.isIn(i) ? 1.0 : 0.45;
         for (var k = 0; k < 4; k++) {
           final p = (time * 0.22 + k / 4 + i * 0.13) % 1;
@@ -150,15 +306,22 @@ void paintTowns(
       // Trees nod a little in the wind.
       final sway = switch (d.pic) { 'palm' => 0.035, 'cherry' || 'leafy1' || 'leafy2' => 0.016, _ => 0.0 };
       out.add(_Thing(s.z)
-        ..quads.add(_Quad(d.pic, s.at, px / kLifeUnit, lean: s.lean + sway * math.sin(time * 1.15 + d.at.dx * 1.7 + d.at.dy))));
+        ..quads.add(_Quad(d.pic, s.at, px / kLifeUnit, lean: s.lean + sway * math.sin(time * 1.15 + d.at.dx * 1.7 + d.at.dy)))
+        ..quads.addAll([
+          if (d.pic == 'camp')
+            _Quad('fire${(time * 9).floor() % 4}', s.at.translate(0, -px * 0.02), px * 0.42 / 150, wide: 1 + 0.06 * math.sin(time * 11)),
+        ]));
     }
+    _port(out, size, proj, v, town, time);
     if (life == null) continue;
     for (final w in life.walkers) {
-      if (w.hidden) continue;
+      if (w.hidden || w.perch != null) continue;
       final s = standSpot(proj, size, town.place(w.at, k));
       if (s == null) continue;
       final px = s.cell * k * _unit;
-      _person(out, over, w, s.at, s.z, px, time);
+      final thing = _Thing(s.z - kShoreCellRad * 0.05);
+      out.add(thing);
+      _person(thing, over, w, s.at, px, time);
       if (w.put case final put?) {
         final at = standSpot(proj, size, town.place(put.at, k));
         if (at != null) out.add(_Thing(at.z)..quads.add(_Quad(put.pic, at.at.translate(0, -px * 0.27), px / kLifeUnit)));
@@ -174,21 +337,24 @@ void paintTowns(
 }
 
 // A villager: pale parts from the sheet, coloured in as they look.
-void _person(List<_Thing> out, List<_Quad> over, TownWalker w, Offset foot, double z, double px, double time) {
+void _person(_Thing thing, List<_Quad> over, TownWalker w, Offset foot, double px, double time, {double lean = 0}) {
   final lies = w.pose.startsWith('lounge');
   final k = px / kLifeUnit, m = w.mirror && !lies, look = w.look;
   // Standing about, they breathe and tip their heads a little.
   final rest = w.pose.startsWith('idle') || lies, beat = time + w.folk.id.hashCode % 7;
   final nod = rest ? 0.05 * math.sin(beat * 1.1) : 0.0;
-  final thing = _Thing(z - kShoreCellRad * 0.05);
-  if (!lies) thing.quads.add(_Quad('shadow', foot, px * 0.62 / 96 * w.seen));
+  if (!lies && w.perch == null) thing.quads.add(_Quad('shadow', foot, px * 0.62 / 96 * w.seen));
   final at = foot.translate(0, -w.hop * px);
   void put(String pic, Offset p, [Color tint = const Color(0xFFFFFFFF), double scale = 1]) {
-    if (kLifeSheet.containsKey(pic)) thing.quads.add(_Quad(pic, p, k * scale, tint: tint.withOpacity(w.seen).value, mirror: m, lean: pic.startsWith('h_') ? nod : 0));
+    if (kLifeSheet.containsKey(pic)) thing.quads.add(_Quad(pic, p, k * scale, tint: tint.withOpacity(w.seen).value, mirror: m, lean: lean + (pic.startsWith('h_') ? nod : 0)));
   }
 
   final (hx, hy, gx, gy) = kLifeJoints[w.pose]!;
-  Offset joint(double x, double y) => at + Offset(m ? -x : x, -y) * px;
+  Offset joint(double x, double y) {
+    final q = Offset(m ? -x : x, -y) * px;
+    return at + Offset(q.dx * math.cos(lean) - q.dy * math.sin(lean), q.dx * math.sin(lean) + q.dy * math.cos(lean));
+  }
+
   put('p_${w.pose}_all', at, look.outfit);
   put('p_${w.pose}_pants', at, look.pants);
   put('p_${w.pose}_skin', at, look.skin);
@@ -206,7 +372,6 @@ void _person(List<_Thing> out, List<_Quad> over, TownWalker w, Offset foot, doub
   put('h_${d}_${hair}_outfit', neck, look.outfit);
   put('h_${d}_${hair}_plain', neck);
   if (w.held case final held?) put(held, joint(gx, gy - 0.03), const Color(0xFFFFFFFF), 0.95);
-  out.add(thing);
   if (w.bubble case final b?) over.add(_Quad(b, neck.translate(0, -px * 0.5), px * 0.5 * w.pop / 160));
 }
 
@@ -240,6 +405,63 @@ void _draw(Canvas canvas, ui.Image sheet, List<_Quad> quads) {
       ..shader = ui.ImageShader(sheet, TileMode.clamp, TileMode.clamp, Matrix4.identity().storage,
           filterQuality: FilterQuality.medium),
   );
+}
+
+/// A building's picture for cards and the Journal, just as it stands in the
+/// town. [silhouette]: a flat shape (not built yet). Shows [fallback] until the
+/// art is loaded (and in tests).
+class BuildingPicture extends StatelessWidget {
+  const BuildingPicture(this.word, {super.key, this.silhouette, required this.fallback});
+
+  final String word;
+  final Color? silhouette;
+  final Widget fallback;
+
+  @override
+  Widget build(BuildContext context) {
+    final sheet = GlobeArt.loaded?.life;
+    if (sheet == null) return fallback;
+    return CustomPaint(painter: _BuildingPainter(sheet, word, silhouette), size: Size.infinite);
+  }
+}
+
+class _BuildingPainter extends CustomPainter {
+  _BuildingPainter(this.sheet, this.word, this.silhouette);
+
+  final ui.Image sheet;
+  final String word;
+  final Color? silhouette;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pic = switch (word) { 'DOCK' => 'pier', 'BOAT' => 'ship1', _ => TinyTown.picFor(word) };
+    final thing = _Thing(0)..quads.add(_Quad(pic, Offset.zero, 1)), over = <_Quad>[];
+    _moving(thing, over, [], TinyThing.alone(pic), 0, null, Offset.zero, kLifeUnit.toDouble(), 0.4, (_) => null);
+    final all = [...thing.quads, ...over];
+    Rect? box;
+    for (final q in all) {
+      final (_, _, w, h, ax, ay) = kLifeSheet[q.pic]!;
+      // (A string may hang out of the picture; a turned sail reaches as far.)
+      if (q.pic == 'line') continue;
+      final r = q.lean.abs() > 0.2
+          ? Rect.fromCircle(center: q.foot, radius: math.max(ax, ay) * q.scale)
+          : Rect.fromLTWH(q.foot.dx - ax * q.scale, q.foot.dy - ay * q.scale, w * q.scale, h * q.scale);
+      box = box?.expandToInclude(r) ?? r;
+    }
+    final fit = applyBoxFit(BoxFit.contain, box!.size, size).destination, k = fit.width / box.width;
+    final tint = silhouette;
+    canvas.save();
+    if (tint != null) canvas.saveLayer(Offset.zero & size, Paint()..colorFilter = ColorFilter.mode(tint, BlendMode.srcIn));
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.scale(k);
+    canvas.translate(-box.center.dx, -box.center.dy);
+    _draw(canvas, sheet, all);
+    if (tint != null) canvas.restore();
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_BuildingPainter old) => old.sheet != sheet || old.word != word || old.silhouette != silhouette;
 }
 
 /// What a tap at [p] in [v]'s town means: a villager, else the house under the
@@ -376,6 +598,7 @@ class _TownPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.clipRect(Offset.zero & size);
+    paintWaves(canvas, size, of.proj, of.villages, time.value);
     paintTowns(canvas, size, of.proj, of.sheet, of.villages,
         lives: of.lives, time: time.value, highlight: of.highlight, drop: of.drop);
   }

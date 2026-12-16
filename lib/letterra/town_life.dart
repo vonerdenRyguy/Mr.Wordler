@@ -46,14 +46,24 @@ class _Step {
         mirror = null,
         put = null,
         inside = -1,
+        use = -1,
+        up = null,
         hop = false;
-  _Step.act(this.pose, this.seconds, {this.bubble, this.hold, this.mirror, this.put, this.door, this.hop = false})
+  _Step.act(this.pose, this.seconds, {this.bubble, this.hold, this.mirror, this.put, this.door, this.use = -1, this.hop = false})
       : path = null,
+        up = null,
         inside = -1;
-  _Step.inside(this.inside, this.seconds, {this.bubble})
+  _Step.up(this.use, this.seconds, this.up, {this.pose = 'idle_f', this.bubble, this.hold, this.mirror})
       : path = null,
+        put = null,
+        door = null,
+        hop = false,
+        inside = -1;
+  _Step.inside(this.inside, this.seconds, {this.bubble, this.hold})
+      : path = null,
+        up = null,
+        use = inside,
         pose = null,
-        hold = null,
         mirror = null,
         put = null,
         door = null,
@@ -80,7 +90,19 @@ class _Step {
   /// The door they are using, and the house they are in (-1: out of doors).
   final TownDoor? door;
   final int inside;
+
+  /// The building that has something moving for them (-1: none), and where on it
+  /// they are, from how many seconds this has lasted (see [TownPerch]).
+  final int use;
+  final ({double x, double y, double z, double seen}) Function(double t)? up;
 }
+
+/// Somebody up on a building: [x] right, [y] up and [z] to the front of where it
+/// stands, in the units of its own model.
+typedef TownPerch = ({int thing, double x, double y, double z});
+
+/// How high the bridge's path is, [x] from its middle.
+double bridgeHeight(double x) => 0.62 * (1 - (x / 1.4) * (x / 1.4)) + 0.06;
 
 /// One villager about town, and how to draw them right now.
 class TownWalker {
@@ -112,6 +134,11 @@ class TownWalker {
 
   /// How big the picture over their head is (it pops up).
   double pop = 1;
+
+  /// Where they are when they are up on something, and for the balloon how far
+  /// it has risen with them (0 to 1).
+  TownPerch? perch;
+  double lift = 0;
 
   /// What they have set down beside them.
   ({String pic, Offset at})? put;
@@ -179,6 +206,10 @@ class TownLife {
   /// How far each door in use stands open, 0 to 1.
   final doors = <TownDoor, double>{};
 
+  /// How far each building's own moving part has got going for a visitor, 0 to
+  /// 1: the bell rings, the swing swings, the bats fly.
+  final stirs = <int, double>{};
+
   static const _sides = [1, -1, kPlanetBoard, -kPlanetBoard];
 
   int _flood(int from) {
@@ -225,6 +256,15 @@ class TownLife {
     for (final w in walkers) {
       _step(w, dt);
     }
+    for (final w in walkers) {
+      final use = w._steps.firstOrNull?.use ?? -1;
+      if (use >= 0) stirs.putIfAbsent(use, () => 0);
+    }
+    for (final i in stirs.keys.toList()) {
+      final used = walkers.any((w) => w._steps.firstOrNull?.use == i);
+      final k = stirs[i]! + (used ? dt : -dt);
+      k <= 0 && !used ? stirs.remove(i) : stirs[i] = k.clamp(0.0, 1.0).toDouble();
+    }
     // Doors swing open for whoever is at them, and shut again behind them.
     for (final w in walkers) {
       if (w._steps.firstOrNull?.door case final d?) doors.putIfAbsent(d, () => 0);
@@ -246,6 +286,8 @@ class TownLife {
     w._in = s.inside;
     w.hop = 0;
     w.put = s.put;
+    w.perch = null;
+    w.seen = 1;
     w.bubble = s.bubble != null && w._t < math.max(2.6, s.seconds - 3) ? s.bubble : null;
     final up = (w._t / 0.3).clamp(0.0, 1.0);
     w.pop = up * (1 + 0.18 * math.sin((w._t / 0.45).clamp(0.0, 1.0) * math.pi));
@@ -259,7 +301,6 @@ class TownLife {
         w.pose = 'walk_${side.abs() > 0.6 ? 's' : down < 0 ? 'b' : 'f'}$frame';
       }
       w.at = p.at;
-      w.seen = 1;
       if (s.door case final d? when d.side == 0) {
         final q = w.at - town.things[d.thing].far;
         w.seen = ((q.dx * town.front.dx + q.dy * town.front.dy) / 0.14).clamp(0.0, 1.0).toDouble();
@@ -275,7 +316,18 @@ class TownLife {
     double ease(double t) => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
     final k = ease(w._t / 0.45) * ease((s.seconds - w._t) / 0.45);
     final stage = (k * 3).round();
+    if (s.up case final up?) {
+      final p = up(w._t);
+      w.perch = (thing: s.use, x: p.x, y: p.y, z: p.z);
+      w.seen = p.seen;
+      w.lift = ease((w._t - 0.6) / 3) * ease((s.seconds - 0.6 - w._t) / 3);
+    }
     switch (s.pose) {
+      case 'walk':
+        w.pose = 'walk_s${(w._t * speed / cycle * 12).floor() % 12}';
+      case 'sit':
+        // Legs out on the way forward, tucked in on the way back.
+        w.pose = 'sit_s${(1 + 1.4 * math.sin(w._t * swinging)).round().clamp(0, 2)}';
       case 'bend':
         final low = (k * 4).round();
         w.pose = low == 0 ? 'idle_q' : 'bend_q$low';
@@ -322,7 +374,8 @@ class TownLife {
     return (at: path.last, ahead: Offset.zero, done: true);
   }
 
-  static const _special = {'garden', 'shell', 'hut', 'well', 'swing'};
+  /// How fast a swing goes to and fro.
+  static const swinging = 2.4;
 
   int _pickPlace(TownWalker w, {bool first = false}) {
     final land = _land[_places[w._where]];
@@ -335,11 +388,11 @@ class TownLife {
       final t = _thing(i);
       var k = t == null
           ? 0.5
-          : _special.contains(t.pic)
-              ? 3.0
-              : t.block != null
-                  ? 0.7
-                  : 1.2;
+          : t.block != null
+              ? 0.7
+              : t.pic == 'house'
+                  ? 1.2
+                  : 3.0;
       // Room for everyone: less likely where somebody already is.
       for (final o in walkers) {
         if (!identical(o, w) && o._where == i) k *= 0.35;
@@ -365,7 +418,8 @@ class TownLife {
       'garden' => t.far + f * (t.size * 0.55),
       'well' => t.far + r * (w._lane < 0 ? -0.8 : 0.8) + f * 0.3,
       'shell' => t.far + f * 0.75 + r * (w._lane * 2.4),
-      'swing' => t.far + f * 0.7 + r * (w._lane * 2.4),
+      'cabin' || 'lodge' || 'barn' || 'hut' || 'house' || 'fort' || 'castle' => t.door + r * (w._lane * 2.4),
+      _ when t.run != null => t.far + f * (t.ground.front + 0.3) + r * (w._lane * 2.4),
       _ => t.door + r * (w._lane * 2.4),
     };
   }
@@ -453,6 +507,18 @@ class TownLife {
 
   _Step _leave(TownDoor o) => _Step.walk([_within(o), _before(o)], door: o);
 
+  // Over the bridge [i], from its [from] end to its [to] end (-1 left, 0 the
+  // middle, 1 right).
+  _Step _over(int i, double from, double to) {
+    final a = from * 1.36, b = to * 1.36, seconds = (b - a).abs() * 0.9 * town.things[i].size / speed;
+    return _Step.up(i, seconds, (t) {
+      final x = a + (b - a) * (t / seconds).clamp(0.0, 1.0);
+      return (x: x, y: bridgeHeight(x), z: 0.0, seen: 1.0);
+    }, pose: 'walk', mirror: to < from);
+  }
+
+  Offset _bridgeEnd(int i, int side) => _by(i, side * 1.36 * 0.9 * town.things[i].size, 0);
+
   // All of the way from where [w] is to place [to], keeping to one side of the
   // road: through the houses that stand on it, round the gardens and wells. With
   // [home] they go in there and stay.
@@ -482,8 +548,16 @@ class TownLife {
         i++;
       }
       final t = town.things[u], before = path.last, after = spot(i), g = t.ground;
-      if (t.passing == Passing.around) {
+      if (t.passing != Passing.doors) {
         final a = _seenFrom(u, before), b = _seenFrom(u, after);
+        if (t.passing == Passing.over && a.$1 * b.$1 < 0 && math.min(a.$1.abs(), b.$1.abs()) > g.right * 0.7) {
+          final from = a.$1 < 0 ? -1 : 1;
+          out
+            ..add(_Step.walk([...path, _bridgeEnd(u, from)]))
+            ..add(_over(u, from.toDouble(), -from.toDouble()));
+          path = [_bridgeEnd(u, -from)];
+          continue;
+        }
         final side = _side(u, a.$1 + b.$1), s = side < 0 ? g.left - 0.25 : g.right + 0.25;
         double row(double d) => d.clamp(g.back - 0.1, g.front + 0.15).toDouble();
         path.addAll([_by(u, s, row(a.$2)), _by(u, s, row(b.$2))]);
@@ -538,11 +612,15 @@ class TownLife {
       return;
     }
     final t = _thing(to);
-    // Nobody goes on holiday without a suitcase.
-    final trip = t?.pic == 'hut' ? 'bag' : '';
-    if (w._in < 0 && (w.held ?? '') != trip) out.add(_Step.act('idle_f', 0.4, hold: trip));
-    if (w._in >= 0) w.held = trip.isEmpty ? null : trip;
+    // Nobody goes on holiday without a suitcase, or to the beaver without a
+    // log. What they came away with from the last place they carry along.
+    final trip = switch (t?.pic) { 'hut' => 'bag', 'dam' => 'log', _ => '' };
+    if (trip.isNotEmpty || w.held == 'bag') {
+      if (w._in < 0 && (w.held ?? '') != trip) out.add(_Step.act('idle_f', 0.4, hold: trip));
+      if (w._in >= 0) w.held = trip.isEmpty ? null : trip;
+    }
     out.addAll(_travel(w, to));
+    if (trip.isEmpty) out.add(_Step.act('idle_f', 0.3, hold: ''));
     w._where = to;
     if (t == null) {
       // The end of a road: a look round, and now and then a wave.
@@ -550,10 +628,141 @@ class TownLife {
       if (rnd.nextInt(3) == 0) out.add(_Step.act('wave', 1.6, bubble: 'b_sun'));
       return;
     }
+    final here = _standAt(w, to), way = (thing: to, side: 0);
+    // In at the front, and out again after [seconds] with [hold].
+    void visit(double seconds, {String? bubble, String? hold}) => out
+      ..add(_Step.walk([here, _before(way)]))
+      ..addAll(_enter(way))
+      ..add(_Step.inside(to, seconds, bubble: bubble, hold: hold))
+      ..add(_leave(way));
     switch (t.pic) {
+      case 'farm':
+        out
+          ..add(_Step.act('bend', 2.4 + long * 0.5, mirror: w._lane < 0, hold: 'carrot'))
+          ..add(_Step.act('hold_q', 0.8))
+          ..add(_Step.act('cheer', 1.5, bubble: 'b_heart', hop: true));
+      case 'barn':
+        // An egg from under the hens.
+        out
+          ..add(_Step.act('bend', 2.6 + long, use: to, hold: 'egg'))
+          ..add(_Step.act('hold_q', 1.2, bubble: 'b_heart'));
+        visit(3 + long * 3);
+      case 'mill' || 'windmill':
+        visit(3.5 + long * 3, hold: 'sack');
+        out
+          ..add(_Step.act('hold_q', 1.2))
+          ..add(_Step.act('wave', 1.4));
+      case 'tower' || 'fort' || 'castle':
+        // Up the stairs, and a wave from the top.
+        final (y, z) = switch (t.pic) { 'tower' => (2.2, -0.35), 'fort' => (1.17, -0.4), _ => (1.12, 0.06) };
+        final stay = 4.5 + long * 2;
+        out
+          ..add(_Step.walk([here, _before(way)]))
+          ..addAll(_enter(way))
+          ..add(_Step.inside(to, 1.2))
+          ..add(_Step.up(to, stay, (t) {
+            final k = (math.min(t, stay - t) / 0.5).clamp(0.0, 1.0).toDouble();
+            return (x: 0.0, y: y - 0.5 * (1 - k), z: z, seen: k);
+          }, pose: 'wave', bubble: 'b_sun'))
+          ..add(_Step.inside(to, 1))
+          ..add(_leave(way));
+      case 'bridge':
+        // Up to the middle, and a line in the water.
+        final side = w._lane < 0 ? -1 : 1, on = 5.5 + long * 3;
+        final corner = _by(to, side * (t.ground.right + 0.2), t.ground.front);
+        ({double x, double y, double z, double seen}) top(double _) => (x: 0.0, y: bridgeHeight(0), z: 0.16, seen: 1.0);
+        out
+          ..add(_Step.walk([here, corner, _bridgeEnd(to, side)]))
+          ..add(_over(to, side.toDouble(), 0))
+          ..add(_Step.up(to, on, top, pose: 'hold_q', hold: 'rod', mirror: false))
+          ..add(_Step.up(to, 1.8, top, pose: 'hold_q', hold: 'fishy', bubble: 'b_fish', mirror: false))
+          ..add(_over(to, 0, side.toDouble()))
+          ..add(_Step.walk([_bridgeEnd(to, side), corner, here]));
+      case 'dam':
+        out
+          ..add(_Step.act('bend', 2, use: to, hold: ''))
+          ..add(_Step.act('wave', 1.8, bubble: 'b_heart', use: to));
+      case 'statue':
+        // A look at it, then just the same.
+        out
+          ..add(_Step.act('idle_b', 1.4 + long))
+          ..add(_Step.act('wave', 2.6, bubble: 'b_star'))
+          ..add(_Step.act('cheer', 1.2, hop: true));
+      case 'den':
+        out
+          ..add(_Step.act('idle_b', 0.8, use: to))
+          ..add(_Step.act('bend', 3 + long, bubble: 'b_heart', use: to))
+          ..add(_Step.act('wave', 1.5, use: to));
+      case 'cave':
+        visit(2.4 + long);
+        out.add(_Step.act('cheer', 1.5, hop: true));
+      case 'mine':
+        visit(4 + long * 2, bubble: 'b_gem', hold: 'gem');
+        out.add(_Step.act('cheer', 1.8, hop: true));
+      case 'igloo':
+        visit(4 + long * 2, bubble: 'b_snow', hold: 'snow');
+        out.add(_Step.act('hold_q', 1.4));
+      case 'tunnel':
+        visit(2.2 + long);
+        out.add(_Step.act('wave', 1.6));
+      case 'cabin':
+        visit(5 + long * 4, bubble: 'b_fire');
+        out.add(_Step.act('wave', 1.6));
+      case 'house':
+        visit(4 + long * 3, bubble: 'b_heart');
+        out.add(_Step.act('wave', 1.6));
+      case 'lodge':
+        final fire = t.seat;
+        if (fire != null && !walkers.any((o) => !identical(o, w) && o._sits == to)) {
+          w._sits = to;
+          final left = w._lane < 0, by = fire + town.right * (left ? -0.72 : 0.72) + town.front * 0.12;
+          out
+            ..add(_Step.walk([here, by]))
+            ..add(_Step.act('hold_q', 7 + long * 5, bubble: 'b_fire', hold: 'toast', mirror: !left))
+            ..add(_Step.act('cheer', 1.3, hold: ''))
+            ..add(_Step.walk([by, here]));
+        } else {
+          visit(5 + long * 4, bubble: 'b_fire');
+        }
+      case 'swing':
+        if (walkers.any((o) => !identical(o, w) && o._sits == to)) {
+          out.add(_Step.act('wave', 2));
+        } else {
+          w._sits = to;
+          final seat = _by(to, 0.3 * 0.9 * t.size, 0.1);
+          out
+            ..add(_Step.walk([here, seat]))
+            ..add(_Step.up(to, 8 + long * 5, (_) => (x: 0.3, y: 0.0, z: 0.0, seen: 1.0),
+                pose: 'sit', bubble: 'b_music', mirror: false))
+            ..add(_Step.walk([seat, here]))
+            ..add(_Step.act('cheer', 1.3, hop: true));
+        }
+      case 'bell':
+        out
+          ..add(_Step.act('cheer', 3.4 + long, bubble: 'b_music', use: to))
+          ..add(_Step.act('ear', 1.8, use: to));
+      case 'kite':
+        out
+          ..add(_Step.act('cheer', 6 + long * 4, bubble: 'b_sun', use: to))
+          ..add(_Step.act('wave', 1.4));
+      case 'balloon':
+        if (walkers.any((o) => !identical(o, w) && o._sits == to)) {
+          out.add(_Step.act('wave', 2.4, bubble: 'b_sun'));
+        } else {
+          // Into the basket with a little jump, up for a look, and down.
+          w._sits = to;
+          final stay = 12 + long * 4, step = _by(to, 0, 0.1);
+          out
+            ..add(_Step.walk([here, step]))
+            ..add(_Step.up(to, stay, (t) {
+              final k = (math.min(t, stay - t) / 0.4).clamp(0.0, 1.0).toDouble();
+              return (x: 0.0, y: 0.2 * k + 0.3 * math.sin(k * math.pi), z: 0.1 - 0.55 * k, seen: 1.0);
+            }, pose: 'wave', bubble: 'b_sun'))
+            ..add(_Step.walk([step, here]));
+        }
       case 'garden':
         // A flower from one bed, then one from the other, then up they go.
-        final left = w._lane < 0, here = _standAt(w, to), there = t.far - town.front * (t.size * 0.15);
+        final left = w._lane < 0, there = t.far - town.front * (t.size * 0.15);
         out
           ..add(_Step.act('bend', 2.4 + long * 0.5, bubble: 'b_flower', mirror: left, hold: 'bunch'))
           ..add(_Step.act('hold_q', 0.6))
@@ -569,7 +778,7 @@ class TownLife {
           ..add(_Step.act('cheer', 1.4, bubble: 'b_heart', hop: true))
           ..add(_Step.act('bend', 1.4, hold: ''));
       case 'hut':
-        final here = _standAt(w, to), seat = t.seat;
+        final seat = t.seat;
         out.add(_Step.act('cheer', 1.4, bubble: 'b_sun', hop: true));
         if (seat != null && !walkers.any((o) => !identical(o, w) && o._sits == to)) {
           // Down with the suitcase, and back in the deck chair in the sun.
@@ -583,20 +792,13 @@ class TownLife {
             ..add(_Step.act('idle_f', 0.4, hold: 'bag'))
             ..add(_Step.walk([foot, here]));
         } else {
-          final o = (thing: to, side: 0);
-          out
-            ..add(_Step.walk([here, _before(o)]))
-            ..addAll(_enter(o))
-            ..add(_Step.inside(to, 7 + long * 6, bubble: 'b_sun'))
-            ..add(_leave(o));
+          visit(7 + long * 6, bubble: 'b_sun');
         }
         out.add(_Step.act('wave', 1.6));
       case 'well':
         out
           ..add(_Step.act('bend', 2.2 + long, bubble: 'b_drop', mirror: w._lane >= 0))
           ..add(_Step.act('hold_q', 0.8));
-      case 'swing':
-        out.add(_Step.act('cheer', 2.6 + long, bubble: 'b_music', hop: true));
       default:
         out
           ..add(_Step.act('idle_b', 0.9 + long))

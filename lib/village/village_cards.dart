@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../game/letter_tile.dart';
 import '../game/word_runs.dart';
 import '../letterra/planet.dart' show Band;
-import '../letterra/home_house.dart';
+import '../letterra/town_layer.dart';
 import '../ui/chunky_button.dart';
 import '../ui/tokens.dart';
 import 'magic_word.dart';

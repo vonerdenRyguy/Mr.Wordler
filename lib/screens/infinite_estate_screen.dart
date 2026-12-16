@@ -753,12 +753,11 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       art: art,
       slot: _slot,
       land: {..._islandMap.takenSlots, ..._islandMap.familySlots},
-      runs: [for (final b in _structures) (word: b.def.word, cells: b.ordered)],
+      runs: [for (final b in _structures) (word: b.def.word, cells: b.ordered, color: b.def.color, icon: b.def.icon)],
       homes: _homes,
       fog: _fogPicture,
       waiting: _houseWaiting,
       drop: _drop,
-      onHouse: _onHouseTap,
     );
   }
 
@@ -784,15 +783,15 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     });
   }
 
-  // A letter in a house: the building's card, or the home's.
-  void _onHouseTap(int index) {
+  // A letter in Build: its building's card, its home's, or its word's.
+  void _onLetterTap(int index) {
     final home = _homes.where((h) => h.contains(index)).firstOrNull;
     if (home != null) {
       _openHomeCard(home);
       return;
     }
     final built = _structures.where((b) => b.positions.contains(index)).firstOrNull;
-    if (built != null) _openBuildingCard(built);
+    built != null ? _openBuildingCard(built) : _openWordCard(index);
   }
 
   // Slides the board until square [index] is in the middle.
@@ -828,6 +827,22 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     for (final s in _islandMap.specials)
       if (s.kind == SpecialKind.goldenSquare) s.cell,
   };
+
+  // Words from before the fog stood further off clear as much as new ones do.
+  // Nothing is paid for it.
+  bool _widenFog() {
+    if (!mounted) return false;
+    final level = ref.read(settingsProvider).wordLevel;
+    final cells = [
+      for (final run in _myRuns)
+        if (wordClearsFog(run, ringAt: _islandMap.climbRingAt, isWater: _islandMap.isWaterIndex, level: level))
+          ...run.positions,
+    ];
+    final wider = _fog.clearAround(cells, radius: clearRadius(level));
+    if (wider.clearedCount == _fog.clearedCount) return false;
+    setState(() => _fog = wider);
+    return true;
+  }
 
   // spec-15: process fog clearing, XP, and special tile activation after
   // any board change. Called from _refreshStructures once currentWordRuns
@@ -1657,7 +1672,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     // Bring score/structures in sync with whatever board we ended up
     // with (restored or fresh).
     await _refreshStructures();
-    if (_bandsQuiet) {
+    final widened = _widenFog();
+    if (_bandsQuiet || widened) {
       _bandsQuiet = false;
       await _saveVillage();
     }
@@ -3065,7 +3081,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                               onGuestTap: _openFamilyLetter,
                               cellMarker: (i) => _wordsMarker(i, standing, panes),
                               scene: scene,
-                              onLetterTap: _openWordCard,
+                              onLetterTap: _onLetterTap,
                               looseCells: _looseCells,
                               onLooseTap: _openWordCard,
                               onRefusedDrop: _explainRefusedDrop,

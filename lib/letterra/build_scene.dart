@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -8,19 +9,21 @@ import '../explore/fog.dart';
 import '../game/board_grid.dart';
 import '../game/board_scene.dart';
 import '../game/board_turn.dart';
-import '../game/letter_tile.dart';
+import '../ui/tokens.dart';
 import '../village/block_homes.dart';
 import 'close_up.dart';
 import 'globe_art.dart';
 import 'globe_painter.dart';
-import 'home_house.dart';
 import 'planet.dart';
-import 'town_sheet.dart';
 
 const _n = kPlanetBoard;
 
-/// The Build view's land and houses: the very pictures the planet uses, seen
-/// from straight above.
+/// A building word as Build shows it.
+typedef BuildWord = ({String word, List<int> cells, Color color, IconData icon});
+
+/// The Build view: the planet's own land from straight above, and the letters.
+/// A building word lies on a mat in its colour and a villager home on a wooden
+/// floor, each with a small badge; the houses themselves stand on the planet.
 class BuildScene extends BoardScene {
   BuildScene({
     required this.art,
@@ -28,7 +31,6 @@ class BuildScene extends BoardScene {
     required this.land,
     required this.runs,
     required this.homes,
-    required this.onHouse,
     this.fog,
     this.waiting = const [],
     this.drop,
@@ -41,75 +43,62 @@ class BuildScene extends BoardScene {
   final Set<int> land;
 
   /// Building words standing, and the villager homes.
-  final List<({String word, List<int> cells})> runs;
+  final List<BuildWord> runs;
   final List<BlockHome> homes;
 
   /// One pixel a square (see [fogPicture]); null until it is ready.
   final ui.Image? fog;
 
-  /// Houses whose moment hasn't come yet: still only letters.
+  /// Those whose moment hasn't come yet: still only letters.
   final List<List<int>> waiting;
 
-  /// The one dropping in now.
+  /// The one popping up now.
   final ({List<int> cells, double t})? drop;
 
-  final void Function(int index) onHouse;
+  static const homeColor = Color(0xFFC98A52);
 
-  bool _held(List<int> cells) {
-    bool same(List<int> other) => other.length == cells.length && other.toSet().containsAll(cells);
-    return (drop != null && same(drop!.cells)) || waiting.any(same);
-  }
-
-  late final _standingRuns = [
-    for (final r in runs)
-      if (kTownSheet.containsKey('${r.word}_a') && !_held(r.cells)) r,
-  ];
-  late final _standingHomes = [
-    for (final h in homes)
-      if (!_held(h.cells)) h,
+  late final _mats = <({List<int> cells, String? word, Color color, IconData icon})>[
+    for (final h in homes) (cells: h.cells, word: null, color: homeColor, icon: Icons.home_rounded),
+    for (final r in runs) (cells: r.cells, word: r.word, color: r.color, icon: r.icon),
   ];
 
-  // Letter squares -> the houses they are in.
-  late final _at = () {
-    final out = <int, List<({String? word, List<int> cells})>>{};
-    for (final r in _standingRuns) {
-      for (final c in r.cells) {
-        (out[c] ??= []).add((word: r.word, cells: r.cells));
+  /// Every mat there is to see, and how big it has popped up (1: all there).
+  /// Between a letter leaving and the words being read again, one with a hole
+  /// in it is left out.
+  Iterable<({Rect squares, Color color, IconData icon, double size})> standing(List<String?> letters, int turn) sync* {
+    bool same(List<int> a, List<int> b) => a.length == b.length && a.toSet().containsAll(b);
+    for (final m in _mats) {
+      if (waiting.any((w) => same(w, m.cells))) continue;
+      var whole = true;
+      var left = 1 << 20, top = 1 << 20, right = -1, bottom = -1;
+      for (final (i, c) in m.cells.indexed) {
+        final l = letters[c];
+        if (l == null || (m.word != null && l != m.word![i])) whole = false;
+        final s = screenOfBoard(c ~/ _n, c % _n, turn, _n);
+        left = math.min(left, s.col);
+        top = math.min(top, s.row);
+        right = math.max(right, s.col + 1);
+        bottom = math.max(bottom, s.row + 1);
       }
+      if (!whole) continue;
+      final falling = drop != null && same(drop!.cells, m.cells);
+      yield (
+        squares: Rect.fromLTRB(left + 0.0, top + 0.0, right + 0.0, bottom + 0.0),
+        color: m.color,
+        icon: m.icon,
+        size: falling ? drop!.t.clamp(0.0, 1.2).toDouble() : 1,
+      );
     }
-    for (final h in _standingHomes) {
-      for (final c in h.cells) {
-        (out[c] ??= []).add((word: null, cells: h.cells));
-      }
-    }
-    return out;
-  }();
-
-  // Nothing missing: between a letter leaving and the words being read again,
-  // a house must not be drawn with a hole in it.
-  static bool _whole(List<String?> letters, String? word, List<int> cells) {
-    for (var i = 0; i < cells.length; i++) {
-      final l = letters[cells[i]];
-      if (l == null || (word != null && l != word[i])) return false;
-    }
-    return true;
   }
-
-  @override
-  bool covers(List<String?> letters, int index) => _at[index]?.any((h) => _whole(letters, h.word, h.cells)) ?? false;
-
-  @override
-  void tapHouse(int index) => onHouse(index);
 
   @override
   CustomPainter ground(BoardWindow window) => _GroundPainter(window, art.mapFor(land), fog);
 
   @override
-  CustomPainter houses(BoardWindow window, List<String?> letters) => _HousesPainter(this, window, letters, false);
+  CustomPainter mats(BoardWindow window, List<String?> letters) => _MatPainter(this, window, letters, badges: false);
 
   @override
-  CustomPainter? dropping(BoardWindow window, List<String?> letters) =>
-      drop == null ? null : _HousesPainter(this, window, letters, true);
+  CustomPainter badges(BoardWindow window, List<String?> letters) => _MatPainter(this, window, letters, badges: true);
 }
 
 /// The Hush over the land, one pixel a square, softened when it is stretched
@@ -263,48 +252,59 @@ class _GroundPainter extends CustomPainter {
   bool shouldRepaint(_GroundPainter old) => old.window != window || old.map != map || old.fog != fog;
 }
 
-class _HousesPainter extends CustomPainter {
-  _HousesPainter(this.scene, this.window, this.letters, this.falling);
+class _MatPainter extends CustomPainter {
+  _MatPainter(this.scene, this.window, this.letters, {required this.badges});
 
   final BuildScene scene;
   final BoardWindow window;
   final List<String?> letters;
+  final bool badges;
 
-  /// Only the one dropping in.
-  final bool falling;
+  static final _icons = <IconData, TextPainter>{};
+  static TextPainter _icon(IconData i) => _icons[i] ??= TextPainter(
+        text: TextSpan(
+            text: String.fromCharCode(i.codePoint),
+            style: TextStyle(fontFamily: i.fontFamily, package: i.fontPackage, fontSize: 40, height: 1, color: WColors.ink)),
+        textDirection: TextDirection.ltr,
+      )..layout();
 
   @override
   void paint(Canvas canvas, Size size) {
-    final s = scene, drop = s.drop;
-    bool dropped(List<int> cells) => drop != null && cells.length == drop.cells.length && drop.cells.toSet().containsAll(cells);
-    final runs = falling ? [for (final r in s.runs) if (dropped(r.cells)) r] : s._standingRuns;
-    final homes = falling ? [for (final h in s.homes) if (dropped(h.cells)) h] : s._standingHomes;
-    if (runs.isEmpty && homes.isEmpty) return;
-    final village = GlobeVillage(
-      slot: s.slot,
-      name: '',
-      letters: {for (var i = 0; i < letters.length; i++) if (letters[i] case final l?) i: l},
-      buildingRuns: s.runs,
-    );
-    final proj = FlatProjection(size: size, cell: window.cell, turn: window.turn);
-    final rise = falling ? drop!.t : 1.0;
-    final things = <TownThing>[
-      for (final r in runs)
-        if (BuildScene._whole(letters, r.word, r.cells))
-          if (WordHouse.of(proj, village, r, rise: rise, fall: window.cell * 5) case final h?) h,
-      for (final h in homes)
-        if (BuildScene._whole(letters, null, h.cells))
-          if (HomeHouse.of(proj, village, h, rise: rise) case final h?) h,
-    ]..removeWhere((h) => !falling && !h.outline.getBounds().inflate(window.cell * 3).overlaps(window.rect));
-    things.sort((a, b) => b.front.compareTo(a.front));
-    final walls = wallsOfVillage(village);
-    final plain = tintRowFor(LetterTile.faceTint);
-    for (final h in things) {
-      h.paint(canvas, colorOf: (c) => walls[c] ?? plain);
+    final cell = window.cell;
+    for (final m in scene.standing(letters, window.turn)) {
+      final all = Rect.fromLTRB(m.squares.left * cell, m.squares.top * cell, m.squares.right * cell, m.squares.bottom * cell);
+      if (m.size <= 0 || !all.inflate(cell).overlaps(window.rect)) continue;
+      canvas.save();
+      canvas.translate(all.center.dx, all.center.dy);
+      canvas.scale(m.size);
+      canvas.translate(-all.center.dx, -all.center.dy);
+      if (badges) {
+        // On its first corner, clear of the letters.
+        final at = all.topLeft.translate(-cell * 0.01, -cell * 0.01), r = cell * 0.2;
+        canvas.drawCircle(at.translate(0, cell * 0.03), r, Paint()..color = const Color(0x40203010));
+        canvas.drawCircle(at, r, Paint()..color = WColors.card);
+        canvas.drawCircle(
+            at,
+            r,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = cell * 0.05
+              ..color = _deep(m.color));
+        final icon = _icon(m.icon), k = r * 1.35 / 40;
+        canvas.translate(at.dx, at.dy);
+        canvas.scale(k);
+        icon.paint(canvas, Offset(-icon.width / 2, -icon.height / 2));
+      } else {
+        final mat = RRect.fromRectAndRadius(all.inflate(cell * 0.09), Radius.circular(cell * 0.24));
+        canvas.drawRRect(mat.shift(Offset(0, cell * 0.08)), Paint()..color = _deep(m.color));
+        canvas.drawRRect(mat, Paint()..color = m.color);
+      }
+      canvas.restore();
     }
   }
 
+  static Color _deep(Color c) => Color.lerp(c, const Color(0xFF3B2A1E), 0.45)!;
+
   @override
-  bool shouldRepaint(_HousesPainter old) =>
-      old.scene != scene || old.window != window || !identical(old.letters, letters);
+  bool shouldRepaint(_MatPainter old) => old.scene != scene || old.window != window || !identical(old.letters, letters);
 }

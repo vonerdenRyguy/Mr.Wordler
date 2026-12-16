@@ -405,7 +405,7 @@ void main() {
     await pumpHome(tester);
     await tester.tap(find.text('Vote'));
     await tester.pumpAndSettle();
-    expect(find.text('Clear 300 squares of fog'), findsOneWidget);
+    expect(find.text('Clear 540 squares of fog'), findsOneWidget);
     expect(find.text('Spell 21 words of 4+ letters'), findsOneWidget);
     await tester.tap(find.text('Build 4 buildings'));
     await tester.pumpAndSettle();

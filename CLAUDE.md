@@ -1010,17 +1010,17 @@ merged together on 2026-11-14 after Ryan checked them on the phone
 - **The one Build view** (same branch as the tiny town; 2026-12-15, on the A53
   as build 2054). Ryan wanted one look instead of three: the tiny town on the
   planet is for looking, Build (Words) is for playing.
-  - Build now draws the planet's own painted land, soft white fog, the timber
-    cottages and the word buildings made of their letters, softer tiles, and
-    villagers standing on the grass by their word. `lib/letterra/build_scene.dart`
-    (`BuildScene`, `fogPicture`) behind the small `BoardScene` interface
-    (`lib/game/board_scene.dart`); houses are the planet's own `HomeHouse` /
-    `WordHouse` seen straight down through `FlatProjection`
-    (`globe_painter.dart`). Without `GlobeArt` loaded (most tests) the board
-    falls back to the old plain look.
-  - Letters in a house still pick up (an invisible tile on their square). A tap
-    on a house opens its card, on a letter its word. A new home or building
-    drops into place in Build, without leaving for the planet.
+  - Build now draws the planet's own painted land, soft white fog, softer tiles,
+    and villagers standing on the grass by their word.
+    `lib/letterra/build_scene.dart` (`BuildScene`, `fogPicture`) behind the small
+    `BoardScene` interface (`lib/game/board_scene.dart`). Without `GlobeArt`
+    loaded (most tests) the board falls back to the old plain look.
+  - **No houses in Build** (Ryan, 2026-12-15: the planet has the 3D look, Build
+    wants something simple): every letter is an ordinary tile. A building word
+    lies on a mat in its colour and a home on a wooden one (`BoardScene.mats`),
+    each with a small round picture badge (`badges`). A tap on such a letter
+    opens the building's or home's card, else its word's. A new one pops up in
+    place.
   - **Fixed on the way:** `board_turn.dart` drew turns 1 and 3 (harbors 2 and 6)
     upside down to how their words read. Nobody lives there yet;
     `test/board_turn_test.dart` now checks drawing against reading.
@@ -1028,7 +1028,7 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     chimney smoke. `SHOTS=1 flutter test test/build_view_test.dart` renders
     `build/shots/build-*.png`.
 
-- **The living town** (same branch; 2026-12-15, on the A53 as build 2061).
+- **The living town** (same branch; 2026-12-15, on the A53 as build 2064).
   Coming close on the planet now shows the town itself, never letters: houses,
   paths, petals, and villagers with a day of their own.
   - **The town is the board, exactly** (Ryan, 2026-12-15: "only houses where
@@ -1067,9 +1067,31 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     hitches to about 60 frames a second on the A53.
   - `tool/town_life_shots_test.dart` renders `build/shots/life-*.png`;
     `tool/town_perf_test.dart` times the drawing.
-  - **Next:** wishes that ask for a building; buildings as doors (never locks)
-    to Letter Fair games; art and things to do for the other buildings (barn,
-    castle, cave, cabin... are still the plain models); cut the Island map.
+  - **Every building is its own place** (2026-12-16): all building words have
+    their own model in the cottages' hand (`tool/globe_art/town_buildings_part.js`,
+    the Cloud Cap's four included, so `picFor` borrows nothing) and an act in
+    `TownLife._plan`: wave from the top of the TOWER / FORT / CASTLE, fish off the
+    BRIDGE (and walk over it, `Passing.over`), ride the SWING and the BALLOON,
+    meet the fox at the DEN and the beaver at the DAM, an egg from the BARN, a
+    gem from the MINE, marshmallows at the LODGE's fire. Moving parts (sails,
+    wheel, bell, seat, kite, hens, bats) are drawn by `_moving` in
+    `town_layer.dart`; a villager up on something has a `TownPerch`. Their ground
+    is in `kTownGround` (`tiny_town.dart`). What they picked up they carry to the
+    next place. `test/town_life_test.dart` visits every building both ways round;
+    `ONLY=acts` / `ONLY=sea` on the shots test renders just those.
+    Cards, the Journal and family plots show the same pictures
+    (`BuildingPicture` in `town_layer.dart`); the buildings made of letters are
+    gone from `town.webp`.
+  - **The sea up close** (`lib/letterra/waves.dart`): foam rolls in and washes up
+    the beach, and the water glints. The port up close is a pier that starts on
+    the sand, a flag and bobbing boats, drawn by the town layer (`_port`).
+  - **More room to spell** (Ryan, 2026-12-15): fog clears 6 squares round a word
+    (7 for Sprout, was 3 and 4), so an eight-letter word fits outward. Standing
+    words widen it when the village loads, with no XP or coins for it
+    (`_widenFog`). The weekly fog goal went from 100 to 180 a person.
+  - **Next:** explanations the first time you come to each view (Ryan will say
+    what they must tell); wishes that ask for a building; buildings as doors
+    (never locks) to Letter Fair games; cut the Island map.
 
 ## Product direction (set by Ryan, 2026-11-14)
 

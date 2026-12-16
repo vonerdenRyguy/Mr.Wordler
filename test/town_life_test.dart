@@ -12,6 +12,7 @@ import 'package:namer_app/letterra/tiny_town.dart';
 import 'package:namer_app/letterra/town_layer.dart';
 import 'package:namer_app/letterra/town_life.dart';
 import 'package:namer_app/village/block_homes.dart';
+import 'package:namer_app/village/magic_word.dart';
 
 GlobeVillage town(int slot, int row, int col) {
   final letters = <int, String>{}, runs = <({String word, List<int> cells})>[];
@@ -82,12 +83,82 @@ void main() {
         }
       }
       expect(bubbles, containsAll(['b_flower', 'b_heart', 'b_sun', 'b_music', 'b_drop']));
-      expect(held, {'bunch', 'shellet', 'bag'});
+      expect(held, containsAll(['bunch', 'shellet', 'bag']));
       expect(kLifeSheet.keys, containsAll([...bubbles, ...held]));
       expect(poses, containsAll(['bend_q4', 'ear_f3', 'cheer_f3', 'walk_s0', 'walk_f0', 'walk_b0']));
       lounged |= poses.contains('lounge_l0');
     }
     expect(lounged, isTrue, reason: 'in the sun by the hut');
+  });
+
+  test('every building has a picture of its own and something to do there', () {
+    final seen = <String>{};
+    for (final def in kMagicWords) {
+      final word = def.word;
+      if (const {'DOCK', 'BOAT', 'CANOE'}.contains(word)) continue; // on the water
+      expect(TinyTown.picFor(word), word.toLowerCase());
+      for (final down in [false, true]) {
+        // A road into and out of it at both ends.
+        const at = 400 * kPlanetBoard + 245;
+        final step = down ? kPlanetBoard : 1;
+        final letters = {for (var i = -4; i < word.length + 4; i++) at + i * step: i < 0 || i >= word.length ? 'A' : word[i]};
+        final v = GlobeVillage(slot: 0, name: 'Leo', letters: letters, buildings: [word], buildingRuns: [
+          (word: word, cells: [for (var i = 0; i < word.length; i++) at + i * step]),
+        ]);
+        final t = TinyTown.of(v), life = TownLife(t, folk(3));
+        final last = {for (final w in life.walkers) w: w.at};
+        final away = <TownWalker>{}, did = <String>{};
+        for (var i = 0; i < 60 * 150; i++) {
+          life.tick(1 / 60);
+          for (final w in life.walkers) {
+            expect(kLifeJoints, contains(w.pose), reason: word);
+            if (w.held case final h?) expect(kLifeSheet, contains(h), reason: word);
+            if (w.bubble case final b?) expect(kLifeSheet, contains(b), reason: word);
+            if (w.going == 0) {
+              if (w.bubble case final b?) did.add(b);
+              if (w.perch != null) did.add('up');
+              if (w.hidden) did.add('in');
+            }
+            // Indoors or up on it nobody sees them cross over.
+            if (w.hidden || w.perch != null) {
+              away.add(w);
+            } else {
+              if (!away.remove(w)) expect((w.at - last[w]!).distance, lessThan(0.2), reason: '$word ${w.pose}');
+              last[w] = w.at;
+              final near = t.cells.map((c) => (TinyTown.spot(c) - w.at).distance).reduce((a, b) => a < b ? a : b);
+              expect(near, lessThan(3.3), reason: '$word ${w.at}');
+            }
+          }
+        }
+        expect(did, isNotEmpty, reason: word);
+        seen.addAll(did);
+      }
+    }
+    expect(seen, containsAll(['up', 'in', 'b_fish', 'b_gem', 'b_snow', 'b_star', 'b_fire']));
+  });
+
+  test('nobody is left half way up: whoever goes up comes down by the same spot', () {
+    for (final word in const ['SWING', 'BALLOON', 'BRIDGE', 'TOWER']) {
+      const at = 400 * kPlanetBoard + 245;
+      final v = GlobeVillage(slot: 0, name: 'Leo', letters: {for (var i = 0; i < word.length; i++) at + i: word[i]}, buildings: [word],
+          buildingRuns: [(word: word, cells: [for (var i = 0; i < word.length; i++) at + i])]);
+      final life = TownLife(TinyTown.of(v), folk(1));
+      final w = life.walkers.single;
+      Offset? up;
+      var downs = 0;
+      for (var i = 0; i < 60 * 200; i++) {
+        life.tick(1 / 60);
+        if (w.perch != null) {
+          up ??= w.at;
+        } else if (up != null && !w.hidden) {
+          // (On the bridge they may walk right over.)
+          expect((w.at - up).distance, lessThan(word == 'BRIDGE' ? 3.6 : 0.6), reason: word);
+          up = null;
+          downs++;
+        }
+      }
+      expect(downs, greaterThan(0), reason: word);
+    }
   });
 
   test('someone with a home of their own goes in there, and nowhere else', () {

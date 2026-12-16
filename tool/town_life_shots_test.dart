@@ -12,6 +12,8 @@ import 'package:namer_app/letterra/street.dart';
 import 'package:namer_app/letterra/tiny_town.dart';
 import 'package:namer_app/letterra/town_layer.dart';
 import 'package:namer_app/letterra/town_life.dart';
+import 'package:namer_app/letterra/waves.dart';
+import 'package:namer_app/village/magic_word.dart';
 
 import '../test/widget_test.dart' show loadAppFonts;
 
@@ -31,7 +33,7 @@ const _village = [
   '     HUT      EARS    ',
 ];
 const _small = ['  WELL ', '   A   ', 'CAT    ', ' N     ', 'HUT    '];
-const _words = {'WELL', 'FARM', 'BARN', 'HOUSE', 'GARDEN', 'SHELL', 'LODGE', 'CABIN', 'DOCK', 'BOAT', 'HUT'};
+final _words = {for (final w in kMagicWords) w.word};
 
 GlobeVillage _lay(int slot, int row, int col, List<String> rows) {
   final letters = <int, String>{
@@ -90,6 +92,7 @@ void main() {
           liveTowns: near,
           art: GlobeArt.loaded,
         ).paint(canvas, size);
+        if (near) paintWaves(canvas, size, proj, [v], after);
         if (near) paintTowns(canvas, size, proj, GlobeArt.loaded!.life, [v], lives: {v.slot: life}, time: after);
         if (near && petals) ParticlePainter(band: Band.meadow, time: ValueNotifier(after)).paint(canvas, size);
         final image = await rec.endRecording().toImage(822, 1720);
@@ -122,6 +125,39 @@ void main() {
         }
       }
 
+      if (Platform.environment['ONLY'] == 'sea') {
+        final v = _lay(0, 452, 246, _small), town = TinyTown.of(v);
+        for (final (i, t) in const [(0, 3.0), (1, 4.2), (2, 5.4)].toList().indexed.map((e) => e.$2)) {
+          await shot('sea$i', v, kTownZoom * 0.6, at: town.middle + town.front * 12, after: t);
+        }
+        for (final (i, z) in const [1.0, 0.6, 0.4, 0.25].indexed) {
+          await shot('port$i', v, kTownZoom * z, at: town.anchor + town.front * (kShoreEdge - (town.anchor - const Offset(250.5, 250.5)).distance), after: 4.5);
+        }
+        await shot('sea3', v, kStreetZoom * 0.8, at: town.middle + town.front * 8 + town.right * 12, after: 3);
+        return;
+      }
+      if (Platform.environment['ONLY'] == 'cards') {
+        // Each building's picture for the cards: build/shots/cards.png
+        final rec = ui.PictureRecorder(), canvas = Canvas(rec)..drawColor(const Color(0xFFCFE9F7), BlendMode.src);
+        for (final (i, w) in _words.indexed) {
+          canvas.save();
+          canvas.translate(10 + (i % 8) * 190, 10 + (i ~/ 8) * 190);
+          (BuildingPicture(w, silhouette: i > 23 ? const Color(0xFF4A4458) : null, fallback: const SizedBox()).build(_None()) as CustomPaint)
+              .painter!
+              .paint(canvas, const Size(170, 170));
+          canvas.restore();
+        }
+        final image = await rec.endRecording().toImage(1530, 780);
+        File('build/shots/cards.png').writeAsBytesSync((await image.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List());
+        return;
+      }
+      // Every building at work, with somebody visiting: life-act-WORD0..5.png
+      for (final word in _words.difference(const {'DOCK', 'BOAT', 'CANOE'})) {
+        final v = _lay(0, 440, 245, [word]), place = TinyTown.of(v).things.single;
+        await film('act-$word', v, (l, w) => w.going == 0 && (w.perch != null || w.bubble != null),
+            every: 1.1, frames: 6, zoom: kTownZoom * 0.75, at: place.far - TinyTown.of(v).front * 0.8);
+      }
+      if (Platform.environment['ONLY'] == 'acts') return;
       final through = _lay(0, 440, 247, const ['  C ', '  A ', '  TO', '  ON', '  W ', '  N ']);
       final across = _lay(0, 440, 245, const ['A     E', 'LOTONES', '  ON  T']);
       bool atDoor(TownLife l, TownWalker w) => l.doors.isNotEmpty;
@@ -163,3 +199,5 @@ void main() {
     });
   });
 }
+
+class _None extends Fake implements BuildContext {}

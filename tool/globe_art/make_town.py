@@ -1,31 +1,23 @@
-"""Renders the buildings and cottage parts on the planet (town_part.js) and
+"""Renders the cottage parts of the home pictures (town_part.js) and
 packs them into assets/globe/town.webp, with where each one is in
 lib/letterra/town_sheet.dart. Needs Edge, Pillow and the internet (three.js).
 
     python tool/globe_art/make_town.py            everything
-    python tool/globe_art/make_town.py WELL FARM  only a look: build/art/town_look.png
+    python tool/globe_art/make_town.py shore hills only a look: build/art/town_look.png
 """
-import json, os, re, subprocess, sys, tempfile, time
+import json, os, subprocess, sys, tempfile, time
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__)).replace('\\', '/')
 ROOT = os.path.dirname(os.path.dirname(HERE))
 EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
 PX, PAGE, HF = 88, 2600, .62
-WORDS = re.findall(r"^  _w\('([A-Z]+)'", open(ROOT + '/lib/village/magic_word.dart', encoding='utf8').read(), re.M)
 STYLES = ['shore', 'meadow', 'woods', 'river', 'hills', 'mountains', 'clouds']
 PARTS = {'wide': (-2.25, -.35, 4.5, 4.6), 'wideDoor': (-2.25, -.35, 4.5, 4.6), 'gable': (-1.7, -.35, 3.4, 4.9),
          'gableDoor': (-1.7, -.35, 3.4, 4.9), 'chimney': (-.4, -.35, .8, 1.8), 'dormer': (-.6, -.35, 1.2, 1.7),
          'hall': (-1.1, -.35, 2.2, 2.5), 'turret': (-.75, -.35, 1.6, 3.6)}
 only = sys.argv[1:]
 items = []
-for w in WORDS:
-    if only and w not in only:
-        continue
-    for across in (True, False):
-        wide, high = (len(w), 1) if across else (1, len(w))
-        items.append(dict(word=w, across=across, name=w + ('_a' if across else '_d'), l=-wide / 2 - .95, b=-.6,
-                          w=round((wide + 2.5) * PX), h=round((high + 4.3) * PX)))
 for s in STYLES:
     if only and s not in only:
         continue
@@ -98,7 +90,7 @@ for name, (i, im) in out.items():
         sys.exit('nothing drawn for ' + name)
     parts.append((name, im.crop(box), i['l'] + box[0] / PX, i['b'] + (i['h'] - top - box[1]) / PX))
 parts.sort(key=lambda p: -p[1].height)
-W = 4096
+W = 2048
 x = y = shelf = 0
 place = {}
 for name, im, ox, oy in parts:

@@ -34,8 +34,10 @@ int minLength(Ring ring, WordLevel level) => switch (ring) {
 
 // ── Fog clearing ─────────────────────────────────────────────────────────────
 
-/// How many cells to clear around each letter, by level.
-int clearRadius(WordLevel level) => level == WordLevel.sprout ? 4 : 3;
+/// How many cells to clear around each letter, by level. Wide enough that an
+/// eight-letter word fits outward from the last letter of a village (Ryan,
+/// 2026-12-15: it was hard to spell long words near the edge).
+int clearRadius(WordLevel level) => level == WordLevel.sprout ? 7 : 6;
 
 /// Whether placing [run] should clear fog.
 ///

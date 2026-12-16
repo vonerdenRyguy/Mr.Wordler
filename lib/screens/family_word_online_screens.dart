@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../letterra/town_layer.dart';
 import '../daily/daily_seed.dart' show dailyDateKey;
 import '../daily/word_of_the_day.dart';
 import '../dictionary/word_speaker.dart';
@@ -369,8 +370,6 @@ class _OnlineFound extends ConsumerWidget {
 
 // ---- The family map ---------------------------------------------------------
 
-String buildingSprite(String word) => 'assets/village/buildings/${word.toLowerCase()}.png';
-
 String _displayName(String word) {
   for (final d in kMagicWords) {
     if (d.word == word) return d.displayName;
@@ -444,8 +443,11 @@ class PlotScreen extends ConsumerWidget {
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(children: [
-                      Image.asset(buildingSprite(e.key), width: 44, height: 44,
-                          errorBuilder: (_, __, ___) => const Icon(Icons.home, size: 36, color: WColors.ink)),
+                      SizedBox(
+                        width: 52,
+                        height: 52,
+                        child: BuildingPicture(e.key, fallback: const Icon(Icons.home, size: 36, color: WColors.ink)),
+                      ),
                       const SizedBox(width: WSize.gap3),
                       Expanded(child: Text(_displayName(e.key), style: WText.heading.copyWith(fontSize: 20))),
                       if (e.value > 1) Text('x${e.value}', style: WText.bodyBold),
