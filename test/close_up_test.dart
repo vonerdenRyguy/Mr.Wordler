@@ -27,8 +27,6 @@ GlobeProjection _lookAt(int cell, double zoom) {
   return GlobeProjection(size: _phone, centerLon: s.lon, centerLat: s.lat, zoom: zoom, closeUp: true);
 }
 
-bool _inside(List<Offset> quad, Offset p) => (Path()..addPolygon(quad, true)).contains(p);
-
 // A village of building words and others, crossing at random.
 GlobeVillage _randomVillage(int seed) {
   final random = Random(seed);

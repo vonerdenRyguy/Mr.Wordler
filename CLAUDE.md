@@ -613,7 +613,7 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     reads Free / Used.
   - 17 new sprites (cells 37-53 of `assets/globe/sprites.png`, now
     3072x2688; `GlobeSprite.hut`..`tunnel`), drawn by
-    `tool/globe_art/sprites.html` (`bash tool/globe_art/render.sh`). Building
+    `tool/globe_art/sprites.html` (`python tool/globe_art/make_sprites.py`). Building
     cards without a card picture show the sprite, and Journal clues show it
     as a grey shape (`lib/letterra/sprite_picture.dart`; the icon until the
     art is loaded). `tool/region_buildings_shots_test.dart` renders
@@ -992,6 +992,20 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   - Off until Mr. W asks, once, after a Daily (`askAboutReminders`); Settings > Reminders has the switch, time of day, who may write, and Show me one now. A tap opens the Daily, the village or the villagers when Home is on top.
   - Android: pictures `drawable-nodpi/notif_*.png` from `tool/reminder_pictures_test.dart`; `res/raw/keep.xml` and `proguard-rules.pro` keep them and the saved notes in release builds. `--dart-define=REMINDER_TEST_MINUTES=2` makes a test build whose notes come every 2 minutes. Times are inexact (Android may be up to an hour late).
   - Not done: the family's news (gifts, games waiting) as notes, which needs a server to send them.
+
+- **Tiny town** (same branch as the letter town; pictures shown to Ryan
+  2026-12-15, on the A53 since build 2053: 25 rounds of zooming, no crash). How a village looks from far off.
+  - `lib/letterra/tiny_town.dart` (`TinyTown.of(village)`, worked out once per
+    village): its words are dirt streets on their true squares, up to 8
+    buildings and cottages spread round them, a path to every door and a road
+    to the pier. DOCK, BOAT and CANOE become piers and boats on the water.
+    Everyone without letters yet gets one cottage.
+  - Coming closer, gaps and houses shrink together (`TinyThing.scale`), then
+    the town fades into the real letters at 8-8.6 pixels a square (between two stops of the zoom buttons).
+    `TinyTown.hit` is the tap area.
+  - Cottage and field sprites are cells 54-61 of `sprites.png`; render with
+    `python tool/globe_art/make_sprites.py` (replaced `render.sh`).
+  - `tool/town_shots_test.dart` renders `build/shots/town-*.png`.
 
 ## Product direction (set by Ryan, 2026-11-14)
 

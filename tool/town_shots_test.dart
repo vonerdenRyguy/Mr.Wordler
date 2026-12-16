@@ -81,10 +81,15 @@ void main() {
       ];
       await shot('close1', [v], 444.5, 245, kCloseUpMaxZoom * 0.8);
       await shot('close2', [v], 448, 255, kCloseUpMaxZoom * 0.8);
-      for (final (i, z) in const [0.5, 0.35, 0.25, 0.16, 0.1].indexed) {
+      for (final (i, z) in const [0.5, 0.2, 0.15, 0.11, 0.07, 0.045].indexed) {
         await shot('far${i + 1}', [v, ...other], 446, 250, kCloseUpMaxZoom * z);
       }
       await shot('planet', [v, ...other], 446, 250, 1, lat: 0.42);
+      // The far harbors, read their own way up, and a brand-new village.
+      final side = village(2, 'Side', 246, 438, _village), back = village(4, 'Back', 40, 239, _village);
+      await shot('side', [side], 250, 446, kCloseUpMaxZoom * 0.07);
+      await shot('back', [back], 50, 250, kCloseUpMaxZoom * 0.07);
+      await shot('new', [const GlobeVillage(slot: 0, name: 'New', buildings: [], letters: {})], 446, 250, 1, closeUp: false, lat: 0.42);
       await shot('home', [v, ...other], 446, 250, 1, closeUp: false, lat: 0.42);
     });
   });

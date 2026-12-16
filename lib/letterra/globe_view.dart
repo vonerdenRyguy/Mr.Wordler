@@ -10,6 +10,7 @@ import 'planet.dart';
 import 'planet_data.dart';
 import 'region_particles.dart';
 import 'street.dart';
+import 'tiny_town.dart';
 
 /// The sky behind the planet.
 const kGlobeSky = Color(0xFFBFE6F5);
@@ -601,7 +602,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
                   if (_glow(proj, cell) case final glow?) glow,
               for (final v in look ? const <GlobeVillage>[] : widget.villages)
                 if (widget.onStreetTap == null || _zoom < (v.slot == widget.focusSlot ? kBuildZoom : kStreetZoom))
-                  if (proj.villageHit(v.slot) case final rect?)
+                  if (TinyTown.hit(proj, v) case final rect?)
                   Positioned.fromRect(
                     rect: rect,
                     child: Semantics(

@@ -15,6 +15,7 @@ import 'footbridge.dart';
 import 'globe_art.dart';
 import 'home_house.dart';
 import 'planet.dart';
+import 'tiny_town.dart';
 import 'port.dart';
 import 'port_view.dart' show paintGoldStar;
 
@@ -370,6 +371,7 @@ Set<int> _cellsNearLetters(List<GlobeVillage> villages) {
   if (identical(_nearFor, villages)) return _near;
   _nearFor = villages;
   return _near = {
+    for (final v in villages) ...TinyTown.of(v).keepClear,
     for (final v in villages)
       for (final i in v.letters.keys)
         for (var dr = -3; dr <= 8; dr++)
@@ -636,6 +638,12 @@ class GlobePainter extends CustomPainter {
     canvas.clipPath(outline);
     _paintMap(canvas, size, proj, look);
     _paintFootbridges(canvas, proj);
+    // Too far off to read a letter, a village is a tiny town on streets of its
+    // own words; coming down, it melts into the real letters. The fade sits
+    // between two stops of the zoom buttons, so they never rest half faded.
+    final zoomedIn = proj.cellPixels >= 5;
+    final town = closeUp ? ((proj.cellPixels - 7.95) / 0.65).clamp(0.0, 1.0).toDouble() : (zoomedIn ? 1.0 : 0.0);
+    if (town < 1) _paintTownGround(canvas, proj, 1 - town);
     // The light on a ball; close in there is no round edge left to shade.
     final round = (1 - (zoom - 1.5) / 1.5).clamp(0.0, 1.0).toDouble();
     canvas.drawRect(
@@ -669,10 +677,6 @@ class GlobePainter extends CustomPainter {
     }
 
     // What must stay clear: every letter, and a village's little houses.
-    final zoomedIn = proj.cellPixels >= 5;
-    // Too far off to read a letter, a village is a little cluster of its
-    // houses; coming down, the cluster melts into the real streets.
-    final town = closeUp ? ((proj.cellPixels - 5) / 1.2).clamp(0.0, 1.0).toDouble() : (zoomedIn ? 1.0 : 0.0);
     final near = town > 0;
     final nearLetters = _cellsNearLetters(villages);
     // Trees are huge next to a word from space; walking down to the streets
@@ -690,7 +694,6 @@ class GlobePainter extends CustomPainter {
         continue; // out of sight under solid Hush
       }
       if (nearLetters.contains(d.row * kPlanetBoard + d.col)) continue;
-      if (!zoomedIn && _byHarbor(d)) continue;
       final st = _standAt(proj, size, p, d.sprite, px, tint: d.row * 7 + d.col * 3);
       if (st != null) stands.add(st);
     }
@@ -704,7 +707,7 @@ class GlobePainter extends CustomPainter {
     for (final v in villages) {
       final lon = slotAngle(v.slot);
       // The port keeps its true size close in, and never grows huge on the way.
-      final unit = math.max(wide, closeUp || zoomedIn ? proj.cellPixels * 5.2 * (zoomedIn ? 1 : 0) : 0.0);
+      final unit = math.max(wide * 0.62, zoomedIn ? proj.cellPixels * 5.2 : 0.0);
       final k = v.slot % 3;
       // Close in, the port faces the middle of the letters.
       final quay = v.letters.isNotEmpty ? _quays[v] ??= portAngle(v.slot, v.letters.keys) : lon;
@@ -715,23 +718,24 @@ class GlobePainter extends CustomPainter {
       stand(-3.0 * _deg - step * 0.1, quay, GlobeSprite.port, unit * 1.1);
       stand(-3.0 * _deg - step * 0.75, quay + step * 0.95,
           [GlobeSprite.boatGold, GlobeSprite.boatCoral, GlobeSprite.boatGreen][k], unit * 0.95);
-      stand(-1.0 * _deg, quay - step * 0.85,
+      stand((-2.0 + town) * _deg, quay + step * 0.9,
           [GlobeSprite.flagGold, GlobeSprite.flagCoral, GlobeSprite.flagGreen][k], unit * 0.95);
       if (town < 1) {
-        // Its houses, side by side in two rows, back row first.
-        final homes = [
-          for (final (i, _) in blockHomesOf(v).take(2).indexed) i == 0 ? GlobeSprite.houseRed : GlobeSprite.houseBlue,
-        ];
-        final pics = [
-          for (final w in v.buildings.take(5 - homes.length)) spriteForWord(w),
-          ...homes,
-        ];
-        if (pics.isEmpty) pics.add(v.letters.isEmpty ? GlobeSprite.star : GlobeSprite.houseGold);
-        final front = pics.length > 2 ? (pics.length + 1) ~/ 2 : pics.length;
-        for (var i = 0; i < pics.length; i++) {
-          final back = i >= front, n = back ? pics.length - front : front, at = back ? i - front : i;
-          stand(3.0 * _deg + step * (back ? 1.25 : 0.55), quay + step * 0.8 * (at - (n - 1) / 2), pics[i], wide * 1.25,
-              fade: town > 0 ? 0.999 * (1 - town) : 1);
+        // From far off a house is as wide as a dozen letters; coming down it
+        // shrinks onto its own word.
+        final down = TinyTown.down(proj), fade = town > 0 ? 0.999 * (1 - town) : 1.0;
+        final tiny = TinyTown.of(v);
+        for (final t in tiny.things) {
+          final at = t.at(down);
+          final s = boardToSphere(at.dy, at.dx);
+          stand(s.lat, s.lon, t.sprite, math.max(proj.cellPixels, 0.6) * 18 * TinyThing.scale(down) * t.size, fade: fade);
+        }
+        for (var i = 0; i < math.min(tiny.piers, 2); i++) {
+          stand(-3.0 * _deg, quay - step * (1.5 + i * 1.1), GlobeSprite.port, unit * 0.9, fade: fade);
+        }
+        for (var i = 0; i < math.min(tiny.boats, 3); i++) {
+          stand(-(4.4 + (i % 2) * 1.4) * _deg, quay + step * (2.2 + i * 1.1),
+              const [GlobeSprite.boatCoral, GlobeSprite.boatGreen, GlobeSprite.boatGold][(k + i) % 3], unit * 0.85, fade: fade);
         }
       }
     }
@@ -813,7 +817,10 @@ class GlobePainter extends CustomPainter {
       for (final v in villages) {
         final at = proj.harborAt(v.slot);
         if (at == null) continue;
-        final spot = near && v.letters.isNotEmpty ? _tagSpot(proj, v, at) : at.translate(0, wide * 1.05);
+        final below = at.translate(0, wide * 1.05);
+        // Below the dock from far off; it glides up above the letters as they
+        // come into sight.
+        final spot = near && v.letters.isNotEmpty ? Offset.lerp(below, _tagSpot(proj, v, at), town)! : below;
         _tag(canvas, v.name, spot, v.color);
       }
     }
@@ -1064,15 +1071,6 @@ class GlobePainter extends CustomPainter {
     return blockTop(proj, cell);
   }
 
-  bool _byHarbor(GlobeDecor d) {
-    for (final v in villages) {
-      final h = harborCell(v.slot);
-      final dr = d.row - h ~/ kPlanetBoard, dc = d.col - h % kPlanetBoard;
-      if (dr * dr + dc * dc < 22 * 22) return true;
-    }
-    return false;
-  }
-
   static GlobeSprite spriteForWord(String word) => switch (word) {
         'BARN' => GlobeSprite.barn,
         'FARM' => GlobeSprite.farm,
@@ -1115,6 +1113,51 @@ class GlobePainter extends CustomPainter {
 
   /// Footbridges over the Ribbon River (spec-21): wooden planks with a rail
   /// each side, drawn flat on the ground, like the river itself.
+  /// The worn ground a tiny town stands on: its words as streets, and the road
+  /// down to its pier, lying on the curve of the planet.
+  void _paintTownGround(Canvas canvas, GlobeProjection proj, double fade) {
+    // Thicker from far away, so a street never gets too thin to see.
+    final wide = (proj.cellPixels * 1.1).clamp(2.6, 20.0).toDouble();
+    final down = TinyTown.down(proj);
+    for (final v in villages) {
+      if (proj.harborAt(v.slot) == null) continue;
+      final town = TinyTown.of(v);
+      // Just in front of a house, seaward.
+      final door = Offset(math.sin(town.quay), math.cos(town.quay)) * 1.5;
+      final road = town.road(down);
+      final roads = [
+        ...town.streets,
+        for (final (a, b) in town.paths) (a.at(down) + door, b.at(down) + door),
+        for (var i = 0; i + 1 < road.length; i++) (road[i], road[i + 1]),
+      ];
+      final path = Path();
+      for (final (a, b) in roads) {
+        final p = boardPoint(proj, a.dy, a.dx, 0), q = boardPoint(proj, b.dy, b.dx, 0);
+        if (!p.front || !q.front) continue;
+        path
+          ..moveTo(p.p.dx, p.p.dy)
+          ..lineTo(q.p.dx, q.p.dy);
+      }
+      // Soft trodden grass, then a darker edge, then the dirt.
+      for (final (wider, color) in const [
+        (4.2, Color(0x33E8D68A)),
+        (2.9, Color(0x4DE3C888)),
+        (1.4, Color(0xD9B98A55)),
+        (1.0, Color(0xFFEBCF9C)),
+      ]) {
+        canvas.drawPath(
+          path,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round
+            ..strokeWidth = wide * wider
+            ..color = color.withOpacity(color.opacity * fade),
+        );
+      }
+    }
+  }
+
   void _paintFootbridges(Canvas canvas, GlobeProjection proj) {
     for (final v in villages) {
       for (var i = 0; i < math.min(v.footbridges, kMaxFootbridges); i++) {

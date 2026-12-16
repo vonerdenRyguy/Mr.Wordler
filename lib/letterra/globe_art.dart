@@ -70,7 +70,17 @@ enum GlobeSprite {
   cave,
   mine,
   igloo,
-  tunnel;
+  tunnel,
+  // The tiny town seen from afar (cells 54-61): a timber cottage in each
+  // region's colours, and a field.
+  cotShore,
+  cotMeadow,
+  cotWoods,
+  cotRiver,
+  cotHills,
+  cotMountains,
+  cotClouds,
+  field;
 
   static const double cell = 384;
 

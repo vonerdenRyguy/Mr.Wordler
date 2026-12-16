@@ -228,6 +228,7 @@ void main() {
       expect(find.byKey(const ValueKey('reminders-refused')), findsNothing);
       expect(find.byKey(const ValueKey('next-note')), findsOneWidget);
       await tester.ensureVisible(find.byKey(const ValueKey('reminder-try')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('reminder-try')));
       expect(phone.shown, hasLength(1));
       await tester.scrollUntilVisible(find.byKey(const ValueKey('reminder-kind-streak')), 200);
