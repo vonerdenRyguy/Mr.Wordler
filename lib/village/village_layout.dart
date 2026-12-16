@@ -2,23 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../explore/island_map.dart';
 import '../villagers/villager_look.dart';
-import 'structures.dart';
 
 // What's left of the old angled Village view (removed in spec-22 C): where
-// villagers may walk, the middle of the letters, and the villager figure the
-// planet's streets draw.
-
-/// The letters villagers may walk on: those that are not part of a building
-/// word. A village with only buildings lets them walk on those instead.
-Set<int> walkableCells(List<String?> boardCells, List<BoardStructure> structures) {
-  final blocks = {for (final s in structures) ...s.ordered};
-  final occupied = [
-    for (var i = 0; i < boardCells.length; i++)
-      if (boardCells[i] != null) i,
-  ];
-  final slabs = {for (final i in occupied) if (!blocks.contains(i)) i};
-  return slabs.isNotEmpty ? slabs : occupied.toSet();
-}
+// the middle of the letters is, what a special tile's outline looks like, and
+// the drawn villager figure.
 
 /// The middle of all letters as a cell; [emptyCell] (else the board's middle)
 /// when there are none.
@@ -36,17 +23,6 @@ Set<int> walkableCells(List<String?> boardCells, List<BoardStructure> structures
     return (r: h ~/ 2, c: boardWidth ~/ 2);
   }
   return (r: (rs / n).round(), c: (cs / n).round());
-}
-
-/// A villager who has moved in, as the streets draw them.
-class VillagerSprite {
-  const VillagerSprite({required this.id, required this.name, this.best = false, this.harbor});
-  final String id;
-
-  /// Whose village they live in, by harbor; null for your own.
-  final int? harbor;
-  final String name;
-  final bool best;
 }
 
 /// A special tile not found yet (and a villager not met yet), drawn as a

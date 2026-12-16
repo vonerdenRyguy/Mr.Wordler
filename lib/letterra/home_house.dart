@@ -83,6 +83,10 @@ abstract class TownThing {
   /// How far off its front row is, for taking turns with the blocks.
   late final double z;
 
+  /// For taking turns with other houses: a cottage goes after (over) a word
+  /// that runs into it.
+  double get front => z - (this is HomeHouse ? 0.1 : 0);
+
   // The middle of its front row's lower edge, one square right, one square up.
   late final Offset _base, _right, _up;
 
@@ -101,7 +105,8 @@ abstract class TownThing {
     if (!(Offset.zero & proj.size).inflate(cell * (wide + deep + 3)).contains(_base)) return false;
     z = _ground(wide / 2, deep - 0.4).z;
     bool letters(int back) => [for (var u = -1; u <= wide; u++) u].any((u) => village.letters.containsKey(_cell(u, -back)));
-    _low = letters(1) ? 0.24 : (letters(2) ? 0.72 : 1);
+    // In Build every letter must be easy to read.
+    _low = letters(1) ? (proj is FlatProjection ? 0.16 : 0.24) : (letters(2) ? 0.72 : 1);
     return true;
   }
 
@@ -196,7 +201,10 @@ abstract class TownThing {
 /// round the wall.
 class WordHouse extends TownThing {
   WordHouse._(super.proj, super.village, this.word, this.cells,
-      {required super.row, required super.col, required super.rows, required super.cols, super.rise});
+      {required super.row, required super.col, required super.rows, required super.cols, super.rise, this.fall});
+
+  /// How far up it drops in from (pixels); null: half the screen.
+  final double? fall;
 
   final String word;
   final List<int> cells;
@@ -207,12 +215,13 @@ class WordHouse extends TownThing {
   double get crown => 1.1;
 
   /// Null when it can't be seen (or there is no picture of it).
-  static WordHouse? of(GlobeProjection proj, GlobeVillage village, ({String word, List<int> cells}) run, {double rise = 1}) {
+  static WordHouse? of(GlobeProjection proj, GlobeVillage village, ({String word, List<int> cells}) run,
+      {double rise = 1, double? fall}) {
     if (run.cells.isEmpty || !kTownSheet.containsKey('${run.word}_a')) return null;
     final a = math.min(run.cells.first, run.cells.last), b = math.max(run.cells.first, run.cells.last);
     final row = a ~/ kPlanetBoard, col = a % kPlanetBoard;
     final h = WordHouse._(proj, village, run.word, run.cells,
-        row: row, col: col, rows: b ~/ kPlanetBoard - row + 1, cols: b % kPlanetBoard - col + 1, rise: rise);
+        row: row, col: col, rows: b ~/ kPlanetBoard - row + 1, cols: b % kPlanetBoard - col + 1, rise: rise, fall: fall);
     return h.measure() ? h : null;
   }
 
@@ -221,7 +230,7 @@ class WordHouse extends TownThing {
     final art = GlobeArt.loaded;
     if (art == null) return;
     // It drops in from above, then settles.
-    final up = (1 - rise) * proj.size.height * 0.5;
+    final up = (1 - rise) * (fall ?? proj.size.height * 0.5);
     canvas.save();
     canvas.translate(0, -up);
     final batch = _Batch();

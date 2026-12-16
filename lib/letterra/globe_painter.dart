@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show mapEquals;
+import 'package:flutter/foundation.dart' show mapEquals, setEquals;
 import 'package:flutter/material.dart';
 
 import '../explore/fog.dart';
@@ -13,9 +13,9 @@ import '../ui/tokens.dart';
 import 'close_up.dart';
 import 'footbridge.dart';
 import 'globe_art.dart';
-import 'home_house.dart';
 import 'planet.dart';
 import 'tiny_town.dart';
+import 'town_layer.dart' show paintTowns;
 import 'port.dart';
 import 'port_view.dart' show paintGoldStar;
 
@@ -131,11 +131,11 @@ class GlobeProjection {
     final z = closeUp ? zoom / (math.pi / 2) : zoom;
     final t = (((z - 1.2) / 4.0).clamp(0.0, 1.0)).toDouble();
     final smooth = t * t * (3 - 2 * t);
-    // Down at the streets, look down more: ground rather than sky.
+    // Down in the town, look up a little: the hills and the sky behind it.
     final u = closeUp ? (((z - 3) / 4).clamp(0.0, 1.0)).toDouble() : 0.0;
     final down = u * u * (3 - 2 * u);
     // Coming down, land fills the screen, not sky.
-    tilt = closeUp ? 0.5 * smooth - 0.17 * down : 0.95 * smooth;
+    tilt = closeUp ? 0.5 * smooth + 0.06 * down : 0.95 * smooth;
     cy = size.height * (0.5 + 0.12 * smooth - 0.08 * down);
     focal = math.min(size.width, size.height) * 0.46 * math.sqrt(_e0 * _e0 - 1);
 
@@ -283,6 +283,24 @@ class GlobeProjection {
   }
 }
 
+/// Build's view: straight down on the board, every square [cell] wide, the
+/// board turned by [turn] quarter turns as Build draws it. ([row], [col]) is
+/// the screen square in the top left corner.
+class FlatProjection extends GlobeProjection {
+  FlatProjection({required super.size, required this.cell, this.row = 0, this.col = 0, this.turn = 0}) : super(centerLon: 0);
+
+  final double row, col, cell;
+  final int turn;
+
+  /// Where the corner point ([r], [c]) of the board is drawn.
+  Offset at(double r, double c) {
+    for (var k = turn % 4; k > 0; k--) {
+      (r, c) = (c, kPlanetBoard - r);
+    }
+    return Offset((c - col) * cell, (r - row) * cell);
+  }
+}
+
 class _V {
   const _V(this.x, this.y, this.z);
   final double x, y, z;
@@ -315,6 +333,36 @@ const _bandColors = <Band, Color>{
 const _tile = Color(0xFFE9D9B5);
 
 final _letterPainters = <String, TextPainter>{};
+
+int _mapFrame = 0;
+final _spots = <int, _MapSpot>{};
+
+/// A corner of the grid the ground is drawn on: [la] and [lo] steps from 36
+/// degrees south, round the planet.
+class _MapSpot {
+  _MapSpot(int la, int lo) {
+    final lat = la * step - 36 * _deg;
+    lon = lo * step;
+    final cl = math.cos(lat);
+    x = cl * math.sin(lon);
+    y = math.sin(lat);
+    z = cl * math.cos(lon);
+    final b = sphereToBoard(lat, lon);
+    row = b.row;
+    col = b.col;
+  }
+
+  /// Steps in one of the biggest tiles (18 degrees).
+  static const int root = 256;
+  static const double step = 18 * _deg / root;
+
+  late final double lon, x, y, z, row, col;
+
+  // As seen in drawing number [frame]: where it lands on the screen, how far
+  // off it is, and whether it is on this side of the planet (over 1).
+  int frame = 0, at = -1;
+  double px = 0, py = 0, away = 0, facing = 0;
+}
 
 /// How finely the land is drawn: coarser while the globe is moving.
 enum GlobeDetail { fine, coarse }
@@ -436,7 +484,12 @@ class GlobePainter extends CustomPainter {
     this.drop,
     this.emptyHarbors = const {},
     this.liftingMist = const {},
+    this.liveTowns = false,
   });
+
+  /// The towns' houses and people are a layer of their own over this one
+  /// (TownLayer), so only their paths are drawn here.
+  final bool liveTowns;
 
   /// spec-22 D: the mist over a harbor someone just joined, fading away
   /// (slot -> how much is left, 1 to 0).
@@ -628,38 +681,50 @@ class GlobePainter extends CustomPainter {
         _Stand(0, GlobeSprite.cloud, Offset(size.width * x, size.height * y), size.width * w, 0),
     ];
     _drawStands(canvas, look, sky);
-    canvas.drawPath(
-      outline,
-      Paint()
-        ..color = const Color(0xB3FFFFFF)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.outer, 22),
-    );
+    final zoomedIn = proj.cellPixels >= 5;
+    if (zoomedIn) {
+      // A soft edge to the hill tops; a blur this wide is slow so near.
+      for (final w in const [10.0, 22.0, 36.0]) {
+        canvas.drawPath(
+          outline,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = w
+            ..color = const Color(0x33FFFFFF),
+        );
+      }
+    } else {
+      canvas.drawPath(
+        outline,
+        Paint()
+          ..color = const Color(0xB3FFFFFF)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.outer, 22),
+      );
+    }
     canvas.save();
     canvas.clipPath(outline);
     _paintMap(canvas, size, proj, look);
     _paintFootbridges(canvas, proj);
-    // Too far off to read a letter, a village is a tiny town on streets of its
-    // own words; coming down, it melts into the real letters. The fade sits
-    // between two stops of the zoom buttons, so they never rest half faded.
-    final zoomedIn = proj.cellPixels >= 5;
-    final town = closeUp ? ((proj.cellPixels - 7.95) / 0.65).clamp(0.0, 1.0).toDouble() : (zoomedIn ? 1.0 : 0.0);
-    if (town < 1) _paintTownGround(canvas, proj, 1 - town);
+    if (zoomedIn) _paintGroundBits(canvas, size, proj);
+    _paintTownGround(canvas, proj);
     // The light on a ball; close in there is no round edge left to shade.
     final round = (1 - (zoom - 1.5) / 1.5).clamp(0.0, 1.0).toDouble();
-    canvas.drawRect(
-      box,
-      Paint()
-        ..shader = RadialGradient(
-          center: const Alignment(-0.3, -0.4),
-          radius: 0.78,
-          colors: [
-            const Color(0x2EFFF6D8).withOpacity(0.18 * round),
-            const Color(0x00000000),
-            const Color(0x59062A5C).withOpacity(0.35 * round),
-          ],
-          stops: const [0, 0.5, 1],
-        ).createShader(disc),
-    );
+    if (round > 0) {
+      canvas.drawRect(
+        box,
+        Paint()
+          ..shader = RadialGradient(
+            center: const Alignment(-0.3, -0.4),
+            radius: 0.78,
+            colors: [
+              const Color(0x2EFFF6D8).withOpacity(0.18 * round),
+              const Color(0x00000000),
+              const Color(0x59062A5C).withOpacity(0.35 * round),
+            ],
+            stops: const [0, 0.5, 1],
+          ).createShader(disc),
+      );
+    }
     canvas.restore();
 
     final stands = <_Stand>[];
@@ -677,7 +742,6 @@ class GlobePainter extends CustomPainter {
     }
 
     // What must stay clear: every letter, and a village's little houses.
-    final near = town > 0;
     final nearLetters = _cellsNearLetters(villages);
     // Trees are huge next to a word from space; walking down to the streets
     // they come to a street's size.
@@ -707,7 +771,7 @@ class GlobePainter extends CustomPainter {
     for (final v in villages) {
       final lon = slotAngle(v.slot);
       // The port keeps its true size close in, and never grows huge on the way.
-      final unit = math.max(wide * 0.62, zoomedIn ? proj.cellPixels * 5.2 : 0.0);
+      final unit = math.max(wide * 0.62, zoomedIn ? proj.cellPixels * 3.4 : 0.0);
       final k = v.slot % 3;
       // Close in, the port faces the middle of the letters.
       final quay = v.letters.isNotEmpty ? _quays[v] ??= portAngle(v.slot, v.letters.keys) : lon;
@@ -718,25 +782,15 @@ class GlobePainter extends CustomPainter {
       stand(-3.0 * _deg - step * 0.1, quay, GlobeSprite.port, unit * 1.1);
       stand(-3.0 * _deg - step * 0.75, quay + step * 0.95,
           [GlobeSprite.boatGold, GlobeSprite.boatCoral, GlobeSprite.boatGreen][k], unit * 0.95);
-      stand((-2.0 + town) * _deg, quay + step * 0.9,
+      stand(-2.0 * _deg, quay + step * 0.9,
           [GlobeSprite.flagGold, GlobeSprite.flagCoral, GlobeSprite.flagGreen][k], unit * 0.95);
-      if (town < 1) {
-        // From far off a house is as wide as a dozen letters; coming down it
-        // shrinks onto its own word.
-        final down = TinyTown.down(proj), fade = town > 0 ? 0.999 * (1 - town) : 1.0;
-        final tiny = TinyTown.of(v);
-        for (final t in tiny.things) {
-          final at = t.at(down);
-          final s = boardToSphere(at.dy, at.dx);
-          stand(s.lat, s.lon, t.sprite, math.max(proj.cellPixels, 0.6) * 18 * TinyThing.scale(down) * t.size, fade: fade);
-        }
-        for (var i = 0; i < math.min(tiny.piers, 2); i++) {
-          stand(-3.0 * _deg, quay - step * (1.5 + i * 1.1), GlobeSprite.port, unit * 0.9, fade: fade);
-        }
-        for (var i = 0; i < math.min(tiny.boats, 3); i++) {
-          stand(-(4.4 + (i % 2) * 1.4) * _deg, quay + step * (2.2 + i * 1.1),
-              const [GlobeSprite.boatCoral, GlobeSprite.boatGreen, GlobeSprite.boatGold][(k + i) % 3], unit * 0.85, fade: fade);
-        }
+      final tiny = TinyTown.of(v);
+      for (var i = 0; i < math.min(tiny.piers, 2); i++) {
+        stand(-3.0 * _deg, quay - step * (1.5 + i * 1.1), GlobeSprite.port, unit * 0.9);
+      }
+      for (var i = 0; i < math.min(tiny.boats, 3); i++) {
+        stand(-(4.4 + (i % 2) * 1.4) * _deg, quay + step * (2.2 + i * 1.1),
+            const [GlobeSprite.boatCoral, GlobeSprite.boatGreen, GlobeSprite.boatGold][(k + i) % 3], unit * 0.85);
       }
     }
     // Waiting shores (spec-22 C): a small dock and a blank flag on each harbor
@@ -744,7 +798,7 @@ class GlobePainter extends CustomPainter {
     // as the planet turns and lifts when someone moves in.
     void mist(int slot, double fade) {
       final lon = slotAngle(slot);
-      final unit = math.max(wide, zoomedIn ? proj.cellPixels * 5.2 : 0.0);
+      final unit = math.max(wide, zoomedIn ? proj.cellPixels * 3.4 : 0.0);
       for (var i = 0; i < _mistPuffs.length; i++) {
         final (lat, dLon, w) = _mistPuffs[i];
         final drift = 1.4 * math.sin(centerLon * 3 + i * 1.7 + slot);
@@ -757,26 +811,9 @@ class GlobePainter extends CustomPainter {
     for (final slot in emptyHarbors) {
       mist(slot, 1);
       final lon = slotAngle(slot);
-      final unit = math.max(wide, zoomedIn ? proj.cellPixels * 5.2 : 0.0);
+      final unit = math.max(wide, zoomedIn ? proj.cellPixels * 3.4 : 0.0);
       stand((zoomedIn ? -3.4 : -3.0) * _deg, lon, GlobeSprite.port, unit * 0.7);
       stand((zoomedIn ? -1.6 : 0.6) * _deg, lon + (zoomedIn ? -2.0 : -6) * _deg, GlobeSprite.flagBlank, unit * 0.85);
-    }
-    final houses = <TownThing>[];
-    if (near) {
-      if (closeUp) _paintGround(canvas, size, proj);
-      final falling = drop;
-      double riseOf(List<int> cells) => falling != null && falling.cells.join() == cells.join() ? falling.t : 1.0;
-      for (final v in villages) {
-        if (!closeUp) _paintTiles(canvas, proj, v, proj.cellPixels);
-        for (final run in closeUp ? v.buildingRuns : const <({String word, List<int> cells})>[]) {
-          final rise = riseOf(run.cells);
-          if (rise <= 0) continue;
-          if (WordHouse.of(proj, v, run, rise: rise) case final house?) houses.add(house);
-        }
-        for (final home in closeUp ? blockHomesOf(v) : const <BlockHome>[]) {
-          if (HomeHouse.of(proj, v, home, rise: riseOf(home.cells)) case final house?) houses.add(house);
-        }
-      }
     }
     double depth(_Stand s) => s.sprite == GlobeSprite.lantern ? s.z - 0.12 : s.z;
     stands.sort((a, b) => depth(b).compareTo(depth(a)));
@@ -792,36 +829,16 @@ class GlobePainter extends CustomPainter {
               .createShader(Rect.fromCircle(center: c, radius: r)),
       );
     }
-    if (closeUp && near) {
-      // Trees, ports, flags and mist take turns with the blocks and houses by
-      // how far off they are, so a pier lamp behind a word never stands on it.
-      houses.sort((a, b) {
-        final by = b.z.compareTo(a.z);
-        if ((a.z - b.z).abs() > kShoreCellRad * 0.2) return by;
-        // On the same row: a home last, and a word running down over one across.
-        int rank(TownThing t) => t is HomeHouse ? 2 : (t.deep > 1 ? 1 : 0);
-        final r = rank(a).compareTo(rank(b));
-        return r != 0 ? r : by;
-      });
-      if (town < 1) {
-        _drawStands(canvas, look, stands);
-        canvas.saveLayer(box, Paint()..color = Color.fromRGBO(0, 0, 0, town));
-      }
-      _paintStreet(canvas, size, proj, villages, look, town < 1 ? const [] : stands, houses, depth);
-      _paintMarks(canvas, proj);
-      if (town < 1) canvas.restore();
-    } else {
-      _drawStands(canvas, look, stands);
-    }
-    if (showTags) {
+    _drawStands(canvas, look, stands);
+    if (!liveTowns) paintTowns(canvas, size, proj, look.life, villages, highlight: highlight, drop: drop);
+    if (closeUp && zoomedIn) _paintMarks(canvas, proj);
+    // In the town itself the name would only float over the beach.
+    if (showTags && proj.cellPixels < 14) {
       for (final v in villages) {
         final at = proj.harborAt(v.slot);
         if (at == null) continue;
         final below = at.translate(0, wide * 1.05);
-        // Below the dock from far off; it glides up above the letters as they
-        // come into sight.
-        final spot = near && v.letters.isNotEmpty ? Offset.lerp(below, _tagSpot(proj, v, at), town)! : below;
-        _tag(canvas, v.name, spot, v.color);
+        _tag(canvas, v.name, below, v.color);
       }
     }
   }
@@ -832,53 +849,6 @@ class GlobePainter extends CustomPainter {
     final s = boardToSphere(row, col);
     final cl = math.cos(s.lat);
     return _V(cl * math.sin(s.lon), math.sin(s.lat), cl * math.cos(s.lon));
-  }
-
-  // Close up: grass and flowers on the ground, then (_paintStreet) every
-  // letter as a raised block. One draw call each, so a big village stays
-  // smooth.
-  void _paintGround(Canvas canvas, Size size, GlobeProjection proj) {
-    const point = _point;
-    const cellRad = _cellRad;
-    final screen = (Offset.zero & size).inflate(40);
-    final bits = ((zoom - 5) / 4).clamp(0.0, 1.0).toDouble();
-    if (bits > 0) {
-      final here = sphereToBoard(proj.centerLat, proj.centerLon);
-      final transforms = <RSTransform>[], rects = <Rect>[];
-      final north = (900 / zoom).clamp(45, 80).round();
-      for (var row = here.row.round() - north; row <= here.row.round() + 22; row++) {
-        for (var col = here.col.round() - 40; col <= here.col.round() + 40; col++) {
-          if (row < 1 || col < 1 || row >= kPlanetBoard - 1 || col >= kPlanetBoard - 1) continue;
-          final hash = (row * 73856093 ^ col * 19349663) & 0x7fffffff;
-          final n = (hash >> 7) % 100;
-          if (n >= 26) continue;
-          final cell = row * kPlanetBoard + col;
-          if (villages.any((v) => v.letters.containsKey(cell))) continue;
-          final band = bandAt(row, col);
-          if (band == Band.deep || isBay(row, col, takenSlots)) continue;
-          final kind = groundBitFor(band, n);
-          if (kind < 0) continue;
-          final p = point(row + 0.2 + (hash % 7) / 10, col + 0.2 + (hash % 5) / 8);
-          final r = proj._projectPoint(p);
-          if (!r.front || !screen.contains(r.p)) continue;
-          final z = (p - proj._eye).dot(proj._f);
-          final width = proj.focal * cellRad / z * 1.05 * bits;
-          if (width < 4) continue;
-          transforms.add(RSTransform.fromComponents(
-            rotation: 0,
-            scale: width / kBitCell,
-            anchorX: kBitCell / 2,
-            anchorY: kBitCell * 0.9,
-            translateX: r.p.dx,
-            translateY: r.p.dy,
-          ));
-          rects.add(Rect.fromLTWH(kind * kBitCell, 0, kBitCell, kBitCell));
-        }
-      }
-      if (transforms.isNotEmpty) {
-        canvas.drawAtlas(groundBits(), transforms, rects, null, null, null, Paint()..filterQuality = FilterQuality.medium);
-      }
-    }
   }
 
   void _paintMarks(Canvas canvas, GlobeProjection proj) {
@@ -912,163 +882,6 @@ class GlobePainter extends CustomPainter {
     if (star != null && empty(star)) {
       if (spot(star) case final s?) paintGoldStar(canvas, s.at, s.cell * 0.8, quiet: starQuiet);
     }
-    for (final cell in highlight) {
-      final top = letterTop(proj, cell);
-      if (top == null) continue;
-      canvas.drawPath(
-        Path()..addPolygon(top, true),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 4
-          ..strokeJoin = StrokeJoin.round
-          ..color = WColors.sun,
-      );
-    }
-  }
-
-  // Every village's blocks go into one list sorted far to near, so a block in
-  // front always covers the one behind it, also where two people's letters
-  // stand side by side.
-  void _paintStreet(Canvas canvas, Size size, GlobeProjection proj, List<GlobeVillage> villages, GlobeArt look,
-      List<_Stand> between, List<TownThing> houses, double Function(_Stand) depth) {
-    const point = _point;
-    const cellRad = _cellRad;
-    final screen = (Offset.zero & size).inflate(40);
-    const lift = kBlockLift;
-    final blocks = <({double z, int cell, GlobeVillage v, Map<int, int> walls})>[];
-    for (final v in villages) {
-      final walls = wallsOfVillage(v);
-      // Homes and buildings are made of their own letters and draw them
-      // themselves (a building on its way down, not yet).
-      final roofs = {
-        for (final h in houses)
-          if (h.village == v)
-            ...switch (h) {
-              HomeHouse(:final home) => home.cells,
-              WordHouse(:final cells, :final rise) => rise < 1 ? const <int>[] : cells,
-              _ => const <int>[],
-            },
-      };
-      for (final cell in v.letters.keys) {
-        if (roofs.contains(cell)) continue;
-        final p = point(cell ~/ kPlanetBoard + 0.5, cell % kPlanetBoard + 0.5);
-        final r = proj._projectPoint(p);
-        if (!r.front) continue;
-        final z = (p - proj._eye).dot(proj._f);
-        if (!screen.inflate(proj.focal * cellRad / z).contains(r.p)) continue;
-        blocks.add((z: z, cell: cell, v: v, walls: walls));
-      }
-    }
-    blocks.sort((a, b) => b.z.compareTo(a.z));
-    final pos = <double>[], tex = <double>[];
-    // [turn] (spec-41): the harbor's quarter turns. Its board is shown turned,
-    // so the letter's picture is turned the other way to stand upright.
-    void quad(List<Offset> o, Rect t, [int turn = 0]) {
-      for (final i in const [0, 1, 2, 0, 2, 3]) {
-        pos
-          ..add(o[i].dx)
-          ..add(o[i].dy);
-        final c = (i + turn) % 4; // texture corner: 0 TL, 1 TR, 2 BR, 3 BL
-        tex
-          ..add(c == 0 || c == 3 ? t.left : t.right)
-          ..add(c < 2 ? t.top : t.bottom);
-      }
-    }
-
-    double area(List<Offset> q) {
-      var a = 0.0;
-      for (var i = 0; i < q.length; i++) {
-        final m = q[i], n = q[(i + 1) % q.length];
-        a += m.dx * n.dy - n.dx * m.dy;
-      }
-      return a;
-    }
-
-    final paint = Paint()
-      ..shader = ui.ImageShader(blockSheet(), TileMode.clamp, TileMode.clamp, Matrix4.identity().storage,
-          filterQuality: FilterQuality.medium);
-    void flush() {
-      if (pos.isEmpty) return;
-      canvas.drawVertices(
-        ui.Vertices.raw(ui.VertexMode.triangles, Float32List.fromList(pos), textureCoordinates: Float32List.fromList(tex)),
-        BlendMode.srcOver,
-        paint,
-      );
-      pos.clear();
-      tex.clear();
-    }
-
-    int colorOf(GlobeVillage v, Map<int, int> walls, int cell) => v.loose.contains(cell)
-        ? kLooseRow
-        : walls[cell] ?? (v.mine ? tintRowFor(myTileTint) : tintRowForTile(v.tile));
-    final wallsOf = {for (final v in villages) v: wallsOfVillage(v)};
-    var nextHouse = 0;
-    // Homes take turns with the blocks and everything else, far to near.
-    void housesBefore(double z) {
-      while (nextHouse < houses.length && houses[nextHouse].z > z) {
-        final h = houses[nextHouse++];
-        flush();
-        h.paint(canvas, colorOf: (cell) => colorOf(h.village, wallsOf[h.village]!, cell));
-      }
-    }
-
-    var next = 0;
-    for (final b in blocks) {
-      housesBefore(b.z);
-      // Whatever stands further off than this block goes down first.
-      var upTo = next;
-      while (upTo < between.length && depth(between[upTo]) > b.z) {
-        upTo++;
-      }
-      if (upTo > next) {
-        flush();
-        _drawStands(canvas, look, between.sublist(next, upTo));
-        next = upTo;
-      }
-      final v = b.v;
-      final row = b.cell ~/ kPlanetBoard, col = b.cell % kPlanetBoard;
-      final loose = v.loose.contains(b.cell);
-      final color = colorOf(v, b.walls, b.cell);
-      const g = 0.03;
-      // A letter that isn't settled stands a little crooked, as in Words.
-      final k = loose ? 0.07 : 0.0;
-      final base = [
-        point(row + g + k, col + g),
-        point(row + g, col + 1 - g - k),
-        point(row + 1 - g - k, col + 1 - g),
-        point(row + 1 - g, col + g + k),
-      ];
-      final low = [for (final p in base) proj._projectPoint(p).p];
-      final top = [for (final p in base) proj._projectPoint(p * lift).p];
-      final side = Rect.fromLTWH(26 * kBlockCell, color * kBlockCell, kBlockCell, kBlockCell).deflate(2);
-      final dark = Rect.fromLTWH(27 * kBlockCell, color * kBlockCell, kBlockCell, kBlockCell).deflate(2);
-      for (var i = 0; i < 4; i++) {
-        final j = (i + 1) % 4;
-        // Seen from outside: next top, this top, this ground, next ground.
-        // Only the sides that face you.
-        final face = [top[j], top[i], low[i], low[j]];
-        if (area(face) > 0) quad(face, i.isEven ? side : dark);
-      }
-      final letter = v.letters[b.cell]!.codeUnitAt(0) - 65;
-      quad(top, Rect.fromLTWH(letter * kBlockCell, color * kBlockCell, kBlockCell, kBlockCell).deflate(1),
-          harborTurn(v.slot));
-    }
-    housesBefore(double.negativeInfinity);
-    flush();
-    _drawStands(canvas, look, between.sublist(next));
-  }
-
-  // A letter's face on the screen: on its block, or on the wall of its house.
-  List<Offset>? letterTop(GlobeProjection proj, int cell) {
-    for (final v in villages) {
-      for (final h in blockHomesOf(v)) {
-        if (h.contains(cell)) return HomeHouse.of(proj, v, h)?.tile(cell);
-      }
-      for (final run in v.buildingRuns) {
-        if (run.cells.contains(cell)) return (WordHouse.of(proj, v, run))?.tile(cell);
-      }
-    }
-    return blockTop(proj, cell);
   }
 
   static GlobeSprite spriteForWord(String word) => switch (word) {
@@ -1111,39 +924,74 @@ class GlobePainter extends CustomPainter {
           ][word.codeUnits.fold<int>(0, (a, b) => a + b) % 5],
       };
 
-  /// Footbridges over the Ribbon River (spec-21): wooden planks with a rail
-  /// each side, drawn flat on the ground, like the river itself.
-  /// The worn ground a tiny town stands on: its words as streets, and the road
-  /// down to its pier, lying on the curve of the planet.
-  void _paintTownGround(Canvas canvas, GlobeProjection proj, double fade) {
-    // Thicker from far away, so a street never gets too thin to see.
-    final wide = (proj.cellPixels * 1.1).clamp(2.6, 20.0).toDouble();
-    final down = TinyTown.down(proj);
+  /// The worn paths of every town, from door to door and down to the pier.
+  void _paintTownGround(Canvas canvas, GlobeProjection proj) {
     for (final v in villages) {
-      if (proj.harborAt(v.slot) == null) continue;
-      final town = TinyTown.of(v);
-      // Just in front of a house, seaward.
-      final door = Offset(math.sin(town.quay), math.cos(town.quay)) * 1.5;
-      final road = town.road(down);
-      final roads = [
-        ...town.streets,
-        for (final (a, b) in town.paths) (a.at(down) + door, b.at(down) + door),
-        for (var i = 0; i + 1 < road.length; i++) (road[i], road[i + 1]),
-      ];
+      final town = TinyTown.of(v), k = town.spread(proj);
+      // A quarter of a square, and never too thin to see.
+      final wide = math.max(proj.cellPixels * k * 0.25, 0.9);
       final path = Path();
-      for (final (a, b) in roads) {
-        final p = boardPoint(proj, a.dy, a.dx, 0), q = boardPoint(proj, b.dy, b.dx, 0);
-        if (!p.front || !q.front) continue;
-        path
-          ..moveTo(p.p.dx, p.p.dy)
-          ..lineTo(q.p.dx, q.p.dy);
+      final light = <Offset>[], dark = <Offset>[], edge = <Offset>[];
+      void road(Iterable<Offset> line) {
+        var drawing = false;
+        for (final at in line) {
+          final spot = town.place(at, k), p = boardPoint(proj, spot.dy, spot.dx, 0);
+          if (!p.front) {
+            drawing = false;
+            continue;
+          }
+          drawing ? path.lineTo(p.p.dx, p.p.dy) : path.moveTo(p.p.dx, p.p.dy);
+          drawing = true;
+        }
+      }
+
+      for (final way in town.ways) {
+        road(way.map(TinyTown.spot));
+      }
+      // A home's whole block is its yard.
+      for (final t in town.things) {
+        final b = t.block;
+        if (b == null) continue;
+        for (var r = 0; r < b.rows - 1; r++) {
+          for (final d in const [0.8, 1.0, 1.2]) {
+            road([for (var c = 0; c < b.cols; c++) Offset(b.col + c + 0.5, b.row + r + d)]);
+          }
+        }
+      }
+      if (wide >= 4) {
+        // A few pebbles.
+        for (final c in town.cells) {
+          for (var j = 0; j < 3; j++) {
+            final hash = (c * 7919 + j * 104729) & 0x7fffffff;
+            final spot = town.place(TinyTown.spot(c) + Offset((hash % 13) / 20 - 0.3, ((hash ~/ 13) % 11) / 20 - 0.25), k);
+            final p = boardPoint(proj, spot.dy, spot.dx, 0);
+            if (p.front) (hash % 3 == 0 ? dark : light).add(p.p);
+          }
+        }
+      }
+      if (wide >= 8) {
+        // Up close the edge is worn, not ruled: bumps of dirt along it.
+        for (final c in town.cells) {
+          for (var j = 0; j < 12; j++) {
+            final hash = math.Random(c * 12 + j).nextInt(0x7fffffff);
+            final along = (hash % 97) / 97 - 0.5, off = 0.2 + (hash ~/ 97 % 31) / 31 * 0.1;
+            final across = (hash ~/ 3007) % 2 == 0;
+            final step = across ? 1 : kPlanetBoard;
+            // Only beside road that goes that way.
+            if (!town.cells.contains(c + (along < 0 ? -step : step))) continue;
+            final side = (hash ~/ 6014) % 2 == 0 ? off : -off;
+            final spot = town.place(TinyTown.spot(c) + (across ? Offset(along, side) : Offset(side, along)), k);
+            final p = boardPoint(proj, spot.dy, spot.dx, 0);
+            if (p.front) edge.add(p.p);
+          }
+        }
       }
       // Soft trodden grass, then a darker edge, then the dirt.
       for (final (wider, color) in const [
-        (4.2, Color(0x33E8D68A)),
-        (2.9, Color(0x4DE3C888)),
-        (1.4, Color(0xD9B98A55)),
-        (1.0, Color(0xFFEBCF9C)),
+        (5.0, Color(0x2EE8D68A)),
+        (3.4, Color(0xFFBFA563)),
+        (2.9, Color(0xFFDCB57A)),
+        (1.8, Color(0xFFE9CB96)),
       ]) {
         canvas.drawPath(
           path,
@@ -1152,12 +1000,137 @@ class GlobePainter extends CustomPainter {
             ..strokeCap = StrokeCap.round
             ..strokeJoin = StrokeJoin.round
             ..strokeWidth = wide * wider
-            ..color = color.withOpacity(color.opacity * fade),
+            ..color = color,
+        );
+        if (edge.isNotEmpty && wider < 4 && wider > 2) {
+          canvas.drawPoints(
+            ui.PointMode.points,
+            edge,
+            Paint()
+              ..strokeWidth = wide * (wider - 2.9 + 1.15)
+              ..strokeCap = StrokeCap.round
+              ..color = color,
+          );
+        }
+      }
+      if (light.isEmpty) continue;
+      for (final (dots, color) in [(light, const Color(0xFFF4DFB4)), (dark, const Color(0xFFC79F68))]) {
+        canvas.drawPoints(
+          ui.PointMode.points,
+          dots,
+          Paint()
+            ..strokeWidth = wide * 0.32
+            ..strokeCap = StrokeCap.round
+            ..color = color,
         );
       }
     }
   }
 
+  // Which tuft or flower grows on a square (-1: none), and where on the ball.
+  // None of it ever changes but for a bay turning to land, so it is kept.
+  static final _bits = <int, (int, _V)>{};
+  static Set<int> _bitsFor = const {};
+
+  static final _tufts = <int, List<_V>>{};
+
+  // Small tufts of grass on a square, from the back to the front.
+  List<_V> _tuftsAt(int row, int col) {
+    final band = bandAt(row, col);
+    // (Not on the sand.)
+    final sand = math.sqrt(math.pow(row - kLanternRow, 2) + math.pow(col - kLanternCol, 2)) > kShoreEdge - 10;
+    if (band == Band.deep || sand || band == Band.cloudCap || isBay(row, col, takenSlots)) return const [];
+    final r = math.Random(row * 7919 + col * 104729);
+    return [for (var i = 0; i < 7; i++) _point(row + r.nextDouble(), col + r.nextDouble())];
+  }
+
+  (int, _V) _bitAt(int row, int col, int hash) {
+    final band = bandAt(row, col);
+    final bare = band == Band.deep || isBay(row, col, takenSlots);
+    return (
+      bare ? -1 : groundBitFor(band, (hash >> 7) % 100),
+      _point(row + 0.2 + (hash % 7) / 10, col + 0.2 + (hash % 5) / 8),
+    );
+  }
+
+  // Grass tufts and flowers round you once you are near the ground, all in one
+  // draw.
+  void _paintGroundBits(Canvas canvas, Size size, GlobeProjection proj) {
+    final grow = ((proj.cellPixels - 11) / 6).clamp(0.0, 1.0).toDouble();
+    if (grow <= 0) return;
+    final screen = (Offset.zero & size).inflate(40);
+    final trodden = [for (final v in villages) TinyTown.of(v).cells];
+    if (_bits.length > 60000 || !setEquals(_bitsFor, takenSlots)) _bits.clear();
+    _bitsFor = takenSlots;
+    final here = sphereToBoard(proj.centerLat, proj.centerLon);
+    final transforms = <RSTransform>[], rects = <Rect>[];
+    final reach = (640 / proj.cellPixels).round().clamp(30, 90);
+    for (var row = here.row.round() - reach; row <= here.row.round() + reach; row++) {
+      for (var col = here.col.round() - reach; col <= here.col.round() + reach; col++) {
+        final hash = (row * 73856093 ^ col * 19349663) & 0x7fffffff;
+        if ((hash >> 7) % 100 >= 26) continue;
+        if (row < 1 || col < 1 || row >= kPlanetBoard - 1 || col >= kPlanetBoard - 1) continue;
+        final cell = row * kPlanetBoard + col;
+        final (kind, at) = _bits[cell] ??= _bitAt(row, col, hash);
+        if (kind < 0) continue;
+        final p = proj._projectPoint(at);
+        if (!p.front || !screen.contains(p.p) || trodden.any((t) => t.contains(cell))) continue;
+        final z = (at - proj._eye).dot(proj._f);
+        final width = proj.focal * _cellRad / z * 0.8 * grow;
+        if (width < 6) continue;
+        transforms.add(RSTransform.fromComponents(
+          rotation: 0,
+          scale: width / kBitCell,
+          anchorX: kBitCell / 2,
+          anchorY: kBitCell * 0.9,
+          translateX: p.p.dx,
+          translateY: p.p.dy,
+        ));
+        rects.add(Rect.fromLTWH(kind * kBitCell, 0, kBitCell, kBitCell));
+      }
+    }
+    // Right down in it, the grass is thick.
+    final thick = ((proj.cellPixels - 26) / 20).clamp(0.0, 1.0).toDouble();
+    if (thick > 0) {
+      final low = <RSTransform>[];
+      final across = (size.width / proj.cellPixels * 0.7).ceil() + 2, deep = (size.height / proj.cellPixels * 0.9).ceil() + 2;
+      final wide = math.max(across, deep);
+      for (var row = here.row.round() - wide; row <= here.row.round() + wide; row++) {
+        for (var col = here.col.round() - wide; col <= here.col.round() + wide; col++) {
+          if (row < 1 || col < 1 || row >= kPlanetBoard - 1 || col >= kPlanetBoard - 1) continue;
+          final cell = row * kPlanetBoard + col;
+          if (trodden.any((t) => t.contains(cell))) continue;
+          if (!proj._projectPoint(_point(row + 0.5, col + 0.5)).front) continue;
+          final tufts = _tufts[cell] ??= _tuftsAt(row, col);
+          for (final (i, at) in tufts.indexed) {
+            if (i >= tufts.length * thick) break;
+            final p = proj._projectPoint(at);
+            if (!screen.contains(p.p)) continue;
+            final width = proj.focal * _cellRad / (at - proj._eye).dot(proj._f) * (0.24 + 0.05 * (i % 3));
+            low.add(RSTransform.fromComponents(
+              rotation: 0,
+              scale: width / kBitCell,
+              anchorX: kBitCell / 2,
+              anchorY: kBitCell * 0.9,
+              translateX: p.p.dx,
+              translateY: p.p.dy,
+            ));
+            
+          }
+        }
+      }
+      // Under the flowers, so it never grows over a face.
+      transforms.insertAll(0, low);
+      rects.insertAll(0, List.filled(low.length, const Rect.fromLTWH(0, 0, kBitCell, kBitCell)));
+      if (_tufts.length > 20000) _tufts.clear();
+    }
+    if (transforms.isNotEmpty) {
+      canvas.drawAtlas(groundBits(), transforms, rects, null, null, null, Paint()..filterQuality = FilterQuality.medium);
+    }
+  }
+
+  /// Footbridges over the Ribbon River (spec-21): wooden planks with a rail
+  /// each side, drawn flat on the ground, like the river itself.
   void _paintFootbridges(Canvas canvas, GlobeProjection proj) {
     for (final v in villages) {
       for (var i = 0; i < math.min(v.footbridges, kMaxFootbridges); i++) {
@@ -1213,7 +1186,7 @@ class GlobePainter extends CustomPainter {
     width *= over;
     final v = p - proj._eye;
     final z = v.dot(proj._f);
-    if (z <= 0.05) return null;
+    if (z <= 0.004) return null;
     final at = Offset(proj.cx + proj.focal * v.dot(proj._r) / z, proj.cy - proj.focal * v.dot(proj._u) / z);
     if (at.dx < -width || at.dy < -width || at.dx > size.width + width || at.dy > size.height + width) return null;
     // Pictures lean outward with the ground, but mostly stay upright.
@@ -1256,76 +1229,101 @@ class GlobePainter extends CustomPainter {
   void _paintMap(Canvas canvas, Size size, GlobeProjection proj, GlobeArt look) {
     final map = look.mapFor(takenSlots);
     final k = map.width / kMapSpan;
-    final screen = Offset.zero & size;
-    final split = detail == GlobeDetail.coarse ? 26.0 : 18.0;
-    final pos = <double>[], tex = <double>[], colors = <int>[];
+    // So near, the ground is all but flat: bigger pieces while it moves.
+    final split = detail != GlobeDetail.coarse ? 18.0 : proj.cellPixels >= 11 ? 44.0 : 26.0;
+    final pos = <double>[], tex = <double>[], colors = <int>[], order = <int>[];
     final kinds = _kindsFor(takenSlots);
     var misty = false;
+    final eye = proj._eye, f = proj._f, r = proj._r, u = proj._u;
+    final frame = ++_mapFrame;
+    if (_spots.length > 60000) _spots.clear();
 
-    void corner(double lat, double lon, Offset p) {
-      final b = sphereToBoard(lat, lon);
+    // The corner of the ground's grid at ([la], [lo]), seen from here. Where it
+    // is on the ball never changes, so that is worked out once, ever.
+    _MapSpot spot(int la, int lo) {
+      final s = _spots[la * 8192 + lo] ??= _MapSpot(la, lo);
+      if (s.frame != frame) {
+        s.frame = frame;
+        s.at = -1;
+        final x = s.x - eye.x, y = s.y - eye.y, z = s.z - eye.z;
+        s.away = x * f.x + y * f.y + z * f.z;
+        s.facing = s.x * eye.x + s.y * eye.y + s.z * eye.z;
+        if (s.away > 1e-6) {
+          s.px = proj.cx + proj.focal * (x * r.x + y * r.y + z * r.z) / s.away;
+          s.py = proj.cy - proj.focal * (x * u.x + y * u.y + z * u.z) / s.away;
+        }
+      }
+      return s;
+    }
+
+    // Its place among this frame's corners.
+    int corner(_MapSpot s) {
+      if (s.at >= 0) return s.at;
+      s.at = colors.length;
       pos
-        ..add(p.dx)
-        ..add(p.dy);
+        ..add(s.px)
+        ..add(s.py);
       tex
-        ..add((b.col + 0.5 - kMapFrom) * k)
-        ..add((b.row + 0.5 - kMapFrom) * k);
+        ..add((s.col + 0.5 - kMapFrom) * k)
+        ..add((s.row + 0.5 - kMapFrom) * k);
       var color = 0x00E4EBFA;
-      final row = b.row.round(), col = b.col.round();
+      final row = s.row.round(), col = s.col.round();
       if (row >= 0 && col >= 0 && row < kPlanetBoard && col < kPlanetBoard) {
         final i = row * kPlanetBoard + col;
         if (kinds[i] == -2) kinds[i] = _kindAtCompute(takenSlots, row, col);
-        if (kinds[i] >= 0 && isHushed(row, col, lon)) {
+        if (kinds[i] >= 0 && isHushed(row, col, s.lon)) {
           final t = hushThickness(Band.values[kinds[i]]);
           color = ((0xE6 * t).round() << 24) | 0xE4EBFA;
           misty = misty || t > 0;
         }
       }
       colors.add(color);
+      return s.at;
     }
 
-    void tile(double lat, double lon, double h, double w) {
-      final mLat = lat + h / 2, mLon = lon + w / 2;
-      final c = proj.project(mLat, mLon);
-      final reach = math.max(h, w * math.cos(mLat));
-      if (c.depth * proj._eyeLen - 1 < -reach * 1.5 * proj._eyeLen) return;
-      final z = proj._zOf(mLat, mLon);
-      if (z < -reach) return; // wholly behind the camera
-      final px = z <= 0.02 ? double.infinity : proj.focal * reach / z;
-      if (z > 0.02 && !screen.inflate(px * 1.5 + 8).contains(c.p)) return;
-      if (px > split && h > 0.2 * _deg) {
-        tile(lat, lon, h / 2, w / 2);
-        tile(lat, lon + w / 2, h / 2, w / 2);
-        tile(lat + h / 2, lon, h / 2, w / 2);
-        tile(lat + h / 2, lon + w / 2, h / 2, w / 2);
+    void tile(int la, int lo, int n) {
+      final c = spot(la + n ~/ 2, lo + n ~/ 2);
+      final reach = n * _MapSpot.step;
+      if (c.facing - 1 < -reach * 1.5 * proj._eyeLen) return;
+      if (c.away < -reach) return; // wholly behind the camera
+      final px = c.away <= 0.006 ? double.infinity : proj.focal * reach / c.away;
+      final room = px * 1.5 + 8;
+      if (c.away > 0.006 &&
+          (c.px < -room || c.py < -room || c.px > size.width + room || c.py > size.height + room)) return;
+      if (px > split && n > 2) {
+        final h = n ~/ 2;
+        tile(la, lo, h);
+        tile(la, lo + h, h);
+        tile(la + h, lo, h);
+        tile(la + h, lo + h, h);
         return;
       }
-      final p0 = proj.project(lat, lon), p1 = proj.project(lat, lon + w);
-      final p2 = proj.project(lat + h, lon + w), p3 = proj.project(lat + h, lon);
-      if (!p0.front && !p1.front && !p2.front && !p3.front) return;
+      final p0 = spot(la, lo), p1 = spot(la, lo + n), p2 = spot(la + n, lo + n), p3 = spot(la + n, lo);
       // A corner just over the horizon still projects to a good point; one
       // behind the camera does not.
-      if (proj._zOf(lat, lon) < 0.02 || proj._zOf(lat, lon + w) < 0.02) return;
-      if (proj._zOf(lat + h, lon + w) < 0.02 || proj._zOf(lat + h, lon) < 0.02) return;
-      corner(lat, lon, p0.p);
-      corner(lat, lon + w, p1.p);
-      corner(lat + h, lon + w, p2.p);
-      corner(lat, lon, p0.p);
-      corner(lat + h, lon + w, p2.p);
-      corner(lat + h, lon, p3.p);
+      if (p0.away < 0.006 || p1.away < 0.006 || p2.away < 0.006 || p3.away < 0.006) return;
+      if (p0.facing <= 1 && p1.facing <= 1 && p2.facing <= 1 && p3.facing <= 1) return;
+      final a = corner(p0), b = corner(p1), c2 = corner(p2), d = corner(p3);
+      order
+        ..add(a)
+        ..add(b)
+        ..add(c2)
+        ..add(a)
+        ..add(c2)
+        ..add(d);
     }
 
     canvas.drawColor(const Color(0xFF2383CF), BlendMode.srcOver);
-    const root = 18 * _deg;
-    for (var lat = -36 * _deg; lat < math.pi / 2 - 1e-9; lat += root) {
-      for (var lon = 0.0; lon < 2 * math.pi - 1e-9; lon += root) {
-        tile(lat, lon, root, root);
+    for (var la = 0; la < 7 * _MapSpot.root; la += _MapSpot.root) {
+      for (var lo = 0; lo < 20 * _MapSpot.root; lo += _MapSpot.root) {
+        tile(la, lo, _MapSpot.root);
       }
     }
     if (pos.isEmpty) return;
-    final positions = Float32List.fromList(pos);
+    final positions = Float32List.fromList(pos), indices = Uint16List.fromList(order);
     canvas.drawVertices(
-      ui.Vertices.raw(ui.VertexMode.triangles, positions, textureCoordinates: Float32List.fromList(tex)),
+      ui.Vertices.raw(ui.VertexMode.triangles, positions,
+          textureCoordinates: Float32List.fromList(tex), indices: indices),
       BlendMode.srcOver,
       Paint()
         ..shader = ui.ImageShader(map, TileMode.clamp, TileMode.clamp, Matrix4.identity().storage,
@@ -1333,7 +1331,7 @@ class GlobePainter extends CustomPainter {
     );
     if (misty) {
       canvas.drawVertices(
-        ui.Vertices.raw(ui.VertexMode.triangles, positions, colors: Int32List.fromList(colors)),
+        ui.Vertices.raw(ui.VertexMode.triangles, positions, colors: Int32List.fromList(colors), indices: indices),
         BlendMode.dst,
         Paint(),
       );
@@ -1630,6 +1628,7 @@ class GlobePainter extends CustomPainter {
       oldDelegate.starCell != starCell ||
       oldDelegate.starQuiet != starQuiet ||
       oldDelegate.drop != drop ||
+      oldDelegate.liveTowns != liveTowns ||
       oldDelegate.detail != detail;
 }
 
@@ -1649,9 +1648,29 @@ Map<int, int> wallsOfVillage(GlobeVillage v) => _walls[v] ??= {
 
 final _walls = Expando<Map<int, int>>();
 
+/// Where something standing at [at] (column, row) is on the screen: its foot,
+/// how big a square is there, how far it leans out with the curve of the planet
+/// and how far off it is. Null out of sight; just over the horizon it is small,
+/// so things grow in instead of popping up.
+({Offset at, double cell, double lean, double z})? standSpot(GlobeProjection proj, Size size, Offset at) {
+  final p = GlobePainter._point(at.dy, at.dx);
+  final over = ((p.dot(proj._eye) - 1) / (0.13 * (proj._eyeLen - 1))).clamp(0.0, 1.0).toDouble();
+  if (over <= 0.05) return null;
+  final v = p - proj._eye, z = v.dot(proj._f);
+  if (z <= 0.004) return null;
+  final spot = Offset(proj.cx + proj.focal * v.dot(proj._r) / z, proj.cy - proj.focal * v.dot(proj._u) / z);
+  final cell = proj.focal * kShoreCellRad / z * over, room = cell * 16;
+  if (spot.dx < -room || spot.dy < -room || spot.dx > size.width + room || spot.dy > size.height + room) return null;
+  return (at: spot, cell: cell, lean: math.atan2(p.dot(proj._r), p.dot(proj._u) + 1.1), z: z);
+}
+
 /// A spot on the screen, [height] squares above the ground at ([row], [col]),
 /// and how far off it is.
 ({Offset p, bool front, double z}) boardPoint(GlobeProjection proj, double row, double col, double height) {
+  if (proj is FlatProjection) {
+    final p = proj.at(row, col);
+    return (p: p, front: true, z: -p.dy / proj.cell);
+  }
   final p = GlobePainter._point(row, col) * (1 + kShoreCellRad * height);
   final r = proj._projectPoint(p);
   return (p: r.p, front: r.front, z: (p - proj._eye).dot(proj._f));

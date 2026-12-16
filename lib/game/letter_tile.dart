@@ -35,7 +35,12 @@ class LetterTile extends StatefulWidget {
     this.stripe,
     this.fontSize,
     this.loose = false,
+    this.soft = false,
   });
+
+  /// On the village's painted ground: a soft block with no dark outline, its
+  /// lip a deeper shade of its own colour.
+  final bool soft;
 
   /// The shop's tile colour for the player in use (null: classic cream).
   static Color? faceTint;
@@ -161,6 +166,8 @@ class _LetterTileState extends State<LetterTile> with SingleTickerProviderStateM
     final outlineColor = pinned ? _pinAccent : _ink;
     final baseFace = pinned ? _pinFace : (widget.faceColor ?? (LetterTile.faceTint ?? _face));
     final face = Color.lerp(baseFace, _glowFace, glow)!;
+    final soft = widget.soft && !pinned;
+    final edge = soft ? softTileEdge(baseFace) : (pinned ? _pinAccent : _ink);
 
     final tile = SizedBox(
       width: side,
@@ -172,11 +179,14 @@ class _LetterTileState extends State<LetterTile> with SingleTickerProviderStateM
           height: side - lip,
           decoration: BoxDecoration(
             color: face,
-            border: Border.all(color: outlineColor, width: outlineWidth),
+            border: soft
+                ? Border.all(color: const Color(0x8CFFFFFF), width: 1.2)
+                : Border.all(color: outlineColor, width: outlineWidth),
             borderRadius: BorderRadius.circular(side * 0.18),
             boxShadow: [
               if (glow > 0) BoxShadow(color: _glowRing.withOpacity(glow), spreadRadius: 3, blurRadius: 0),
-              BoxShadow(color: pinned ? _pinAccent : _ink, offset: Offset(0, lip), blurRadius: 0),
+              if (soft) BoxShadow(color: const Color(0x2E203010), offset: Offset(lip * 0.8, lip * 1.9), blurRadius: 0),
+              BoxShadow(color: edge, offset: Offset(0, lip), blurRadius: 0),
             ],
           ),
           alignment: Alignment.center,
@@ -248,6 +258,12 @@ class _LetterTileState extends State<LetterTile> with SingleTickerProviderStateM
       ],
     );
   }
+}
+
+/// The lip of a soft tile with this [face].
+Color softTileEdge(Color face) {
+  final hsl = HSLColor.fromColor(face);
+  return hsl.withLightness((hsl.lightness * 0.72).clamp(0.0, 1.0)).withSaturation((hsl.saturation * 0.75).clamp(0.0, 1.0)).toColor();
 }
 
 /// A dashed rounded outline, for letters that aren't in a word yet.

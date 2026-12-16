@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../ui/tokens.dart';
-import 'close_up.dart';
 import 'globe_art.dart';
 import 'globe_painter.dart';
 import 'planet.dart';
@@ -11,6 +11,8 @@ import 'planet_data.dart';
 import 'region_particles.dart';
 import 'street.dart';
 import 'tiny_town.dart';
+import 'town_layer.dart';
+import 'town_life.dart';
 
 /// The sky behind the planet.
 const kGlobeSky = Color(0xFFBFE6F5);
@@ -51,6 +53,7 @@ class GlobeView extends StatefulWidget {
     this.starQuiet = false,
     this.drop,
     this.onStreetTap,
+    this.folk = const {},
     this.overlay,
     this.zoomButtonsBottomFor,
     this.onEmptyHarborTap,
@@ -70,7 +73,11 @@ class GlobeView extends StatefulWidget {
   final ({List<int> cells, double t})? drop;
 
   /// A tap down in the streets (from [kStreetZoom] up).
-  final void Function(Offset at, GlobeProjection proj)? onStreetTap;
+  final void Function(StreetHit hit)? onStreetTap;
+
+  /// Who lives in each village (by its harbor). They walk about its town once
+  /// you are near enough to see them.
+  final Map<int, List<TownFolk>> folk;
 
   /// What stands over the planet, rebuilt as the camera moves: the zoom and
   /// the board square in the middle of the view.
@@ -228,13 +235,10 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
   Future<void> diveTo(int slot, {int? cell}) async {
     var lat = 0.04, lon = slotAngle(slot);
     for (final v in widget.villages) {
-      if (v.slot != slot || v.letters.isEmpty) continue;
-      var r = 0.0, c = 0.0;
-      for (final i in v.letters.keys) {
-        r += i ~/ kPlanetBoard + 0.5;
-        c += i % kPlanetBoard + 0.5;
-      }
-      final s = boardToSphere(r / v.letters.length, c / v.letters.length);
+      if (v.slot != slot) continue;
+      final town = TinyTown.of(v);
+      final mid = town.middle;
+      final s = boardToSphere(mid.dy, mid.dx);
       lat = s.lat;
       lon = s.lon;
     }
@@ -243,7 +247,16 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
       lat = s.lat;
       lon = s.lon;
     }
-    await _flyTo(lon: lon, zoom: _maxZoom, lat: lat, milliseconds: 1000, curve: Curves.easeInOutCubic);
+    await _flyTo(lon: lon, zoom: widget.closeUp ? kStreetZoom : _maxZoom, lat: lat, milliseconds: 1000, curve: Curves.easeInOutCubic);
+  }
+
+  /// Over to wherever villager [id] of your own town is just now.
+  void goToVillager(String id) {
+    for (final w in _lives[widget.focusSlot]?.$3.walkers ?? const <TownWalker>[]) {
+      if (w.folk.id != id) continue;
+      final s = boardToSphere(w.at.dy, w.at.dx);
+      _flyTo(lon: s.lon, zoom: kTownZoom * 0.8, lat: s.lat, milliseconds: 900, curve: Curves.easeInOutCubic);
+    }
   }
 
   /// Turns the planet so board square [cell] faces you.
@@ -327,7 +340,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
     }
   }
 
-  double get _maxZoom => widget.closeUp ? kCloseUpMaxZoom : kGlobeMaxZoom;
+  double get _maxZoom => widget.closeUp ? kTownZoom : kGlobeMaxZoom;
 
   /// Down at the streets, where the land is always drawn fine.
   bool get _steadyCloseUp => widget.closeUp && _zoom >= kStreetZoom;
@@ -412,6 +425,32 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
     _rollFrom = _roll;
     _rollTo = to;
     _rollAnim.forward(from: 0);
+  }
+
+  // What everybody is up to, kept while their village and the people in it stay
+  // the same, so nobody starts over because the screen was drawn again.
+  final _lives = <int, (TinyTown, List<TownFolk>, TownLife)>{};
+
+  Map<int, TownLife> _livesNow() => {
+        for (final v in widget.villages)
+          if (widget.folk[v.slot] case final who? when who.isNotEmpty) v.slot: _lifeOf(v, who),
+      };
+
+  TownLife _lifeOf(GlobeVillage v, List<TownFolk> who) {
+    final town = TinyTown.of(v), had = _lives[v.slot];
+    if (had != null && identical(had.$1, town) && listEquals(had.$2, who)) return had.$3;
+    final life = TownLife(town, who);
+    _lives[v.slot] = (town, who, life);
+    return life;
+  }
+
+  void _tapTown(Offset at, Size size, GlobeProjection proj) {
+    for (final v in widget.villages) {
+      if (v.slot != widget.focusSlot) continue;
+      final hit = townHit(at, size, proj, v, _lives[v.slot]?.$3);
+      if (hit != null) widget.onStreetTap!(hit);
+      return;
+    }
   }
 
   GlobeProjection _projAt(Size size) =>
@@ -519,6 +558,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
       _size = size;
       final proj = _projAt(size);
       final look = widget.onTap != null;
+      final alive = proj.cellPixels >= kTownAlive && GlobeArt.loaded != null;
       final canPan = !look && _canPan;
       return Listener(
         onPointerDown: _pointerDown,
@@ -530,7 +570,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
           onTap: widget.onTap,
           onTapUp: widget.onStreetTap == null || _zoom < kStreetZoom
               ? null
-              : (d) => widget.onStreetTap!(d.localPosition, proj),
+              : (d) => _tapTown(d.localPosition, size, proj),
           onPanStart: canPan
               ? (_) {
                   _anim.stop();
@@ -582,6 +622,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
                       starCell: widget.starCell,
                       starQuiet: widget.starQuiet,
                       drop: widget.drop,
+                      liveTowns: alive,
                       // Coarser while moving, for speed far out. Down at the
                       // streets the view is small enough to stay fine: there
                       // the switch re-cut the painted ground every time you
@@ -595,13 +636,25 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
                   ),
                 ),
               ),
+              if (alive)
+                Positioned.fill(
+                  child: TownLayer(
+                    proj: proj,
+                    villages: widget.villages,
+                    lives: _livesNow(),
+                    sheet: GlobeArt.loaded!.life,
+                    still: widget.reduceMotion,
+                    highlight: widget.highlight,
+                    drop: widget.drop,
+                  ),
+                ),
               if (widget.closeUp && !widget.reduceMotion && _zoom >= kBuildZoom)
                 Positioned.fill(child: RegionParticles(band: bandAt(centerCell ~/ kPlanetBoard, centerCell % kPlanetBoard))),
               if (!look)
                 for (final cell in widget.glowCells)
                   if (_glow(proj, cell) case final glow?) glow,
               for (final v in look ? const <GlobeVillage>[] : widget.villages)
-                if (widget.onStreetTap == null || _zoom < (v.slot == widget.focusSlot ? kBuildZoom : kStreetZoom))
+                if (widget.onStreetTap == null || v.slot != widget.focusSlot || _zoom < kStreetZoom)
                   if (TinyTown.hit(proj, v) case final rect?)
                   Positioned.fromRect(
                     rect: rect,
@@ -681,7 +734,10 @@ class _ZoomButton extends StatelessWidget {
       enabled: enabled,
       label: label,
       child: GestureDetector(
-        onTap: enabled ? onTap : null,
+        // (A press that can do nothing still stops here, not on the town behind.)
+        onTap: () {
+          if (enabled) onTap();
+        },
         behavior: HitTestBehavior.opaque,
         child: Container(
           width: 48,

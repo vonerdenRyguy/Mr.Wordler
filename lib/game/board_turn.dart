@@ -1,16 +1,17 @@
 // spec-41: a harbor's Words view draws the board turned by the harbor's
-// quarter turns, so its Peak is up. The turn is counter-clockwise: a row's
-// left-to-right becomes a column's bottom-to-top (turn 1). Turn 0 changes
-// nothing. Letters are never turned, only where each square sits.
+// quarter turns, so its Peak is up and words read the way `readingOf`
+// (word_runs.dart) reads them: at turn 1 a board column's bottom-to-top goes
+// left to right. (Until 2026-12-15 turns 1 and 3 were drawn the other way
+// round, upside down.) Turn 0 changes nothing. Letters are never turned, only where each square sits.
 
 /// Where the board square ([row], [col]) of an [n] x [n] board sits on screen
 /// when the board is drawn turned by [turn] quarter turns.
 ({int row, int col}) screenOfBoard(int row, int col, int turn, int n) {
   var r = row, c = col;
   for (var k = turn % 4; k > 0; k--) {
-    final nr = n - 1 - c;
-    c = r;
-    r = nr;
+    final nc = n - 1 - r;
+    r = c;
+    c = nc;
   }
   return (row: r, col: c);
 }
@@ -20,9 +21,9 @@
 ({int row, int col}) boardOfScreen(int row, int col, int turn, int n) {
   var r = row, c = col;
   for (var k = turn % 4; k > 0; k--) {
-    final nc = n - 1 - r;
-    r = c;
-    c = nc;
+    final nr = n - 1 - c;
+    c = r;
+    r = nr;
   }
   return (row: r, col: c);
 }

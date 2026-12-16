@@ -2,246 +2,364 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'globe_art.dart';
+import '../village/block_homes.dart';
 import 'globe_painter.dart';
+import 'life_sheet.dart';
 import 'planet.dart';
 import 'port.dart';
 
-/// A village seen from afar: its words are the streets, exactly where they
-/// are on the board, with its buildings and cottages round them and a road down
-/// to the dock. Coming closer, the town draws in round its own letters, which
-/// then take over.
+/// A village on the planet as a little town, exactly as it is spelled (Ryan,
+/// 2026-12-15): every word is a road on its own squares, a building word's
+/// building stands on its word, and a house stands only where a block of
+/// letters is a home. Nothing is made up to fill the place.
+///
+/// Up close every square is where it is on the board. Seen from further off the
+/// same town is drawn bigger than its ground ([spread]), so its shape can still
+/// be made out from space.
 class TinyTown {
-  TinyTown._(this.streets, this._road, this._roadTo, this.things, this.paths, this.piers, this.boats, this.quay);
+  TinyTown._(this.things, this.ways, this.cells, this.piers, this.boats, this.anchor, this.middle, this.front,
+      this.right, this.decor, this._most);
 
-  /// Each word, from the middle of its first square to its last (row, col).
-  final List<(Offset, Offset)> streets;
-
-  /// From the pier to the door of [_roadTo], seen from the farthest away.
-  final List<Offset> _road;
-  final TinyThing _roadTo;
-
-  List<Offset> road(double down) =>
-      [for (final (i, p) in _road.indexed) p + (_roadTo.at(down) - _roadTo.far) * (i / (_road.length - 1))];
   final List<TinyThing> things;
 
-  /// Which houses a path joins, so every door can be walked to.
-  final List<(TinyThing, TinyThing)> paths;
+  /// The road of every word, square by square.
+  final List<List<int>> ways;
 
-  /// DOCK and BOAT words belong on the water, beside the village's own pier:
-  /// how many of each.
+  /// Every square that is road (or has a house on it).
+  final Set<int> cells;
+
+  /// DOCK and BOAT words also put a pier or a boat on the water: how many.
   final int piers, boats;
 
-  /// The way out to sea from here (a longitude).
-  final double quay;
+  /// The spot that stays put when the town is drawn bigger: its edge nearest
+  /// the sea, so it only ever grows inland. And the middle of its letters.
+  final Offset anchor, middle;
+
+  /// One square down and one square right on the screen, for someone looking at
+  /// this harbor (dx is columns, dy is rows).
+  final Offset front, right;
+
+  /// Trees, lamps and shells: only to look at.
+  final List<({String pic, Offset at, double size})> decor;
+
+  /// The most it is ever spread out.
+  final double _most;
 
   static final _made = Expando<TinyTown>();
 
   static TinyTown of(GlobeVillage v) => _made[v] ??= _make(v);
 
-  // Squares a thing keeps to itself from the farthest away: wide, and deep.
-  static const double _wide = 18, _deep = 19;
+  /// Pixels a square from which everything is at its true size.
+  static const double _exact = 24;
 
-  /// More houses than this and the streets between them can't be seen.
-  static const int _most = 8;
+  /// How many times its true size the town is drawn at, seen as [proj] does: 1
+  /// up close.
+  double spread(GlobeProjection proj) =>
+      math.pow(_exact / proj.cellPixels, 0.6).toDouble().clamp(1.0, _most).toDouble();
 
-  static bool _afloat(GlobeSprite s) => s == GlobeSprite.dock || s == GlobeSprite.boat || s == GlobeSprite.canoe;
+  /// Where [p] is drawn when the town is [k] times its size.
+  Offset place(Offset p, double k) => anchor + (p - anchor) * k;
 
-  /// How big each thing is next to a cottage.
-  static double sizeOf(GlobeSprite s) => switch (s) {
-        GlobeSprite.well || GlobeSprite.statue || GlobeSprite.shell => 0.62,
-        GlobeSprite.hut || GlobeSprite.swing || GlobeSprite.den || GlobeSprite.igloo => 0.8,
-        GlobeSprite.cabin || GlobeSprite.garden || GlobeSprite.field || GlobeSprite.dam => 0.9,
-        GlobeSprite.farm || GlobeSprite.tower || GlobeSprite.mill => 1.12,
-        GlobeSprite.castle || GlobeSprite.fort => 1.25,
-        _ => 1,
+  static Offset spot(int cell) => Offset(cell % kPlanetBoard + 0.5, cell ~/ kPlanetBoard + 0.5);
+
+  static const _afloat = {'DOCK', 'BOAT', 'CANOE'};
+
+  /// Pictures that lie on the ground rather than stand on it.
+  static const flat = {'garden', 'field', 'shell'};
+
+  /// The picture for a building word (life_sheet.dart).
+  static String picFor(String word) => switch (word) {
+        // The Cloud Cap borrows pictures until its own are drawn.
+        'WINDMILL' => 'mill',
+        'BELL' => 'tower',
+        'BALLOON' => 'garden',
+        'KITE' => 'field',
+        _ => kLifeSheet.containsKey(word.toLowerCase()) ? word.toLowerCase() : 'cot_meadow1',
       };
 
   static TinyTown _make(GlobeVillage v) {
-    final turn = harborTurn(v.slot).isOdd;
+    final turns = harborTurn(v.slot) % 4;
+    final front = const [Offset(0, 1), Offset(1, 0), Offset(0, -1), Offset(-1, 0)][turns];
+    final right = Offset(front.dy, -front.dx);
+    final down = front.dy.round() * kPlanetBoard + front.dx.round();
     final lon = v.letters.isEmpty ? slotAngle(v.slot) : portAngle(v.slot, v.letters.keys);
-    Offset at(double d, [double side = 0]) => Offset(
-        kLanternCol + 0.5 + d * math.sin(lon) + side * math.cos(lon), kLanternRow + 0.5 + d * math.cos(lon) - side * math.sin(lon));
-    Offset mid(Iterable<int> cells) {
-      var r = 0.0, c = 0.0;
-      for (final i in cells) {
-        r += i ~/ kPlanetBoard + 0.5;
-        c += i % kPlanetBoard + 0.5;
-      }
-      return Offset(c / cells.length, r / cells.length);
-    }
+    const lantern = Offset(kLanternCol + 0.5, kLanternRow + 0.5);
+    final out = Offset(math.sin(lon), math.cos(lon)), along = Offset(math.cos(lon), -math.sin(lon));
+    double dot(Offset a, Offset b) => a.dx * b.dx + a.dy * b.dy;
 
-    final streets = <(Offset, Offset)>[];
-    final words = <List<int>>[];
+    // The roads: every word of letters that count.
+    final filled = {
+      for (final c in v.letters.keys)
+        if (!v.loose.contains(c)) c
+    };
+    final ways = <List<int>>[], cells = <int>{};
     for (final step in const [1, kPlanetBoard]) {
-      for (final cell in v.letters.keys) {
-        if (v.letters.containsKey(cell - step)) continue;
-        final run = [for (var i = cell; v.letters.containsKey(i); i += step) i];
+      for (final cell in filled) {
+        if (filled.contains(cell - step)) continue;
+        final run = [for (var i = cell; filled.contains(i); i += step) i];
         if (run.length < 2) continue;
-        words.add(run);
-        streets.add((mid([run.first]), mid([run.last])));
+        ways.add(run);
+        cells.addAll(run);
       }
     }
 
     final things = <TinyThing>[];
     var piers = 0, boats = 0;
-    void add(GlobeSprite s, Offset home, [double size = 1]) {
-      if (s == GlobeSprite.dock) {
-        piers++;
-      } else if (s == GlobeSprite.boat || s == GlobeSprite.canoe) {
-        boats++;
-      } else if (things.length < _most) {
-        things.add(TinyThing._(s, home, size * sizeOf(s)));
+    bool afloat(String word) {
+      if (word == 'DOCK') piers++;
+      if (word == 'BOAT' || word == 'CANOE') boats++;
+      return _afloat.contains(word);
+    }
+
+    for (final h in blockHomesOn(filled)) {
+      final wide = h.wide(turns), deep = h.deep(turns);
+      final mid = Offset(h.col + h.cols / 2, h.row + h.rows / 2);
+      // On its block, its door on the front row of letters.
+      final door = mid + front * (deep / 2 - 0.5);
+      final pics = _cottages[h.band]!;
+      final pic = pics[(h.row + h.col) % pics.length];
+      // A cottage is one house. Anything wider is a manor: a big house between
+      // two wings as wide as its block, and more of it behind when it is deep.
+      final size = wide < 3 ? 1.0 : math.min(wide, deep + 1) * 0.3;
+      final parts = <TownPart>[];
+      if (deep >= 3) {
+        parts.add((pic: pic, at: -front * (deep - 1.9), size: size * (wide < 3 ? 0.9 : 1.05)));
       }
+      if (wide >= 3) {
+        final wing = size * 0.76, side = wide / 2 - wing * 1.1;
+        for (final s in [-side, side]) {
+          parts.add((pic: pic, at: right * s - front * 0.22, size: wing));
+        }
+      }
+      parts.add((pic: pic, at: Offset.zero, size: size));
+      things.add(TinyThing._(pic, door - front * 0.3, door, size, h.cells, null, h, parts));
     }
-    final used = <int>{};
-    final homes = blockHomesOf(v).take(3).toList();
-    for (final run in v.buildingRuns) {
-      used.addAll(run.cells);
-      // Room for a home or two, however many buildings there are.
-      final pic = GlobePainter.spriteForWord(run.word);
-      if (things.length >= _most - math.min(homes.length, 2) && !_afloat(pic)) continue;
-      add(pic, mid(run.cells));
+    for (final (i, run) in v.buildingRuns.indexed) {
+      if (afloat(run.word) || run.cells.isEmpty) continue;
+      final n = run.cells.length;
+      final across = n > 1 && (run.cells[1] - run.cells[0]).abs() != down.abs();
+      // In the middle of its word, the road running past its door.
+      final door = (spot(run.cells.first) + spot(run.cells.last)) / 2;
+      final pic = picFor(run.word);
+      final size = across ? (n * 0.31).clamp(0.95, pic == 'garden' ? 1.15 : 1.3).toDouble() : 0.95;
+      things.add(TinyThing._(
+          pic, door - front * (pic == 'garden' ? 0.35 + size : pic == 'hut' ? 0.65 : flat.contains(pic) || pic == 'farm' ? 0.75 : 0.3), door, size, run.cells, i, null, [(pic: pic, at: Offset.zero, size: size)]));
     }
-    if (v.buildingRuns.isEmpty) {
+    if (v.letters.isEmpty) {
       // Only their names are known (an older phone in the family).
       for (final (i, w) in v.buildings.take(6).indexed) {
-        add(GlobePainter.spriteForWord(w), at(kShoreEdge - 18.0 - (i ~/ 3) * _deep, (i % 3 - 1) * _wide));
+        if (afloat(w)) continue;
+        final at = lantern + out * (kShoreEdge - 9.0 - (i ~/ 3) * 3.5) + along * ((i % 3 - 1) * 3.5);
+        final pic = picFor(w);
+        things.add(TinyThing._(pic, at, at + front * 0.4, 1, const [], null, null, [(pic: pic, at: Offset.zero, size: 1)]));
       }
     }
-    for (final h in homes) {
-      add(cottageFor(h.band), mid(h.cells), h.cells.length > 8 ? 1.15 : 1);
-      used.addAll(h.cells);
-    }
-    // The rest of the words get a cottage here and there, so a longer village
-    // looks like a bigger town.
-    words.sort((a, b) => b.length != a.length ? b.length.compareTo(a.length) : a.first.compareTo(b.first));
-    final want = (v.letters.length / 11).ceil().clamp(0, 9);
-    var extra = 0;
-    for (final run in words) {
-      if (extra >= want || things.length >= _most) break;
-      if (run.any(used.contains)) continue;
-      final m = mid(run);
-      if (things.any((t) => (t.home - m).distance < 7)) continue;
-      extra++;
-      add(extra % 4 == 0 ? GlobeSprite.field : cottageFor(bandAt(m.dy.floor(), m.dx.floor())), m);
-    }
-    if (things.isEmpty) add(cottageFor(Band.sunnyShore), v.letters.isEmpty ? at(kShoreEdge - 16.0) : mid(v.letters.keys));
 
-    // Make room: from far off the houses are much bigger than their words.
-    // ([turn]: on the far harbors across is up and down the board.)
-    final w = turn ? _deep : _wide, d = turn ? _wide : _deep;
-    for (var round = 0; round < 60; round++) {
-      var moved = false;
-      for (var i = 0; i < things.length; i++) {
-        for (var j = i + 1; j < things.length; j++) {
-          final a = things[i], b = things[j];
-          var gap = Offset((b.far.dx - a.far.dx) / w, (b.far.dy - a.far.dy) / d);
-          if (gap.distance >= 1) continue;
-          if (gap.distance < 0.01) gap = Offset.fromDirection(j * 2.4, 0.01);
-          final push = gap / gap.distance * (1 - gap.distance) / 2;
-          a.far -= Offset(push.dx * w, push.dy * d);
-          b.far += Offset(push.dx * w, push.dy * d);
-          moved = true;
+    // The middle of it all, and its edge towards the sea.
+    var middle = lantern + out * (kShoreEdge - 7.0), anchor = middle, most = 4.5;
+    if (cells.isNotEmpty) {
+      var far = -1e9, near = 1e9, left = 1e9, to = -1e9;
+      middle = Offset.zero;
+      for (final c in cells) {
+        final p = spot(c), d = dot(p - lantern, out), s = dot(p - lantern, along);
+        middle += p / cells.length.toDouble();
+        far = math.max(far, d);
+        near = math.min(near, d);
+        left = math.min(left, s);
+        to = math.max(to, s);
+      }
+      anchor = lantern + out * far + along * ((left + to) / 2);
+      // A big village needs no help to be seen.
+      most = (75 / math.max(far - near, to - left)).clamp(1.0, 4.5).toDouble();
+    }
+
+    // Trees and lamps on the empty squares round it, never on a road and never
+    // just below one, where they would hide whoever walks there.
+    final decor = <({String pic, Offset at, double size})>[];
+    final rnd = math.Random(cells.isEmpty ? v.slot : cells.reduce(math.min));
+    final blocked = {
+      for (final t in things)
+        for (final p in t.parts) ...[
+          for (var d = -2; d <= 2; d++)
+            for (var s = -2; s <= 2; s++) _cellAt(t.far + p.at + front * d.toDouble() + right * s.toDouble()),
+        ],
+    };
+    bool free(int cell, int behind) {
+      for (var d = -behind; d <= 1; d++) {
+        for (var s = -1; s <= 1; s++) {
+          if (cells.contains(cell + d * down + s * (right.dy.round() * kPlanetBoard + right.dx.round()))) return false;
         }
       }
-      // Never out on the beach.
-      for (final t in things) {
-        const c = Offset(kLanternCol + 0.5, kLanternRow + 0.5);
-        final out = t.far - c;
-        if (out.distance > kShoreEdge - 11) t.far = c + out / out.distance * (kShoreEdge - 11.0);
-      }
-      if (!moved) break;
+      return !blocked.contains(cell);
     }
 
-    // A path to every door: each house to the nearest one already joined.
-    final paths = <(TinyThing, TinyThing)>[];
-    final joined = [things.first], left = things.skip(1).toList();
-    while (left.isNotEmpty) {
-      (TinyThing, TinyThing)? best;
-      for (final a in joined) {
-        for (final b in left) {
-          if (best == null || (a.far - b.far).distance < (best.$1.far - best.$2.far).distance) best = (a, b);
-        }
+    // (Nor a tree in the way of somebody's sun.)
+    bool sunny(Offset p) => things.every((t) {
+          if (t.seat == null) return true;
+          final q = p - t.seat!;
+          return (q.dx * right.dx + q.dy * right.dy).abs() > 2 || (q.dx * front.dx + q.dy * front.dy - 1.5).abs() > 2.5;
+        });
+    bool clear(Offset p, double gap) =>
+        sunny(p) &&
+        decor.every((d) => (d.at - p).distance > gap) && (p - lantern).distance < kShoreEdge - 1.5;
+    // A deck chair and a parasol on the grass by every HUT that has room, for
+    // whoever is on holiday.
+    for (final t in things) {
+      if (t.pic != 'hut') continue;
+      for (final (s, d) in const [(2.2, 0.45), (-2.2, 0.45), (0.95, 1.9), (-0.95, 1.9)]) {
+        final at = t.far + right * s + front * d;
+        final open = [
+          for (final a in const [-0.8, 0.0, 0.8])
+            for (final b in const [-0.5, 0.5]) _cellAt(at + right * a + front * b),
+        ].every((c) => !cells.contains(c) && things.every((o) => !o.holds(TinyTown.spot(c), front, right)));
+        if (!open || (at - lantern).distance > kShoreEdge - 1.5) continue;
+        t.seat = at;
+        decor.add((pic: 'beach', at: at, size: 1));
+        break;
       }
-      paths.add(best!);
-      joined.add(best.$2);
-      left.remove(best.$2);
     }
-
-    // The road leaves from the word (or house) nearest the pier.
-    final pier = at(kShoreEdge + 1.0);
-    final roadTo = things.reduce((a, b) => (a.far - pier).distance <= (b.far - pier).distance ? a : b);
-    final from = roadTo.far;
-    final bend = (from - pier).distance * 0.14;
-    final road = [
-      for (var i = 0; i <= 8; i++)
-        Offset.lerp(pier, from, i / 8)! + (at(1, math.sin(i / 8 * math.pi * 2) * bend) - at(1)),
-    ];
-    return TinyTown._(streets, road, roadTo, things, paths, piers, boats, lon);
+    final sorted = cells.toList()..sort();
+    // More trees further out, so the town has a wood round it.
+    for (final c in sorted) {
+      final p = spot(c) + Offset.fromDirection(rnd.nextDouble() * math.pi * 2, 3.5 + rnd.nextDouble() * 7);
+      if (!free(_cellAt(p), 2) || !clear(p, 1.5) || (p - lantern).distance > kShoreEdge - 11) continue;
+      decor.add((pic: rnd.nextInt(4) == 0 ? 'cherry' : 'leafy${1 + rnd.nextInt(2)}', at: p, size: 1 + rnd.nextDouble() * 0.45));
+    }
+    for (final c in sorted) {
+      final p = spot(c) + Offset.fromDirection(rnd.nextDouble() * math.pi * 2, 1.8 + math.pow(rnd.nextDouble(), 1.6) * 8);
+      final cell = _cellAt(p);
+      if (!free(cell, 2) || !clear(p, 1.9)) continue;
+      final beach = (p - lantern).distance > kShoreEdge - 11;
+      final pic = beach
+          ? (rnd.nextInt(3) == 0 ? 'sandshell' : 'palm')
+          : const ['cherry', 'leafy1', 'cherry', 'leafy2'][rnd.nextInt(4)];
+      decor.add((pic: pic, at: p, size: 0.85 + rnd.nextDouble() * 0.3));
+    }
+    // A lamp beside the end of a road, here and there.
+    for (final (i, way) in ways.indexed) {
+      if (i.isOdd) continue;
+      final end = spot(way.last);
+      final step = way[1] - way[0];
+      final side = step.abs() == 1 ? const Offset(0, 1) : const Offset(1, 0);
+      for (final s in const [-0.72, 0.72]) {
+        final p = end + side * s;
+        if (cells.contains(_cellAt(end + side * s.sign)) || blocked.contains(_cellAt(p)) || !clear(p, 2.5)) continue;
+        decor.add((pic: 'lamp', at: p, size: 1));
+        break;
+      }
+    }
+    if (cells.isEmpty) {
+      for (final (pic, d, s) in const [('beach', 5.0, -3.0), ('palm', 6.0, 3.2), ('sandshell', 3.0, 1.5)]) {
+        decor.add((pic: pic, at: lantern + out * (kShoreEdge - d) + along * s, size: 1));
+      }
+    }
+    return TinyTown._(things, ways, cells, piers, boats, anchor, middle, front, right, decor, most);
   }
 
-  static GlobeSprite cottageFor(Band band) => switch (band) {
-        Band.sunnyShore || Band.deep => GlobeSprite.cotShore,
-        Band.meadow => GlobeSprite.cotMeadow,
-        Band.whisperWoods => GlobeSprite.cotWoods,
-        Band.ribbonRiver => GlobeSprite.cotRiver,
-        Band.ruinHills => GlobeSprite.cotHills,
-        Band.echoMountains => GlobeSprite.cotMountains,
-        Band.cloudCap || Band.northPeak => GlobeSprite.cotClouds,
-      };
+  static int _cellAt(Offset p) => p.dy.floor() * kPlanetBoard + p.dx.floor();
 
-  /// How far a town has drawn in round its letters: 0 seen from space, 1 when
-  /// they take over.
-  static double down(GlobeProjection proj) => ((proj.cellPixels - 1.6) / 4.4).clamp(0.0, 1.0).toDouble();
+  /// Each region's cottages.
+  static const _cottages = <Band, List<String>>{
+    Band.sunnyShore: ['cot_shore1', 'cot_shore2'],
+    Band.deep: ['cot_shore1', 'cot_shore2'],
+    Band.meadow: ['cot_meadow1', 'cot_meadow2', 'cot_meadow3', 'cot_meadow4'],
+    Band.whisperWoods: ['cot_woods1'],
+    Band.ribbonRiver: ['cot_river1'],
+    Band.ruinHills: ['cot_hills1'],
+    Band.echoMountains: ['cot_mountains1'],
+    Band.cloudCap: ['cot_clouds1'],
+    Band.northPeak: ['cot_clouds1'],
+  };
 
-  /// Where a tap opens [v]'s village: its dock and every house of its town.
+  /// Where a tap opens [v]'s village: its dock and all of its town.
   static Rect? hit(GlobeProjection proj, GlobeVillage v) {
     var rect = proj.villageHit(v.slot);
     if (rect == null) return null;
-    final near = down(proj);
-    for (final t in of(v).things) {
-      final at = t.at(near), foot = boardPoint(proj, at.dy, at.dx, 0);
-      final wide = proj.cellPixels * 11 * scale(near) * t.size;
-      if (foot.front) rect = rect!.expandToInclude(Rect.fromCenter(center: foot.p.translate(0, -wide * 0.4), width: wide, height: wide));
+    final town = of(v), k = town.spread(proj), wide = proj.cellPixels * k * 2.4;
+    for (final p in [for (final w in town.ways) ...[spot(w.first), spot(w.last)], for (final t in town.things) t.far]) {
+      final at = town.place(p, k), foot = boardPoint(proj, at.dy, at.dx, 0);
+      if (foot.front) rect = rect!.expandToInclude(Rect.fromCenter(center: foot.p.translate(0, -wide * 0.3), width: wide, height: wide));
     }
     return rect;
   }
 
-  static double scale(double down) => TinyThing.scale(down);
-
-  /// Squares no tree may stand on: round the houses, in front of them (a tree
-  /// there would hide the house) and along the road.
+  /// Squares no tree of the planet may stand on, however far off you are.
   Iterable<int> get keepClear sync* {
-    final sea = Offset(math.sin(quay), math.cos(quay));
-    for (final (p, r) in [
-      for (final t in things) ...[(t.far, 9), (t.far + sea * 10, 9)],
-      for (final (a, b) in paths) ((a.far + b.far) / 2, 7),
-      for (final q in _road) (q, 6),
-    ]) {
-      for (var dr = -r; dr <= r; dr++) {
-        for (var dc = -r; dc <= r; dc++) {
-          if (dr * dr + dc * dc <= r * r) yield (p.dy.floor() + dr) * kPlanetBoard + p.dx.floor() + dc;
+    for (final k in {1.0, math.sqrt(_most), _most}) {
+      for (final c in cells) {
+        final p = place(spot(c), k), r = k.ceil() + 1;
+        for (var dr = -r; dr <= r; dr++) {
+          for (var dc = -r; dc <= r; dc++) {
+            yield (p.dy.floor() + dr) * kPlanetBoard + p.dx.floor() + dc;
+          }
         }
       }
     }
   }
 }
 
-/// A house of a [TinyTown]. Offsets are (col, row) on the board.
-class TinyThing {
-  TinyThing._(this.sprite, this.home, this.size) : far = home;
-  final GlobeSprite sprite;
+/// One picture of a house, [at] squares from its middle.
+typedef TownPart = ({String pic, Offset at, double size});
 
-  /// The middle of its own letters.
-  final Offset home;
+/// How a villager gets past something that stands on their road: in at one door
+/// and out at another, or round it.
+enum Passing { doors, around }
+
+/// A house or building of a [TinyTown]. Offsets are (col, row) on the board.
+class TinyThing {
+  TinyThing._(this.pic, this.far, this.door, this.size, this.cells, this.run, this.block, this.parts);
+
+  /// Its picture (life_sheet.dart).
+  final String pic;
+
+  /// Where it stands, and the spot on the road before its door.
+  final Offset far, door;
   final double size;
 
-  /// Where it stands seen from the farthest away, with room round it.
-  Offset far;
+  /// Its own letters.
+  final List<int> cells;
 
-  /// Where it stands after coming [down] (0-1). Houses and the gaps between
-  /// them shrink by the same amount ([scale]), so they never pile up.
-  Offset at(double down) => Offset.lerp(home, far, scale(down))!;
-  static double scale(double down) => 1 - 0.45 * down;
+  /// Its place in the village's building words, or the villager home it is.
+  final int? run;
+  final BlockHome? block;
+
+  /// What it is drawn with, from the back to the front.
+  final List<TownPart> parts;
+
+  /// The deck chair beside a hut.
+  Offset? seat;
+
+  Passing get passing =>
+      const {'garden', 'field', 'farm', 'shell', 'well', 'statue', 'swing'}.contains(pic) ? Passing.around : Passing.doors;
+
+  /// The ground it takes up: left, right, back and front of [far], in squares
+  /// (to the right and down, as you look at it).
+  late final ({double left, double right, double back, double front}) ground = switch (pic) {
+    'garden' => (left: -1.35 * size, right: 1.35 * size, back: -1.05 * size, front: 1.02 * size),
+    'farm' => (left: -0.95 * size, right: 0.95 * size, back: -0.8, front: 0.35),
+    'field' => (left: -1.0, right: 1.0, back: -0.8, front: 0.3),
+    'shell' || 'well' || 'statue' || 'swing' => (left: -0.6, right: 0.6, back: -0.8, front: 0.15),
+    _ => _walls(),
+  };
+
+  ({double left, double right, double back, double front}) _walls() {
+    var l = 0.0, r = 0.0, b = 0.0;
+    for (final p in parts) {
+      // Parts are placed with board offsets, so measure them by how far off
+      // the middle they are: wings to the sides, more house to the back.
+      final wide = 0.95 * p.size, off = p.at.distance;
+      final side = parts.length > 1 && p.size < size ? off : 0.0;
+      r = math.max(r, side + wide);
+      l = math.min(l, -side - wide);
+      b = math.min(b, -(side == 0 ? off : 0.0) - 1.3 * p.size);
+    }
+    return (left: l, right: r, back: b, front: 0);
+  }
+
+  /// Whether board spot [p] is under it, seen with [front] down and [right]
+  /// to the right.
+  bool holds(Offset p, Offset front, Offset right) {
+    final q = p - far, s = q.dx * right.dx + q.dy * right.dy, d = q.dx * front.dx + q.dy * front.dy;
+    return s > ground.left && s < ground.right && d > ground.back && d < ground.front;
+  }
 }

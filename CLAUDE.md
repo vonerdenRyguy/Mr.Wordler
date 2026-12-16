@@ -1007,6 +1007,70 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     `python tool/globe_art/make_sprites.py` (replaced `render.sh`).
   - `tool/town_shots_test.dart` renders `build/shots/town-*.png`.
 
+- **The one Build view** (same branch as the tiny town; 2026-12-15, on the A53
+  as build 2054). Ryan wanted one look instead of three: the tiny town on the
+  planet is for looking, Build (Words) is for playing.
+  - Build now draws the planet's own painted land, soft white fog, the timber
+    cottages and the word buildings made of their letters, softer tiles, and
+    villagers standing on the grass by their word. `lib/letterra/build_scene.dart`
+    (`BuildScene`, `fogPicture`) behind the small `BoardScene` interface
+    (`lib/game/board_scene.dart`); houses are the planet's own `HomeHouse` /
+    `WordHouse` seen straight down through `FlatProjection`
+    (`globe_painter.dart`). Without `GlobeArt` loaded (most tests) the board
+    falls back to the old plain look.
+  - Letters in a house still pick up (an invisible tile on their square). A tap
+    on a house opens its card, on a letter its word. A new home or building
+    drops into place in Build, without leaving for the planet.
+  - **Fixed on the way:** `board_turn.dart` drew turns 1 and 3 (harbors 2 and 6)
+    upside down to how their words read. Nobody lives there yet;
+    `test/board_turn_test.dart` now checks drawing against reading.
+  - Not done: family members' houses in Build (only their letters show),
+    chimney smoke. `SHOTS=1 flutter test test/build_view_test.dart` renders
+    `build/shots/build-*.png`.
+
+- **The living town** (same branch; 2026-12-15, on the A53 as build 2061).
+  Coming close on the planet now shows the town itself, never letters: houses,
+  paths, petals, and villagers with a day of their own.
+  - **The town is the board, exactly** (Ryan, 2026-12-15: "only houses where
+    there are actually houses or manors, and the roads based off the words").
+    `lib/letterra/tiny_town.dart`: every word is a road on its own squares, a
+    building stands on its word, a house only on a `BlockHome` block (3 or more
+    wide gets wings; nothing is ever added to fill the place). Up close it is
+    square for square; from afar the same shape is drawn bigger (`spread` /
+    `place`, growing inland from its edge by the sea).
+  - `town_life.dart`: each villager walks the words' squares, does something
+    (flowers at the GARDEN, listens to the SHELL, a holiday in the HUT, drinks
+    at the WELL, cheers at the SWING, waves at doors, looks about at the end of
+    a road); whoever has a home goes in for a while. Only to look at; nothing
+    is saved.
+  - **Houses are no dead end** (Ryan, 2026-12-15): a road that runs under a
+    house is walked through it, in at one door and out at another
+    (`TownLife._travel`, `TownDoor`, `TinyThing.ground` / `passing`). Whoever
+    comes from behind uses a side door, since the back can't be seen. Gardens,
+    wells, farms and the like are walked round. `test/town_life_test.dart`
+    checks nobody walks through a wall and every road end is reached.
+  - **As close as the preview film:** `kTownZoom` is 22 (a cottage is half the
+    screen); a new house still drops in at `kHouseZoom` 11. A HUT with room gets
+    a deck chair (`TinyThing.seat`): suitcase down, sunglasses on. Butterflies
+    over gardens, swaying trees, thick grass and worn road edges only up close.
+    The art sheet is drawn at 240 px a unit (4096 px wide; about 30 MB more
+    memory than before).
+  - `town_layer.dart` (`TownLayer`) draws houses and people in one
+    `drawVertices` from `assets/globe/life.webp` (made by
+    `tool/globe_art/make_town_life.py`) and finds taps (`townHit`). Everyone
+    stands still with Reduce motion, and there are no petals.
+  - Planet zooms are now `kBuildZoom` / `kStreetZoom` / `kTownZoom`
+    (`street.dart`). `VillagerWalkers`, `StreetVillagers` and the planet's
+    letter drawing are gone. Visiting family uses the same town, look only.
+  - The ground's corners and flowers are worked out once and kept (`_MapSpot`,
+    `_bits` in `globe_painter.dart`): dragging close up went from about 60 ms
+    hitches to about 60 frames a second on the A53.
+  - `tool/town_life_shots_test.dart` renders `build/shots/life-*.png`;
+    `tool/town_perf_test.dart` times the drawing.
+  - **Next:** wishes that ask for a building; buildings as doors (never locks)
+    to Letter Fair games; art and things to do for the other buildings (barn,
+    castle, cave, cabin... are still the plain models); cut the Island map.
+
 ## Product direction (set by Ryan, 2026-11-14)
 
 Mr. Wordler is becoming a **cooperative word game for families**, aimed
@@ -1256,7 +1320,7 @@ as it was before it moved harbor).
 
 - `flutter analyze` — clean except the pre-existing `bananagramsTiles.dart`
   filename-casing lint.
-- `flutter test` — 1028 tests as of the letter town (2026-12-15), 1022 as of villager homes and reminders (2026-12-15), 993 as of the visit fix (2026-12-15), 990 as of the opening story, 982 as of the Sprint 1 grid fix, 958 tests as of 2026-12-10 (spec-41 and the family tile colour), 940 as of villager looks, 936 as of family villagers, 931 as of the straight letters, 899 tests as of spec-36/37, 889+ as of spec-34/35 (889 before the Journal removal), 873 as of the XP pop, 869 as of the Daily countdown, 864 as of spec-33, 806 as of the UI cut list, 806 as of spec-29, 774 as of spec-28, 740 as of spec-27, 703 as of spec-26, 665 as of spec-25, 623 as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
+- `flutter test` — 1037 tests as of the living town (the old street walkers' tests went), 1041 as of the one Build view (2026-12-15), 1028 as of the letter town (2026-12-15), 1022 as of villager homes and reminders (2026-12-15), 993 as of the visit fix (2026-12-15), 990 as of the opening story, 982 as of the Sprint 1 grid fix, 958 tests as of 2026-12-10 (spec-41 and the family tile colour), 940 as of villager looks, 936 as of family villagers, 931 as of the straight letters, 899 tests as of spec-36/37, 889+ as of spec-34/35 (889 before the Journal removal), 873 as of the XP pop, 869 as of the Daily countdown, 864 as of spec-33, 806 as of the UI cut list, 806 as of spec-29, 774 as of spec-28, 740 as of spec-27, 703 as of spec-26, 665 as of spec-25, 623 as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
   `test/family_word_online_test.dart` and `test/helping_test.dart` play
   out the family word, map and helping on the fake server.
   `test/family_online_test.dart` plays out families on the fake server. `widget_test.dart` loads the

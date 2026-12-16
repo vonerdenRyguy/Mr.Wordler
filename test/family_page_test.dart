@@ -319,12 +319,13 @@ void main() {
     GlobeViewState globe() => tester.state<GlobeViewState>(find.byType(GlobeView));
     final ryan = f.members[1];
     final old = (await ryan.getLands(f.id))[f.uid(1)]!;
-    expect(old.letters, contains(globe().centerCell));
+    bool looksAt(Map<int, String> letters) => letters.containsKey(globe().centerCell);
+    expect(looksAt(old.letters), isTrue);
     // The copy this phone opened with was old: really it stands 30 rows on.
     final moved = {for (final e in old.letters.entries) e.key - 30 * kPlanetBoard: e.value};
     await ryan.putLand(f.id, FamilyLand(uid: old.uid, slot: old.slot, letters: moved, fog: old.fog));
     await tester.pumpAndSettle();
-    expect(moved, contains(globe().centerCell));
+    expect(looksAt(moved), isTrue);
     // News that changes nothing where you look leaves the view alone.
     final at = globe().centerCell;
     await ryan.putLand(f.id, FamilyLand(uid: old.uid, slot: old.slot, letters: moved, fog: old.fog, farm: true));

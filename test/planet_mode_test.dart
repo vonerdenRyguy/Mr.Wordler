@@ -7,12 +7,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide ChangeNotifierProvider;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:namer_app/letterra/tiny_town.dart';
 import 'package:namer_app/game/word_runs.dart' show WordRun;
 import 'package:namer_app/explore/fog.dart';
 import 'package:namer_app/explore/island_map.dart';
 import 'package:namer_app/game/grid_board_widget.dart';
 import 'package:namer_app/game/word_landing.dart' show wordCheckProvider;
-import 'package:namer_app/letterra/close_up.dart';
 import 'package:namer_app/letterra/globe_painter.dart';
 import 'package:namer_app/letterra/globe_view.dart';
 import 'package:namer_app/letterra/planet.dart';
@@ -177,7 +177,7 @@ void main() {
     expect(find.byKey(const ValueKey('planet-build')), findsNothing); // still flying
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate,
         const Duration(seconds: 20));
-    expect(tester.state<GlobeViewState>(globe).zoom, kCloseUpMaxZoom);
+    expect(tester.state<GlobeViewState>(globe).zoom, kStreetZoom);
     expect(find.byType(GridBoardView), findsNothing);
 
     // A new village has no building: its helper leads to Words.
@@ -186,7 +186,7 @@ void main() {
     expect(find.byType(GridBoardView), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('words-planet')));
     await tester.pumpAndSettle();
-    expect(tester.state<GlobeViewState>(globe).zoom, kCloseUpMaxZoom);
+    expect(tester.state<GlobeViewState>(globe).zoom, kStreetZoom);
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.byTooltip('Back'));
@@ -280,8 +280,9 @@ void main() {
         .first;
     final proj = GlobeProjection(
         size: tester.getSize(visit), centerLon: paint.centerLon, centerLat: paint.centerLat, zoom: paint.zoom, closeUp: true);
-    final top = blockTop(proj, paint.villages.first.buildingRuns.first.cells[1])!;
-    await tester.tapAt((top[0] + top[1] + top[2] + top[3]) / 4);
+    final well = TinyTown.of(paint.villages.first).things.firstWhere((t) => t.pic == 'well');
+    final at = standSpot(proj, tester.getSize(visit), well.far)!;
+    await tester.tapAt(at.at.translate(0, -at.cell * 0.5));
     await tester.pumpAndSettle();
     expect(find.text('Well'), findsWidgets);
     expect(find.text('Build here'), findsNothing);

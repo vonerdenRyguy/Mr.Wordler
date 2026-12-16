@@ -7,7 +7,8 @@ import 'package:flutter/scheduler.dart';
 
 import 'planet.dart';
 
-/// Ambient life over the planet close-up (spec-36): petals on the Meadow,
+/// Ambient life over the planet close-up (spec-36): petals over the towns on
+/// the Shore and Meadow,
 /// fireflies in the Woods, mist on the River, drifting leaves on the Hills,
 /// snow on the Mountains, slow clouds at the Cap. A picture only; the parent
 /// leaves it out with Reduce motion. Quiet under tests.
@@ -39,7 +40,7 @@ class _RegionParticlesState extends State<RegionParticles> with SingleTickerProv
 
   @override
   Widget build(BuildContext context) {
-    if (widget.band == Band.sunnyShore || widget.band == Band.deep || widget.band == Band.northPeak) {
+    if (widget.band == Band.deep || widget.band == Band.northPeak) {
       return const SizedBox.shrink();
     }
     return IgnorePointer(
@@ -62,6 +63,17 @@ class ParticlePainter extends CustomPainter {
 
   static const count = 18;
 
+  // A cherry petal: round, with a little notch at the tip.
+  static final _petal = Path()
+    ..moveTo(0, 5.5)
+    ..cubicTo(-5, 2.5, -4.6, -4, -1.6, -5.2)
+    ..lineTo(0, -3.4)
+    ..lineTo(1.6, -5.2)
+    ..cubicTo(4.6, -4, 5, 2.5, 0, 5.5)
+    ..close();
+
+  static double _sizeOf(int i) => 0.8 + (i * 37 % 10) / 14;
+
   @override
   void paint(Canvas canvas, Size size) {
     final t = time.value;
@@ -70,15 +82,16 @@ class ParticlePainter extends CustomPainter {
       final a = r.nextDouble(), b = r.nextDouble(), speed = 0.4 + r.nextDouble() * 0.6;
       final phase = (t * 0.05 * speed + a) % 1.0;
       switch (band) {
-        case Band.meadow:
+        case Band.sunnyShore || Band.meadow:
           // Petals drift down and sideways.
           final x = (b + phase * 0.35 + math.sin(t * speed + i) * 0.02) % 1.0 * size.width;
           final y = phase * size.height;
           canvas.save();
           canvas.translate(x, y);
           canvas.rotate(t * speed + i);
-          canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: 9, height: 5),
-              Paint()..color = const Color(0xCCFFB6C8));
+          // Turning over as it falls, so it is thin now and wide then.
+          canvas.scale(_sizeOf(i), _sizeOf(i) * (0.45 + 0.55 * math.sin(t * speed * 1.7 + i).abs()));
+          canvas.drawPath(_petal, Paint()..color = i.isEven ? const Color(0xE6FFB6C8) : const Color(0xE6FFD3DE));
           canvas.restore();
         case Band.whisperWoods:
           // Fireflies wander and pulse.

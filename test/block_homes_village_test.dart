@@ -20,7 +20,6 @@ import 'package:namer_app/util/theme_notifier.dart';
 import 'package:namer_app/village/block_homes.dart';
 import 'package:namer_app/village/village_save.dart';
 import 'package:namer_app/villagers/village_book.dart';
-import 'package:namer_app/villagers/walkers.dart';
 import 'package:namer_app/villagers/wish.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -48,11 +47,9 @@ void main() {
       expect(home.kind, HomeKind.manor);
       final house = HomeHouse.of(proj, v, home)!;
       for (final c in home.cells) {
-        expect(streetHit(middle(house.tile(c)), proj, v), isA<StreetHome>(), reason: 'harbor $slot');
+        expect(house.outline.contains(middle(house.tile(c))), isTrue, reason: 'harbor $slot');
       }
-      // The ground floor, under the lowest letter.
       final b = house.outline.getBounds();
-      expect(streetHit(b.bottomCenter.translate(0, -house.cell * 0.2), proj, v), isA<StreetHome>());
       // It stays on its own squares, give or take the eaves.
       expect(b.width, lessThan(house.cell * 3.3));
     }
@@ -106,26 +103,6 @@ void main() {
     expect(up.bottom, greaterThan(flat.bottom + 10));
   });
 
-  test('a letter standing before a home is still a letter to the finger', () {
-    final v = GlobeVillage(slot: 0, name: 'Leo', letters: lay(430, 250, ['TO', 'ON', 'E ']));
-    final proj = over(431, 251);
-    expect(blockHomesOf(v), hasLength(1));
-    const e = 432 * kPlanetBoard + 250;
-    expect(streetHit(middle(blockTop(proj, e)!), proj, v), isA<StreetLetter>().having((h) => h.cell, 'cell', e));
-  });
-
-  test('villagers pass a home on the grass before its door', () {
-    final v = GlobeVillage(slot: 0, name: 'Leo', letters: lay(430, 250, ['TOP', 'ON ']));
-    final home = blockHomesOf(v).single, proj = over(431, 251);
-    final house = HomeHouse.of(proj, v, home)!;
-    final door = home.door(0);
-    final spot = villagerSpot(proj, v, (r: (door ~/ kPlanetBoard) + 0.0, c: (door % kPlanetBoard) + 0.0))!;
-    expect(spot.at.dy, greaterThan(house.outline.getBounds().bottom - 1));
-    // On an ordinary letter they stand on top of it, as before.
-    final p = blockSpot(proj, 430, 252)!;
-    expect((villagerSpot(proj, v, (r: 430.0, c: 252.0))!.at - p.at).distance, lessThan(1));
-  });
-
   test('the sample homes are made of real words, both ways', () {
     final words = File('assets/words/words.txt').readAsLinesSync().map((w) => w.trim().toUpperCase()).toSet();
     kSampleHomes.forEach((kind, rows) {
@@ -143,41 +120,6 @@ void main() {
     final letters = lay(430, 250, ['TO', 'ON']);
     expect(blockHomesOf(GlobeVillage(slot: 0, name: 'Leo', letters: letters)), hasLength(1));
     expect(blockHomesOf(GlobeVillage(slot: 0, name: 'Leo', letters: letters, loose: {letters.keys.first})), isEmpty);
-  });
-
-  test('villagers go home, stay in a while, and come out again', () {
-    final street = lay(430, 240, ['ABCDEFGHIJ']).keys.toSet();
-    final door = 430 * kPlanetBoard + 249;
-    final walkers = VillagerWalkers(seed: 3)..sync({'v0': street.first}, street, doors: {'v0': door});
-    var ins = 0, outs = 0;
-    var inside = false;
-    for (var i = 0; i < 6000; i++) {
-      walkers.tick(0.1);
-      if (walkers.isInside('v0') != inside) {
-        inside = !inside;
-        inside ? ins++ : outs++;
-        expect(walkers.cellOf('v0'), door);
-      }
-    }
-    expect(ins, greaterThan(4));
-    expect(outs, greaterThan(3));
-  });
-
-  test('without a home nobody ever disappears', () {
-    final street = lay(430, 240, ['ABCDE']).keys.toSet();
-    final walkers = VillagerWalkers(seed: 3)..sync({'v0': street.first}, street);
-    for (var i = 0; i < 3000; i++) {
-      walkers.tick(0.1);
-      expect(walkers.isInside('v0'), isFalse);
-    }
-    // Their home is taken apart while they are in: out they come.
-    walkers.sync({'v0': street.first}, street, doors: {'v0': street.last});
-    for (var i = 0; i < 3000 && !walkers.isInside('v0'); i++) {
-      walkers.tick(0.1);
-    }
-    expect(walkers.isInside('v0'), isTrue);
-    walkers.sync({'v0': street.first}, street);
-    expect(walkers.isInside('v0'), isFalse);
   });
 
   test('a wish from someone with a home pays a little more', () {

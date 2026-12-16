@@ -226,23 +226,6 @@ String? nextHomeLine(HomeKind kind) {
   return next == null ? null : 'A ${next.size} block of letters grows a ${next.title}.';
 }
 
-/// [walk] without the letters a house stands on (villagers go round, or in by
-/// the door), nor the upper letters of a building word running down. If that
-/// leaves nowhere at all, [walk] as it was.
-Set<int> offHomes(Set<int> walk, List<BlockHome> homes, int turn, {Iterable<List<int>> buildings = const []}) {
-  final out = {...walk};
-  final down = switch (turn % 4) { 0 => kPlanetBoard, 1 => 1, 2 => -kPlanetBoard, _ => -1 };
-  for (final cells in buildings) {
-    out.removeAll(cells.where((c) => cells.contains(c + down)));
-  }
-  for (final h in homes) {
-    out
-      ..removeAll(h.under(turn))
-      ..addAll(h.cells.where((c) => !h.under(turn).contains(c)));
-  }
-  return out.isEmpty ? walk : out;
-}
-
 /// The letters of [home]'s block as you read them on a harbor turned [turn].
 List<String> rowsOfHome(BlockHome home, String? Function(int cell) letterAt, int turn) {
   final bw = home.boardWidth;

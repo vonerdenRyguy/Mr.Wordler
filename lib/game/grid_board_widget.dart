@@ -4,6 +4,7 @@ import 'package:vector_math/vector_math_64.dart' show Quad, Vector3;
 
 import '../dictionary/definition_service.dart';
 import 'board_grid.dart';
+import 'board_scene.dart';
 import 'board_turn.dart';
 import 'grid_config.dart';
 import 'grid_providers.dart';
@@ -103,7 +104,15 @@ class GridTileWidget extends ConsumerWidget {
     this.onGuestTap,
     this.paintSlot = true,
     this.onRefusedDrop,
+    this.scene,
+    this.onLetterTap,
   });
+
+  /// The painted land and houses this square is part of (the village).
+  final BoardScene? scene;
+
+  /// A settled board letter was tapped.
+  final ValueChanged<int>? onLetterTap;
 
   /// Sprint 1: a letter let go over a board square [canDropAt] refuses. It
   /// still goes back to the rack, but this is told which square, so the
@@ -155,6 +164,11 @@ class GridTileWidget extends ConsumerWidget {
     final isBoard = location.zone == TileZone.board;
     // Only the tiles a landing actually involves rebuild (see fxFor).
     final fx = isBoard ? ref.watch(tileLandingProvider.select((l) => fxFor(l, location.index))) : null;
+    // Its letter is in a house's picture: only something to hold and tap.
+    final scene = this.scene;
+    final housed = scene != null &&
+        letter != null &&
+        ref.watch(gridGameControllerProvider.select((s) => scene.covers(s.boardCells, location.index)));
     final showPin = !isBoard && isPinned && letter != null;
 
     // The cell is just the slot; the letter is drawn by LetterTile inside.
@@ -220,13 +234,31 @@ class GridTileWidget extends ConsumerWidget {
             // A faint face shows where the tile came from.
             childWhenDragging: placed(LetterTile.ghost()),
             child: GestureDetector(
-              onTap: isBoard && loose && onLooseTap != null ? () => onLooseTap!(location.index) : null,
+              behavior: housed ? HitTestBehavior.opaque : null,
+              onTap: !isBoard
+                  ? null
+                  : housed
+                      ? () => scene.tapHouse(location.index)
+                      : loose && onLooseTap != null
+                          ? () => onLooseTap!(location.index)
+                          : onLetterTap != null
+                              ? () => onLetterTap!(location.index)
+                              : null,
               // Board tiles can be part of a placed word (long-press for a
               // definition); rack tiles can be pinned instead, if enabled.
               onLongPress: isBoard
                   ? () => _showDefinitionIfAny(context, ref, location.index)
                   : (onTogglePin != null ? () => onTogglePin!(location.index) : null),
-              child: placed(LetterTile(letter: letter, isBoard: isBoard, isPinned: showPin, fx: fx, stripe: stripe, loose: isBoard && loose)),
+              child: housed
+                  ? Semantics(label: 'Letter $letter', child: const SizedBox.expand())
+                  : placed(LetterTile(
+                      letter: letter,
+                      isBoard: isBoard,
+                      isPinned: showPin,
+                      fx: fx,
+                      stripe: stripe,
+                      loose: isBoard && loose,
+                      soft: scene != null)),
             ),
           );
         } else if (guest case final guest?) {
@@ -239,7 +271,7 @@ class GridTileWidget extends ConsumerWidget {
               onTap: onGuestTap == null ? null : () => onGuestTap!(location.index),
               child: Opacity(
                 opacity: guest.faded ? 0.5 : 1,
-                child: placed(LetterTile(letter: guest.letter, isBoard: isBoard, faceColor: guest.color)),
+                child: placed(LetterTile(letter: guest.letter, isBoard: isBoard, faceColor: guest.color, soft: scene != null)),
               ),
             ),
           );
@@ -319,7 +351,16 @@ class GridBoardView extends ConsumerWidget {
     this.gridStyle,
     this.regionOf,
     this.onRefusedDrop,
+    this.scene,
+    this.onLetterTap,
   });
+
+  /// Lazy path only: painted land and houses round the letters. Null: the
+  /// plain coloured board.
+  final BoardScene? scene;
+
+  /// See [GridTileWidget.onLetterTap].
+  final ValueChanged<int>? onLetterTap;
 
   /// See [GridTileWidget.onRefusedDrop].
   final ValueChanged<int>? onRefusedDrop;
@@ -451,7 +492,21 @@ class GridBoardView extends ConsumerWidget {
         final lastRow = (visible.bottom / size).ceil().clamp(0, config.boardHeight);
 
         final scale = visible.width > 0 ? outer.maxWidth / visible.width : 1.0;
-        if (farScale != null && scale < farScale!) {
+        final far = farScale != null && scale < farScale!;
+        final scene = this.scene;
+        final window = scene == null
+            ? null
+            : BoardWindow(
+                firstRow: firstRow,
+                lastRow: lastRow,
+                firstCol: firstCol,
+                lastCol: lastCol,
+                cell: size,
+                turn: turn,
+                grid: gridStyle ?? BoardGridStyle.off,
+                far: far,
+              );
+        if (far) {
           return _FarBoard(
             config: config,
             size: size,
@@ -469,6 +524,8 @@ class GridBoardView extends ConsumerWidget {
             turn: turn,
             regionOf: regionOf,
             onRefusedDrop: onRefusedDrop,
+            scene: scene,
+            window: window,
           );
         }
 
@@ -481,7 +538,8 @@ class GridBoardView extends ConsumerWidget {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              if (grid != null)
+              if (scene != null) ..._under(scene, window!),
+              if (scene == null && grid != null)
                 Positioned.fill(
                   child: IgnorePointer(
                     child: CustomPaint(
@@ -519,8 +577,10 @@ class GridBoardView extends ConsumerWidget {
                         onLooseTap: onLooseTap,
                         guest: guests[index],
                         onGuestTap: onGuestTap,
-                        paintSlot: grid == null,
+                        paintSlot: grid == null && scene == null,
                         onRefusedDrop: onRefusedDrop,
+                        scene: scene,
+                        onLetterTap: onLetterTap,
                       );
                     }),
                   ),
@@ -544,6 +604,7 @@ class GridBoardView extends ConsumerWidget {
                     ),
                   ),
                 ),
+              if (scene != null) _over(scene, window!),
             ],
           ),
         );
@@ -551,6 +612,35 @@ class GridBoardView extends ConsumerWidget {
     )));
   }
 }
+
+// The scene's land and houses, each kept as its own picture while the board is
+// only being moved about.
+List<Widget> _under(BoardScene scene, BoardWindow window) => [
+      Positioned.fill(
+        child: IgnorePointer(child: RepaintBoundary(child: CustomPaint(painter: scene.ground(window)))),
+      ),
+      Positioned.fill(
+        child: IgnorePointer(
+          child: RepaintBoundary(
+            child: Consumer(
+              builder: (context, ref, _) => CustomPaint(
+                painter: scene.houses(window, ref.watch(gridGameControllerProvider.select((s) => s.boardCells))),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ];
+
+Widget _over(BoardScene scene, BoardWindow window) => Positioned.fill(
+      child: IgnorePointer(
+        child: Consumer(
+          builder: (context, ref, _) => CustomPaint(
+            painter: scene.dropping(window, ref.watch(gridGameControllerProvider.select((s) => s.boardCells))),
+          ),
+        ),
+      ),
+    );
 
 /// The board zoomed far out: the visible squares painted in one go (ground,
 /// fog and sea tints, letters, building stripes, loose edges), the special
@@ -573,8 +663,12 @@ class _FarBoard extends ConsumerWidget {
     this.turn = 0,
     this.regionOf,
     this.onRefusedDrop,
+    this.scene,
+    this.window,
   });
 
+  final BoardScene? scene;
+  final BoardWindow? window;
   final int turn;
   final int? Function(int)? regionOf;
   final ValueChanged<int>? onRefusedDrop;
@@ -617,6 +711,7 @@ class _FarBoard extends ConsumerWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
+          if (scene case final scene?) ..._under(scene, window!),
           Positioned.fill(
             child: Builder(
               builder: (boardContext) => DragTarget<TileLocation>(
@@ -671,12 +766,14 @@ class _FarBoard extends ConsumerWidget {
                     looseCells: looseCells,
                     guests: guests,
                     turn: turn,
+                    scene: scene,
                   ),
                 ),
               ),
             ),
           ),
           ...markers,
+          if (scene case final scene?) _over(scene, window!),
         ],
       ),
     );
@@ -698,8 +795,10 @@ class _FarBoardPainter extends CustomPainter {
     required this.looseCells,
     required this.guests,
     this.turn = 0,
+    this.scene,
   });
 
+  final BoardScene? scene;
   final int turn;
   final Map<int, GuestLetter> guests;
 
@@ -728,10 +827,12 @@ class _FarBoardPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size _) {
-    canvas.drawRect(
-      Rect.fromLTRB(firstCol * size, firstRow * size, lastCol * size, lastRow * size),
-      Paint()..color = ground,
-    );
+    if (scene == null) {
+      canvas.drawRect(
+        Rect.fromLTRB(firstCol * size, firstRow * size, lastCol * size, lastRow * size),
+        Paint()..color = ground,
+      );
+    }
     final paint = Paint();
     overlays.forEach((i, color) {
       final s = screenOfBoard(i ~/ width, i % width, turn, width);
@@ -753,11 +854,19 @@ class _FarBoardPainter extends CustomPainter {
         final guest = cells[i] == null ? guests[i] : null;
         final l = cells[i] ?? guest?.letter;
         if (l == null) continue;
+        if (scene != null && guest == null && scene!.covers(cells, i)) continue;
         final rect = Rect.fromLTWH(col * size + 2, row * size + 2, size - 4, size - 4);
         final rr = RRect.fromRectAndRadius(rect, const Radius.circular(7));
+        if (scene != null) {
+          canvas.drawRRect(rr.shift(const Offset(0, 4)), Paint()..color = softTileEdge(guest?.color ?? face.color));
+        }
         canvas.drawRRect(
             rr, guest == null ? face : (Paint()..color = guest.color.withOpacity(guest.faded ? 0.5 : 1)));
-        canvas.drawRRect(rr, looseCells.contains(i) ? looseEdge : edge);
+        if (looseCells.contains(i)) {
+          canvas.drawRRect(rr, looseEdge);
+        } else if (scene == null) {
+          canvas.drawRRect(rr, edge);
+        }
         final stripe = stripes[i];
         if (stripe != null) {
           canvas.drawRect(

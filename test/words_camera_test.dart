@@ -21,12 +21,11 @@ void main() {
     }
   });
 
-  test('villagers walk on ordinary words; with only buildings, on those', () {
+  test('the middle of the letters, or the empty cell asked for', () {
     final board = List<String?>.filled(100, null);
     for (final (i, ch) in [(11, 'C'), (12, 'A'), (13, 'T')]) {
       board[i] = ch;
     }
-    expect(walkableCells(board, const []), {11, 12, 13});
     expect(lettersCenter(board, 10), (r: 1, c: 2));
     expect(lettersCenter(List<String?>.filled(100, null), 10, emptyCell: 57), (r: 5, c: 7));
   });

@@ -35,9 +35,8 @@ import '../letterra/globe_painter.dart';
 import '../letterra/planet.dart';
 import '../letterra/planet_data.dart';
 import '../letterra/street.dart';
-import '../village/village_layout.dart';
 import '../villagers/family_walkers.dart';
-import '../villagers/walkers.dart';
+import '../letterra/town_life.dart';
 import '../settings/settings_controller.dart';
 import '../online/family_online_controller.dart';
 import 'family_online_screens.dart';
@@ -499,9 +498,8 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
   Map<String, SpriteMeta> _meta = const {};
   Set<int> _highlight = const {};
 
-  // Their villagers, strolling on their own letters only (Ryan, 2026-12-10).
-  final VillagerWalkers _walkers = VillagerWalkers();
-  List<VillagerSprite> _sprites = const [];
+  // Their villagers, about their own town only (Ryan, 2026-12-10).
+  List<TownFolk> _folk = const [];
   // Their villager homes: who lives in which.
   Map<String, BlockHome> _livesIn = const {};
   List<Resident> _people = const [];
@@ -510,12 +508,6 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
   void initState() {
     super.initState();
     _load();
-  }
-
-  @override
-  void dispose() {
-    _walkers.dispose();
-    super.dispose();
   }
 
   Future<void> _load() async {
@@ -557,21 +549,14 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
       ));
       focus = visitFocus(letters, _structures);
       final villagers = saved.villagers.villagers;
-      final turn = harborTurn(saved.planetSlot ?? 0);
       final homes = blockHomesOf(planet.villages.first);
       _livesIn = whoLivesWhere(homes, [for (final v in villagers) (id: v.id, cell: v.cell)]);
       _people = [
         for (final v in villagers) (id: v.id, name: v.name, best: v.bestFriend, harbor: saved.planetSlot ?? 0),
       ];
-      _walkers.sync(
-        {for (final v in villagers) v.id: v.cell},
-        offHomes(walkableCells(saved.boardCells, _structures), homes, turn,
-            buildings: [for (final b in _structures) b.ordered]),
-        doors: {for (final e in _livesIn.entries) e.key: e.value.door(turn)},
-      );
-      _sprites = [
+      _folk = [
         for (final v in villagers)
-          VillagerSprite(id: v.id, name: v.name, best: v.bestFriend, harbor: saved.planetSlot ?? 0),
+          TownFolk(id: v.id, name: v.name, best: v.bestFriend, harbor: saved.planetSlot ?? 0, home: _livesIn[v.id]),
       ];
     }
     if (mounted) {
@@ -630,12 +615,9 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
       );
       // Stay where you are looking while their letters are still there.
       focus = visitFocus(land.letters, _structures, now: _focus);
-      if (familyWalks([land])[land.uid] case final FamilyWalk walk) {
-        _walkers.sync(walk.homes, walk.walk, doors: walk.doors);
-        _livesIn = residentsOf(land, blockHomesOn(land.letters.keys.toSet()));
-        _people = [for (final v in walk.villagers) (id: v.id, name: v.name, best: false, harbor: walk.harbor)];
-        _sprites = [for (final v in walk.villagers) VillagerSprite(id: v.id, name: v.name, harbor: walk.harbor)];
-      }
+      _livesIn = residentsOf(land, blockHomesOn(land.letters.keys.toSet()));
+      _people = [for (final v in land.villagers) (id: v.id, name: v.name, best: false, harbor: land.slot)];
+      _folk = folkOfLand(land);
     }
     if (mounted) {
       setState(() {
@@ -648,8 +630,7 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
 
   Future<String?> _meaning(String word) => ref.read(definitionServiceProvider).getDefinition(word);
 
-  Future<void> _tap(Offset at, GlobeProjection proj, PlanetData data) async {
-    final hit = streetHit(at, proj, data.villages.first);
+  Future<void> _tap(StreetHit hit, PlanetData data) async {
     switch (hit) {
       case StreetBuilding(:final run) when run < _structures.length:
         final structure = _structures[run];
@@ -739,11 +720,9 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
           initialZoom: kStreetZoom,
           highlight: _highlight,
           zoomButtonsBottomFor: (_) => MediaQuery.paddingOf(context).bottom + 24,
-          onStreetTap: (at, proj) => _tap(at, proj, data),
+          onStreetTap: (hit) => _tap(hit, data),
+          folk: {data.mySlot: _folk},
           overlay: (proj, cell) => [
-            if (proj.zoom >= kStreetZoom && _sprites.isNotEmpty)
-              Positioned.fill(child: StreetVillagers(
-                    proj: proj, walkers: _walkers, sprites: _sprites, village: data.villages.first)),
             Positioned.fill(
               child: SafeArea(
                 child: Padding(

@@ -88,7 +88,7 @@ enum GlobeSprite {
 }
 
 class GlobeArt {
-  GlobeArt._(this._land, this._bays, this.sprites, this.town);
+  GlobeArt._(this._land, this._bays, this.sprites, this.town, this.life);
 
   final ui.Image _land;
   final ui.Image _bays;
@@ -96,6 +96,10 @@ class GlobeArt {
 
   /// The buildings and the parts of the cottages (town_sheet.dart).
   final ui.Image town;
+
+  /// The towns on the planet: houses, trees and the parts of their people
+  /// (life_sheet.dart).
+  final ui.Image life;
 
   /// The art once it is loaded (null until then, and always in tests).
   static GlobeArt? loaded;
@@ -111,7 +115,7 @@ class GlobeArt {
     }
 
     return loaded = GlobeArt._(await image('map_land.jpg'), await image('map_bays.jpg'), await image('sprites.png'),
-        await image('town.webp'));
+        await image('town.webp'), await image('life.webp'));
   }
 
   final _maps = <int, ui.Image>{};

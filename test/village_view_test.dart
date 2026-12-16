@@ -3,13 +3,13 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide ChangeNotifierProvider;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:namer_app/letterra/tiny_town.dart';
+import 'package:namer_app/letterra/street.dart';
 import 'package:namer_app/dictionary/definition_service.dart';
 import 'package:namer_app/game/grid_board_widget.dart';
 import 'package:namer_app/game/word_landing.dart';
-import 'package:namer_app/letterra/close_up.dart';
 import 'package:namer_app/letterra/globe_painter.dart';
 import 'package:namer_app/letterra/globe_view.dart';
-import 'package:namer_app/letterra/home_house.dart';
 import 'package:namer_app/main.dart';
 import 'package:namer_app/portfolio/portfolio_controller.dart';
 import 'package:namer_app/reminders/reminder_controller.dart';
@@ -98,9 +98,7 @@ void main() {
         closeUp: true);
   }
 
-  Offset middleOf(List<Offset> top) => (top[0] + top[1] + top[2] + top[3]) / 4;
-
-  testWidgets('up close, the Well opens its card, its letters too, and a word its meaning', (tester) async {
+  testWidgets('up close, the Well opens its card, and Build here goes to its word', (tester) async {
     await openVillage(tester);
     await tester.tap(find.byKey(const ValueKey('words-planet')));
     await tester.pumpAndSettle();
@@ -119,18 +117,15 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await expectWell(WordHouse.of(projection(tester), v, run)!.outline.getBounds().center);
-    await expectWell(middleOf(blockTop(projection(tester), run.cells[1])!));
-
-    final cat = v.letters.keys.where((c) => !run.cells.contains(c)).toList()..sort();
-    await tester.tapAt(middleOf(blockTop(projection(tester), cat[1])!));
+    final well = TinyTown.of(v).things.firstWhere((t) => t.pic == 'well');
+    final at = standSpot(projection(tester), tester.getSize(find.byType(GlobeView)), well.far)!;
+    await expectWell(at.at.translate(0, -at.cell * 0.5));
+    await tester.tapAt(at.at.translate(0, -at.cell * 0.5));
     await tester.pumpAndSettle();
-    expect(find.text('LET means'), findsOneWidget);
-    expect(find.text('A test meaning of LET.'), findsOneWidget);
     await tester.tap(find.text('Build here'));
     await tester.pumpAndSettle();
-    // Words opens on LET's middle letter, its E.
-    expect(wordsCenter(tester), cat[0]);
+    // Words opens on the word itself.
+    expect(run.cells, contains(wordsCenter(tester)));
     expect(tester.takeException(), isNull);
   });
 
@@ -160,7 +155,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('globe-village-0')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('planet-build')), findsOneWidget);
-    expect(globe(tester).zoom, kCloseUpMaxZoom);
+    expect(globe(tester).zoom, kStreetZoom);
   });
 
   testWidgets('Planet and Build keep the same square', (tester) async {

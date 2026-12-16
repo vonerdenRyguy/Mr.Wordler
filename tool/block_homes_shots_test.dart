@@ -15,8 +15,6 @@ import 'package:namer_app/letterra/street.dart';
 import 'package:namer_app/screens/homes_screens.dart';
 import 'package:namer_app/ui/tokens.dart';
 import 'package:namer_app/village/block_homes.dart';
-import 'package:namer_app/village/village_layout.dart';
-import 'package:namer_app/villagers/walkers.dart';
 
 import '../test/widget_test.dart' show loadAppFonts;
 
@@ -175,17 +173,5 @@ void main() {
         ),
       ),
     );
-  });
-
-  test('a busy street keeps moving', () {
-    final letters = homesAround(430);
-    final walkers = VillagerWalkers();
-    final v = GlobeVillage(slot: 0, name: 'Leo', letters: letters);
-    final homes = blockHomesOf(v);
-    walkers.sync({'v0': letters.keys.first}, letters.keys.toSet(), doors: {'v0': homes.first.door(0)});
-    for (var i = 0; i < 600; i++) {
-      walkers.tick(0.1);
-    }
-    expect(const VillagerSprite(id: 'v0', name: 'Bo').id, 'v0');
   });
 }
