@@ -32,6 +32,10 @@ class TinyTown {
   /// ([boats] counts the canoes too).
   final int piers, boats, canoes;
 
+  /// Where along the shore each DOCK word is, in squares from the harbor's
+  /// middle: its pier goes out to sea there.
+  final dockSides = <double>[];
+
   /// The spot that stays put when the town is drawn bigger: its edge nearest
   /// the sea, so it only ever grows inland. And the middle of its letters.
   final Offset anchor, middle;
@@ -169,6 +173,7 @@ class TinyTown {
 
     final things = <TinyThing>[];
     var piers = 0, boats = 0, canoes = 0;
+    final dockSides = <double>[];
     bool afloat(String word) {
       if (word == 'DOCK') piers++;
       if (word == 'BOAT' || word == 'CANOE') boats++;
@@ -176,7 +181,8 @@ class TinyTown {
       return _afloat.contains(word);
     }
 
-    for (final h in blockHomesOn(filled)) {
+    // A building word's letters hold up its building, never a house as well.
+    for (final h in blockHomesOf(v)) {
       final wide = h.wide(turns), deep = h.deep(turns);
       final mid = Offset(h.col + h.cols / 2, h.row + h.rows / 2);
       // On its block, its door on the front row of letters.
@@ -200,7 +206,21 @@ class TinyTown {
       things.add(TinyThing._(pic, door - front * 0.3, door, size, h.cells, null, h, parts));
     }
     for (final (i, run) in v.buildingRuns.indexed) {
-      if (afloat(run.word) || run.cells.isEmpty) continue;
+      if (run.cells.isEmpty) continue;
+      if (afloat(run.word)) {
+        if (run.word != 'DOCK') continue;
+        // The DOCK stands on its own word too (a jetty, a canoe and sacks), and
+        // its pier goes out to sea in front of it.
+        final door = (spot(run.cells.first) + spot(run.cells.last)) / 2;
+        dockSides.add(dot(door - lantern, along));
+        final parts = <TownPart>[
+          (pic: 'pier', at: Offset.zero, size: 1.0),
+          (pic: 'canoe', at: right * 1.3 + front * 0.2, size: 0.9),
+          (pic: 'sack', at: right * -1.2 + front * 0.3, size: 0.8),
+        ];
+        things.add(TinyThing._('pier', door - front * 0.4, door, 1, run.cells, i, null, parts));
+        continue;
+      }
       final n = run.cells.length;
       final across = n > 1 && (run.cells[1] - run.cells[0]).abs() != down.abs();
       // In the middle of its word, the road running past its door.
@@ -318,7 +338,8 @@ class TinyTown {
         decor.add((pic: pic, at: lantern + out * (kShoreEdge - d) + along * s, size: 1));
       }
     }
-    return TinyTown._(things, ways, cells, piers, boats, canoes, anchor, middle, front, right, decor, most);
+    return TinyTown._(things, ways, cells, piers, boats, canoes, anchor, middle, front, right, decor, most)
+      ..dockSides.addAll(dockSides);
   }
 
   static int _cellAt(Offset p) => p.dy.floor() * kPlanetBoard + p.dx.floor();
@@ -429,7 +450,7 @@ class TinyThing {
 
   Passing get passing => switch (pic) {
         'bridge' => Passing.over,
-        'garden' || 'shell' || 'well' => Passing.around,
+        'garden' || 'shell' || 'well' || 'pier' => Passing.around,
         // Walls with room for a door at the side.
         'fort' || 'castle' => Passing.doors,
         _ => kTownGround.containsKey(pic) ? Passing.around : Passing.doors,
@@ -440,6 +461,7 @@ class TinyThing {
   late final ({double left, double right, double back, double front}) ground = switch (pic) {
     'garden' => (left: -1.35 * size, right: 1.35 * size, back: -1.05 * size, front: 1.02 * size),
     'shell' || 'well' => (left: -0.6, right: 0.6, back: -0.8, front: 0.15),
+    'pier' => (left: -1.4, right: 1.4, back: -0.6, front: 0.3),
     _ => switch (kTownGround[pic]) {
         final g? => (left: g.left * size, right: g.right * size, back: g.back * size, front: g.front * size),
         null => _walls(),

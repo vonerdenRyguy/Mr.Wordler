@@ -27,7 +27,7 @@ const List<Neighborhood> kNeighborhoods = [
     name: 'Ocean Ave',
     color: Colors.lightBlue,
     slotCount: 3,
-    perkDescription: '+15s starting time in Time Attack',
+    perkDescription: 'One free Swap per visit',
   ),
   Neighborhood(
     id: 'downtown',

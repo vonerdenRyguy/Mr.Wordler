@@ -15,8 +15,6 @@ import 'package:namer_app/daily/word_of_the_day.dart';
 import 'package:namer_app/game/word_landing.dart' show wordCheckProvider;
 import 'package:namer_app/letterra/globe_view.dart';
 import 'package:namer_app/main.dart';
-import 'package:namer_app/screens/home_screen.dart';
-import 'package:namer_app/screens/mode_start_pages.dart';
 import 'package:namer_app/screens/daily_challenge_screen.dart';
 import 'package:namer_app/util/theme_notifier.dart';
 
@@ -57,19 +55,6 @@ Finder oneLetterTileFinder() => find.byWidgetPredicate((widget) =>
     widget.data != null &&
     widget.data!.length == 1 &&
     RegExp(r'^[A-Z]$').hasMatch(widget.data!));
-
-// How each mode is reached from Home. Kept in one place so the tests
-// follow the app's navigation as it changes.
-Future<void> openTimeAttack(WidgetTester tester) async {
-  // Time Attack has no door on Home any more (spec-18); push its page.
-  Navigator.of(tester.element(find.byType(HomeScreen))).push(
-    MaterialPageRoute<void>(builder: (_) => const TimeAttackStartPage()),
-  );
-  await tester.pumpAndSettle();
-  expect(find.text('Use every letter before the clock runs out.'), findsOneWidget);
-  await tester.tap(find.text('Start - 3:00'));
-  await tester.pumpAndSettle();
-}
 
 // Tests draw text in a placeholder font with wide square glyphs, which
 // wraps text the real fonts don't. Layout-size checks load the real ones.
@@ -163,26 +148,6 @@ void main() {
     expect(find.text(today.meaning), findsOneWidget);
     expect(find.text('Spell it in your village today for +10 coins.'), findsOneWidget);
     expect(find.bySemanticsLabel(today.word), findsOneWidget);
-  });
-
-  testWidgets('Time Attack mode deals a rack via the shared grid engine', (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    await pumpApp(tester);
-
-    await openTimeAttack(tester);
-
-    // A build-time exception in one subtree doesn't fail pumpAndSettle by
-    // itself -- Flutter swaps just that subtree for a red ErrorWidget and
-    // keeps going. Assert both explicitly.
-    expect(tester.takeException(), isNull);
-    expect(find.byType(ErrorWidget), findsNothing);
-
-    expect(find.text('Check words'), findsOneWidget);
-    expect(oneLetterTileFinder(), findsNWidgets(21));
   });
 
   testWidgets('Daily Challenge deals a rack, and giving up locks today out',

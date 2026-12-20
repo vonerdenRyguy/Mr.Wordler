@@ -6,8 +6,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide ChangeNotifierProvider;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:namer_app/screens/home_screen.dart';
-import 'package:namer_app/screens/mode_start_pages.dart';
 import 'package:namer_app/main.dart';
 import 'package:namer_app/ui/wallpaper.dart';
 import 'package:namer_app/util/theme_notifier.dart';
@@ -48,7 +46,7 @@ void main() {
     }
   });
 
-  testWidgets('Me shows the hills, Settings the pattern, Time Attack the hills', (tester) async {
+  testWidgets('Me shows the hills, Settings the pattern', (tester) async {
     tester.view.physicalSize = const Size(411, 891);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -82,14 +80,5 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    await goToHomePage(tester, 'Play');
-    await tester.pumpAndSettle();
-    Navigator.of(tester.element(find.byType(HomeScreen))).push(
-      MaterialPageRoute<void>(builder: (_) => const TimeAttackStartPage()),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byWidgetPredicate((w) => w is Wallpaper && w.kind == WallpaperKind.hills), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    await shot(tester, 'wall_time_attack');
   });
 }

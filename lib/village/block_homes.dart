@@ -124,9 +124,10 @@ class BlockHome {
 
 /// Every home on a board whose counted letters stand on [filled]: the grandest
 /// block first, then the next from what is left, so no letter holds up two.
-/// The same letters always give the same homes, in the same order.
-List<BlockHome> blockHomesOn(Set<int> filled, {int boardWidth = kPlanetBoard}) {
-  final left = {...filled};
+/// The same letters always give the same homes, in the same order. Letters of
+/// a building word ([buildings]) hold up their building, never a home too.
+List<BlockHome> blockHomesOn(Set<int> filled, {int boardWidth = kPlanetBoard, Iterable<int> buildings = const []}) {
+  final left = {...filled}..removeAll(buildings);
   final out = <BlockHome>[];
   while (true) {
     BlockHome? best;

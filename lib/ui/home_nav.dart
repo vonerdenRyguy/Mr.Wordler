@@ -264,17 +264,23 @@ const _welcomePages = [
       'Spell words, build a village and explore a whole planet. Play on your own or with your family.'),
   _WelcomePage('Make words', 'CAT',
       'Drag letters from your rack onto the board. Words go across or down, every word must be real, and each one must touch another.'),
-  _WelcomePage('Build your village', 'HUT',
-      'Magic words like HUT and BOAT turn into buildings on the Sunny Shore, where you start. Longer words clear the fog so you can explore farther from home.'),
+  _WelcomePage('Building words', 'DOCK',
+      'Some words grow a building: HUT, DOCK, MILL, GARDEN and more. Each one builds in its own region. In your village, the mountain chip counts what you have built, like 1/29 built.'),
+  _WelcomePage('Buildings have jobs', 'MILL',
+      'Villagers go to work at your buildings, and some jobs need your help with a word puzzle. Help them for coins, XP and hearts.'),
+  _WelcomePage('Villagers', 'FRIEND',
+      'Little people wait out in the fog. Reach one with a word and they move in. The people chip counts who you have found, like 1/20 friends.'),
+  _WelcomePage('Explore', 'FOG',
+      'Words clear the fog. Each new region asks for longer words and has its own buildings. The Journey shows where you are going next.'),
   _WelcomePage('Come back every day', 'DAILY',
-      'The Daily puzzle hides a secret word. Playing earns coins and XP. Spend coins in Mr. W\'s Shop, and keep your streak going.'),
+      'Play the Daily puzzle, the Letter Fair games and your family\'s word. Everything earns coins for Mr. W\'s Shop.'),
 ];
 
 class _HomeIntroCardState extends State<HomeIntroCard> {
   final _controller = PageController();
   int _page = 0;
 
-  static const _lastPage = 4; // four story pages, then the tab guide
+  static final _lastPage = _welcomePages.length; // the pages, then the tab guide
 
   @override
   void dispose() {

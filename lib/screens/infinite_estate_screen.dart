@@ -2019,7 +2019,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       final homes = blockHomesOn({
         for (var i = 0; i < cellsNow.length; i++)
           if (cellsNow[i] != null && !loose.contains(i)) i,
-      });
+      }, buildings: [for (final b in structures) ...b.ordered]);
       final waiting = _sceneOn && !ref.read(settingsProvider).reduceMotion
           ? [
               if (newlyDiscovered.isNotEmpty) structures.lastWhere((b) => b.def.word == newlyDiscovered.first).ordered,
@@ -3364,15 +3364,17 @@ class _VillageActionBar extends StatelessWidget {
         PillChip(
           icon: Icons.landscape_rounded,
           value: '$discoveredCount/$totalMagicWords',
+          label: 'built',
           badgeColor: WColors.sun,
-          tooltip: 'The Journey',
+          tooltip: 'Buildings you have built. Tap for the Journey.',
           onTap: onJournal,
         ),
         PillChip(
             icon: Icons.people,
             value: '$villagersMet/$villagersTotal',
+            label: 'friends',
             badgeColor: const Color(0xFFF2A0B8),
-            tooltip: 'Your villagers',
+            tooltip: 'Villagers you have found. Tap to see them.',
             onTap: onVillagers,
           ),
         if (showWell)

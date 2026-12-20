@@ -103,7 +103,9 @@ void _port(List<_Thing> out, Size size, GlobeProjection proj, GlobeVillage v, Ti
       bob: 0.03 * math.sin(time * 1.4 + i * 2), lean: 0.05 * math.sin(time * 1.1 + i * 1.7));
   put('pflag$k', -1.3, -1.0, scale: 1.6);
   for (var i = 0; i <= math.min(town.piers, 2); i++) {
-    put('pier', i.isEven ? i * 2.0 : -4.0, -0.7);
+    // Each DOCK's pier goes out in front of its word (when it is near enough).
+    final dock = i == 0 || i > town.dockSides.length ? null : town.dockSides[i - 1];
+    put('pier', dock != null && dock.abs() < 40 ? dock / grow : (i.isEven ? i * 2.0 : -4.0), -0.7);
   }
   for (var i = 0; i <= boats; i++) {
     boat(i, const [2.2, 6.4, 4.2, -2.4][i], const [3.4, 4.2, 6.6, 6.0][i]);

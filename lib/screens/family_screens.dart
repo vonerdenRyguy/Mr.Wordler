@@ -615,7 +615,7 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
       );
       // Stay where you are looking while their letters are still there.
       focus = visitFocus(land.letters, _structures, now: _focus);
-      _livesIn = residentsOf(land, blockHomesOn(land.letters.keys.toSet()));
+      _livesIn = residentsOf(land, blockHomesOn(land.letters.keys.toSet(), buildings: [for (final b in land.buildings) ...b.cells]));
       _people = [for (final v in land.villagers) (id: v.id, name: v.name, best: false, harbor: land.slot)];
       _folk = folkOfLand(land);
     }

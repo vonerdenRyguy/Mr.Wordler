@@ -74,8 +74,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           selected: settings.textSizeStep,
                           onSelected: controller.setTextSizeStep,
                         ),
-                        const SizedBox(height: WSize.gap3),
-                        const Text('Spell magic words to raise buildings.', style: WText.body),
                       ],
                     ),
                   ),
@@ -123,7 +121,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   _SoundCard(
                     icon: Icons.music_note,
                     title: 'Music',
-                    note: 'Soft tunes in your village, the Daily and Time Attack.',
+                    note: 'Soft tunes in your village, the Daily and the Letter Fair.',
                     on: settings.musicOn,
                     volume: settings.musicVolume,
                     onOn: controller.setMusicOn,

@@ -1640,7 +1640,7 @@ class GlobePainter extends CustomPainter {
 List<BlockHome> blockHomesOf(GlobeVillage v) => _blockHomes[v] ??= blockHomesOn({
       for (final c in v.letters.keys)
         if (!v.loose.contains(c)) c,
-    });
+    }, buildings: [for (final run in v.buildingRuns) ...run.cells]);
 
 final _blockHomes = Expando<List<BlockHome>>();
 
