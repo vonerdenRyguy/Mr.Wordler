@@ -82,13 +82,9 @@ void main() {
         final image = await rec.endRecording().toImage(975, 2113);
         File('build/shots/dock-$name.png')..createSync(recursive: true)..writeAsBytesSync((await image.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List());
       }
-      for (final look in [5]) {
-        final v2 = _lay(0, 'You', 455, 240, _village);
-        // ignore: avoid_print
-        for (final t in TinyTown.of(v2).things) print('look $look: ${t.pic} ${t.cells}');
-        vv = v2;
-        await shot('look$look', 9);
-      }
+      // ignore: avoid_print
+      for (final t in TinyTown.of(vv).things) print('${t.pic} ${t.cells}');
+      await shot('close', 9);
     });
   });
 }

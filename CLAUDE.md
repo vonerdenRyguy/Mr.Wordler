@@ -1115,11 +1115,34 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   - **Heads:** long hair and caps no longer cover faces
     (`town_life_part.js`); `make_town_life.py --heads` redraws only the heads.
 
-- **Three word levels** (branch `three-word-levels`, 2026-12-20, Ryan's pick; not merged): Sprout (about 5 to 7),
+- **Three word levels** (branch `three-word-levels`, 2026-12-20, Ryan's pick; merged and pushed 2026-12-20): Sprout (about 5 to 7),
   Explorer (about 8 to 12), Wordsmith (about 13 and up). Builder is gone: a saved `builder` (player or online member) reads
   as Wordsmith (`wordLevelFromName`), and old pond picks saved as index 2 or 3 read as Wordsmith. Wordsmith now has
   Builder's 16-letter, 3-minute Daily; everything else keeps Wordsmith's old settings. Still picked by the player, never
   worked out from an age. The Firestore rules still accept `builder` (older apps). 1049 tests.
+- **spec-43 jobs and family** (branch `spec-43-jobs-and-family`, 2026-12-20, built on Ryan's "cook" without
+  canvas boards; not merged):
+  - Time Attack's screens are gone (`time_attack_screen.dart`, `mode_start_pages.dart`); Settings no longer
+    mentions it, and the stray line under Text size is gone. Ocean Ave's perk is a free Swap.
+  - The village chips read "N built" (Journey) and "N friends" (villagers); the welcome pages explain building
+    words, building jobs, villagers, exploring and coming back every day.
+  - **Houses keep off building words:** `blockHomesOn(..., buildings:)` leaves a building word's letters out of
+    home blocks everywhere homes are worked out (planet, Build view, coins for new homes, family visits), so a
+    DOCK in a block no longer turns into a house. A DOCK now also stands on its own word as a jetty (pier,
+    canoe, sacks; `TinyThing` pic `pier`), and its pier at the harbor goes out in front of the word
+    (`TinyTown.dockSides`). Compared in `tool/dock_shots_test.dart` (houses first / houses off / jetty on the
+    word / pier lined up): the last two together looked best.
+  - **Word jobs for MILL and DOCK** (`lib/villagers/word_jobs.dart`, `lib/screens/word_job_card.dart`, key
+    `PlayerKeys.of('wordJobsData')`): once a day each, from the building's card ("Help at the mill") or the
+    planet's need bubble when the Garden has nothing. Mill: pick the 3 pieces that join onto a word (SUN +
+    FLOWER); Dock: pick the 3 words that rhyme (the wrong ones often look alike: SNOW, COW). +5 coins and a
+    heart from a villager. Lists are checked against words.txt in `test/word_jobs_test.dart`. GARDEN, MILL and
+    DOCK now count as buildings with an ability.
+  - **Goals:** the Journey's next goal names a building with a job first (with what it does), and a "Buildings
+    that do things" card lists each one, built or where it builds.
+  - **Family page** brightened: a banner with everyone's faces (`Face`, colours by order, green tick when they
+    played today, `PersonLine.played`) and "N of M played today", the family word in letter tiles, and seven
+    game badges on "Play a game together" ("Seven word games at the Letter Fair").
 
 ## Product direction (set by Ryan, 2026-11-14)
 

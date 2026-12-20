@@ -20,6 +20,7 @@ import '../players/players.dart';
 import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
 import '../ui/home_rows.dart';
+import '../game/letter_tile.dart';
 import '../ui/tokens.dart';
 import 'family_online_screens.dart' show FamilyCodeScreen, FamilyOnlineScreen;
 import 'family_screens.dart' show FamilyScreen, FamilyWordScreen, VisitVillageScreen;
@@ -27,8 +28,9 @@ import 'family_word_online_screens.dart' show PlotScreen;
 import 'helping_screens.dart' show FromFamilyScreen, sendLetter;
 import 'lantern_screens.dart' show GoalVoteScreen, LanternScreen;
 
-// spec-24: the plain Family tab. No pictures (Home puts the letter wallpaper
-// behind it since 2026-12-10): a title, today's
+// spec-24: the Family tab, brightened up (spec-43): a banner with everyone's
+// faces and who has played today, the family word in letter tiles, the
+// Letter Fair's games, one line for each person, then the goals. Today's
 // family word, the way into the Letter Fair (spec-25), one line for each
 // person, then (online) this week's goal and the card that grows toward the
 // Lantern. A family on one phone gets the same page without those last two.
@@ -196,8 +198,8 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
     ];
     Player playerOf(String id) => players.byId(id) ?? players.current;
     // Your own line goes to The family; anyone else's, to look at their village.
-    void open(PersonLine line) => _openThenRead(
-        line.uid == me ? const FamilyScreen() : VisitVillageScreen(player: playerOf(line.uid)));
+    void open(PersonLine line) =>
+        _openThenRead(line.uid == me ? const FamilyScreen() : VisitVillageScreen(player: playerOf(line.uid)));
     return _page(
       context,
       title: 'Our family',
@@ -263,6 +265,9 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
       });
     }
     const gap = SizedBox(height: 12);
+    // Everyone has their own colour here, in the order they are listed.
+    final colors = {for (final (i, l) in lines.indexed) l.uid: kFaceColors[i % kFaceColors.length]};
+    Color colorOf(String uid) => colors[uid] ?? WColors.sun;
     return ScrollConfiguration(
       behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
       child: SingleChildScrollView(
@@ -275,7 +280,7 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
             // One look for every group (2026-12-10, as on Me): the family's
             // name, then today's word and games, the people, and the goals.
             if (join != null) ...[_JoinCard(line: join, onLook: onLook!), const SizedBox(height: 10)],
-            _Title(name: title, streak: streak),
+            _Banner(name: title, streak: streak, lines: lines, colorOf: colorOf, compact: shared),
             const SizedBox(height: 10),
             GroupCard(children: [
               if (word != null)
@@ -289,20 +294,14 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
                     WordButton.pass => () => ref.read(playerPickedProvider.notifier).state = false,
                   },
                 ),
-              HomeRow(
-                key: const ValueKey('play-together'),
-                leading: const RowIcon(icon: Icons.celebration, color: WColors.leafTint),
-                title: 'Play a game together',
-                subtitle: games,
-                onTap: () => _openThenRead(const FairScreen()),
-              ),
+              _GamesRow(line: games, badges: !shared, onTap: () => _openThenRead(const FairScreen())),
             ]),
             gap,
             const SectionHeading('OUR FAMILY'),
             _PeopleCard(
               lines: lines,
               shared: shared,
-              playerOf: playerOf,
+              colorOf: colorOf,
               onPerson: shared ? onSharedPerson : onPerson,
               onButton: onButton,
               onInvite: onInvite,
@@ -352,16 +351,101 @@ class _JoinCard extends StatelessWidget {
 }
 
 /// The family's name, and the days in a row.
-class _Title extends StatelessWidget {
-  const _Title({required this.name, required this.streak});
+/// Everyone's colours on the Family page, in the order they are listed.
+const kFaceColors = [
+  WColors.sun,
+  WColors.sky,
+  WColors.coral,
+  WColors.lilac,
+  WColors.leaf,
+  Color(0xFFF4A9D8),
+  Color(0xFFFFB74D),
+  Color(0xFF80CBC4),
+];
+
+/// A person's round face: their first letter on their colour, with a green
+/// tick once they have played today.
+class Face extends StatelessWidget {
+  const Face({super.key, required this.name, required this.color, this.played = false, this.size = 44});
+  final String name;
+  final Color color;
+  final bool played;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Stack(clipBehavior: Clip.none, children: [
+            Container(
+              width: size,
+              height: size,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+                border: Border.all(color: WColors.ink, width: size >= 60 ? WSize.outline : WSize.outlineSmall),
+              ),
+              child: Text(
+                name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(fontFamily: WFonts.display, fontSize: size * 0.52, color: WColors.ink, height: 1.0),
+              ),
+            ),
+            if (played)
+              Positioned(
+                right: -3,
+                bottom: -3,
+                child: Container(
+                  width: size * 0.42,
+                  height: size * 0.42,
+                  decoration: BoxDecoration(
+                    color: WColors.grass,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: WColors.white, width: 2),
+                  ),
+                  child: Icon(Icons.check_rounded, color: WColors.white, size: size * 0.3),
+                ),
+              ),
+          ]),
+        ),
+      );
+}
+
+/// The top of the page: the family's name, everyone's faces, who has played
+/// today and the days in a row.
+class _Banner extends StatelessWidget {
+  const _Banner(
+      {required this.name, required this.streak, required this.lines, required this.colorOf, this.compact = false});
+
+  /// A big family: only the name (their faces are on the lines below).
+  final bool compact;
 
   final String name;
   final int streak;
+  final List<PersonLine> lines;
+  final Color Function(String uid) colorOf;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Row(children: [
+  Widget build(BuildContext context) {
+    final played = lines.where((l) => l.played).length;
+    const most = 8;
+    return Container(
+      key: const ValueKey('family-banner'),
+      padding: EdgeInsets.fromLTRB(16, compact ? 8 : 14, 16, compact ? 8 : 14),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [WColors.skyTint, WColors.leafTint],
+        ),
+        border: Border.all(color: WColors.ink, width: WSize.outline),
+        borderRadius: BorderRadius.circular(WSize.radiusCard),
+        boxShadow: wLip(4),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
           Expanded(
             child: Semantics(
               header: true,
@@ -377,6 +461,112 @@ class _Title extends StatelessWidget {
             RowChip(text: '$streak days in a row', color: WColors.card, icon: Icons.local_fire_department),
           ],
         ]),
+        if (!compact) ...[
+          const SizedBox(height: 10),
+          Row(children: [
+            // Everyone's faces, a little overlapped, like a family photo.
+            SizedBox(
+              height: 48,
+              width: 48 + 34.0 * (math.min(lines.length, most) - 1),
+              child: Stack(clipBehavior: Clip.none, children: [
+                for (final (i, l) in lines.take(most).indexed)
+                  Positioned(
+                      left: 34.0 * i, child: Face(name: l.name, color: colorOf(l.uid), played: l.played, size: 46)),
+              ]),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                lines.length == 1
+                    ? (played == 1 ? 'You played today' : 'Play today to start the family off')
+                    : played == lines.length
+                        ? 'Everyone played today!'
+                        : '$played of ${lines.length} played today',
+                key: const ValueKey('family-played'),
+                style: WText.bodyBold,
+              ),
+            ),
+          ]),
+        ],
+      ]),
+    );
+  }
+}
+
+/// A letter of the family word that nobody has found yet.
+class _BlankTile extends StatelessWidget {
+  const _BlankTile();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: BoxDecoration(
+          color: WColors.boardCell,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: WColors.muted, width: 2),
+        ),
+        alignment: Alignment.center,
+        child: Text('?', textScaler: TextScaler.noScaling, style: WText.button.copyWith(color: WColors.muted)),
+      );
+}
+
+/// The way into the Letter Fair, with a little badge for each game.
+class _GamesRow extends StatelessWidget {
+  const _GamesRow({required this.line, required this.onTap, this.badges = true});
+  final String line;
+  final bool badges;
+  final VoidCallback onTap;
+
+  static const _games = [
+    (Icons.water, Color(0xFF86C5E8)), // Word Bridge
+    (Icons.linear_scale, WColors.coral), // Tug of Words
+    (Icons.local_drink, WColors.sky), // Bottle Words
+    (Icons.flutter_dash, WColors.sun), // Duck Pond
+    (Icons.stairs, WColors.lilac), // Helter Skelter
+    (Icons.air, Color(0xFFF4A9D8)), // Big Balloon
+    (Icons.mail, WColors.leaf), // Picture Post
+  ];
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: 'Play a game together. $line',
+        excludeSemantics: true,
+        onTap: onTap,
+        child: GestureDetector(
+          key: const ValueKey('play-together'),
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Expanded(child: Text('Play a game together', style: HomeRow.titleStyle)),
+                const Icon(Icons.chevron_right, color: WColors.ink),
+              ]),
+              Text(line, style: HomeRow.subtitleStyle),
+              if (badges) const SizedBox(height: 8),
+              if (badges)
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    for (final (icon, color) in _games)
+                      Container(
+                        width: 40,
+                        height: 40,
+                        margin: const EdgeInsets.only(right: 6),
+                        decoration: BoxDecoration(
+                          color: color,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
+                        ),
+                        child: Icon(icon, color: WColors.ink, size: 22),
+                      ),
+                  ]),
+                ),
+            ]),
+          ),
+        ),
       );
 }
 
@@ -420,7 +610,22 @@ class _WordRow extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text(word.slots, maxLines: 1, style: WText.title.copyWith(fontSize: 32, letterSpacing: 4)),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      for (var i = 0; i < word.word.length; i++)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 4),
+                          child: SizedBox(
+                            width: 40,
+                            height: 40,
+                            child: word.solved || word.revealed.contains(i)
+                                ? LetterTile(letter: word.word[i])
+                                : const _BlankTile(),
+                          ),
+                        ),
+                    ]),
+                  ),
                 ),
               ),
             ),
@@ -449,7 +654,7 @@ class _PeopleCard extends StatelessWidget {
   const _PeopleCard({
     required this.lines,
     required this.shared,
-    required this.playerOf,
+    required this.colorOf,
     required this.onPerson,
     required this.onButton,
     this.onInvite,
@@ -457,7 +662,7 @@ class _PeopleCard extends StatelessWidget {
 
   final List<PersonLine> lines;
   final bool shared;
-  final Player Function(String uid) playerOf;
+  final Color Function(String uid) colorOf;
   final ValueChanged<PersonLine> onPerson;
   final ValueChanged<PersonLine> onButton;
 
@@ -474,7 +679,7 @@ class _PeopleCard extends StatelessWidget {
               if (j > i) const SizedBox(width: WSize.gap3),
               Expanded(
                 child: j < lines.length
-                    ? _SharedCell(line: lines[j], player: playerOf(lines[j].uid), onTap: () => onPerson(lines[j]))
+                    ? _SharedCell(line: lines[j], color: colorOf(lines[j].uid), onTap: () => onPerson(lines[j]))
                     : const SizedBox.shrink(),
               ),
             ],
@@ -483,7 +688,7 @@ class _PeopleCard extends StatelessWidget {
         for (final line in lines)
           _PersonRow(
             line: line,
-            player: playerOf(line.uid),
+            color: colorOf(line.uid),
             onTap: () => onPerson(line),
             onButton: () => onButton(line),
           ),
@@ -494,10 +699,10 @@ class _PeopleCard extends StatelessWidget {
 }
 
 class _PersonRow extends StatelessWidget {
-  const _PersonRow({required this.line, required this.player, required this.onTap, required this.onButton});
+  const _PersonRow({required this.line, required this.color, required this.onTap, required this.onButton});
 
   final PersonLine line;
-  final Player player;
+  final Color color;
   final VoidCallback onTap;
   final VoidCallback onButton;
 
@@ -519,7 +724,7 @@ class _PersonRow extends StatelessWidget {
                 excludeSemantics: true,
                 onTap: onTap,
                 child: Row(children: [
-                  PlayerAvatar(player: player, size: RowIcon.size),
+                  Face(name: line.name, color: color, played: line.played, size: RowIcon.size),
                   const SizedBox(width: WSize.gap3),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -549,10 +754,10 @@ class _PersonRow extends StatelessWidget {
 
 /// Half a line in a big family: circle, name and a short region.
 class _SharedCell extends StatelessWidget {
-  const _SharedCell({required this.line, required this.player, required this.onTap});
+  const _SharedCell({required this.line, required this.color, required this.onTap});
 
   final PersonLine line;
-  final Player player;
+  final Color color;
   final VoidCallback onTap;
 
   @override
@@ -579,7 +784,7 @@ class _SharedCell extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 2),
             child: Row(children: [
               Stack(clipBehavior: Clip.none, children: [
-                PlayerAvatar(player: player, size: 34),
+                Face(name: line.name, color: color, played: line.played, size: 34),
                 if (line.waiting)
                   Positioned(
                     right: -4,

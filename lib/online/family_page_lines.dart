@@ -83,6 +83,7 @@ class PersonLine {
     this.button = PersonButton.none,
     this.letter,
     this.waiting = false,
+    this.played = false,
   });
 
   final String uid;
@@ -104,6 +105,9 @@ class PersonLine {
   /// A gift, a cheer or a request is waiting (the red dot where two people
   /// share a line).
   final bool waiting;
+
+  /// They have played today (a green tick on their face).
+  final bool played;
 }
 
 /// [news] are the gifts and cheers from them that you haven't looked at yet,
@@ -144,6 +148,7 @@ PersonLine personLine({
     button: button,
     letter: button == PersonButton.send ? wants : null,
     waiting: waiting,
+    played: played,
   );
 }
 
