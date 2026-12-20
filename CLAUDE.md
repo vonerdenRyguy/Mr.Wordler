@@ -1121,7 +1121,7 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   Builder's 16-letter, 3-minute Daily; everything else keeps Wordsmith's old settings. Still picked by the player, never
   worked out from an age. The Firestore rules still accept `builder` (older apps). 1049 tests.
 - **spec-43 jobs and family** (branch `spec-43-jobs-and-family`, 2026-12-20, built on Ryan's "cook" without
-  canvas boards; not merged):
+  canvas boards; merged and pushed 2026-12-20):
   - Time Attack's screens are gone (`time_attack_screen.dart`, `mode_start_pages.dart`); Settings no longer
     mentions it, and the stray line under Text size is gone. Ocean Ave's perk is a free Swap.
   - The village chips read "N built" (Journey) and "N friends" (villagers); the welcome pages explain building
