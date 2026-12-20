@@ -50,10 +50,10 @@ void main() {
   test('a building stands on its own word, and only there', () {
     for (var slot = 0; slot < 8; slot++) {
       final v = _village(slot, _close), town = TinyTown.of(v);
-      expect(town.things, hasLength(_close.length - 2)); // all but DOCK and BOAT
+      expect(town.things, hasLength(_close.length - 1)); // all but BOAT (a DOCK is a jetty)
       for (final t in town.things) {
         final run = v.buildingRuns[t.run!];
-        expect(t.pic, run.word.toLowerCase());
+        expect(t.pic, run.word == 'DOCK' ? 'pier' : run.word.toLowerCase());
         expect(t.cells, run.cells);
         // Its front is at the road of its word.
         final gate = t.far + town.front * max(0.0, t.ground.front);

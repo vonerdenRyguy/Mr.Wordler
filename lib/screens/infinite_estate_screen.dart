@@ -69,6 +69,8 @@ import '../village/village_save.dart';
 import '../village/village_save_migration.dart';
 import '../letterra/tiny_town.dart' show TinyTown;
 import '../villagers/garden_job.dart';
+import '../villagers/word_jobs.dart';
+import 'word_job_card.dart';
 import '../villagers/village_book.dart';
 import 'garden_job_screen.dart';
 import '../villagers/villager_look.dart';
@@ -2656,6 +2658,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 
   Widget _planetPage() {
     final garden = ref.watch(gardenProvider);
+    final jobs = ref.watch(wordJobsProvider);
     final reduce = ref.watch(settingsProvider.select((st) => st.reduceMotion));
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: wordlerOverlayStyle,
@@ -2667,7 +2670,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
           builder: (context, _) {
             final data = _restoring ? widget.planet?.value : _livePlanet();
             if (data == null) return const Center(child: CircularProgressIndicator());
-            final need = _gardenNeed(garden);
+            final need = _gardenNeed(garden), job = need == null ? _jobNeed(jobs) : null;
             final text = MediaQuery.textScalerOf(context).scale(1);
             final low = MediaQuery.paddingOf(context).bottom;
             final helper = !_restoring && _structures.isEmpty;
@@ -2704,9 +2707,17 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                 onEmptyHarborTap: _restoring ? null : (_) => _roomForFamily(),
                 onStreetTap: _restoring ? (_) {} : _onStreetTap,
                 helper: _helper,
-                need: need == null || _planetBusy
+                need: _planetBusy
                     ? null
-                    : (run: need.run, label: '${need.who.name} needs a hand in the garden', onTap: _needGarden),
+                    : need != null
+                        ? (run: need.run, label: '${need.who.name} needs a hand in the garden', onTap: _needGarden)
+                        : job == null
+                            ? null
+                            : (
+                                run: job.run,
+                                label: job.kind == WordJobKind.mill ? 'The mill needs a hand' : 'Boats are waiting at the dock',
+                                onTap: () => _openWordJob(job.kind),
+                              ),
                 folk: _restoring ? const {} : {..._familyFolk, data.mySlot: _folk()},
                 overlay: (proj, cell) => [
                   if (!_planetBusy) _planetControls(data, proj.zoom, cell, helper),
@@ -2793,6 +2804,18 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
           Navigator.of(sheetContext).pop();
           _helpGarden();
         });
+      case 'MILL' || 'DOCK':
+        final kind = def.word == 'MILL' ? WordJobKind.mill : WordJobKind.dock;
+        final done = ref.read(wordJobsProvider)?.doneToday(kind, DateTime.now()) ?? true;
+        return BuildingAbility(
+          done ? 'Done for today' : (kind == WordJobKind.mill ? 'Help at the mill' : 'Help at the dock'),
+          done
+              ? null
+              : () {
+                  Navigator.of(sheetContext).pop();
+                  _openWordJob(kind);
+                },
+        );
       case 'BRIDGE':
         return BuildingAbility(
           'Jump to a place',
@@ -2806,6 +2829,59 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       default:
         return null;
     }
+  }
+
+  // ── The Mill's and the Dock's word jobs (spec-43) ────────────────────────
+
+  /// The first building with a word job still to do today.
+  ({int run, WordJobKind kind})? _jobNeed([WordJobsData? data]) {
+    final jobs = data ?? ref.read(wordJobsProvider), now = DateTime.now();
+    if (_restoring || jobs == null) return null;
+    for (final kind in WordJobKind.values) {
+      if (jobs.doneToday(kind, now)) continue;
+      final word = kind == WordJobKind.mill ? 'MILL' : 'DOCK';
+      final run = _structures.indexWhere((b) => b.def.word == word);
+      if (run >= 0) return (run: run, kind: kind);
+    }
+    return null;
+  }
+
+  Future<void> _openWordJob(WordJobKind kind) async {
+    final now = DateTime.now();
+    final who = _book.isEmpty ? null : _book.villagers[(dayNumber(now) + kind.index + 1) % _book.count];
+    var best = false;
+    await showVillageSheet<void>(
+      context,
+      WordJobCard(
+        kind: kind,
+        who: who?.name,
+        onDone: () {
+          if (!ref.read(wordJobsProvider.notifier).finish(kind, DateTime.now())) return (coins: 0, heart: false);
+          var heart = false;
+          if (who != null) {
+            final thanks = _book.thank(who.id);
+            best = thanks.becameBestFriend;
+            heart = thanks.gained;
+            if (thanks.gained) {
+              _setBook(thanks.book);
+              unawaited(_saveVillage());
+            }
+          }
+          ref.read(portfolioProvider.notifier).addCurrency(kWordJobCoins + (best ? kBestFriendCoins : 0));
+          return (coins: kWordJobCoins, heart: heart);
+        },
+      ),
+    );
+    if (!mounted || !best || who == null) return;
+    await showRewardMoment(
+      context,
+      ribbon: 'Best friends!',
+      title: '${who.name} loves your village',
+      message: '${who.name} is now your best friend and brought a present!',
+      coins: kBestFriendCoins,
+      picture: VillagerFace(id: who.id, name: who.name, size: 80, happy: true),
+      buttonLabel: 'Hooray!',
+    );
   }
 
   // ── The Garden's word job (spec-42) ──────────────────────────────────────

@@ -143,9 +143,11 @@ void main() {
       expect(find.byType(GlobeView), findsNothing);
       look(tester, slot, row + 10.0, col + 13.5, 0.9);
       await tester.pump();
-      // Every letter is a tile; the garden, the hut and the cottage lie on mats.
+      // Every letter is a tile; the garden and the hut lie on mats. (The block
+      // beside the garden takes in its letters, so no cottage stands there:
+      // a building word's letters hold up only their building.)
       expect(find.byType(LetterTile).evaluate().length, greaterThan(20));
-      expect(mats(tester), hasLength(3));
+      expect(mats(tester), hasLength(2));
       await shot(tester, 'real$slot-close');
       look(tester, slot, row + 8.0, col + 13.5, 0.3);
       await tester.pump();

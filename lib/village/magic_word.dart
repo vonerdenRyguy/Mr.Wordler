@@ -59,7 +59,8 @@ MagicWordDef _w(String word, String name, IconData icon, int color, Band band, S
 final List<MagicWordDef> kMagicWords = [
   // Sunny Shore
   _w('HUT', 'Hut', Icons.cabin, 0xFFD7B98E, Band.sunnyShore, 'A tiny shelter on the sand', 'A little hut by the sea.'),
-  _w('DOCK', 'Dock', Icons.anchor, 0xFF8D6E63, Band.sunnyShore, 'Where boats tie up', 'Boats tie up here.'),
+  _w('DOCK', 'Dock', Icons.anchor, 0xFF8D6E63, Band.sunnyShore, 'Where boats tie up',
+      'A word job each day: tie up the boats whose words rhyme.', ability: true),
   _w('BOAT', 'Boat', Icons.sailing, 0xFF4FA3D1, Band.sunnyShore, 'It floats and carries you across the water',
       'Ready to sail.'),
   _w('SHELL', 'Shell', Icons.waves, 0xFFF4A9A0, Band.sunnyShore, "A sea creature's hard little home",
@@ -74,7 +75,7 @@ final List<MagicWordDef> kMagicWords = [
   _w('HOUSE', 'House', Icons.house, 0xFFFFB74D, Band.meadow, 'A home with a door, windows and a roof',
       'A cozy home for villagers.'),
   _w('GARDEN', 'Garden', Icons.local_florist, 0xFFF06292, Band.meadow, 'Where flowers and vegetables grow',
-      'A beautiful patch of flowers.'),
+      'A word job each day: help a villager grow new words.', ability: true),
   // Whisper Woods
   _w('DEN', 'Den', Icons.pets, 0xFFA1887F, Band.whisperWoods, 'A cozy hiding place for a fox or bear',
       'Something sleepy lives here.'),
@@ -88,7 +89,7 @@ final List<MagicWordDef> kMagicWords = [
   _w('DAM', 'Dam', Icons.water, 0xFF90A4AE, Band.ribbonRiver, 'Beavers build it to hold back water',
       'The beavers are proud of it.'),
   _w('MILL', 'Mill', Icons.settings, 0xFFA1887F, Band.ribbonRiver, 'A water wheel turns it to grind grain',
-      'Grinds grain into flour.'),
+      'A word job each day: join two words into one.', ability: true),
   _w('CANOE', 'Canoe', Icons.kayaking, 0xFFE0A15A, Band.ribbonRiver, 'A long narrow boat you paddle',
       'Paddle down the river.'),
   _w('BRIDGE', 'Bridge', Icons.architecture, 0xFFBCAAA4, Band.ribbonRiver, 'It lets you walk over the water',

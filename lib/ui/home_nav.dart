@@ -267,7 +267,7 @@ const _welcomePages = [
   _WelcomePage('Building words', 'DOCK',
       'Some words grow a building: HUT, DOCK, MILL, GARDEN and more. Each one builds in its own region. In your village, the mountain chip counts what you have built, like 1/29 built.'),
   _WelcomePage('Buildings have jobs', 'MILL',
-      'Villagers go to work at your buildings, and some jobs need your help with a word puzzle. Help them for coins, XP and hearts.'),
+      'Some buildings have a word job each day: the GARDEN grows words, the MILL joins two words, the DOCK finds rhymes. Help for coins and hearts. The Journey lists them all.'),
   _WelcomePage('Villagers', 'FRIEND',
       'Little people wait out in the fog. Reach one with a word and they move in. The people chip counts who you have found, like 1/20 friends.'),
   _WelcomePage('Explore', 'FOG',

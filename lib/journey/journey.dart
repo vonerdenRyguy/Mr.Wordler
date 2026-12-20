@@ -157,6 +157,15 @@ JourneyGoal? nextGoal(List<RegionStop> stops) {
       if (s.reach > 1) s,
     ...inReach.where((s) => s.reach <= 1),
   ];
+  // Buildings that do something come first (spec-43): they are worth the most.
+  for (final s in order) {
+    for (final d in s.buildings) {
+      if (d.hasAbility && !s.isBuilt(d)) {
+        return JourneyGoal('Spell ${regionBuildingName(s.band)}: "${d.clue}" (${d.word.length} letters). ${d.description}',
+            reach: s.reach);
+      }
+    }
+  }
   for (final s in order) {
     for (final d in s.buildings) {
       if (!s.isBuilt(d)) {
@@ -179,3 +188,11 @@ String orList(List<String> words) {
   if (words.length <= 1) return words.join();
   return '${words.sublist(0, words.length - 1).join(', ')} or ${words.last}';
 }
+
+/// The buildings that do something, in climbing order, and whether each is
+/// built: the Journey's list of goals (spec-43).
+List<({MagicWordDef def, bool built, bool reached})> jobBuildings(List<RegionStop> stops) => [
+      for (final s in stops)
+        for (final d in s.buildings)
+          if (d.hasAbility) (def: d, built: s.isBuilt(d), reached: s.state == StopState.here || s.state == StopState.done),
+    ];

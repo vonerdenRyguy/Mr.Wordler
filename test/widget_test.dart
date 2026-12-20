@@ -273,7 +273,7 @@ void main() {
 
     // The Journey opens on the Shore's buildings, as clues (spec-22 E):
     // nothing is built yet.
-    await tester.tap(find.byTooltip('The Journey'));
+    await tester.tap(find.byTooltip('Buildings you have built. Tap for the Journey.'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.byType(ErrorWidget), findsNothing);

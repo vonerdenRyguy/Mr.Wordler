@@ -128,6 +128,8 @@ class _JourneyScreenState extends ConsumerState<JourneyScreen> {
               children: [
                 if (goal != null) _GoalCard(goal: goal),
                 const SizedBox(height: WSize.gap2),
+                _JobsCard(jobs: jobBuildings(stops)),
+                const SizedBox(height: WSize.gap2),
                 _LoreCard(
                   pages: kLoreTablets.where((t) => (save?.foundSpecials ?? const <String>{}).contains(t.id)).length,
                   onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
@@ -184,6 +186,71 @@ class _LoreCard extends StatelessWidget {
             const Icon(Icons.chevron_right_rounded, color: WColors.ink),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The buildings that do something: built, or where to spell them.
+class _JobsCard extends StatelessWidget {
+  const _JobsCard({required this.jobs});
+  final List<({MagicWordDef def, bool built, bool reached})> jobs;
+
+  @override
+  Widget build(BuildContext context) {
+    final built = jobs.where((j) => j.built).length;
+    return Container(
+      key: const ValueKey('journey-jobs'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: WColors.card,
+        border: Border.all(color: WColors.ink, width: WSize.outline),
+        borderRadius: BorderRadius.circular(WSize.radiusCard),
+        boxShadow: wLip(4),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            const Expanded(child: Text('Buildings that do things', style: WText.heading)),
+            Text('$built of ${jobs.length}', style: WText.bodyBold),
+          ]),
+          const SizedBox(height: WSize.gap1),
+          for (final j in jobs)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: j.built ? j.def.color : WColors.boardCell,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: WColors.ink, width: 2),
+                    ),
+                    child: Icon(j.built ? Icons.check_rounded : j.def.icon, color: WColors.ink, size: 22),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(j.built || j.reached ? j.def.word : '${j.def.word.length} letters', style: WText.bodyBold),
+                        Text(
+                          j.built
+                              ? j.def.description
+                              : '${j.def.description} Builds ${whereToBuild(j.def.band)}.',
+                          style: WText.body.copyWith(fontSize: 15),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }
