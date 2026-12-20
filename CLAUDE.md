@@ -1093,6 +1093,28 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     what they must tell); wishes that ask for a building; buildings as doors
     (never locks) to Letter Fair games; cut the Island map.
 
+- **spec-42 far view and villager word jobs** (branch
+  `spec-42-villager-word-jobs`, cut from `block-houses-and-reminders`; **not
+  merged**). Canvas boards FV1-FV5 and GT1-GT7; spec
+  `specs\spec-42-villager-word-jobs.md`.
+  - **Far view:** from far off a village is its buildings, 2.5x size, on one
+    soft clearing, with no roads, lamps or people; roads fade in between about
+    4 and 7.5 px a square (`TinyTown.far`, `farSpots`, `standing`;
+    `GlobePainter._paintClearing`). Words but no buildings: a small camp.
+    `tool/far_view_shots_test.dart` renders it.
+  - **Garden job, once a day:** with a GARDEN and a villager, a ! shows over the
+    garden (planet, and look-only on Home). A villager has planted a word; three
+    of five pieces grow it. `lib/villagers/garden_words.dart` (plants per word
+    level: Sprout changes the first letter, Explorer adds pieces, Builder
+    changes spelling, Wordsmith old roots), `garden_job.dart` (rules, per-player
+    key `gardenData`), `lib/screens/garden_job_screen.dart` (lies over the live
+    planet; `GlobeView.helper` / `need` / `walkToSpot`). +5 coins, +1 heart
+    (`VillagerBook.thank`). Words that needed a hint come back after 3 days,
+    then 7; with no hint the last word grown comes back once.
+    `test/garden_play_test.dart` plays it (SHOTS=1 for pictures).
+  - **Heads:** long hair and caps no longer cover faces
+    (`town_life_part.js`); `make_town_life.py --heads` redraws only the heads.
+
 ## Product direction (set by Ryan, 2026-11-14)
 
 Mr. Wordler is becoming a **cooperative word game for families**, aimed
@@ -1342,7 +1364,7 @@ as it was before it moved harbor).
 
 - `flutter analyze` — clean except the pre-existing `bananagramsTiles.dart`
   filename-casing lint.
-- `flutter test` — 1037 tests as of the living town (the old street walkers' tests went), 1041 as of the one Build view (2026-12-15), 1028 as of the letter town (2026-12-15), 1022 as of villager homes and reminders (2026-12-15), 993 as of the visit fix (2026-12-15), 990 as of the opening story, 982 as of the Sprint 1 grid fix, 958 tests as of 2026-12-10 (spec-41 and the family tile colour), 940 as of villager looks, 936 as of family villagers, 931 as of the straight letters, 899 tests as of spec-36/37, 889+ as of spec-34/35 (889 before the Journal removal), 873 as of the XP pop, 869 as of the Daily countdown, 864 as of spec-33, 806 as of the UI cut list, 806 as of spec-29, 774 as of spec-28, 740 as of spec-27, 703 as of spec-26, 665 as of spec-25, 623 as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
+- `flutter test` — 1048 tests as of spec-42, 1037 tests as of the living town (the old street walkers' tests went), 1041 as of the one Build view (2026-12-15), 1028 as of the letter town (2026-12-15), 1022 as of villager homes and reminders (2026-12-15), 993 as of the visit fix (2026-12-15), 990 as of the opening story, 982 as of the Sprint 1 grid fix, 958 tests as of 2026-12-10 (spec-41 and the family tile colour), 940 as of villager looks, 936 as of family villagers, 931 as of the straight letters, 899 tests as of spec-36/37, 889+ as of spec-34/35 (889 before the Journal removal), 873 as of the XP pop, 869 as of the Daily countdown, 864 as of spec-33, 806 as of the UI cut list, 806 as of spec-29, 774 as of spec-28, 740 as of spec-27, 703 as of spec-26, 665 as of spec-25, 623 as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
   `test/family_word_online_test.dart` and `test/helping_test.dart` play
   out the family word, map and helping on the fake server.
   `test/family_online_test.dart` plays out families on the fake server. `widget_test.dart` loads the

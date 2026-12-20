@@ -38,7 +38,9 @@ const H3=[...Object.entries(cotC).map(([k,c])=>['cot_'+k,()=>cottage({...c,w:2.1
 const white=new T.MeshStandardMaterial({color:'#ffffff',roughness:.8}),hole=new T.MeshBasicMaterial({colorWrite:false});
 const TAG={skin:'#010101',outfit:'#020202',pants:'#030303',hair:'#040404',scarf:'#050505'};
 function look(root,layer){root.traverse(m=>{if(!m.isMesh)return;m.userData.m??=m.material;const tag=Object.keys(TAG).find(k=>m.userData.m===TM[k])||'plain';
- m.material=layer==='all'?white:tag===layer?(layer==='plain'||layer==='scarf'?(layer==='scarf'?mat('#f2b01e'):m.userData.m):white):hole})}
+ m.material=layer==='all'?white:tag===layer?(layer==='plain'||layer==='scarf'?(layer==='scarf'?mat('#f2b01e'):m.userData.m):white):hole;
+ // (What hides things goes first, or hair behind a head is drawn over its face.)
+ m.renderOrder=m.material===hole?-1:0})}
 const TM={skin:mat(TAG.skin,{roughness:.7}),outfit:mat(TAG.outfit),pants:mat(TAG.pants),hair:mat(TAG.hair),scarf:mat(TAG.scarf)};
 const HAIR=['short','tuft','long','bun','cap','strawHat','beanie'];
 function folk(){ // as town_preview_part.js's person(), with its parts told apart
@@ -57,13 +59,14 @@ function folk(){ // as town_preview_part.js's person(), with its parts told apar
   if(st=='tuft')for(const[x,y,r]of[[0,.42,.075],[.04,.48,.055],[.08,.52,.035]])add(t,ball(r),H2,x,y,.02);
   if(st=='long'){for(const q of[-1,1])add(t,new T.CapsuleGeometry(.075,.2,6,12),H2,q*.2,.06,-.04);add(t,new T.CapsuleGeometry(.17,.14,8,16),H2,0,.05,-.1)}
   if(st=='bun'){add(t,ball(.11),H2,0,.45,-.05);add(t,new T.TorusGeometry(.07,.02,8,18),mat('#ff6f9d'),0,.385,-.04,m=>{m.rotation.x=1.5})}
-  if(st=='cap'){add(t,new T.SphereGeometry(.246,24,14,0,TAU,0,1.45),O,0,.2,-.015,m=>{m.rotation.x=-.12});add(t,cyl(.17,.17,.03,24),O,0,.225,.2,m=>{m.scale.set(1,1,.95);m.rotation.x=.12});add(t,ball(.03),O,0,.445,-.03)}
+  if(st=='cap'){add(t,new T.SphereGeometry(.246,24,14,0,TAU,0,1.45),O,0,.2,-.015,m=>{m.rotation.x=-.12});add(t,cyl(.15,.15,.03,24),O,0,.275,.17,m=>{m.rotation.x=-.25});add(t,ball(.03),O,0,.445,-.03)}
   if(st=='strawHat'){const h=new T.Group();h.position.set(0,.29,-.02);h.rotation.x=-.16;add(h,cyl(.36,.38,.03,28),mat('#efcf85'));add(h,new T.SphereGeometry(.235,24,14,0,TAU,0,1.6),mat('#f3d793'));add(h,cyl(.238,.243,.055,24),mat('#e2573f'),0,.035,0);t.add(h)}
   if(st=='beanie'){add(t,new T.SphereGeometry(.25,24,14,0,TAU,0,1.35),O,0,.2,-.015,m=>{m.rotation.x=-.2});add(t,new T.TorusGeometry(.235,.042,10,28),O,0,.235,.0,m=>{m.rotation.x=Math.PI/2-.2});add(t,ball(.075),mat('#ffffff'),0,.49,-.05)}}
  const shades=new T.Group();for(const q of[-1,1])add(shades,ball(.06),mat('#2d3a4a',{roughness:.15}),q*.082,.175,.195,m=>{m.scale.set(1,.85,.4)});add(shades,box(.08,.014,.014),mat('#2d3a4a'),0,.185,.222);shades.visible=false;head.add(shades);
  g.scale.setScalar(1.25*.75);S.add(g);return{g,body,legs,arms,hands,head,tops,shades}}
 
 try{
+ gp.visible=false;if(!HEADS){
  gp.visible=true;
  for(const[name,f,s]of H3){sd=7;const o=f();o.scale.multiplyScalar(s);S.add(o);await shot(name,3.6,3.8,.95);S.remove(o)}
  {const o=LIVE.camp();o.scale.setScalar(.75);S.add(o);await shot('camp',2,1.4,.6);S.remove(o)}
@@ -104,6 +107,7 @@ try{
  await art('line',8,8,4,0,x=>{x.fillStyle='#ffffff';x.fillRect(0,0,8,8)});
  {const c=document.createElement('canvas');c.width=96;c.height=48;const x=c.getContext('2d');x.scale(1,.5);const k=x.createRadialGradient(48,48,0,48,48,46);k.addColorStop(0,'rgba(28,58,42,.42)');k.addColorStop(.6,'rgba(28,58,42,.3)');k.addColorStop(1,'rgba(28,58,42,0)');x.fillStyle=k;x.fillRect(0,0,96,96);const b=await new Promise(r=>c.toBlob(r,'image/png'));await fetch('/pic/shadow',{method:'POST',body:b});out.push({name:'shadow',ax:48,ay:24})}
 
+ }
  const p=folk(),v=new T.Vector3(),cam=new T.OrthographicCamera(-1,1,1,-1,.1,60);cam.position.set(0,Math.sin(EL)*20,Math.cos(EL)*20);cam.lookAt(0,0,0);cam.updateMatrixWorld();
  const where=o=>{p.g.updateMatrixWorld(true);o.getWorldPosition(v);v.project(cam);return[+(v.x).toFixed(4),+(v.y).toFixed(4)]};
  const pose={},put2=(n,ry,f)=>{pose[n]={ry,f}};
@@ -117,7 +121,7 @@ try{
  for(const i of[0,1,2])put2('sit_s'+i,70*D,()=>{p.body.rotation.x=-.12;p.legs.forEach(l=>{l.rotation.x=-1.5+(i-1)*.45;l.position.z=.02});p.arms.forEach((a,k)=>{a.rotation.x=-1.9;a.rotation.z=(k?1:-1)*.12})});
  // Lying back on the deck chair, kicking their feet.
  for(const i of[0,1,2,3])put2('lounge_l'+i,.25,()=>{const t=i/4*TAU;p.g.position.y=.02;p.body.rotation.x=-.72;p.body.position.z=-.08;p.head.rotation.x=.42;p.legs.forEach((l,k)=>{l.rotation.x=-1.48+.13*Math.sin(t+k*Math.PI);l.position.z=-.05});p.arms.forEach((a,k)=>{a.rotation.x=-2.75;a.rotation.z=(k?-1:1)*-.55})});
- for(const[n,{ry,f}]of Object.entries(pose)){reset(p);p.g.rotation.y=ry;p.g.position.set(0,0,0);f();p.head.visible=false;const at={head:where(p.head),hand:where(p.hands[1])};
+ if(!HEADS)for(const[n,{ry,f}]of Object.entries(pose)){reset(p);p.g.rotation.y=ry;p.g.position.set(0,0,0);f();p.head.visible=false;const at={head:where(p.head),hand:where(p.hands[1])};
   for(const l of['all','pants','skin','plain']){look(p.g,l);p.head.visible=false;await shot(`p_${n}_${l}`,1.5,1.6,.35,l=='all'?at:{})}}
  // Heads, drawn round the neck.
  p.head.visible=true;p.legs.forEach(l=>l.visible=false);p.arms.forEach(a=>a.visible=false);p.body.children.forEach(c=>{c.visible=c===p.head});
@@ -126,6 +130,6 @@ try{
   const only=(tops,scarf)=>{for(const k in p.tops)p.tops[k].visible=tops===k;p.head.traverse(m=>{if(m.userData.only)m.visible=scarf})};
   only(null,false);look(p.g,'all');await shot('h_'+d+'_skin',1.2,1.2,.5);look(p.g,'plain');await shot('h_'+d+'_plain',1.2,1.2,.5);
   only(null,true);look(p.g,'scarf');await shot('h_'+d+'_scarf',1.2,1.2,.5);
-  for(const st of HAIR){only(st,false);for(const l of['hair','outfit','plain']){look(p.g,l);if(l=='plain'){p.head.children.forEach(m=>{if(m.isMesh)m.material=hole})}await shot(`h_${d}_${st}_${l}`,1.2,1.2,.5)}}}
+  for(const st of HAIR){only(st,false);for(const l of['hair','outfit','plain']){look(p.g,l);if(l=='plain'){p.head.children.forEach(m=>{if(m.isMesh){m.material=hole;m.renderOrder=-1}})}await shot(`h_${d}_${st}_${l}`,1.2,1.2,.5)}}}
  await fetch('/done',{method:'POST',body:JSON.stringify(out)})
 }catch(e){await fetch('/log',{method:'POST',body:String(e&&e.stack||e)});await fetch('/done',{method:'POST',body:'[]'})}

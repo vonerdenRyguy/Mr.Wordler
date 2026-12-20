@@ -159,6 +159,11 @@ class TownWalker {
 /// shell, holiday by the hut, drink at the well), and whoever has a home goes
 /// in for a while. A house on their road is no dead end: they go in at one door
 /// and out at another. Only to look at: nothing here is saved.
+/// A villager waiting by a building for a hand (spec-42): where they stand,
+/// what they are doing ([pose] `wave`, `cheer` or a picture of life_sheet.dart)
+/// and what they hold.
+typedef TownHelper = ({String id, Offset at, String pose, String? held});
+
 class TownLife {
   TownLife(this.town, Iterable<TownFolk> who) {
     for (final c in town.cells) {
@@ -190,6 +195,31 @@ class TownLife {
       w.at = _standAt(w, w._where);
       w._steps.add(_Step.act('idle_f', 0.4 + w._rnd.nextDouble() * 3));
       walkers.add(w);
+    }
+  }
+
+  /// Only [who], standing still for a word job.
+  TownLife.posing(this.town, TownHelper who, {bool best = false}) : _pose = who.pose {
+    walkers.add(TownWalker._(TownFolk(id: who.id, name: '', best: best), VillagerLook.of(who.id), -1, 0, math.Random(1))
+      ..at = who.at
+      ..held = who.held);
+    _strike();
+  }
+
+  // What the one of [TownLife.posing] is doing, and for how long already.
+  String? _pose;
+  double _posed = 0;
+
+  void _strike() {
+    final w = walkers.single, beat = _posed * 7;
+    switch (_pose) {
+      case 'wave':
+        w.pose = 'wave_f${(1.5 + 1.5 * math.sin(beat)).round()}';
+      case 'cheer':
+        w.pose = math.sin(beat) > 0 ? 'cheer_f3' : 'cheer_f2';
+        w.hop = 0.12 * math.sin(beat).abs();
+      default:
+        w.pose = _pose!;
     }
   }
 
@@ -253,6 +283,10 @@ class TownLife {
   }
 
   void tick(double dt) {
+    if (_pose != null) {
+      _posed += dt;
+      return _strike();
+    }
     for (final w in walkers) {
       _step(w, dt);
     }

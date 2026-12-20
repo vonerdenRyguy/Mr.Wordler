@@ -50,6 +50,9 @@ const _doorColor = <String, Color>{
   'lodge': Color(0xFF4F8A43),
 };
 
+/// Left out of a town seen from space.
+const _small = {'lamp', 'sandshell', 'beach', 'camp'};
+
 /// Pictures drawn together, at one distance.
 class _Thing {
   _Thing(this.z);
@@ -230,11 +233,11 @@ void paintTowns(
 }) {
   final out = <_Thing>[], over = <_Quad>[], smoke = <(Offset, double, double)>[];
   for (final v in villages) {
-    final town = TinyTown.of(v), life = lives[v.slot], k = town.spread(proj);
+    final town = TinyTown.of(v), life = lives[v.slot], k = town.spread(proj), f = town.far(proj);
     for (final (i, t) in town.things.indexed) {
-      final s = standSpot(proj, size, town.place(t.far, k));
+      final s = standSpot(proj, size, town.place(town.standing(i, proj), k));
       if (s == null) continue;
-      final px = math.max(s.cell * k * _unit, 3.0) * t.size;
+      final px = math.max(s.cell * k * _unit, 3.0) * t.size * (1 + (TinyTown.farBig - 1) * f);
       var foot = s.at;
       if (drop != null && t.cells.isNotEmpty && listEquals(t.cells, drop.cells)) {
         if (drop.t <= 0) continue;
@@ -300,6 +303,8 @@ void paintTowns(
       if (life.bubbleAt(i) case final b?) over.add(_Quad(b, foot.translate(0, -px * 2.1), px * 0.62 / 160));
     }
     for (final d in town.decor) {
+      // From space: no small things, and no tree in front of a building.
+      if (f > 0.5 && (_small.contains(d.pic) || town.farSpots.any((p) => (p - d.at).distance < 6.5))) continue;
       final s = standSpot(proj, size, town.place(d.at, k));
       if (s == null) continue;
       final px = math.max(s.cell * k * _unit, 3.0) * d.size;
@@ -312,8 +317,19 @@ void paintTowns(
             _Quad('fire${(time * 9).floor() % 4}', s.at.translate(0, -px * 0.02), px * 0.42 / 150, wide: 1 + 0.06 * math.sin(time * 11)),
         ]));
     }
+    if (f > 0 && town.things.isEmpty && town.cells.isNotEmpty) {
+      // Words but no building yet: a little camp waits where one will stand.
+      final s = standSpot(proj, size, town.place(town.middle, k));
+      if (s != null) {
+        final px = math.max(s.cell * k * _unit, 3.0) * TinyTown.farBig;
+        out.add(_Thing(s.z)
+          ..quads.add(_Quad('camp', s.at, px / kLifeUnit, tint: Color.fromRGBO(255, 255, 255, f).value))
+          ..quads.add(_Quad('fire${(time * 9).floor() % 4}', s.at, px * 0.42 / 150, tint: Color.fromRGBO(255, 255, 255, f).value)));
+      }
+    }
     _port(out, size, proj, v, town, time);
-    if (life == null) continue;
+    // (Nobody is about where the roads have faded.)
+    if (life == null || f > 0.5) continue;
     for (final w in life.walkers) {
       if (w.hidden || w.perch != null) continue;
       final s = standSpot(proj, size, town.place(w.at, k));

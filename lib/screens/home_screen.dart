@@ -71,6 +71,7 @@ import 'journey_screen.dart';
 import '../reminders/reminder_controller.dart';
 import '../reminders/reminder_screens.dart' show askAboutReminders;
 import '../reminders/reminders.dart';
+import '../villagers/garden_job.dart';
 import '../villagers/village_book.dart' show Villager;
 import 'saved_villagers_host.dart';
 import 'villager_album.dart';
@@ -152,6 +153,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   // Yours first, then the other players on this phone; theirs can't change
   // while you hold it, so they are read once.
   final _planet = ValueNotifier<PlanetData?>(null);
+  // Somebody to need a hand in the garden (spec-42).
+  bool _hasVillagers = false;
   PlanetVillage? _mine;
   List<PlanetVillage> _others = const [];
   bool _othersRead = false;
@@ -357,6 +360,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         ? null
         : migrateVillageSave(raw, rackSize: InfiniteEstateScreen.rackSize, planetSlot: raw.planetSlot ?? 0);
     ownVillagerHarbor = saved?.planetSlot ?? 0;
+    _hasVillagers = !(saved?.villagers.isEmpty ?? true);
     // Who may write a reminder, and the week's notes with today's news.
     ref.read(newsFromProvider.notifier).state = [
       for (final v in saved?.villagers.villagers ?? const <Villager>[]) (name: v.name, wish: v.wish?.describe()),
@@ -838,6 +842,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       ),
       _PlayPage(
         planet: _planet,
+        hasVillagers: _hasVillagers,
         playedToday: playedToday,
         wordDone: wordClaimed || wordOfDay == null,
         streak: liveStreak,
@@ -1101,6 +1106,7 @@ class _RenderReportSize extends RenderProxyBox {
 class _PlayPage extends ConsumerStatefulWidget {
   const _PlayPage({
     required this.planet,
+    required this.hasVillagers,
     required this.playedToday,
     required this.wordDone,
     required this.streak,
@@ -1111,6 +1117,8 @@ class _PlayPage extends ConsumerStatefulWidget {
     this.journeyGoal,
     required this.onJourney,
   });
+
+  final bool hasVillagers;
 
   /// spec-34: the next goal, shown as a banner above the Today strip.
   final String? journeyGoal;
@@ -1134,11 +1142,23 @@ class _PlayPage extends ConsumerStatefulWidget {
 }
 
 class _PlayPageState extends ConsumerState<_PlayPage> {
+  // The ! over your GARDEN (spec-42): only to be seen here.
+  ({int run, String label, VoidCallback? onTap})? _gardenOn(PlanetData data) {
+    for (final v in data.villages) {
+      if (v.slot != data.mySlot) continue;
+      final run = v.buildingRuns.indexWhere((r) => r.word == 'GARDEN');
+      return run < 0 ? null : (run: run, label: '', onTap: null);
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
     final reduce = ref.watch(settingsProvider.select((s) => s.reduceMotion));
     final turns = ref.watch(homePlanetTurnsProvider);
+    final garden = ref.watch(gardenProvider);
+    final helping = widget.hasVillagers && garden != null && !garden.doneToday(DateTime.now());
     final scale = MediaQuery.textScalerOf(context).scale(1);
     return LayoutBuilder(builder: (context, constraints) {
       // The planet's picture runs to the edges; its middle sits between the
@@ -1167,6 +1187,7 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
                       isHushed: data.isHushed,
                       reduceMotion: reduce,
                       turning: turns,
+                      need: helping ? _gardenOn(data) : null,
                       onTap: () {
                         playSfx(context, Sfx.tap);
                         widget.onPlanet();

@@ -215,6 +215,19 @@ class VillagerBook {
     return (book: book, granted: granted);
   }
 
+  /// A heart for [id], who was helped (spec-42); none once they are a best
+  /// friend.
+  ({VillagerBook book, bool gained, bool becameBestFriend}) thank(String id) {
+    final v = byId(id);
+    if (v == null || v.bestFriend) return (book: this, gained: false, becameBestFriend: false);
+    final hearts = v.hearts + 1, best = hearts >= kMaxHearts && !v.presentClaimed;
+    return (
+      book: _replace(v.copyWith(hearts: hearts, presentClaimed: v.presentClaimed || best)),
+      gained: true,
+      becameBestFriend: best,
+    );
+  }
+
   /// Gives a new wish to everyone whose day has come (`nextWishOn` is today
   /// or earlier). [newWish] picks one for a villager.
   VillagerBook refreshWishes(DateTime now, Wish Function(Villager v) newWish) {

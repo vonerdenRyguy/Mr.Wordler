@@ -57,7 +57,17 @@ class GlobeView extends StatefulWidget {
     this.overlay,
     this.zoomButtonsBottomFor,
     this.onEmptyHarborTap,
+    this.need,
+    this.helper,
   });
+
+  /// A building of your own village (its place among its building words) where
+  /// a villager needs you: a ! over it, a button when [onTap] is there.
+  final ({int run, String label, VoidCallback? onTap})? need;
+
+  /// Only this villager is about in your village, by the building they need a
+  /// hand at.
+  final TownHelper? helper;
 
   /// A tap on a harbor nobody lives at yet (a waiting shore).
   final void Function(int slot)? onEmptyHarborTap;
@@ -345,6 +355,14 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
   /// Down at the streets, where the land is always drawn fine.
   bool get _steadyCloseUp => widget.closeUp && _zoom >= kStreetZoom;
 
+  /// Walks the camera to board spot [at] (col, row), nearer than you can pinch
+  /// to when [closer].
+  Future<void> walkToSpot(Offset at, double zoom, {bool closer = false, int milliseconds = 900}) {
+    final s = boardToSphere(at.dy, at.dx);
+    return _flyTo(
+        lon: s.lon, zoom: zoom, lat: s.lat, milliseconds: milliseconds, curve: Curves.easeInOutCubic, closer: closer);
+  }
+
   /// Walks the camera to board square [cell] (the phone test's tour).
   Future<void> walkTo(int cell, double zoom, {int milliseconds = 1500}) {
     final s = boardToSphere(cell ~/ kPlanetBoard + 0.5, cell % kPlanetBoard + 0.5);
@@ -358,8 +376,9 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
     bool glide = false,
     int milliseconds = 450,
     Curve curve = Curves.easeOutCubic,
+    bool closer = false,
   }) async {
-    zoom = zoom.clamp(kGlobeMinZoom, _maxZoom).toDouble();
+    zoom = zoom.clamp(kGlobeMinZoom, closer ? _maxZoom * 1.5 : _maxZoom).toDouble();
     if (widget.reduceMotion) {
       _anim.stop();
       setState(() {
@@ -431,9 +450,66 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
   // the same, so nobody starts over because the screen was drawn again.
   final _lives = <int, (TinyTown, List<TownFolk>, TownLife)>{};
 
+  // The one villager who asks for a hand.
+  (TinyTown, TownHelper, TownLife)? _posing;
+
+  TownLife? _helperIn(GlobeVillage v) {
+    final who = widget.helper;
+    if (who == null || v.slot != widget.focusSlot) return null;
+    final town = TinyTown.of(v), had = _posing;
+    if (had != null && identical(had.$1, town) && had.$2 == who) return had.$3;
+    final best = widget.folk[v.slot]?.any((f) => f.id == who.id && f.best) ?? false;
+    final life = TownLife.posing(town, who, best: best);
+    _posing = (town, who, life);
+    return life;
+  }
+
+  /// The ! over the building of [GlobeView.need].
+  Widget? _needBadge(GlobeProjection proj, Size size) {
+    final need = widget.need;
+    if (need == null) return null;
+    for (final v in widget.villages) {
+      if (v.slot != widget.focusSlot) continue;
+      final town = TinyTown.of(v), i = town.things.indexWhere((t) => t.run == need.run);
+      if (i < 0) return null;
+      final k = town.spread(proj), s = standSpot(proj, size, town.place(town.standing(i, proj), k));
+      if (s == null) return null;
+      final tall = s.cell * k * town.things[i].size * (1 + (TinyTown.farBig - 1) * town.far(proj));
+      final badge = Container(
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: WColors.sun,
+          shape: BoxShape.circle,
+          border: Border.all(color: WColors.ink, width: WSize.outline),
+          boxShadow: wLip(WSize.lipSmall),
+        ),
+        child: Text('!', textScaler: TextScaler.noScaling, style: WText.number.copyWith(fontSize: 26)),
+      );
+      return Positioned.fromRect(
+        rect: Rect.fromCenter(center: s.at.translate(0, -tall * 1.1 - 26), width: 48, height: 48),
+        child: need.onTap == null
+            ? IgnorePointer(child: ExcludeSemantics(child: Padding(padding: const EdgeInsets.all(4), child: badge)))
+            : Semantics(
+                button: true,
+                label: need.label,
+                child: GestureDetector(
+                  key: const ValueKey('globe-need'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: need.onTap,
+                  child: ExcludeSemantics(child: Padding(padding: const EdgeInsets.all(2), child: badge)),
+                ),
+              ),
+      );
+    }
+    return null;
+  }
+
   Map<int, TownLife> _livesNow() => {
         for (final v in widget.villages)
-          if (widget.folk[v.slot] case final who? when who.isNotEmpty) v.slot: _lifeOf(v, who),
+          if (_helperIn(v) case final life?)
+            v.slot: life
+          else if (widget.folk[v.slot] case final who? when who.isNotEmpty)
+            v.slot: _lifeOf(v, who),
       };
 
   TownLife _lifeOf(GlobeVillage v, List<TownFolk> who) {
@@ -685,6 +761,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
                         ),
                       ),
                     ),
+              if (_needBadge(proj, size) case final badge?) badge,
               if (widget.showZoomButtons && !look)
                 Positioned(
                   right: 8,

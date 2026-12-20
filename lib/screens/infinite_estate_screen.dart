@@ -4,9 +4,11 @@ import 'dart:ui' as ui;
 
 import '../components/bananagramsTiles.dart';
 import '../components/valid_word_check.dart' show initSpellCheck;
+import '../daily/daily_seed.dart';
 import '../daily/word_of_the_day.dart';
 import '../daily/word_of_the_day_controller.dart';
 import '../dictionary/definition_service.dart';
+import '../dictionary/local_meanings.dart';
 import '../explore/explore_rules.dart';
 import '../fair/fair_controller.dart' show fairProvider;
 import '../explore/fog.dart';
@@ -65,7 +67,10 @@ import '../village/village_cards.dart';
 import '../village/village_rewards.dart';
 import '../village/village_save.dart';
 import '../village/village_save_migration.dart';
+import '../letterra/tiny_town.dart' show TinyTown;
+import '../villagers/garden_job.dart';
 import '../villagers/village_book.dart';
+import 'garden_job_screen.dart';
 import '../villagers/villager_look.dart';
 import '../villagers/family_walkers.dart';
 import '../letterra/town_life.dart';
@@ -2650,6 +2655,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   }
 
   Widget _planetPage() {
+    final garden = ref.watch(gardenProvider);
     final reduce = ref.watch(settingsProvider.select((st) => st.reduceMotion));
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: wordlerOverlayStyle,
@@ -2661,6 +2667,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
           builder: (context, _) {
             final data = _restoring ? widget.planet?.value : _livePlanet();
             if (data == null) return const Center(child: CircularProgressIndicator());
+            final need = _gardenNeed(garden);
             final text = MediaQuery.textScalerOf(context).scale(1);
             final low = MediaQuery.paddingOf(context).bottom;
             final helper = !_restoring && _structures.isEmpty;
@@ -2696,6 +2703,10 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                 onVillageTap: (slot) => _dive(data, slot),
                 onEmptyHarborTap: _restoring ? null : (_) => _roomForFamily(),
                 onStreetTap: _restoring ? (_) {} : _onStreetTap,
+                helper: _helper,
+                need: need == null || _planetBusy
+                    ? null
+                    : (run: need.run, label: '${need.who.name} needs a hand in the garden', onTap: _needGarden),
                 folk: _restoring ? const {} : {..._familyFolk, data.mySlot: _folk()},
                 overlay: (proj, cell) => [
                   if (!_planetBusy) _planetControls(data, proj.zoom, cell, helper),
@@ -2775,6 +2786,13 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                   Navigator.of(sheetContext).pop();
                 },
         );
+      case 'GARDEN':
+        final need = _gardenNeed();
+        if (need == null || _viewMode != _ViewMode.planet) return null;
+        return BuildingAbility('Help ${need.who.name}', () {
+          Navigator.of(sheetContext).pop();
+          _helpGarden();
+        });
       case 'BRIDGE':
         return BuildingAbility(
           'Jump to a place',
@@ -2788,6 +2806,101 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       default:
         return null;
     }
+  }
+
+  // ── The Garden's word job (spec-42) ──────────────────────────────────────
+
+  // The villager on the planet who is being helped just now.
+  TownHelper? _helper;
+
+  /// Today's job: the first GARDEN, and who asks (they take turns); null when
+  /// there is none, or it is done.
+  ({int run, Villager who})? _gardenNeed([GardenData? data]) {
+    final garden = data ?? ref.read(gardenProvider), now = DateTime.now();
+    if (_restoring || garden == null || garden.doneToday(now) || _book.isEmpty) return null;
+    final run = _structures.indexWhere((b) => b.def.word == 'GARDEN');
+    if (run < 0) return null;
+    final begun = garden.job?.day == dailyDateKey(now) ? _book.byId(garden.job!.who) : null;
+    return (run: run, who: begun ?? _book.villagers[dayNumber(now) % _book.count]);
+  }
+
+  Future<void> _needGarden() async {
+    final need = _gardenNeed();
+    if (need == null || _planetBusy) return;
+    final go = await showVillageSheet<bool>(context, GardenNeedCard(name: need.who.name));
+    if (go == true && mounted) await _helpGarden();
+  }
+
+  Future<void> _helpGarden() async {
+    final need = _gardenNeed();
+    if (need == null || _planetBusy) return;
+    unawaited(loadLocalMeanings()); // (ready by the time they ask)
+    final mine = _livePlanet().villages.where((v) => v.slot == _slot).firstOrNull;
+    if (mine == null) return;
+    final town = TinyTown.of(mine), thing = town.things.where((t) => t.run == need.run).firstOrNull;
+    final garden = ref.read(gardenProvider.notifier);
+    if (thing == null || garden.begin(DateTime.now(), wordLevel, need.who.id) == null) return;
+    // They stand by its front corner.
+    final at = thing.far + town.front * 1.75 + town.right * 1.1;
+    Future<void> look(GardenStage stage) {
+      final (pose, held, down, zoom) = switch (stage) {
+        GardenStage.ask => ('wave', null, 2.6, 1.35),
+        GardenStage.grow => ('idle_f', null, 4.6, 1.0),
+        GardenStage.bloom => ('cheer', 'bunch', 3.4, 1.35),
+      };
+      setState(() => _helper = (id: need.who.id, at: at, pose: pose, held: held));
+      return _globe.currentState?.walkToSpot(thing.far + town.front * down, kTownZoom * zoom,
+              closer: true, milliseconds: stage == GardenStage.ask ? 1100 : 600) ??
+          Future.value();
+    }
+
+    setState(() => _planetBusy = true);
+    await look(GardenStage.ask);
+    if (!mounted) return;
+    var best = false;
+    final reduce = ref.read(settingsProvider).reduceMotion;
+    await Navigator.of(context).push(PageRouteBuilder<void>(
+      opaque: false,
+      transitionDuration: Duration(milliseconds: reduce ? 0 : 220),
+      reverseTransitionDuration: Duration(milliseconds: reduce ? 0 : 160),
+      transitionsBuilder: (_, a, __, child) => FadeTransition(opacity: a, child: child),
+      pageBuilder: (_, __, ___) => GardenJobScreen(
+        name: need.who.name,
+        onStage: (stage) {
+          if (mounted) look(stage);
+        },
+        onDone: () {
+          if (!garden.finish(DateTime.now())) return (coins: 0, heart: false);
+          final thanks = _book.thank(need.who.id);
+          best = thanks.becameBestFriend;
+          ref.read(portfolioProvider.notifier).addCurrency(kGardenCoins + (best ? kBestFriendCoins : 0));
+          if (thanks.gained) {
+            _setBook(thanks.book);
+            unawaited(_saveVillage());
+          }
+          return (coins: kGardenCoins, heart: thanks.gained);
+        },
+      ),
+    ));
+    if (!mounted) return;
+    if (best) {
+      final v = _book.byId(need.who.id)!;
+      await showRewardMoment(
+        context,
+        ribbon: 'Best friends!',
+        title: '${v.name} loves your village',
+        message: '${v.name} is now your best friend and brought a present!',
+        coins: kBestFriendCoins,
+        picture: VillagerFace(id: v.id, name: v.name, size: 80, happy: true),
+        buttonLabel: 'Hooray!',
+      );
+      if (!mounted) return;
+    }
+    setState(() {
+      _helper = null;
+      _planetBusy = false;
+    });
+    await _globe.currentState?.walkToSpot(thing.far, kHouseZoom);
   }
 
   Future<void> _openBuildingCard(BoardStructure structure) async {

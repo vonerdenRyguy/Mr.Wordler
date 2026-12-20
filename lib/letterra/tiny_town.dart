@@ -58,6 +58,64 @@ class TinyTown {
   double spread(GlobeProjection proj) =>
       math.pow(_exact / proj.cellPixels, 0.6).toDouble().clamp(1.0, _most).toDouble();
 
+  /// How far off it is seen (spec-42): 1 from space, where the roads would only
+  /// tangle, so its buildings stand big on one clearing; 0 up close, where
+  /// everything is on its own squares again.
+  double far(GlobeProjection proj) {
+    final t = ((7.5 - proj.cellPixels) / 3.5).clamp(0.0, 1.0).toDouble();
+    return t * t * (3 - 2 * t);
+  }
+
+  /// How many times bigger a building is drawn from space.
+  static const farBig = 2.5;
+
+  /// Where each of [things] stands from space: near its own word, but pushed
+  /// apart so none hides another.
+  late final List<Offset> farSpots = () {
+    final at = [for (final t in things) t.far];
+    if (at.isEmpty) return at;
+    final c = at.reduce((a, b) => a + b) / at.length.toDouble();
+    for (var i = 0; i < at.length; i++) {
+      at[i] = c + (at[i] - c) * 0.8;
+    }
+    for (var n = 0; n < 200; n++) {
+      var moved = false;
+      for (var i = 0; i < at.length; i++) {
+        for (var j = 0; j < i; j++) {
+          final need = 1.02 * farBig * (things[i].size + things[j].size);
+          var d = at[i] - at[j];
+          if (d.distance < 0.01) d = Offset(0.1 * (i + 1), 0.07);
+          // Rows may stand closer than neighbours side by side.
+          final s = d.dx * right.dx + d.dy * right.dy, f = (d.dx * front.dx + d.dy * front.dy) * 1.25;
+          final len = math.sqrt(s * s + f * f);
+          if (len >= need - 0.05) continue;
+          moved = true;
+          final push = d / d.distance * ((need - len) / 2 * 0.5);
+          at[i] += push;
+          at[j] -= push;
+        }
+      }
+      // Never in the sea.
+      for (var i = 0; i < at.length; i++) {
+        const l = Offset(kLanternCol + 0.5, kLanternRow + 0.5);
+        final r = at[i] - l;
+        if (r.distance > kShoreEdge - 5) at[i] = l + r / r.distance * (kShoreEdge - 5.0);
+      }
+      if (!moved) break;
+    }
+    return at;
+  }();
+
+  /// The middle of the clearing seen from space.
+  late final Offset farMiddle =
+      farSpots.isEmpty ? middle : farSpots.reduce((a, b) => a + b) / farSpots.length.toDouble();
+
+  /// Where [things]' [i] stands, seen as [proj] does (see [far]).
+  Offset standing(int i, GlobeProjection proj) {
+    final f = far(proj);
+    return f == 0 ? things[i].far : Offset.lerp(things[i].far, farSpots[i], f)!;
+  }
+
   /// Where [p] is drawn when the town is [k] times its size.
   Offset place(Offset p, double k) => anchor + (p - anchor) * k;
 
@@ -283,7 +341,7 @@ class TinyTown {
     var rect = proj.villageHit(v.slot);
     if (rect == null) return null;
     final town = of(v), k = town.spread(proj), wide = proj.cellPixels * k * 2.4;
-    for (final p in [for (final w in town.ways) ...[spot(w.first), spot(w.last)], for (final t in town.things) t.far]) {
+    for (final p in [for (final w in town.ways) ...[spot(w.first), spot(w.last)], for (var i = 0; i < town.things.length; i++) town.standing(i, proj)]) {
       final at = town.place(p, k), foot = boardPoint(proj, at.dy, at.dx, 0);
       if (foot.front) rect = rect!.expandToInclude(Rect.fromCenter(center: foot.p.translate(0, -wide * 0.3), width: wide, height: wide));
     }

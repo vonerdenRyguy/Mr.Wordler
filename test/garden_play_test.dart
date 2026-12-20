@@ -1,0 +1,241 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' hide ChangeNotifierProvider;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:namer_app/daily/daily_seed.dart';
+import 'package:namer_app/explore/fog.dart';
+import 'package:namer_app/game/board_turn.dart';
+import 'package:namer_app/game/word_landing.dart';
+import 'package:namer_app/letterra/globe_art.dart';
+import 'package:namer_app/letterra/globe_view.dart';
+import 'package:namer_app/letterra/planet.dart';
+import 'package:namer_app/main.dart';
+import 'package:namer_app/portfolio/portfolio_controller.dart';
+import 'package:namer_app/util/theme_notifier.dart';
+import 'package:namer_app/village/village_save.dart';
+import 'package:namer_app/villagers/garden_job.dart';
+import 'package:namer_app/villagers/village_book.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'widget_test.dart' show loadAppFonts;
+
+// Helping in the Garden, played through in the app (spec-42). Set SHOTS=1 to
+// save pictures to build/shots/garden-*.png.
+const _n = kPlanetBoard;
+const _village = [
+  ('LODGE', 9, 9, false), ('ANT', 10, 12, false), ('GARB', 9, 12, true), ('GARDEN', 5, 13, true), //
+  ('BRIDGE', 12, 12, false), ('RAN', 12, 13, true), ('SIN', 14, 11, false), ('DROVE', 12, 15, true),
+  ('VIDEO', 15, 15, false), ('GET', 11, 17, true), ('TRAIN', 13, 17, false),
+];
+
+void main() {
+  setUpAll(loadAppFonts);
+  final shots = Platform.environment['SHOTS'] == '1';
+
+  Future<void> wait(WidgetTester tester, [int times = 10]) async {
+    for (var i = 0; i < times; i++) {
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 15)));
+    }
+    await tester.pump();
+  }
+
+  Future<void> shot(WidgetTester tester, String name) async {
+    if (!shots) return;
+    final box = tester.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('all')));
+    await tester.runAsync(() async {
+      final image = await box.toImage(pixelRatio: 2);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      File('build/shots/garden-$name.png')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(bytes!.buffer.asUint8List());
+    });
+  }
+
+  Future<void> open(WidgetTester tester,
+      {String level = 'explorer', int hearts = 1, Map<String, Object>? garden, double text = 1, bool people = true}) async {
+    final board = List<String?>.filled(_n * _n, null), used = <int>{};
+    for (final (w, r, c, down) in _village) {
+      for (var i = 0; i < w.length; i++) {
+        final at = boardIndexAtScreen(440 + r + (down ? i : 0), 238 + c + (down ? 0 : i), harborTurn(0), _n);
+        board[at] = w[i];
+        used.add(at);
+      }
+    }
+    final words = {for (final w in _village) w.$1, 'AN', 'EN'};
+    SharedPreferences.setMockInitialValues({
+      'homeIntroSeen': true,
+      'wordLevel': level,
+      if (garden != null) 'gardenData': jsonEncode(garden),
+      'infiniteEstateVillageSave': jsonEncode(VillageSaveData(
+        boardCells: board,
+        rackCells: List.filled(10, 'E'),
+        pool: List.filled(60, 'E'),
+        dealtLetters: [for (final c in used) board[c]!, ...List.filled(10, 'E')],
+        lastCashedOutScore: 0,
+        planetSlot: 0,
+        landSlots: const {0},
+        tidiedLoose: true,
+        joinRule: true,
+        homesPaid: const [9, 9, 9, 9, 9],
+        everUsed: used,
+        everWords: words,
+        levelTreats: {for (var i = 1; i < 60; i++) i},
+        bandsReached: const {0, 1, 2, 3, 4, 5, 6, 7},
+        turn: harborTurn(0),
+        discoveredWords: const {'GARDEN'},
+        villagers: VillagerBook([if (people) Villager(id: 'v3', name: 'Pip', cell: used.first, hearts: hearts)]),
+        cleared: FogMap.empty().clearAround(used.toList(), radius: 6).toBase64(),
+      ).toJson()),
+    });
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.625;
+    tester.platformDispatcher.textScaleFactorTestValue = text;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.runAsync(GlobeArt.load);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [wordCheckProvider.overrideWithValue((w) async => words.contains(w))],
+      child: ChangeNotifierProvider(
+          create: (_) => ThemeNotifier(), child: const RepaintBoundary(key: ValueKey('all'), child: MyApp())),
+    ));
+    await wait(tester);
+  }
+
+  // (The village loads in its own time, longer on a busy computer.)
+  Future<void> until(WidgetTester tester, Finder f) async {
+    for (var i = 0; i < 40 && f.evaluate().isEmpty; i++) {
+      await wait(tester, 4);
+    }
+  }
+
+  Future<void> toPlanet(WidgetTester tester) async {
+    await tester.tap(find.byKey(const ValueKey('home-my-village')));
+    await wait(tester);
+    await until(tester, find.byKey(const ValueKey('words-planet')));
+    await tester.tap(find.byKey(const ValueKey('words-planet')));
+    await wait(tester);
+  }
+
+  Future<void> tap(WidgetTester tester, Finder f) async {
+    await until(tester, f);
+    await tester.ensureVisible(f);
+    await tester.pump();
+    await tester.tap(f);
+    await wait(tester, 8);
+  }
+
+  Finder piece(String p) => find.byKey(ValueKey('garden-piece-$p'));
+  ProviderContainer app(WidgetTester tester) => ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
+  Future<void> grow(WidgetTester tester, String p) async {
+    await tap(tester, piece(p));
+    await tap(tester, find.text('Plant it'));
+  }
+
+  for (final text in const [1.0, 1.15, 1.6]) {
+    testWidgets('a whole garden job at text size $text', (tester) async {
+      await open(tester, text: text);
+      await shot(tester, 'home-$text');
+      for (var i = 0; i < 40 && tester.widget<GlobeView>(find.byType(GlobeView)).need == null; i++) {
+        await wait(tester, 4);
+      }
+      expect(tester.widget<GlobeView>(find.byType(GlobeView)).need, isNotNull, reason: 'Home shows the ! too');
+      expect(find.byKey(const ValueKey('globe-need')), findsNothing, reason: 'but only to be seen');
+      await toPlanet(tester);
+      await until(tester, find.byKey(const ValueKey('globe-need')));
+      await shot(tester, 'badge-$text');
+      await tap(tester, find.byKey(const ValueKey('globe-need')));
+      await shot(tester, 'card-$text');
+      expect(find.text('Pip needs a hand'), findsOneWidget);
+      await tap(tester, find.text('Help'));
+      await wait(tester);
+      await shot(tester, 'ask-$text');
+      expect(find.textContaining('I planted PLAY.'), findsOneWidget);
+      await tap(tester, find.text('Let\'s grow it'));
+      await wait(tester);
+      await shot(tester, 'grow-$text');
+      // A wrong try costs nothing and says what the piece means.
+      await grow(tester, 'UN');
+      expect(find.textContaining('UNPLAY isn\'t a word.'), findsOneWidget);
+      expect(find.textContaining('UN means "not"'), findsOneWidget);
+      await shot(tester, 'wrong-$text');
+      await tap(tester, find.text('Hint'));
+      expect(find.textContaining('Find the word that means:'), findsOneWidget);
+      await grow(tester, 'RE');
+      expect(find.text('1 of 3'), findsOneWidget);
+      await grow(tester, 'ER');
+      await tap(tester, piece('FUL'));
+      await shot(tester, 'picked-$text');
+      final before = app(tester).read(portfolioProvider).currency;
+      await tap(tester, find.text('Plant it'));
+      await wait(tester);
+      await shot(tester, 'bloom-$text');
+      expect(find.text('In bloom!'), findsOneWidget);
+      expect(app(tester).read(portfolioProvider).currency, before + kGardenCoins);
+      await tap(tester, find.text('Collect'));
+      await wait(tester);
+      await shot(tester, 'after-$text');
+      expect(find.byKey(const ValueKey('globe-need')), findsNothing);
+      final g = app(tester).read(gardenProvider)!;
+      expect(g.doneToday(DateTime.now()), isTrue);
+      expect(g.reviews.single.word, 'REPLAY');
+      final save = (await tester.runAsync(SharedPreferences.getInstance))!.getString('infiniteEstateVillageSave')!;
+      expect(VillageSaveData.fromJson(jsonDecode(save) as Map<String, dynamic>).villagers.byId('v3')!.hearts, 2);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('the fifth heart is a best friend, with their present', (tester) async {
+    await open(tester, level: 'sprout', hearts: kMaxHearts - 1);
+    await toPlanet(tester);
+    await tap(tester, find.byKey(const ValueKey('globe-need')));
+    await tap(tester, find.text('Help'));
+    await wait(tester);
+    await tap(tester, find.text('Let\'s grow it'));
+    await shot(tester, 'sprout');
+    for (final p in ['H', 'B', 'M']) {
+      await grow(tester, p);
+    }
+    await tap(tester, find.text('Collect'));
+    await wait(tester);
+    expect(find.text('Pip loves your village'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('leaving half way keeps what has grown, and a word to remember comes first', (tester) async {
+    final today = dailyDateKey(DateTime.now());
+    await open(tester, garden: {
+      'job': {'day': today, 'plant': 'HELP', 'who': 'v3', 'grown': ['HELPER'], 'helped': <String>[]},
+      'planted': {'explorer': 2},
+      'reviews': [{'p': 'PLAY', 'w': 'REPLAY', 'd': today, 's': 0}],
+    });
+    await toPlanet(tester);
+    await tap(tester, find.byKey(const ValueKey('globe-need')));
+    await tap(tester, find.text('Help'));
+    await wait(tester);
+    expect(find.text('Remember this one?'), findsOneWidget);
+    await shot(tester, 'remember');
+    await tap(tester, find.byKey(const ValueKey('garden-choice-PLAYER')));
+    expect(find.text('It was REPLAY'), findsOneWidget);
+    await shot(tester, 'remember-wrong');
+    await tap(tester, find.text('Next'));
+    expect(find.text('1 of 3'), findsOneWidget);
+    await tap(tester, find.byTooltip('Back').last);
+    await wait(tester);
+    expect(find.byKey(const ValueKey('globe-need')), findsOneWidget);
+    expect(app(tester).read(gardenProvider)!.job!.grown, ['HELPER']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('with nobody living there, nobody asks', (tester) async {
+    await open(tester, people: false);
+    await toPlanet(tester);
+    await wait(tester, 20);
+    expect(find.byKey(const ValueKey('globe-need')), findsNothing);
+  });
+}

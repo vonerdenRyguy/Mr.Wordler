@@ -885,12 +885,54 @@ class GlobePainter extends CustomPainter {
     }
   }
 
+  /// One soft clearing under a town's buildings, seen from space.
+  void _paintClearing(Canvas canvas, GlobeProjection proj, TinyTown town, double k, double f) {
+    Offset? on(Offset p) {
+      final at = town.place(p, k), b = boardPoint(proj, at.dy, at.dx, 0);
+      return b.front ? b.p : null;
+    }
+
+    final mid = on(town.farMiddle);
+    if (mid == null) return;
+    final blob = Path()
+      ..moveTo(mid.dx, mid.dy)
+      ..lineTo(mid.dx + 0.01, mid.dy);
+    for (final q in town.farSpots) {
+      final p = on(q);
+      if (p == null) continue;
+      blob
+        ..moveTo(mid.dx, mid.dy)
+        ..lineTo(p.dx, p.dy);
+    }
+    final r = proj.cellPixels * k * 7;
+    for (final (wide, color, soft) in const [
+      (1.12, Color(0xFF86BE45), 0.08),
+      (1.0, Color(0xFFBFDD78), 0.05),
+      (0.72, Color(0xFFD3E796), 0.1),
+    ]) {
+      canvas.drawPath(
+        blob,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..strokeWidth = r * wide
+          ..color = color.withOpacity(f)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * soft),
+      );
+    }
+  }
+
   /// The worn paths of every town, from door to door and down to the pier.
   void _paintTownGround(Canvas canvas, GlobeProjection proj) {
     for (final v in villages) {
       final town = TinyTown.of(v), k = town.spread(proj);
       // A quarter of a square, and never too thin to see.
       final wide = math.max(proj.cellPixels * k * 0.25, 0.9);
+      final f = town.far(proj);
+      if (f > 0 && town.cells.isNotEmpty) _paintClearing(canvas, proj, town, k, f);
+      if (f >= 1) continue;
+      if (f > 0) canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, 1 - f));
       final path = Path();
       final light = <Offset>[], dark = <Offset>[], edge = <Offset>[];
       void road(Iterable<Offset> line) {
@@ -974,6 +1016,7 @@ class GlobePainter extends CustomPainter {
           );
         }
       }
+      if (f > 0) canvas.restore();
       if (light.isEmpty) continue;
       for (final (dots, color) in [(light, const Color(0xFFF4DFB4)), (dark, const Color(0xFFC79F68))]) {
         canvas.drawPoints(
