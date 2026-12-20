@@ -1142,7 +1142,7 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     that do things" card lists each one, built or where it builds.
   - **Family page** brightened: a banner with everyone's faces (`Face`, colours by order, green tick when they
     played today, `PersonLine.played`) and "N of M played today", the family word in letter tiles, and seven
-    game badges on "Play a game together" ("Seven word games at the Letter Fair").
+    game badges on "Play a game together" ("7 games at the Letter Fair").
 
 ## Product direction (set by Ryan, 2026-11-14)
 

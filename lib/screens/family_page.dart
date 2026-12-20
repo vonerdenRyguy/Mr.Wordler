@@ -280,7 +280,13 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
             // One look for every group (2026-12-10, as on Me): the family's
             // name, then today's word and games, the people, and the goals.
             if (join != null) ...[_JoinCard(line: join, onLook: onLook!), const SizedBox(height: 10)],
-            _Banner(name: title, streak: streak, lines: lines, colorOf: colorOf, compact: shared),
+            _Banner(
+                name: title,
+                streak: streak,
+                lines: lines,
+                initialOf: (uid) => playerOf(uid).initial,
+                colorOf: colorOf,
+                compact: lines.length >= kBigFamily),
             const SizedBox(height: 10),
             GroupCard(children: [
               if (word != null)
@@ -294,7 +300,7 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
                     WordButton.pass => () => ref.read(playerPickedProvider.notifier).state = false,
                   },
                 ),
-              _GamesRow(line: games, badges: !shared, onTap: () => _openThenRead(const FairScreen())),
+              _GamesRow(line: games, onTap: () => _openThenRead(const FairScreen())),
             ]),
             gap,
             const SectionHeading('OUR FAMILY'),
@@ -302,6 +308,7 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
               lines: lines,
               shared: shared,
               colorOf: colorOf,
+              initialOf: (uid) => playerOf(uid).initial,
               onPerson: shared ? onSharedPerson : onPerson,
               onButton: onButton,
               onInvite: onInvite,
@@ -367,6 +374,8 @@ const kFaceColors = [
 /// tick once they have played today.
 class Face extends StatelessWidget {
   const Face({super.key, required this.name, required this.color, this.played = false, this.size = 44});
+
+  /// Their first letter (yours, not "M" for "Me").
   final String name;
   final Color color;
   final bool played;
@@ -417,23 +426,30 @@ class Face extends StatelessWidget {
 /// today and the days in a row.
 class _Banner extends StatelessWidget {
   const _Banner(
-      {required this.name, required this.streak, required this.lines, required this.colorOf, this.compact = false});
-
-  /// A big family: only the name (their faces are on the lines below).
-  final bool compact;
+      {required this.name,
+      required this.streak,
+      required this.lines,
+      required this.initialOf,
+      required this.colorOf,
+      this.compact = false});
 
   final String name;
   final int streak;
   final List<PersonLine> lines;
+  final String Function(String uid) initialOf;
   final Color Function(String uid) colorOf;
+
+  /// A big family: only the name (their faces are on the lines below).
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final played = lines.where((l) => l.played).length;
-    const most = 8;
+    const most = 4, face = 40.0, step = 28.0;
+    final shown = math.min(lines.length, most);
     return Container(
       key: const ValueKey('family-banner'),
-      padding: EdgeInsets.fromLTRB(16, compact ? 8 : 14, 16, compact ? 8 : 14),
+      padding: const EdgeInsets.fromLTRB(16, 10, 14, 10),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topCenter,
@@ -444,10 +460,10 @@ class _Banner extends StatelessWidget {
         borderRadius: BorderRadius.circular(WSize.radiusCard),
         boxShadow: wLip(4),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Expanded(
-            child: Semantics(
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Semantics(
               header: true,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
@@ -455,38 +471,34 @@ class _Banner extends StatelessWidget {
                 child: Text(name, maxLines: 1, style: WText.heading.copyWith(fontSize: 28)),
               ),
             ),
-          ),
-          if (streak >= 2) ...[
-            const SizedBox(width: WSize.gap2),
-            RowChip(text: '$streak days in a row', color: WColors.card, icon: Icons.local_fire_department),
-          ],
-        ]),
-        if (!compact) ...[
-          const SizedBox(height: 10),
-          Row(children: [
-            // Everyone's faces, a little overlapped, like a family photo.
-            SizedBox(
-              height: 48,
-              width: 48 + 34.0 * (math.min(lines.length, most) - 1),
-              child: Stack(clipBehavior: Clip.none, children: [
-                for (final (i, l) in lines.take(most).indexed)
-                  Positioned(
-                      left: 34.0 * i, child: Face(name: l.name, color: colorOf(l.uid), played: l.played, size: 46)),
-              ]),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
+            if (!compact)
+              Text(
                 lines.length == 1
                     ? (played == 1 ? 'You played today' : 'Play today to start the family off')
                     : played == lines.length
                         ? 'Everyone played today!'
                         : '$played of ${lines.length} played today',
                 key: const ValueKey('family-played'),
-                style: WText.bodyBold,
+                style: WText.label.copyWith(color: WColors.ink),
               ),
-            ),
           ]),
+        ),
+        if (streak >= 2) ...[
+          const SizedBox(width: WSize.gap2),
+          RowChip(text: '$streak days in a row', color: WColors.card, icon: Icons.local_fire_department),
+        ] else if (!compact && lines.length > 1) ...[
+          const SizedBox(width: WSize.gap2),
+          // Everyone's faces, a little overlapped, like a family photo.
+          SizedBox(
+            height: face + 4,
+            width: face + step * (shown - 1) + 4,
+            child: Stack(clipBehavior: Clip.none, children: [
+              for (final (i, l) in lines.take(most).indexed)
+                Positioned(
+                    left: step * i,
+                    child: Face(name: initialOf(l.uid), color: colorOf(l.uid), played: l.played, size: face)),
+            ]),
+          ),
         ],
       ]),
     );
@@ -511,62 +523,47 @@ class _BlankTile extends StatelessWidget {
 
 /// The way into the Letter Fair, with a little badge for each game.
 class _GamesRow extends StatelessWidget {
-  const _GamesRow({required this.line, required this.onTap, this.badges = true});
+  const _GamesRow({required this.line, required this.onTap});
   final String line;
-  final bool badges;
   final VoidCallback onTap;
 
   static const _games = [
     (Icons.water, Color(0xFF86C5E8)), // Word Bridge
-    (Icons.linear_scale, WColors.coral), // Tug of Words
-    (Icons.local_drink, WColors.sky), // Bottle Words
+    (Icons.local_drink, WColors.coral), // Bottle Words
     (Icons.flutter_dash, WColors.sun), // Duck Pond
-    (Icons.stairs, WColors.lilac), // Helter Skelter
-    (Icons.air, Color(0xFFF4A9D8)), // Big Balloon
-    (Icons.mail, WColors.leaf), // Picture Post
+    (Icons.air, WColors.lilac), // Big Balloon
   ];
 
   @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        label: 'Play a game together. $line',
-        excludeSemantics: true,
-        onTap: onTap,
-        child: GestureDetector(
-          key: const ValueKey('play-together'),
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
-                Expanded(child: Text('Play a game together', style: HomeRow.titleStyle)),
-                const Icon(Icons.chevron_right, color: WColors.ink),
-              ]),
-              Text(line, style: HomeRow.subtitleStyle),
-              if (badges) const SizedBox(height: 8),
-              if (badges)
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    for (final (icon, color) in _games)
-                      Container(
-                        width: 40,
-                        height: 40,
-                        margin: const EdgeInsets.only(right: 6),
-                        decoration: BoxDecoration(
-                          color: color,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
-                        ),
-                        child: Icon(icon, color: WColors.ink, size: 22),
-                      ),
-                  ]),
+  Widget build(BuildContext context) => HomeRow(
+        key: const ValueKey('play-together'),
+        // Four of the Fair's games, in a little bunch.
+        leading: ExcludeSemantics(
+          child: SizedBox(
+            width: RowIcon.size,
+            height: RowIcon.size,
+            child: Stack(children: [
+              for (final (i, (icon, color)) in _games.indexed)
+                Positioned(
+                  left: (i % 2) * RowIcon.size / 2,
+                  top: (i ~/ 2) * RowIcon.size / 2,
+                  child: Container(
+                    width: RowIcon.size / 2,
+                    height: RowIcon.size / 2,
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: WColors.ink, width: 1.5),
+                    ),
+                    child: Icon(icon, color: WColors.ink, size: RowIcon.size * 0.28),
+                  ),
                 ),
             ]),
           ),
         ),
+        title: 'Play a game together',
+        subtitle: line,
+        onTap: onTap,
       );
 }
 
@@ -655,6 +652,7 @@ class _PeopleCard extends StatelessWidget {
     required this.lines,
     required this.shared,
     required this.colorOf,
+    required this.initialOf,
     required this.onPerson,
     required this.onButton,
     this.onInvite,
@@ -663,6 +661,7 @@ class _PeopleCard extends StatelessWidget {
   final List<PersonLine> lines;
   final bool shared;
   final Color Function(String uid) colorOf;
+  final String Function(String uid) initialOf;
   final ValueChanged<PersonLine> onPerson;
   final ValueChanged<PersonLine> onButton;
 
@@ -679,7 +678,11 @@ class _PeopleCard extends StatelessWidget {
               if (j > i) const SizedBox(width: WSize.gap3),
               Expanded(
                 child: j < lines.length
-                    ? _SharedCell(line: lines[j], color: colorOf(lines[j].uid), onTap: () => onPerson(lines[j]))
+                    ? _SharedCell(
+                        line: lines[j],
+                        initial: initialOf(lines[j].uid),
+                        color: colorOf(lines[j].uid),
+                        onTap: () => onPerson(lines[j]))
                     : const SizedBox.shrink(),
               ),
             ],
@@ -688,6 +691,7 @@ class _PeopleCard extends StatelessWidget {
         for (final line in lines)
           _PersonRow(
             line: line,
+            initial: initialOf(line.uid),
             color: colorOf(line.uid),
             onTap: () => onPerson(line),
             onButton: () => onButton(line),
@@ -699,9 +703,11 @@ class _PeopleCard extends StatelessWidget {
 }
 
 class _PersonRow extends StatelessWidget {
-  const _PersonRow({required this.line, required this.color, required this.onTap, required this.onButton});
+  const _PersonRow(
+      {required this.line, required this.initial, required this.color, required this.onTap, required this.onButton});
 
   final PersonLine line;
+  final String initial;
   final Color color;
   final VoidCallback onTap;
   final VoidCallback onButton;
@@ -724,7 +730,7 @@ class _PersonRow extends StatelessWidget {
                 excludeSemantics: true,
                 onTap: onTap,
                 child: Row(children: [
-                  Face(name: line.name, color: color, played: line.played, size: RowIcon.size),
+                  Face(name: initial, color: color, played: line.played, size: RowIcon.size),
                   const SizedBox(width: WSize.gap3),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -754,9 +760,10 @@ class _PersonRow extends StatelessWidget {
 
 /// Half a line in a big family: circle, name and a short region.
 class _SharedCell extends StatelessWidget {
-  const _SharedCell({required this.line, required this.color, required this.onTap});
+  const _SharedCell({required this.line, required this.initial, required this.color, required this.onTap});
 
   final PersonLine line;
+  final String initial;
   final Color color;
   final VoidCallback onTap;
 
@@ -784,7 +791,7 @@ class _SharedCell extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 2),
             child: Row(children: [
               Stack(clipBehavior: Clip.none, children: [
-                Face(name: line.name, color: color, played: line.played, size: 34),
+                Face(name: initial, color: color, played: line.played, size: 34),
                 if (line.waiting)
                   Positioned(
                     right: -4,

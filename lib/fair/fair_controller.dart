@@ -1742,7 +1742,7 @@ List<String> _bottleGuessWords(String text) => [
 
 /// The line under the Family page's "Play a game together".
 String playTogetherLine(List<FairWaiting> waiting) {
-  if (waiting.isEmpty) return 'Seven word games at the Letter Fair';
+  if (waiting.isEmpty) return '7 games at the Letter Fair';
   if (waiting.length > 1) return '${waiting.length} games are waiting for you';
   final one = waiting.single;
   return one.finished || one.partner == null
