@@ -73,7 +73,7 @@ void main() {
 
     test('a job half done is still there after the app closes', () async {
       final c = await open();
-      c.begin(day, WordLevel.builder, 'v1');
+      c.begin(day, WordLevel.wordsmith, 'v1');
       c.grow('HAPPILY');
       c.needHelp('HAPPINESS');
       await Future<void>.delayed(Duration.zero);

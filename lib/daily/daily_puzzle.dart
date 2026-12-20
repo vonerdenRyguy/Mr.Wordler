@@ -8,7 +8,7 @@ import 'daily_seed.dart';
 import 'daily_themes.dart';
 
 // Today's Daily puzzle (spec-05): a theme, a secret word from that theme,
-// and the 21 letters everyone gets. Everything comes from the UTC date, so
+// and the letters for each word level. Everything comes from the UTC date, so
 // every player has the same puzzle and it never needs the network or the
 // dictionary to start.
 class DailyPuzzle {
@@ -30,7 +30,7 @@ class DailyPuzzle {
   });
 }
 
-/// The Wordsmith (full) letter count.
+/// The most letters a Daily deals (the old 21-letter Wordsmith puzzle).
 const int kDailyLetterCount = 21;
 
 // The balanced-rack rules for a letter count: (min vowels, max vowels,
@@ -43,7 +43,7 @@ const int kDailyLetterCount = 21;
     };
 
 /// Today's puzzle for a word level (spec-06). Every level shares the day's
-/// theme. Wordsmith and Builder share the secret word; Explorer gets one of
+/// theme. Wordsmith gets any of its words; Explorer gets one of
 /// the theme's shorter words (5 letters or fewer); Sprout gets a 3-4 letter
 /// word with its meaning bundled.
 DailyPuzzle dailyPuzzleFor(DateTime date, [WordLevel level = WordLevel.wordsmith]) {
@@ -66,7 +66,6 @@ DailyPuzzle dailyPuzzleFor(DateTime date, [WordLevel level = WordLevel.wordsmith
           if (w.length <= 5) w,
       ];
       secretWord = short[turn % short.length];
-    case WordLevel.builder:
     case WordLevel.wordsmith:
       secretWord = theme.words[turn % theme.words.length];
   }

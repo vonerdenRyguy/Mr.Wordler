@@ -5,7 +5,7 @@ import '../ui/tokens.dart';
 // Word levels (spec-06): how big the player's Daily puzzle is. Picked by
 // the player (never worked out from an age) and changeable any time in
 // Settings. Every level earns the same coins.
-enum WordLevel { sprout, explorer, builder, wordsmith }
+enum WordLevel { sprout, explorer, wordsmith }
 
 /// How one of a level's clues helps.
 enum ClueKind { firstLetter, lastLetter, secondLetter, meaning, wholeWord }
@@ -49,9 +49,9 @@ class WordLevelInfo {
   /// Sprout and Explorer show no clock (the time is still saved).
   final bool showClock;
 
-  /// The Daily is a countdown at the levels that show a clock: when it runs
+  /// The Daily is a countdown at the level that shows a clock: when it runs
   /// out the round ends. Null at Sprout and Explorer (no timer at all).
-  Duration? get dailyLimit => !showClock ? null : (letters >= 21 ? const Duration(minutes: 5) : const Duration(minutes: 3));
+  Duration? get dailyLimit => showClock ? const Duration(minutes: 3) : null;
   final Color color;
 
   bool get unlimitedClues => clues.isEmpty;
@@ -79,7 +79,7 @@ extension WordLevelDetails on WordLevel {
           ),
         WordLevel.explorer => const WordLevelInfo(
             name: 'Explorer',
-            goodFor: 'Good for about 8 to 11',
+            goodFor: 'Good for about 8 to 12',
             summary: '12 letters. 5 clues.',
             detail: 'You can finish with 2 letters left over.',
             howItPlays: 'Medium words and a few clues. Two letters can be left over.',
@@ -96,26 +96,13 @@ extension WordLevelDetails on WordLevel {
             showClock: false,
             color: WColors.sky,
           ),
-        WordLevel.builder => const WordLevelInfo(
-            name: 'Builder',
-            goodFor: 'Good for about 12 to 17',
+        WordLevel.wordsmith => const WordLevelInfo(
+            name: 'Wordsmith',
+            goodFor: 'Good for about 13 and up',
             summary: '16 letters. 3 clues.',
             detail: 'Use every letter.',
             howItPlays: 'Longer words. Use every letter, with 3 clues to help.',
             letters: 16,
-            boardSize: 10,
-            clues: _standardClues,
-            leftoverAllowed: 0,
-            showClock: true,
-            color: WColors.coral,
-          ),
-        WordLevel.wordsmith => const WordLevelInfo(
-            name: 'Wordsmith',
-            goodFor: 'Good for grown-ups',
-            summary: '21 letters. 3 clues.',
-            detail: 'The full puzzle.',
-            howItPlays: 'The full puzzle, no hand-holding.',
-            letters: 21,
             boardSize: 10,
             clues: _standardClues,
             leftoverAllowed: 0,
@@ -125,8 +112,10 @@ extension WordLevelDetails on WordLevel {
       };
 }
 
-/// The level saved under [name], or null for anything unknown.
+/// The level saved under [name], or null for anything unknown. (Builder, a
+/// fourth level until 2026-12-20, is now part of Wordsmith.)
 WordLevel? wordLevelFromName(String? name) {
+  if (name == 'builder') return WordLevel.wordsmith;
   for (final level in WordLevel.values) {
     if (level.name == name) return level;
   }

@@ -14,19 +14,16 @@ int minLength(Ring ring, WordLevel level) => switch (ring) {
       Ring.river => switch (level) {
           WordLevel.sprout => 4,
           WordLevel.explorer => 4,
-          WordLevel.builder => 5,
           WordLevel.wordsmith => 5,
         },
       Ring.hills => switch (level) {
           WordLevel.sprout => 4,
           WordLevel.explorer => 5,
-          WordLevel.builder => 6,
           WordLevel.wordsmith => 6,
         },
       Ring.mountains => switch (level) {
           WordLevel.sprout => 4,
           WordLevel.explorer => 5,
-          WordLevel.builder => 6,
           WordLevel.wordsmith => 7,
         },
       Ring.coast => 999, // can't clear coast

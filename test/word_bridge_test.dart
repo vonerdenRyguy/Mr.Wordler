@@ -30,7 +30,7 @@ void main() {
 
   test('the length follows the lower word level', () {
     expect(bridgeLengthFor(WordLevel.sprout, WordLevel.wordsmith), 4);
-    expect(bridgeLengthFor(WordLevel.builder, WordLevel.explorer), 5);
+    expect(bridgeLengthFor(WordLevel.wordsmith, WordLevel.explorer), 5);
     expect(bridgeLengthFor(WordLevel.wordsmith, WordLevel.wordsmith), 7);
   });
 

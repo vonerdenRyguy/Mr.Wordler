@@ -27,7 +27,7 @@ class SlideSize {
 }
 
 /// The level mix is read when the slide starts: anyone a Sprout is 3 letters
-/// par 3, Explorers (no Sprout) 4 letters par 4, only Builders and Wordsmiths
+/// par 3, Explorers (no Sprout) 4 letters par 4, only Wordsmiths
 /// 4 letters par 5.
 SlideSize slideSizeFor(Iterable<WordLevel> levels) {
   final all = levels.toList();

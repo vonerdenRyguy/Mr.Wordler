@@ -223,7 +223,7 @@ void main() {
     expect(find.byType(ErrorWidget), findsNothing);
     expect(find.text('Check words'), findsOneWidget);
     expect(find.text('Give up'), findsOneWidget);
-    expect(oneLetterTileFinder(), findsNWidgets(21));
+    expect(oneLetterTileFinder(), findsNWidgets(16));
 
     await tester.tap(find.text('Give up'));
     await pumpUntilFound(tester, find.text('Keep Playing'));

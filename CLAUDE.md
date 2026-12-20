@@ -1115,6 +1115,12 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   - **Heads:** long hair and caps no longer cover faces
     (`town_life_part.js`); `make_town_life.py --heads` redraws only the heads.
 
+- **Three word levels** (branch `three-word-levels`, 2026-12-20, Ryan's pick; not merged): Sprout (about 5 to 7),
+  Explorer (about 8 to 12), Wordsmith (about 13 and up). Builder is gone: a saved `builder` (player or online member) reads
+  as Wordsmith (`wordLevelFromName`), and old pond picks saved as index 2 or 3 read as Wordsmith. Wordsmith now has
+  Builder's 16-letter, 3-minute Daily; everything else keeps Wordsmith's old settings. Still picked by the player, never
+  worked out from an age. The Firestore rules still accept `builder` (older apps). 1049 tests.
+
 ## Product direction (set by Ryan, 2026-11-14)
 
 Mr. Wordler is becoming a **cooperative word game for families**, aimed

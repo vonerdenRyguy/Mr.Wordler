@@ -35,9 +35,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-// The Daily puzzle: everyone gets the same theme, secret word and 21
+// The Daily puzzle: everyone gets the same theme, secret word and
 // letters on a given UTC calendar date (see daily_puzzle.dart). There is no
-// Swap and no draw pool -- those 21 letters are the whole round -- and a
+// Swap and no draw pool -- those letters are the whole round -- and a
 // Clue button helps find the secret word. One attempt per day: completing
 // or giving up locks today out; simply leaving does not.
 class DailyChallengeScreen extends ConsumerStatefulWidget {
@@ -237,7 +237,7 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
     super.initState();
     _stopwatchManager = StopwatchManager(context);
     _stopwatchManager.start();
-    // Builder and Wordsmith race a countdown; Sprout and Explorer have none.
+    // Wordsmith races a countdown; Sprout and Explorer have none.
     final limit = _info.dailyLimit;
     if (limit != null) {
       _countdown = CountdownManager(context, duration: limit, onExpired: _timeUp);

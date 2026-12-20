@@ -193,8 +193,8 @@ void main() {
     expect(find.textContaining('your Daily puzzle and the words your villagers wish for'), findsOneWidget);
     expect(find.text(WordLevelScreen.ownLevel), findsOneWidget);
     expect(find.text('Short words, with the meaning shown.'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('The full puzzle, no hand-holding.'), 200);
-    expect(find.text('The full puzzle, no hand-holding.'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Longer words. Use every letter, with 3 clues to help.'), 200);
+    expect(find.text('Longer words. Use every letter, with 3 clues to help.'), findsOneWidget);
     for (final level in WordLevel.values) {
       expect(level.info.howItPlays, isNotEmpty);
     }

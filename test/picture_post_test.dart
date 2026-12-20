@@ -94,21 +94,21 @@ void main() {
 
   test('Another word: a different word, twice at most, never after sending', () {
     final rng = Random(3);
-    var p = _round(d, WordLevel.builder, 3);
+    var p = _round(d, WordLevel.wordsmith, 3);
     final first = p.word;
-    final a = anotherWord(d, p, WordLevel.builder, rng)!;
+    final a = anotherWord(d, p, WordLevel.wordsmith, rng)!;
     expect(a.word, isNot(first));
     expect(a.swaps, 1);
-    final b = anotherWord(d, a, WordLevel.builder, rng)!;
+    final b = anotherWord(d, a, WordLevel.wordsmith, rng)!;
     expect(b.word, isNot(a.word));
     expect(b.swaps, 2);
-    expect(anotherWord(d, b, WordLevel.builder, rng), isNull);
+    expect(anotherWord(d, b, WordLevel.wordsmith, rng), isNull);
     p = send(p, [p.offered.first])!;
-    expect(anotherWord(d, p, WordLevel.builder, rng), isNull);
+    expect(anotherWord(d, p, WordLevel.wordsmith, rng), isNull);
   });
 
   test('send: one or two offered pictures only', () {
-    final p = _round(d, WordLevel.builder, 5);
+    final p = _round(d, WordLevel.wordsmith, 5);
     expect(send(p, const []), isNull);
     expect(send(p, p.offered.take(3).toList()), isNull);
     expect(send(p, ['not-offered']), isNull);
@@ -125,7 +125,7 @@ void main() {
     late Post p;
     late String realOther;
     setUp(() {
-      p = send(_round(d, WordLevel.builder, 7), [_round(d, WordLevel.builder, 7).offered.first])!;
+      p = send(_round(d, WordLevel.wordsmith, 7), [_round(d, WordLevel.wordsmith, 7).offered.first])!;
       realOther = d.words.firstWhere((w) => w.word.length == p.word.length && w.word != p.word).word;
     });
 
@@ -160,13 +160,13 @@ void main() {
     });
 
     test('nothing to check before it is sent', () {
-      final unsent = _round(d, WordLevel.builder, 7);
+      final unsent = _round(d, WordLevel.wordsmith, 7);
       expect(check(unsent, unsent.word, _isWord).kind, PostCheckKind.closed);
     });
   });
 
   test('stars: 3 / 2, minus a star per wrong word and the Hint, never below 1', () {
-    final base = _round(d, WordLevel.builder, 9);
+    final base = _round(d, WordLevel.wordsmith, 9);
     Post spelled(List<String> sent, {int tries = 0, bool hint = false}) => base.copyWith(
         sent: sent, tries: tries, hintUsed: hint, done: true, spelled: true);
     final a = base.offered[0], b = base.offered[1];
@@ -180,7 +180,7 @@ void main() {
   });
 
   test('Hint: once, free, takes a star', () {
-    final p = send(_round(d, WordLevel.builder, 11), [_round(d, WordLevel.builder, 11).offered.first])!;
+    final p = send(_round(d, WordLevel.wordsmith, 11), [_round(d, WordLevel.wordsmith, 11).offered.first])!;
     final h = hint(p)!;
     expect(h.hintUsed, isTrue);
     expect(p.hintUsed, isFalse);
@@ -235,7 +235,7 @@ void main() {
   });
 
   test('Post survives JSON; old posts without new fields load', () {
-    final p = send(_round(d, WordLevel.builder, 13), [_round(d, WordLevel.builder, 13).offered.first])!
+    final p = send(_round(d, WordLevel.wordsmith, 13), [_round(d, WordLevel.wordsmith, 13).offered.first])!
         .copyWith(tries: 2, hintUsed: true);
     final back = Post.fromJson(p.toJson());
     expect(back.toJson(), p.toJson());
@@ -251,7 +251,7 @@ void main() {
   test('pair id is the same from both sides; help after 20 hours', () {
     expect(postPairId('b', 'a'), postPairId('a', 'b'));
     final t = DateTime.utc(2026, 12, 2, 8);
-    final p = send(_round(d, WordLevel.builder, 1), [_round(d, WordLevel.builder, 1).offered.first], now: t)!;
+    final p = send(_round(d, WordLevel.wordsmith, 1), [_round(d, WordLevel.wordsmith, 1).offered.first], now: t)!;
     expect(postNeedsHelp(p, t.add(const Duration(hours: 19))), isFalse);
     expect(postNeedsHelp(p, t.add(const Duration(hours: 20))), isTrue);
     expect(postCoins(withMrW: true), 5);

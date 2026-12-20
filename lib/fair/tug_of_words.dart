@@ -20,7 +20,6 @@ const int kTugGoal = 4;
 int tugSecondsFor(WordLevel level) => switch (level) {
       WordLevel.sprout => 90,
       WordLevel.explorer => 90,
-      WordLevel.builder => 60,
       WordLevel.wordsmith => 60,
     };
 
@@ -28,7 +27,6 @@ int tugSecondsFor(WordLevel level) => switch (level) {
 int normalLengthFor(WordLevel level) => switch (level) {
       WordLevel.sprout => 3,
       WordLevel.explorer => 3,
-      WordLevel.builder => 4,
       WordLevel.wordsmith => 5,
     };
 

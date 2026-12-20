@@ -197,7 +197,7 @@ class _GardenJobScreenState extends ConsumerState<GardenJobScreen> {
     return switch (_level) {
       WordLevel.sprout => 'I planted $w. Change its first letter and a new word grows. Can you help me grow three?',
       WordLevel.explorer => 'I planted $w. Words grow when you add a piece to them. Can you help me grow three?',
-      WordLevel.builder =>
+      WordLevel.wordsmith when plant.root == null =>
         'I planted $w. Add a piece and it grows, and sometimes its spelling changes a little. Can you help me grow three?',
       WordLevel.wordsmith =>
         'I planted $w. It\'s an old root that means "${plant.root}", and words grow from it. Can you help me grow three?',

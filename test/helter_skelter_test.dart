@@ -30,9 +30,9 @@ void main() {
   test('slide sizes by the level mix', () {
     expect(slideSizeFor([WordLevel.wordsmith, WordLevel.sprout]).letters, 3);
     expect(slideSizeFor([WordLevel.wordsmith, WordLevel.sprout]).par, 3);
-    expect(slideSizeFor([WordLevel.explorer, WordLevel.builder]).par, 4);
-    expect(slideSizeFor([WordLevel.explorer, WordLevel.builder]).letters, 4);
-    final big = slideSizeFor([WordLevel.builder, WordLevel.wordsmith]);
+    expect(slideSizeFor([WordLevel.explorer, WordLevel.wordsmith]).par, 4);
+    expect(slideSizeFor([WordLevel.explorer, WordLevel.wordsmith]).letters, 4);
+    final big = slideSizeFor([WordLevel.wordsmith, WordLevel.wordsmith]);
     expect((big.letters, big.par), (4, 5));
     expect(slideSizeFor(const []).letters, 3);
   });

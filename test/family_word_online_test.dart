@@ -19,7 +19,7 @@ import 'package:namer_app/ui/tokens.dart';
 
 const _nana = MemberInfo(name: 'Nana', colorIndex: 0, level: WordLevel.wordsmith);
 const _leo = MemberInfo(name: 'Leo', colorIndex: 3, level: WordLevel.sprout);
-const _sam = MemberInfo(name: 'Sam', colorIndex: 1, level: WordLevel.builder);
+const _sam = MemberInfo(name: 'Sam', colorIndex: 1, level: WordLevel.wordsmith);
 const _lantern = WordOfDay(word: 'LANTERN', meaning: 'A light you can carry.');
 
 Future<void> _settle() async {

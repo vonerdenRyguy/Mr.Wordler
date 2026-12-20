@@ -12,7 +12,6 @@ int bridgeLengthFor(WordLevel a, WordLevel b) {
   int of(WordLevel l) => switch (l) {
         WordLevel.sprout => 4,
         WordLevel.explorer => 5,
-        WordLevel.builder => 6,
         WordLevel.wordsmith => 7,
       };
   return min(of(a), of(b));

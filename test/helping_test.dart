@@ -19,7 +19,7 @@ import 'package:namer_app/settings/word_level.dart';
 import 'package:namer_app/ui/tokens.dart';
 
 const _nana = MemberInfo(name: 'Nana', colorIndex: 0, level: WordLevel.wordsmith);
-const _sam = MemberInfo(name: 'Sam', colorIndex: 1, level: WordLevel.builder);
+const _sam = MemberInfo(name: 'Sam', colorIndex: 1, level: WordLevel.wordsmith);
 
 Future<void> _settle() async {
   for (int i = 0; i < 10; i++) {
@@ -61,7 +61,7 @@ void main() {
 
     test('a request is answered by a gift of that letter today', () {
       final sam = OnlineMember(
-          uid: 's', name: 'Sam', colorIndex: 1, level: WordLevel.builder, adult: true, wants: 'E', wantsOn: today);
+          uid: 's', name: 'Sam', colorIndex: 1, level: WordLevel.wordsmith, adult: true, wants: 'E', wantsOn: today);
       expect(openRequest(sam, const [], today), 'E');
       expect(openRequest(sam, [_gift('a', 's', 'K', today)], today), 'E', reason: 'a K is not an E');
       expect(openRequest(sam, [_gift('a', 's', 'E', today)], today), isNull);

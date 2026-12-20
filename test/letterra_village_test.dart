@@ -63,7 +63,7 @@ void main() {
 
     test('chip text names the band and its length', () {
       expect(bandChipText(Band.whisperWoods, WordLevel.wordsmith), 'Whisper Woods · 4+ letters');
-      expect(bandChipText(Band.ribbonRiver, WordLevel.builder), 'Ribbon River · 5+ letters to cross');
+      expect(bandChipText(Band.ribbonRiver, WordLevel.wordsmith), 'Ribbon River · 5+ letters to cross');
       expect(bandChipText(Band.deep, WordLevel.wordsmith), 'The Deep · open sea');
       expect(bandChipText(Band.meadow, WordLevel.wordsmith, bay: true), 'Open bay · sea');
     });

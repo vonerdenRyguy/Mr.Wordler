@@ -128,9 +128,9 @@ void main() {
     for (int d = 0; d < 128; d++) {
       final date = _today.add(Duration(days: d));
       final full = dailyPuzzleFor(date);
-      // Wordsmith is exactly the puzzle it was before levels existed.
+      // Wordsmith has 16 letters (21 until there were three levels).
       expect(full.level, WordLevel.wordsmith);
-      expect(full.letters, dailyLettersFor(full.secretWord, dailySeedForDate(date)));
+      expect(full.letters, dailyLettersFor(full.secretWord, dailySeedForDate(date), count: 16));
 
       for (final level in WordLevel.values) {
         final puzzle = dailyPuzzleFor(date, level);
@@ -150,7 +150,6 @@ void main() {
       expect(sprout.secretWord.length, inInclusiveRange(3, 4));
       expect(sprout.meaning, isNotNull);
       expect(dailyPuzzleFor(date, WordLevel.explorer).secretWord.length, lessThanOrEqualTo(5));
-      expect(dailyPuzzleFor(date, WordLevel.builder).secretWord, full.secretWord);
     }
   });
 
@@ -170,6 +169,15 @@ void main() {
     final reopened = SettingsController();
     await reopened.ready;
     expect(reopened.state.chosenWordLevel, WordLevel.explorer);
+  });
+
+  test('three levels; a saved Builder is now a Wordsmith, and never asked again', () async {
+    expect([for (final l in WordLevel.values) l.info.name], ['Sprout', 'Explorer', 'Wordsmith']);
+    expect(wordLevelFromName('nonsense'), isNull);
+    SharedPreferences.setMockInitialValues({'wordLevel': 'builder'});
+    final settings = SettingsController();
+    await settings.ready;
+    expect(settings.state.chosenWordLevel, WordLevel.wordsmith);
   });
 
   testWidgets('the level screen saves the level you pick', (tester) async {
@@ -327,7 +335,7 @@ void main() {
     expect(check(true, 0, 2), DailyCheck.win);
     expect(check(true, 3, 2), DailyCheck.placeMore);
     expect(check(false, 0, 2), DailyCheck.notYet);
-    // Builder and Wordsmith: every letter.
+    // Wordsmith: every letter.
     expect(check(true, 0, 0), DailyCheck.win);
     expect(check(true, 1, 0), DailyCheck.notYet);
   });

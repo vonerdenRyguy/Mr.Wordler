@@ -100,8 +100,8 @@ void main() {
       expect(_slot(i), findsOneWidget);
     }
     expect(_slot(_puzzle.secretWord.length), findsNothing);
-    // The 21 rack letters, and no slot shows a letter yet.
-    expect(_oneLetterTexts(), findsNWidgets(21));
+    // The 16 rack letters, and no slot shows a letter yet.
+    expect(_oneLetterTexts(), findsNWidgets(16));
   });
 
   testWidgets('clue 1 shows the first letter, and leaving does not give the clue back', (tester) async {
@@ -210,7 +210,7 @@ void main() {
     await _pumpFor(tester, 12);
   });
 
-  testWidgets('at Extra large text on 390x844 all 21 rack tiles are on screen and nothing overflows', (tester) async {
+  testWidgets('at Extra large text on 390x844 all 16 rack tiles are on screen and nothing overflows', (tester) async {
     _phone(tester);
     tester.platformDispatcher.textScaleFactorTestValue = 1.6;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -219,7 +219,7 @@ void main() {
     expect(tester.takeException(), isNull);
     const screen = Rect.fromLTWH(0, 0, 390, 844);
     final tiles = _oneLetterTexts();
-    expect(tiles, findsNWidgets(21));
+    expect(tiles, findsNWidgets(16));
     for (final element in tiles.evaluate()) {
       final box = tester.getRect(find.byWidget(element.widget));
       expect(screen.contains(box.topLeft) && screen.contains(box.bottomRight), isTrue);

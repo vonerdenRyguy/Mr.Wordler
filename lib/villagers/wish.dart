@@ -189,10 +189,9 @@ List<Wish> wishesFor(WordLevel level, {Set<Ring> seenRings = const {}}) {
         const Wish.place(Wish.nearMe),
       ];
     case WordLevel.explorer:
-    case WordLevel.builder:
       return [
         ...topics,
-        Wish.length(level == WordLevel.builder ? 5 : 4),
+        const Wish.length(4),
         for (final l in _startLetters) Wish.letter(l, starts: true),
         const Wish.place(Wish.nearMe),
         for (final r in [Ring.river, Ring.forest])

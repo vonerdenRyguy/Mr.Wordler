@@ -35,14 +35,13 @@ void main() {
       // lengths 2..7
       WordLevel.sprout: [1, 2, 3, 3, 3, 3],
       WordLevel.explorer: [1, 2, 3, 3, 3, 3],
-      WordLevel.builder: [1, 1, 2, 3, 3, 3],
       WordLevel.wordsmith: [1, 1, 1, 2, 3, 3],
     };
     for (final e in table.entries) {
       expect([for (var n = 2; n <= 7; n++) stepsFor(e.key, n)], e.value, reason: e.key.name);
       expect(stepsFor(e.key, 1), 0);
     }
-    expect([for (final l in WordLevel.values) tugSecondsFor(l)], [90, 90, 60, 60]);
+    expect([for (final l in WordLevel.values) tugSecondsFor(l)], [90, 90, 60]);
   });
 
   test('the rope: one square for every 2 pulls ahead, never past the end', () {
@@ -180,7 +179,7 @@ void main() {
       }
       expect(two / words, inInclusiveRange(low, high), reason: level.name);
     }
-    final g = full.dealWithMrW('m', _seats(WordLevel.builder, WordLevel.builder), Random(3));
+    final g = full.dealWithMrW('m', _seats(WordLevel.wordsmith, WordLevel.wordsmith), Random(3));
     expect([g.finished, g.roundOf, g.waiting(0)], [[false, true], 0, false]);
     expect(g.totalOf(1), greaterThan(0));
   });
@@ -188,7 +187,7 @@ void main() {
   test('a hint is never empty and only uses your own letters', () {
     final random = Random(11);
     for (var i = 0; i < 300; i++) {
-      final level = WordLevel.values[i % 4];
+      final level = WordLevel.values[i % WordLevel.values.length];
       final g = full.deal('m', _seats(level, level), random);
       final h = full.hint(g.letters, const {}, level);
       expect(h.word, isNotNull);
@@ -211,7 +210,7 @@ void main() {
     expect(h.word!.length, 5);
     expect(h.meaning, isNotNull);
     expect(tugRules.hint(letters, {h.word!}, WordLevel.wordsmith).word, isNot(h.word));
-    expect(tugRules.hint(letters, const {}, WordLevel.builder).word!.length, 4);
+    expect(tugRules.hint(letters, const {}, WordLevel.wordsmith).word!.length, 5);
     expect(tugRules.hint(['Z', 'Z', 'Z', 'Z', 'Z', 'Z', 'Z'], const {}, WordLevel.sprout).word, isNull);
   });
 

@@ -496,10 +496,12 @@ class FirebaseFamilyBackend implements FamilyBackend {
           final at = v['at'];
           out[e.key as String] = OnlinePondPick(
             words: [for (final w in v['words'] as List) w as String],
-            level: wordLevelFromName(v['level'] is int && (v['level'] as int) >= 0 && (v['level'] as int) < 4
-                    ? WordLevel.values[v['level'] as int].name
-                    : null) ??
-                WordLevel.wordsmith,
+            // (2 was Builder and 3 Wordsmith before there were three levels.)
+            level: switch (v['level']) {
+              0 => WordLevel.sprout,
+              1 => WordLevel.explorer,
+              _ => WordLevel.wordsmith,
+            },
             at: at is Timestamp ? at.millisecondsSinceEpoch : 0,
           );
         }

@@ -111,7 +111,7 @@ void main() {
       expect(bottleLevelFor(WordLevel.sprout).letters, 4);
       expect(bottleLevelFor(WordLevel.sprout).tries, 7);
       expect(bottleLevelFor(WordLevel.explorer).tries, 7);
-      expect(bottleLevelFor(WordLevel.builder).tries, 6);
+      expect(bottleLevelFor(WordLevel.wordsmith).tries, 6);
       expect(bottleLevelFor(WordLevel.wordsmith).letters, 5);
     });
 

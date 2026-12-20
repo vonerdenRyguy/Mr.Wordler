@@ -69,7 +69,6 @@ int starsFor(WordLevel level, int length) {
       return length == 3 ? 2 : (length == 4 ? 3 : 4);
     case WordLevel.explorer:
       return length >= 6 ? 4 : length - 2;
-    case WordLevel.builder:
     case WordLevel.wordsmith:
       return length >= 7 ? 4 : (length <= 4 ? 1 : length - 3);
   }
@@ -187,7 +186,6 @@ PondReveal revealOf(Pond pond, List<PondPick> picks, {required bool complete}) {
       return (3, 5);
     case WordLevel.explorer:
       return (3, 6);
-    case WordLevel.builder:
     case WordLevel.wordsmith:
       return (4, 7);
   }

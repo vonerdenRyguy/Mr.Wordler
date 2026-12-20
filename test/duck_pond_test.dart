@@ -63,7 +63,6 @@ void main() {
       const table = {
         WordLevel.sprout: [0, 0, 0, 2, 3, 4, 4, 4, 4],
         WordLevel.explorer: [0, 0, 0, 1, 2, 3, 4, 4, 4],
-        WordLevel.builder: [0, 0, 0, 1, 1, 2, 3, 4, 4],
         WordLevel.wordsmith: [0, 0, 0, 1, 1, 2, 3, 4, 4],
       };
       for (final e in table.entries) {

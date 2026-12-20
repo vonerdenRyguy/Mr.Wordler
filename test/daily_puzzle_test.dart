@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/daily/daily_puzzle.dart';
 import 'package:namer_app/daily/daily_seed.dart';
 import 'package:namer_app/game/balanced_draw.dart';
+import 'package:namer_app/settings/word_level.dart';
 
 void main() {
   final start = DateTime.utc(2026, 11, 14, 12);
@@ -24,12 +25,12 @@ void main() {
     expect(next.theme.id, isNot(a.theme.id));
   });
 
-  test('400 days of puzzles: 21 fair letters that can spell the secret word', () {
+  test('400 days of puzzles: 16 fair letters that can spell the secret word', () {
     for (int d = 0; d < 400; d++) {
       final puzzle = dailyPuzzleFor(start.add(Duration(days: d)));
       final letters = puzzle.letters;
       final why = 'day $d (${puzzle.secretWord}): ${letters.join()}';
-      expect(letters.length, kDailyLetterCount, reason: why);
+      expect(letters.length, WordLevel.wordsmith.info.letters, reason: why);
       expect(puzzle.theme.words.contains(puzzle.secretWord), isTrue, reason: why);
 
       final left = List<String>.from(letters);
@@ -38,10 +39,12 @@ void main() {
       }
 
       final vowels = letters.where(kVowels.contains).length;
-      expect(vowels, inInclusiveRange(7, 9), reason: why);
+      expect(vowels, inInclusiveRange(5, 7), reason: why);
 
       final hard = letters.where(kHardLetters.contains).toList();
-      expect(hard.length, lessThanOrEqualTo(2), reason: why);
+      // At most one hard letter besides the secret word's own.
+      final secretHard = puzzle.secretWord.split('').where(kHardLetters.contains).length;
+      expect(hard.length - secretHard, lessThanOrEqualTo(1), reason: why);
       expect(hard.toSet().length, hard.length, reason: why);
       if (letters.contains('Q')) expect(letters.contains('U'), isTrue, reason: why);
 

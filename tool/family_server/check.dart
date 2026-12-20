@@ -590,7 +590,7 @@ Future<void> run() async {
   await refused('a pond with an extra field', () => pondDoc(leo, pondDay).update({'note': 'hi'}));
   await refused('a pond day that is not a number', () => pondDoc(leo, 0).parent.doc('abc').set({'picks': {leo.uid: pickData()}}));
   await check('Leo sends his; three see three', () async {
-    await leo.backend.submitPond(fid, pondDay, const ['TAPERS', 'PEAR', 'PAST'], WordLevel.builder);
+    await leo.backend.submitPond(fid, pondDay, const ['TAPERS', 'PEAR', 'PAST'], WordLevel.wordsmith);
     await seen(ryan.backend.watchPond(fid, pondDay), (m) => m.length == 3);
   });
   await check('ponds over a week old are cleared, newer ones stay', () async {

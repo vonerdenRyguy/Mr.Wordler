@@ -72,12 +72,11 @@ List<LearnWord> parseLearnWords(String json) =>
 final learnWordsProvider = FutureProvider<List<LearnWord>>(
     (ref) async => parseLearnWords(await rootBundle.loadString('assets/words/learn_words.json', cache: false)));
 
-/// The hardest word a level is given: Sprout 1, Explorer 2, Builder 3,
-/// Wordsmith 4.
+/// The hardest word a level is given: Sprout 1, Explorer 2, Wordsmith
+/// 4.
 int maxLearnLevel(WordLevel level) => switch (level) {
       WordLevel.sprout => 1,
       WordLevel.explorer => 2,
-      WordLevel.builder => 3,
       WordLevel.wordsmith => 4,
     };
 

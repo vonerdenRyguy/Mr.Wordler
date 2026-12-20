@@ -110,34 +110,30 @@ void main() {
     test('forest: 4 for all except Sprout (3)', () {
       expect(minLength(Ring.forest, WordLevel.sprout), 3);
       expect(minLength(Ring.forest, WordLevel.explorer), 4);
-      expect(minLength(Ring.forest, WordLevel.builder), 4);
       expect(minLength(Ring.forest, WordLevel.wordsmith), 4);
     });
 
-    test('river: 4 for sprout/explorer, 5 for builder/wordsmith', () {
+    test('river: 4 for sprout/explorer, 5 for wordsmith', () {
       expect(minLength(Ring.river, WordLevel.sprout), 4);
       expect(minLength(Ring.river, WordLevel.explorer), 4);
-      expect(minLength(Ring.river, WordLevel.builder), 5);
       expect(minLength(Ring.river, WordLevel.wordsmith), 5);
     });
 
-    test('hills: 4 sprout, 5 explorer, 6 builder/wordsmith', () {
+    test('hills: 4 sprout, 5 explorer, 6 wordsmith', () {
       expect(minLength(Ring.hills, WordLevel.sprout), 4);
       expect(minLength(Ring.hills, WordLevel.explorer), 5);
-      expect(minLength(Ring.hills, WordLevel.builder), 6);
       expect(minLength(Ring.hills, WordLevel.wordsmith), 6);
     });
 
-    test('mountains: 4 sprout, 5 explorer, 6 builder, 7 wordsmith', () {
+    test('mountains: 4 sprout, 5 explorer, 7 wordsmith', () {
       expect(minLength(Ring.mountains, WordLevel.sprout), 4);
       expect(minLength(Ring.mountains, WordLevel.explorer), 5);
-      expect(minLength(Ring.mountains, WordLevel.builder), 6);
       expect(minLength(Ring.mountains, WordLevel.wordsmith), 7);
     });
 
     test('clearRadius: 7 for sprout, 6 for all others', () {
       expect(clearRadius(WordLevel.sprout), 7);
-      for (final level in [WordLevel.explorer, WordLevel.builder, WordLevel.wordsmith]) {
+      for (final level in [WordLevel.explorer, WordLevel.wordsmith]) {
         expect(clearRadius(level), 6);
       }
     });

@@ -1,4 +1,4 @@
-// The Daily is a countdown at Builder and Wordsmith, and Play shows how long
+// The Daily is a countdown at Wordsmith, and Play shows how long
 // is left until the next puzzle.
 
 import 'package:flutter/material.dart';
@@ -26,11 +26,10 @@ void main() {
     expect(formatUntilNextDaily(const Duration(seconds: -3)), '0m 0s');
   });
 
-  test('only Builder and Wordsmith race a clock', () {
+  test('only Wordsmith races a clock', () {
     expect(WordLevel.sprout.info.dailyLimit, isNull);
     expect(WordLevel.explorer.info.dailyLimit, isNull);
-    expect(WordLevel.builder.info.dailyLimit, const Duration(minutes: 3));
-    expect(WordLevel.wordsmith.info.dailyLimit, const Duration(minutes: 5));
+    expect(WordLevel.wordsmith.info.dailyLimit, const Duration(minutes: 3));
   });
 
   testWidgets('the Next in text shows the time left', (tester) async {
@@ -61,9 +60,9 @@ void main() {
     }
     await tester.pump(const Duration(seconds: 5));
     expect(find.text('Time left'), findsOneWidget);
-    expect(find.text('04:55'), findsOneWidget);
+    expect(find.text('02:55'), findsOneWidget);
 
-    await tester.pump(const Duration(minutes: 5));
+    await tester.pump(const Duration(minutes: 3));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text("Time's up!"), findsOneWidget);
     await tester.tap(find.text('OK'));

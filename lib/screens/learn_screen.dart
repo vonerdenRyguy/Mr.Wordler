@@ -93,7 +93,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
     final seed = dailySeedForDate(_now);
     final steps = _Step.values.length;
     final index = _step.index;
-    final older = level == WordLevel.builder || level == WordLevel.wordsmith;
+    final older = level == WordLevel.wordsmith;
     _pinned = null;
     final content = switch (_step) {
       _Step.meet => _meet(w),

@@ -21,7 +21,7 @@ class BottleLevel {
 BottleLevel bottleLevelFor(WordLevel level) => switch (level) {
       WordLevel.sprout => const BottleLevel(letters: 4, tries: 7, firstShown: true),
       WordLevel.explorer => const BottleLevel(letters: 5, tries: 7, firstShown: false),
-      WordLevel.builder || WordLevel.wordsmith => const BottleLevel(letters: 5, tries: 6, firstShown: false),
+      WordLevel.wordsmith => const BottleLevel(letters: 5, tries: 6, firstShown: false),
     };
 
 /// The level for a bottle of [letters] letters when only the length is known

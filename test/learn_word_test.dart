@@ -42,7 +42,7 @@ void main() {
     }
     expect(learnWordFor(a, WordLevel.wordsmith, words).word,
         isNot(learnWordFor(a.add(const Duration(days: 1)), WordLevel.wordsmith, words).word));
-    expect(learnWordFor(a, WordLevel.builder, words).word, learnWordFor(a, WordLevel.builder, words).word);
+    expect(learnWordFor(a, WordLevel.wordsmith, words).word, learnWordFor(a, WordLevel.wordsmith, words).word);
   });
 
   test('choices keep their order all day and reviews use other words', () {

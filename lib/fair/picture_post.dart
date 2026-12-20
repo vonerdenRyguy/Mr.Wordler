@@ -52,7 +52,6 @@ class PostLevelInfo {
 PostLevelInfo postLevelInfo(WordLevel level) => switch (level) {
       WordLevel.sprout => const PostLevelInfo(3, 5, 0),
       WordLevel.explorer => const PostLevelInfo(4, 6, 2),
-      WordLevel.builder => const PostLevelInfo(4, 7, 4),
       WordLevel.wordsmith => const PostLevelInfo(5, 7, 6),
     };
 
