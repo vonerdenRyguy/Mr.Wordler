@@ -16,6 +16,9 @@ $repo = 'vonerdenRyguy/Mr.Wordler'
 
 if (git status --porcelain -- lib android pubspec.yaml assets) { throw 'lib, android, assets or pubspec.yaml has changes not committed: commit first, so every release is in git.' }
 
+git fetch -q origin
+if (-not (git branch -r --contains HEAD)) { throw 'This commit is not on GitHub yet: push it first (a release has to point at a pushed commit).' }
+
 # The GitHub sign-in git already has (never printed).
 $env:GCM_INTERACTIVE = 'never'
 $cred = "protocol=https`nhost=github.com`n`n" | git credential fill
