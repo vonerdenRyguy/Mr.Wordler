@@ -15,6 +15,7 @@ import '../explore/fog.dart';
 import '../explore/island_map.dart';
 import '../letterra/band_info.dart';
 import '../explore/regions.dart';
+import '../fair/fair_homes.dart';
 import '../letterra/build_scene.dart';
 import '../letterra/close_up.dart' show myTileTint;
 import '../letterra/globe_art.dart';
@@ -1690,7 +1691,32 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     // The family sees this player is playing (spec-19).
     unawaited(ref.read(familyOnlineProvider.notifier).markSeen());
     await _takeGifts();
+    await _takeFairHearts();
     if (widget.openVillagers && mounted) _openVillagersPage();
+  }
+
+  // spec-44 B: a Letter Fair game played since the last visit, whose home
+  // building stands here, gives a villager a heart (once a day a game).
+  Future<void> _takeFairHearts() async {
+    if (!mounted || _book.isEmpty) return;
+    final games = await takeFairHearts({for (final b in _structures) b.def.word});
+    if (!mounted || games.isEmpty) return;
+    final lines = <String>[];
+    var present = 0;
+    for (final g in games) {
+      final who = _book.villagers[(dayNumber(DateTime.now()) + g.index + 3) % _book.count];
+      final thanks = _book.thank(who.id);
+      if (!thanks.gained) continue;
+      _setBook(thanks.book);
+      if (thanks.becameBestFriend) present += kBestFriendCoins;
+      lines.add('${who.name} loved your ${g.title} game at the ${g.homeName}: +1 heart'
+          '${thanks.becameBestFriend ? ', best friends now (+$kBestFriendCoins coins)' : ''}');
+    }
+    if (lines.isEmpty) return;
+    if (present > 0) ref.read(portfolioProvider.notifier).addCurrency(present);
+    await _saveVillage();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(lines.join('\n'))));
   }
 
   // Letters of yours that stand on someone else's land (built there before

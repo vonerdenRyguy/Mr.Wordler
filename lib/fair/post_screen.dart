@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -13,7 +14,9 @@ import '../sound/sound_service.dart';
 import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
 import '../ui/tokens.dart';
+import '../dictionary/definition_service.dart';
 import 'fair_controller.dart';
+import 'fair_homes.dart';
 import 'picture_post.dart';
 import 'skelter_screen.dart' show SkelterTile;
 
@@ -243,10 +246,15 @@ class _PostScreenState extends ConsumerState<PostScreen> {
     await ref.read(postActionsProvider).save(next);
     if (!mounted) return;
     playSfx(context, Sfx.tap);
+    // spec-44 B: with the House built, the Hint also says what the word means.
+    final meaning = hasFairHome(ref, FairGame.post)
+        ? await ref.read(definitionServiceProvider).getDefinition(post.word)
+        : null;
+    if (!mounted) return;
     setState(() {
       _typed.clear();
       _good = true;
-      _message = 'The first letter is in place. One star less.';
+      _message = 'The first letter is in place. One star less.${meaning == null ? '' : ' It means: $meaning'}';
     });
   }
 
@@ -255,6 +263,7 @@ class _PostScreenState extends ConsumerState<PostScreen> {
   Future<void> _collect(Post post) async {
     if (_collecting || _paid) return;
     _collecting = true;
+    unawaited(recordFairPlay(FairGame.post));
     final portfolio = ref.read(portfolioProvider.notifier);
     await portfolio.ready;
     final coins = await ref.read(postActionsProvider).collect(post, now: DateTime.now());

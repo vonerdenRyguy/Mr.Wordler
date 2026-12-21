@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../letterra/town_layer.dart' show BuildingPicture;
 import '../ui/chunky_card.dart';
+import '../village/magic_word.dart';
+import 'fair_homes.dart';
 import '../ui/tokens.dart';
 
 // spec-37: the Letter Fair island is the menu. Every game is a place on the
@@ -242,7 +246,11 @@ class FairGameSheet extends StatelessWidget {
     required this.status,
     required this.actions,
     this.foot,
+    this.home,
   });
+
+  /// spec-44 B: the game's home building and what it does for you.
+  final Widget? home;
 
   final String title;
   final List<String> howTo;
@@ -279,6 +287,7 @@ class FairGameSheet extends StatelessWidget {
             const SizedBox(height: 4),
             Text(prize, style: WText.label),
             if (foot != null) Text(foot!, style: WText.label),
+            if (home != null) ...[const SizedBox(height: 8), home!],
             const SizedBox(height: 10),
             for (final a in actions) ...[a, const SizedBox(height: 8)],
           ],
@@ -296,3 +305,44 @@ Future<void> showFairSheet(BuildContext context, Widget sheet) => showModalBotto
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (_) => sheet,
     );
+
+/// spec-44 B: a game's home building: its picture and what it does for you,
+/// or where to spell it.
+class FairHomeLine extends ConsumerWidget {
+  const FairHomeLine({super.key, required this.game, this.built});
+
+  final FairGame game;
+
+  /// Whether the home is built; null: read the village (and update when it
+  /// has been read).
+  final bool? built;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final built = this.built ?? ref.watch(fairHomesProvider).valueOrNull?.contains(game) ?? false;
+    final def = magicWordFor(game.home);
+    final where = def == null ? '' : ' ${whereToBuild(def.band)}';
+    return ChunkyCard(
+      key: ValueKey('fair-home-${game.name}'),
+      color: built ? WColors.leafTint : WColors.card,
+      padding: const EdgeInsets.all(10),
+      child: Row(children: [
+        SizedBox(
+          width: 44,
+          height: 44,
+          child: Opacity(
+            opacity: built ? 1 : 0.5,
+            child: BuildingPicture(game.home, fallback: Icon(def?.icon ?? Icons.home_rounded, color: WColors.ink)),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            built ? game.helpLine : 'Spell ${game.home}$where and it helps here: ${game.helper}',
+            style: WText.body.copyWith(fontSize: 15, height: 1.25),
+          ),
+        ),
+      ]),
+    );
+  }
+}

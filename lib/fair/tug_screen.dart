@@ -17,6 +17,7 @@ import '../sound/sound_service.dart';
 import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
 import '../ui/tokens.dart';
+import 'fair_homes.dart';
 import '../ui/wordler_dialog.dart';
 import '../ui/wordler_scaffold.dart';
 import 'fair_controller.dart';
@@ -299,7 +300,8 @@ class _TugScreenState extends ConsumerState<TugScreen> with WidgetsBindingObserv
   }
 
   void _hint(TugRules rules, TugGame g) {
-    final step = min(_hintStep + 1, 2);
+    // spec-44 B: with its home built, the first Hint goes straight to step 2.
+    final step = min(_hintStep + (_hintStep == 0 && hasFairHome(ref, FairGame.tug) ? 2 : 1), 2);
     final h = rules.hint(g.letters, {for (final p in _plays) p.word}, g.seats[_seat].level);
     final word = h.word;
     setState(() {
@@ -386,6 +388,7 @@ class _TugScreenState extends ConsumerState<TugScreen> with WidgetsBindingObserv
     final coins = await ref
         .read(fairProvider.notifier)
         .claim(g.id, withMrW: _kind == TugWith.mrW, tug: true, now: DateTime.now());
+    unawaited(recordFairPlay(FairGame.tug));
     if (_kind == TugWith.phone) await ref.read(fairPhoneTugProvider.notifier).markPaid(g.id, me);
     // Paid before the end card says so, as everywhere else.
     if (coins > 0) portfolio.addPlayReward(coins);
