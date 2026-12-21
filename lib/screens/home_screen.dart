@@ -380,10 +380,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     if (saved == null || saved.boardCells.every((c) => c == null)) {
       setState(() => _village = (
             hasSave: saved != null,
-            journal: saved?.discoveredWords.length ?? 0,
+            journal: saved?.builtNow.length ?? 0,
             buildings: 0,
             rack: saved?.rackCells ?? const [],
-            discovered: saved?.discoveredWords ?? const {},
+            discovered: saved?.builtNow ?? const {},
             fog: null,
             slot: saved?.planetSlot ?? 0,
             words: const [],
@@ -449,10 +449,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     }
     setState(() => _village = (
           hasSave: true,
-          journal: saved.discoveredWords.length,
+          journal: {for (final s in structures) s.def.word}.length,
           buildings: structures.length,
           rack: saved.rackCells,
-          discovered: saved.discoveredWords,
+          discovered: {for (final s in structures) s.def.word},
           fog: fog,
           slot: migrated.planetSlot ?? 0,
           words: [for (final s in structures) s.def.word],

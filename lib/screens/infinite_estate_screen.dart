@@ -99,7 +99,7 @@ import '../ui/wordler_scaffold.dart';
 import '../lore/chapter_card.dart';
 import '../lore/lore_data.dart';
 
-import 'package:flutter/foundation.dart' show ValueListenable, listEquals;
+import 'package:flutter/foundation.dart' show ValueListenable, listEquals, setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1817,6 +1817,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       lastCashedOutScore: _lastCashedOutScore,
       reachedLandmarks: _reachedLandmarks,
       discoveredWords: _discoveredWords,
+      standing: {for (final b in _structures) b.def.word},
       // spec-15 explore state
       mapSeed: _mapSeed,
       mapVersion: _mapVersion,
@@ -2050,6 +2051,9 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       });
       final structures = computeStructures(mine, kept: _keptBuildings, houseCells: homeCellsOf(homes));
       final newlyDiscovered = newDiscoveries(structures, _discoveredWords);
+      // "Built" means standing (Ryan, 2026-12-21): save when that changes, so
+      // the Fair and the Journey see it.
+      final standingChanged = !setEquals({for (final b in _structures) b.def.word}, {for (final b in structures) b.def.word});
       final waiting = _sceneOn && !ref.read(settingsProvider).reduceMotion
           ? [
               if (newlyDiscovered.isNotEmpty) structures.lastWhere((b) => b.def.word == newlyDiscovered.first).ordered,
@@ -2072,8 +2076,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
           _discoveredWords = {..._discoveredWords, ...newlyDiscovered};
         }
       });
+      if (newlyDiscovered.isNotEmpty || standingChanged) await _saveVillage();
       if (newlyDiscovered.isNotEmpty) {
-        await _saveVillage();
         _celebrateNewBuildings(newlyDiscovered);
       }
       _houseVillagers();
@@ -3237,7 +3241,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                   onScoreTap: _refreshScore,
                   totalXp: ref.watch(portfolioProvider.select((p) => p.totalXp)),
                   reduceMotion: ref.watch(settingsProvider.select((s) => s.reduceMotion)),
-                  discoveredCount: _discoveredWords.length,
+                  discoveredCount: {for (final b in _structures) b.def.word}.length,
                   totalMagicWords: kMagicWords.length,
                   onJournal: _openJournal,
                   villagersMet: _book.count,

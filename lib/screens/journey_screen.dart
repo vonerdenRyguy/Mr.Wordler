@@ -37,7 +37,7 @@ List<RegionStop> stopsFromSave(VillageSaveData save, {required bool cloudsOpen, 
   final slot = save.planetSlot ?? 0;
   return journeyStops(
     map: IslandMap.letterra(seed: save.mapSeed, slot: slot),
-    discoveredWords: save.discoveredWords,
+    discoveredWords: save.builtNow,
     foundSpecials: save.foundSpecials,
     metVillagers: {for (final v in save.villagers.villagers) v.id},
     reach: fog == null ? 1 : reachFromFog(fog, slot),

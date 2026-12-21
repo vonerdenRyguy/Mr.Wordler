@@ -58,6 +58,9 @@ import '../villagers/village_book.dart';
 //                         a letter moves (optional; absent = none).
 //   regionsDone         — regions whose every building has been built (the
 //                         +50 coins were paid; optional).
+//   standing            — building words standing on the board when it was
+//                         last saved (Ryan, 2026-12-21: "built" means standing;
+//                         optional, absent = not worked out yet).
 class VillageSaveData {
   final List<String?> boardCells;
   final List<String?> rackCells;
@@ -149,6 +152,14 @@ class VillageSaveData {
   /// spec-22 E: regions (Band index) whose every building has been built.
   final Set<int> regionsDone;
 
+  /// The building words standing when last saved; null in a save from before
+  /// it was kept. Coins for a first building still go by [discoveredWords].
+  final Set<String>? standing;
+
+  /// What counts as built: what stands, or for an older save everything ever
+  /// built.
+  Set<String> get builtNow => standing ?? discoveredWords;
+
   /// spec-19: family roads already paid for and celebrated.
   final Set<String> claimedRoads;
 
@@ -217,6 +228,7 @@ class VillageSaveData {
     this.bandsReached,
     this.keptBuildings = const [],
     this.regionsDone = const {},
+    this.standing,
     this.claimedRoads = const {},
     this.wallSeen = false,
     this.lanternSeen = false,
@@ -278,6 +290,7 @@ class VillageSaveData {
         bandsReached: bandsReached,
         keptBuildings: keptBuildings ?? this.keptBuildings,
         regionsDone: regionsDone,
+        standing: standing,
         claimedRoads: claimedRoads ?? this.claimedRoads,
         wallSeen: wallSeen ?? this.wallSeen,
         lanternSeen: lanternSeen ?? this.lanternSeen,
@@ -333,6 +346,7 @@ class VillageSaveData {
             for (final r in keptBuildings) {'w': r.word, 'p': r.positions, 'a': r.across},
           ],
         if (regionsDone.isNotEmpty) 'regionsDone': regionsDone.toList(),
+        if (standing case final s?) 'standing': s.toList(),
         // spec-19
         if (claimedRoads.isNotEmpty) 'claimedRoads': claimedRoads.toList(),
         if (wallSeen) 'wallSeen': true,
@@ -389,6 +403,7 @@ class VillageSaveData {
         bandsReached: (json['bandsReached'] as List?)?.map((e) => e as int).toSet(),
         keptBuildings: _runs(json['keptBuildings']),
         regionsDone: (json['regionsDone'] as List?)?.map((e) => e as int).toSet() ?? const {},
+        standing: (json['standing'] as List?)?.map((e) => e as String).toSet(),
         claimedRoads: (json['claimedRoads'] as List?)?.map((e) => e as String).toSet() ?? const {},
         wallSeen: json['wallSeen'] as bool? ?? false,
         lanternSeen: json['lanternSeen'] as bool? ?? false,

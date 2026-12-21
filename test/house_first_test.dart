@@ -5,6 +5,7 @@ import 'package:namer_app/letterra/planet.dart';
 import 'package:namer_app/village/block_homes.dart';
 import 'package:namer_app/village/magic_word.dart';
 import 'package:namer_app/village/structures.dart';
+import 'package:namer_app/village/village_save.dart';
 
 // Ryan, 2026-12-21: a house comes first. A building word spelled inside a
 // block of letters is part of the house, and builds only on its own.
@@ -44,6 +45,21 @@ void main() {
     expect(magicRunsOn({...letters, for (final c in under) c: 'A'}), isEmpty);
     // Loose letters hold up no house.
     expect(magicRunsOn({...letters, for (final c in under) c: 'A'}, loose: under).map((r) => r.word), ['DOCK']);
+  });
+
+  test('built means standing; an older save falls back to everything ever built', () {
+    VillageSaveData save(Set<String>? standing) => VillageSaveData.fromJson(VillageSaveData(
+          boardCells: const [null],
+          rackCells: const [],
+          pool: const [],
+          dealtLetters: const [],
+          lastCashedOutScore: 0,
+          discoveredWords: const {'DOCK', 'WELL'},
+          standing: standing,
+        ).toJson());
+    expect(save(null).builtNow, {'DOCK', 'WELL'});
+    expect(save({'WELL'}).builtNow, {'WELL'});
+    expect(save(const {}).builtNow, isEmpty);
   });
 
   test('a house counted from a saved board leaves loose letters out', () {

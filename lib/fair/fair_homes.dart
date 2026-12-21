@@ -126,7 +126,7 @@ Future<List<FairGame>> takeFairHearts(Set<String> standing) async {
 final fairHomesProvider = FutureProvider<Set<FairGame>>((ref) async {
   ref.watch(currentPlayerIdProvider);
   final save = await VillageSaveController().load();
-  final built = save?.discoveredWords ?? const <String>{};
+  final built = save?.builtNow ?? const <String>{};
   return {
     for (final g in FairGame.values)
       if (built.contains(g.home)) g
