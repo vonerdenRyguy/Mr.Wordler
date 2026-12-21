@@ -1184,6 +1184,7 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   - **"Built" means standing:** the save keeps `standing` (building words on the board; `builtNow` falls back to
     `discoveredWords` for an older save until the village opens). The built chip, Journey, Me and Fair helpers
     read it; first-building coins and region-complete still go by `discoveredWords`, so nothing pays twice.
+  - **Roads keep their size** (2026-12-21, merged; S24 build 4079): a town road's width comes from how big a square looks where it is (`squareLookAt`, `globe_painter.dart`), like the houses, not one width for the zoom.
 
 ## Product direction (set by Ryan, 2026-11-14)
 
