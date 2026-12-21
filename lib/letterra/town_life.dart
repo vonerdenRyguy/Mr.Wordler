@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 
 import '../village/block_homes.dart';
@@ -263,6 +264,54 @@ class TownLife {
   final TinyTown town;
   final walkers = <TownWalker>[];
 
+  // Who waits by which thing for a hand, instead of going about.
+  var _waits = const <String, int>{};
+
+  /// [who] (villager to thing) stand waiting by those from now on; whoever is
+  /// no longer among them goes about again from where they stood.
+  void waitAt(Map<String, int> who) {
+    if (mapEquals(who, _waits)) return;
+    final before = _waits;
+    _waits = who;
+    for (final w in walkers) {
+      final at = who[w.folk.id], was = before[w.folk.id];
+      if (at == was || _pose != null) continue;
+      if (at == null && !_places.containsKey(was)) continue;
+      w._steps.clear();
+      w._t = 0;
+      w._in = -1;
+      w._sits = -1;
+      w
+        ..bubble = null
+        ..held = null
+        ..put = null
+        ..perch = null
+        ..lift = 0
+        ..hop = 0
+        ..seen = 1
+        ..mirror = false;
+      if (at != null) {
+        w._where = _places.containsKey(at) ? at : w._where;
+        w.at = _waitSpot(at);
+      }
+      _stand(w);
+    }
+  }
+
+  // By the front corner, clear of the door and of the ! overhead.
+  Offset _waitSpot(int i) {
+    final t = town.things[i], g = t.ground;
+    return t.far + town.front * (g.front + 0.55) + town.right * math.min(1.1, g.right * 0.7);
+  }
+
+  // Waiting: a wave, then a while just looking your way.
+  void _stand(TownWalker w) {
+    w._steps
+      ..add(_Step.act('wave', 1.7, mirror: false))
+      ..add(_Step.act('idle_f', 2.2 + w._rnd.nextDouble() * 1.6));
+    w.pose = 'idle_f';
+  }
+
   /// Squares a second.
   static const speed = 0.9;
 
@@ -313,7 +362,7 @@ class TownLife {
   void _step(TownWalker w, double dt) {
     if (w._steps.isEmpty) {
       w._sits = -1;
-      _plan(w);
+      _waits.containsKey(w.folk.id) ? _stand(w) : _plan(w);
     }
     final s = w._steps.first;
     w._t += dt;

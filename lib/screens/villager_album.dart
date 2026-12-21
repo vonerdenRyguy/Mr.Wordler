@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../explore/island_map.dart';
@@ -11,6 +12,7 @@ import '../ui/wordler_scaffold.dart';
 import '../letterra/planet.dart' show Band;
 import '../village/block_homes.dart' show HomeKind;
 import '../village/magic_word.dart' show whereToBuild;
+import '../villagers/word_asks.dart';
 import '../villagers/village_book.dart';
 import '../villagers/villager_look.dart';
 import 'homes_screens.dart';
@@ -21,19 +23,20 @@ import 'villagers_screens.dart' show VillagerHomes, VillagerHost;
 // planet: met ones are portraits, the rest are silhouettes that say where
 // they are hiding.
 
-class VillagerAlbumPage extends StatelessWidget {
+class VillagerAlbumPage extends ConsumerWidget {
   const VillagerAlbumPage({super.key, required this.host});
 
   final VillagerHost host;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final asks = ref.watch(openAsksProvider);
     return ValueListenableBuilder<VillagerBook>(
       valueListenable: host.villagerBook,
       builder: (context, book, _) {
         final slots = host.islandMap.villagers;
         final met = [...book.villagers]..sort((a, b) => a.id.compareTo(b.id));
-        final wishes = [for (final v in met) if (v.wish != null) v];
+        final wishes = [for (final v in met) if (v.wish != null || asks.containsKey(v.id)) v];
         return WordlerScaffold(
           title: 'Villagers',
           actions: [
@@ -75,9 +78,9 @@ class VillagerAlbumPage extends StatelessWidget {
               ],
               if (wishes.isNotEmpty) ...[
                 const SizedBox(height: WSize.gap3),
-                Text('WISHES TODAY', style: WText.label.copyWith(letterSpacing: 1.1)),
+                Text(asks.isEmpty ? 'WISHES TODAY' : 'TODAY', style: WText.label.copyWith(letterSpacing: 1.1)),
                 const SizedBox(height: WSize.gap2),
-                for (final v in wishes) _WishLine(villager: v, onTap: () => host.openVillagerCard(v.id)),
+                for (final v in wishes) _WishLine(villager: v, ask: asks[v.id], onTap: () => host.openVillagerCard(v.id)),
               ],
               const SizedBox(height: WSize.gap3),
               Text('ALBUM', style: WText.label.copyWith(letterSpacing: 1.1)),
@@ -116,7 +119,10 @@ class VillagerAlbumPage extends StatelessWidget {
 String _capitalize(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
 class _WishLine extends StatelessWidget {
-  const _WishLine({required this.villager, required this.onTap});
+  const _WishLine({required this.villager, this.ask, required this.onTap});
+
+  /// The building where they wait for a hand, instead of their wish.
+  final String? ask;
   final Villager villager;
   final VoidCallback onTap;
 
@@ -138,7 +144,7 @@ class _WishLine extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(v.name, style: WText.button),
-                  Text('"${_capitalize(v.wish!.describe())}."', style: WText.body.copyWith(fontSize: 15)),
+                  Text(ask != null ? 'Waiting at the $ask' : '"${_capitalize(v.wish!.describe())}."', style: WText.body.copyWith(fontSize: 15)),
                 ],
               ),
             ),

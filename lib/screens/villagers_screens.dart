@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../explore/island_map.dart';
 import '../settings/word_level.dart';
@@ -15,6 +16,7 @@ import '../villagers/village_book.dart';
 import '../villagers/villager_look.dart';
 import '../villagers/villager_names.dart';
 import '../villagers/wish.dart';
+import '../villagers/word_asks.dart';
 
 // Everything the player sees about villagers (spec-16): the move-in moment
 // and naming sheet (N162), the villager card (N164), the wish-came-true
@@ -254,17 +256,17 @@ Future<void> showWishGranted(BuildContext context, WishGranted g) {
 Future<void> showVillagerCard(BuildContext context, VillagerHost host, String id) =>
     showVillageSheet<void>(context, VillagerCard(host: host, id: id));
 
-class VillagerCard extends StatefulWidget {
+class VillagerCard extends ConsumerStatefulWidget {
   const VillagerCard({super.key, required this.host, required this.id});
 
   final VillagerHost host;
   final String id;
 
   @override
-  State<VillagerCard> createState() => _VillagerCardState();
+  ConsumerState<VillagerCard> createState() => _VillagerCardState();
 }
 
-class _VillagerCardState extends State<VillagerCard> {
+class _VillagerCardState extends ConsumerState<VillagerCard> {
   // Another idea: 0 = none yet, 1 = first letters, 2 = the whole word,
   // and every press after that is a different word, whole.
   int _ideas = 0;
@@ -302,7 +304,9 @@ class _VillagerCardState extends State<VillagerCard> {
           _ideas = 0;
           _ideaFor = v.wish;
         }
-        final wish = v.wish;
+        // One request at a time: their wish waits until you have helped them.
+        final ask = ref.watch(openAsksProvider)[v.id];
+        final wish = ask == null ? v.wish : null;
         final idea = _ideas > 0 ? _idea(v) : null;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -367,9 +371,19 @@ class _VillagerCardState extends State<VillagerCard> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(wish == null ? '${v.name} is happy!' : '${v.name} wishes for', style: WText.label),
+                  Text(
+                      ask != null
+                          ? '${v.name} needs a hand'
+                          : wish == null
+                              ? '${v.name} is happy!'
+                              : '${v.name} wishes for',
+                      style: WText.label),
                   const SizedBox(height: 4),
-                  if (wish != null) ...[
+                  if (ask != null) ...[
+                    Text('Waiting at the $ask', key: const ValueKey('villager-ask'), style: WText.heading.copyWith(fontSize: 26)),
+                    const SizedBox(height: 4),
+                    const Text('Look for the ! on the planet.', style: WText.label),
+                  ] else if (wish != null) ...[
                     Text(_capitalize(wish.describe()), style: WText.heading.copyWith(fontSize: 26)),
                     const SizedBox(height: 4),
                     Text(
@@ -388,7 +402,7 @@ class _VillagerCardState extends State<VillagerCard> {
               ),
             ),
             const SizedBox(height: WSize.gap3),
-            Row(
+            if (ask == null) Row(
               children: [
                 Expanded(
                   child: ChunkyButton(

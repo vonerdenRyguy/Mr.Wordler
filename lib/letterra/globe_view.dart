@@ -57,13 +57,12 @@ class GlobeView extends StatefulWidget {
     this.overlay,
     this.zoomButtonsBottomFor,
     this.onEmptyHarborTap,
-    this.need,
+    this.needs = const [],
     this.helper,
   });
 
-  /// A building of your own village (its place among its building words) where
-  /// a villager needs you: a ! over it, a button when [onTap] is there.
-  final ({int run, String label, VoidCallback? onTap})? need;
+  /// The buildings of your own village where someone needs you.
+  final List<TownNeed> needs;
 
   /// Only this villager is about in your village, by the building they need a
   /// hand at.
@@ -130,15 +129,30 @@ class GlobeView extends StatefulWidget {
   final double initialZoom;
   final bool showZoomButtons;
 
+  /// Where Home's planet faces just now, for a scene that starts and ends on it.
+  static double homeLon(int mySlot, Iterable<int> slots, {required bool turning}) {
+    if (!turning) return slotAngle(mySlot);
+    final plan = HomeTurn(mySlot, slots);
+    return plan.lonAt((_homeTurnClock.elapsedMicroseconds / 1e6) % plan.totalSeconds);
+  }
+
   @override
   State<GlobeView> createState() => GlobeViewState();
 }
+
+/// Someone needs you at a building of your own village ([run] is its place
+/// among its building words): a ! over it, a button when [onTap] is there.
+/// Villager [who] stands by it, waiting.
+typedef TownNeed = ({int run, String label, String? who, VoidCallback? onTap});
+
+/// The tilt of Home's planet, all of it in view.
+const kGlobeHomeLat = 0.46;
 
 /// The camera latitude that suits a zoom: tilted to show the Lantern when the
 /// whole planet is in view, nearly level when zoomed into a village.
 double _latForZoom(double zoom) {
   final t = ((zoom - 1.25) / 3.0).clamp(0.0, 1.0);
-  return 0.46 + (0.04 - 0.46) * t;
+  return kGlobeHomeLat + (0.04 - kGlobeHomeLat) * t;
 }
 
 /// One clock for the Home planet's turn (see [GlobeViewState._planTurn]).
@@ -464,10 +478,20 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
     return life;
   }
 
-  /// The ! over the building of [GlobeView.need].
-  Widget? _needBadge(GlobeProjection proj, Size size) {
-    final need = widget.need;
-    if (need == null) return null;
+  /// A ! over each building of [GlobeView.needs]. From far off, where they
+  /// would lie over each other, one stands for its neighbours too.
+  List<Widget> _needBadges(GlobeProjection proj, Size size) {
+    final out = <Widget>[], at = <Offset>[];
+    for (final (n, need) in widget.needs.indexed) {
+      final badge = _needBadge(proj, size, need, n);
+      if (badge == null || at.any((p) => (p - badge.rect.center).distance < 44)) continue;
+      at.add(badge.rect.center);
+      out.add(Positioned.fromRect(rect: badge.rect, child: badge.child));
+    }
+    return out;
+  }
+
+  ({Rect rect, Widget child})? _needBadge(GlobeProjection proj, Size size, TownNeed need, int n) {
     for (final v in widget.villages) {
       if (v.slot != widget.focusSlot) continue;
       final town = TinyTown.of(v), i = town.things.indexWhere((t) => t.run == need.run);
@@ -485,7 +509,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
         ),
         child: Text('!', textScaler: TextScaler.noScaling, style: WText.number.copyWith(fontSize: 26)),
       );
-      return Positioned.fromRect(
+      return (
         rect: Rect.fromCenter(center: s.at.translate(0, -tall * 1.1 - 26), width: 48, height: 48),
         child: need.onTap == null
             ? IgnorePointer(child: ExcludeSemantics(child: Padding(padding: const EdgeInsets.all(4), child: badge)))
@@ -493,7 +517,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
                 button: true,
                 label: need.label,
                 child: GestureDetector(
-                  key: const ValueKey('globe-need'),
+                  key: ValueKey(n == 0 ? 'globe-need' : 'globe-need-$n'),
                   behavior: HitTestBehavior.opaque,
                   onTap: need.onTap,
                   child: ExcludeSemantics(child: Padding(padding: const EdgeInsets.all(2), child: badge)),
@@ -509,8 +533,18 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
           if (_helperIn(v) case final life?)
             v.slot: life
           else if (widget.folk[v.slot] case final who? when who.isNotEmpty)
-            v.slot: _lifeOf(v, who),
+            v.slot: _lifeOf(v, who)..waitAt(v.slot == widget.focusSlot ? _waiting(v) : const {}),
       };
+
+  // Who stands by which of the town's things until you have helped them.
+  Map<String, int> _waiting(GlobeVillage v) {
+    final things = TinyTown.of(v).things;
+    return {
+      for (final n in widget.needs)
+        if (n.who case final who?)
+          if (things.indexWhere((t) => t.run == n.run) case final i when i >= 0) who: i,
+    };
+  }
 
   TownLife _lifeOf(GlobeVillage v, List<TownFolk> who) {
     final town = TinyTown.of(v), had = _lives[v.slot];
@@ -761,7 +795,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
                         ),
                       ),
                     ),
-              if (_needBadge(proj, size) case final badge?) badge,
+              ..._needBadges(proj, size),
               if (widget.showZoomButtons && !look)
                 Positioned(
                   right: 8,

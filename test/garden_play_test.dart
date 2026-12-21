@@ -59,16 +59,17 @@ void main() {
   }
 
   Future<void> open(WidgetTester tester,
-      {String level = 'explorer', int hearts = 1, Map<String, Object>? garden, double text = 1, bool people = true}) async {
+      {String level = 'explorer', int hearts = 1, Map<String, Object>? garden, double text = 1, bool people = true,
+      List<(String, int, int, bool)> village = _village, List<String> also = const []}) async {
     final board = List<String?>.filled(_n * _n, null), used = <int>{};
-    for (final (w, r, c, down) in _village) {
+    for (final (w, r, c, down) in village) {
       for (var i = 0; i < w.length; i++) {
         final at = boardIndexAtScreen(440 + r + (down ? i : 0), 238 + c + (down ? 0 : i), harborTurn(0), _n);
         board[at] = w[i];
         used.add(at);
       }
     }
-    final words = {for (final w in _village) w.$1};
+    final words = {for (final w in village) w.$1};
     SharedPreferences.setMockInitialValues({
       'homeIntroSeen': true,
       'wordLevel': level,
@@ -89,8 +90,11 @@ void main() {
         levelTreats: {for (var i = 1; i < 60; i++) i},
         bandsReached: const {0, 1, 2, 3, 4, 5, 6, 7},
         turn: harborTurn(0),
-        discoveredWords: const {'GARDEN'},
-        villagers: VillagerBook([if (people) Villager(id: 'v3', name: 'Pip', cell: used.first, hearts: hearts)]),
+        discoveredWords: identical(village, _village) ? const {'GARDEN'} : words,
+        regionsDone: const {0, 1, 2, 3, 4, 5, 6, 7},
+        villagers: VillagerBook([if (people) Villager(id: 'v3', name: 'Pip', cell: used.first, hearts: hearts),
+          for (final (i, n) in also.indexed) Villager(id: 'v${4 + i}', name: n, cell: used.last),
+        ]),
         cleared: FogMap.empty().clearAround(used.toList(), radius: 6).toBase64(),
       ).toJson()),
     });
@@ -142,10 +146,10 @@ void main() {
     testWidgets('a whole garden job at text size $text', (tester) async {
       await open(tester, text: text);
       await shot(tester, 'home-$text');
-      for (var i = 0; i < 40 && tester.widget<GlobeView>(find.byType(GlobeView)).need == null; i++) {
+      for (var i = 0; i < 40 && tester.widget<GlobeView>(find.byType(GlobeView)).needs.isEmpty; i++) {
         await wait(tester, 4);
       }
-      expect(tester.widget<GlobeView>(find.byType(GlobeView)).need, isNotNull, reason: 'Home shows the ! too');
+      expect(tester.widget<GlobeView>(find.byType(GlobeView)).needs, isNotEmpty, reason: 'Home shows the ! too');
       expect(find.byKey(const ValueKey('globe-need')), findsNothing, reason: 'but only to be seen');
       await toPlanet(tester);
       await until(tester, find.byKey(const ValueKey('globe-need')));
@@ -190,6 +194,37 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('three buildings with a job: one villager asks for one, two villagers for two', (tester) async {
+    const village = [('GARDEN', 5, 13, true), ('BARN', 6, 12, false), ('HOUSE', 9, 9, false)];
+    GlobeView globe() => tester.widget<GlobeView>(find.byType(GlobeView));
+    await open(tester, village: village);
+    await until(tester, find.byType(GlobeView));
+    for (var i = 0; i < 40 && globe().needs.isEmpty; i++) {
+      await wait(tester, 4);
+    }
+    expect(globe().needs, hasLength(1));
+    await toPlanet(tester);
+    await until(tester, find.byKey(const ValueKey('globe-need')));
+    expect(globe().needs, hasLength(1));
+    expect(globe().needs.single.who, 'v3');
+    await wait(tester, 30);
+    await shot(tester, 'one-waits');
+
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, village: village, also: ['Mo']);
+    await until(tester, find.byType(GlobeView));
+    for (var i = 0; i < 40 && globe().needs.isEmpty; i++) {
+      await wait(tester, 4);
+    }
+    await toPlanet(tester);
+    await until(tester, find.byKey(const ValueKey('globe-need')));
+    expect({for (final n in globe().needs) n.who}, {'v3', 'v4'});
+    expect({for (final n in globe().needs) n.run}, hasLength(2));
+    await wait(tester, 30);
+    await shot(tester, 'two-wait');
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('the fifth heart is a best friend, with their present', (tester) async {
     await open(tester, level: 'sprout', hearts: kMaxHearts - 1);
