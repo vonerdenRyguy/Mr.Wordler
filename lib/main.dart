@@ -21,6 +21,7 @@ import 'package:namer_app/settings/settings_controller.dart';
 import 'package:namer_app/sound/sound_service.dart';
 import 'package:namer_app/ui/loading_screen.dart';
 import 'package:namer_app/ui/tokens.dart';
+import 'package:namer_app/updates/update_banner.dart';
 import 'package:namer_app/util/theme_notifier.dart';
 import 'package:provider/provider.dart' hide Consumer;
 
@@ -153,8 +154,14 @@ class _AppRootState extends ConsumerState<AppRoot> {
     if (!_ready) return const LoadingScreen();
     final isFamily = ref.watch(playersProvider.select((s) => s.isFamily));
     final picked = ref.watch(playerPickedProvider);
-    if (isFamily && !picked) return const WhoIsPlayingScreen();
-    // Keyed by player so Home starts afresh when the phone changes hands.
-    return HomeScreen(key: ValueKey(ref.watch(currentPlayerIdProvider)));
+    return Stack(children: [
+      if (isFamily && !picked)
+        const WhoIsPlayingScreen()
+      else
+        // Keyed by player so Home starts afresh when the phone changes hands.
+        HomeScreen(key: ValueKey(ref.watch(currentPlayerIdProvider))),
+      // "A new Mr. Wordler is ready!" (Android, when there is one).
+      const Positioned(top: 0, left: 0, right: 0, child: UpdateBanner()),
+    ]);
   }
 }

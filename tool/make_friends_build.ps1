@@ -46,6 +46,8 @@ Mr. Wordler $version (friends test)
    test build that is not in the Play Store.
 4. Open Mr. Wordler. Settings > Family online, then join with the code Ryan sent.
 5. Something wrong? Settings > Send feedback copies a note; paste it to Ryan.
+6. You only install it once. When there's a new version, Mr. Wordler says
+   "A new Mr. Wordler is ready!": tap Update, then Install. Your village stays.
 "@ | Set-Content -Encoding UTF8 "$out\README.txt"
 
 Get-ChildItem $out | Select-Object Name, @{n='MB';e={[math]::Round($_.Length/1MB,1)}}
