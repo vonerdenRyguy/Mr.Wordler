@@ -706,7 +706,7 @@ class GlobePainter extends CustomPainter {
     _paintMap(canvas, size, proj, look);
     _paintFootbridges(canvas, proj);
     if (zoomedIn) _paintGroundBits(canvas, size, proj);
-    _paintTownGround(canvas, proj);
+    _paintTownGround(canvas, proj, size);
     // The light on a ball; close in there is no round edge left to shade.
     final round = (1 - (zoom - 1.5) / 1.5).clamp(0.0, 1.0).toDouble();
     if (round > 0) {
@@ -924,18 +924,26 @@ class GlobePainter extends CustomPainter {
   }
 
   /// The worn paths of every town, from door to door and down to the pier.
-  void _paintTownGround(Canvas canvas, GlobeProjection proj) {
+  void _paintTownGround(Canvas canvas, GlobeProjection proj, Size size) {
     for (final v in villages) {
       final town = TinyTown.of(v), k = town.spread(proj);
-      // A quarter of a square, and never too thin to see.
-      final wide = math.max(proj.cellPixels * k * 0.25, 0.9);
+      // A quarter of a square where it is, and never too thin to see. A square
+      // looks bigger near you and smaller toward the horizon; the houses go by
+      // that too, so roads keep their size beside them as the planet turns
+      // (Ryan, 2026-12-21: they grew and shrank while dragging).
+      double wideAt(Offset at) =>
+          math.max((standSpot(proj, size, town.place(at, k))?.cell ?? proj.cellPixels) * k * 0.25, 0.9);
+      final wide = wideAt(town.middle);
       final f = town.far(proj);
       if (f > 0 && town.cells.isNotEmpty) _paintClearing(canvas, proj, town, k, f);
       if (f >= 1) continue;
       if (f > 0) canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, 1 - f));
-      final path = Path();
+      final pieces = <(Path, double)>[];
       final light = <Offset>[], dark = <Offset>[], edge = <Offset>[];
-      void road(Iterable<Offset> line) {
+      void road(List<Offset> line) {
+        if (line.isEmpty) return;
+        final path = Path();
+        pieces.add((path, wideAt(line[line.length ~/ 2])));
         var drawing = false;
         for (final at in line) {
           final spot = town.place(at, k), p = boardPoint(proj, spot.dy, spot.dx, 0);
@@ -949,7 +957,7 @@ class GlobePainter extends CustomPainter {
       }
 
       for (final way in town.ways) {
-        road(way.map(TinyTown.spot));
+        road([for (final c in way) TinyTown.spot(c)]);
       }
       // A home's whole block is its yard.
       for (final t in town.things) {
@@ -996,15 +1004,14 @@ class GlobePainter extends CustomPainter {
         (2.9, Color(0xFFDCB57A)),
         (1.8, Color(0xFFE9CB96)),
       ]) {
-        canvas.drawPath(
-          path,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeCap = StrokeCap.round
-            ..strokeJoin = StrokeJoin.round
-            ..strokeWidth = wide * wider
-            ..color = color,
-        );
+        final paint = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..color = color;
+        for (final (path, w) in pieces) {
+          canvas.drawPath(path, paint..strokeWidth = w * wider);
+        }
         if (edge.isNotEmpty && wider < 4 && wider > 2) {
           canvas.drawPoints(
             ui.PointMode.points,
