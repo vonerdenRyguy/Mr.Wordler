@@ -99,6 +99,9 @@ import '../ui/tokens.dart';
 import '../ui/wordler_scaffold.dart';
 import '../lore/chapter_card.dart';
 import '../lore/lore_data.dart';
+import '../villagers/presents.dart';
+import 'present_widgets.dart';
+import '../ui/wordler_dialog.dart';
 
 import 'package:flutter/foundation.dart' show ValueListenable, listEquals, setEquals;
 import 'package:flutter/material.dart';
@@ -2713,6 +2716,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 
   Widget _planetPage() {
     ref.watch(openAsksProvider);
+    ref.watch(presentsProvider);
     final reduce = ref.watch(settingsProvider.select((st) => st.reduceMotion));
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: wordlerOverlayStyle,
@@ -2773,6 +2777,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                         onTap: () => _openAsk(a.word),
                       ),
                 ],
+                gifts: _restoring || _planetBusy ? const [] : _townGifts(reduce),
                 folk: _restoring ? const {} : {..._familyFolk, data.mySlot: _folk()},
                 overlay: (proj, cell) => [
                   if (!_planetBusy) _planetControls(data, proj.zoom, cell, helper),
@@ -2893,6 +2898,86 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     }
   }
 
+  // ── Thank-you presents (boards VL1-VL5) ──────────────────────────────────
+
+  /// [who] was just helped at [word]: they promise a present. The first
+  /// time ever, a note says what that means.
+  Future<void> _promisePresent(Villager who, String word) async {
+    final presents = ref.read(presentsProvider.notifier);
+    final first = (ref.read(presentsProvider)?.nextId ?? 1) == 1;
+    final promised = await presents.promise(who.id, word, DateTime.now(), bestFriend: who.bestFriend);
+    if (!mounted || !promised || !first) return;
+    await showWordlerDialog<void>(
+      context,
+      title: '${who.name} will leave you a present',
+      icon: Image.asset(kPresentAsset, width: 72, height: 72),
+      bodyText: 'Villagers you help say thank you with a present. In a little while it will be '
+          'waiting by the ${word.toLowerCase()}. Tap it to open it!',
+      actions: [WordlerDialogAction('Got it', () {})],
+    );
+  }
+
+  /// Ready presents (wiggling, tap to open) and keepsakes by their buildings.
+  List<TownGift> _townGifts(bool reduce) {
+    final data = ref.read(presentsProvider);
+    if (data == null) return const [];
+    final now = DateTime.now(), spots = <String, int>{}, out = <TownGift>[];
+    int runOf(String word) => _structures.indexWhere((b) => b.def.word == word);
+    for (final k in data.kept) {
+      final run = runOf(k.word);
+      if (run < 0) continue;
+      final spot = spots[k.word] = (spots[k.word] ?? -1) + 1;
+      final name = _book.byId(k.from)?.name;
+      out.add((
+        run: run,
+        spot: spot,
+        label: name == null ? k.what.label : '${k.what.label} from $name',
+        build: (size) => Image.asset(k.what.asset, width: size, height: size, fit: BoxFit.contain),
+        onTap: null,
+      ));
+    }
+    for (final p in data.readyBy(now)) {
+      final run = runOf(p.word);
+      if (run < 0) continue;
+      final spot = spots[p.word] = (spots[p.word] ?? -1) + 1;
+      final name = _book.byId(p.from)?.name ?? 'a friend';
+      out.add((
+        run: run,
+        spot: spot,
+        label: 'A present from $name. Tap to open',
+        build: (size) => WigglingPresent(size: size, reduceMotion: reduce),
+        onTap: () => _openPresent(p),
+      ));
+    }
+    return out;
+  }
+
+  Future<void> _openPresent(Present waiting) async {
+    if (_planetBusy) return;
+    final first = (ref.read(presentsProvider)?.opened ?? 0) == 0;
+    final p = await ref.read(presentsProvider.notifier).open(waiting.id);
+    if (p == null || !mounted) return;
+    final name = _book.byId(p.from)?.name ?? 'A friend';
+    switch (p.kind) {
+      case PresentKind.letter:
+        ref.read(gridGameControllerProvider.notifier).addGiftLetter(p.letter ?? 'E');
+        unawaited(_saveVillage());
+      case PresentKind.coins:
+        ref.read(portfolioProvider.notifier).addCurrency(p.amount); // paid first, as a moment requires
+      case PresentKind.xp || PresentKind.keepsake:
+        break;
+    }
+    setState(() => _planetBusy = true);
+    await showPresentOpening(context, p,
+        name: name,
+        reduceMotion: ref.read(settingsProvider).reduceMotion,
+        sound: ref.read(soundProvider),
+        first: first);
+    if (!mounted) return;
+    setState(() => _planetBusy = false);
+    if (p.kind == PresentKind.xp) await _giveXp(p.amount);
+  }
+
   // ── The Mill's and the Dock's word jobs (spec-43) ────────────────────────
 
   /// Today's open requests (word_asks.dart): the building, and who waits by
@@ -2913,6 +2998,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   // One request for each villager without one, once the village is read.
   void _handOutAsks() {
     if (!mounted || _restoring || _structures.isEmpty) return;
+    unawaited(ref.read(presentsProvider.notifier).tidy({for (final b in _structures) b.def.word}));
     unawaited(ref.read(wordAsksProvider.notifier).handOutToday(
         [for (final v in _book.villagers) v.id], [for (final b in _structures) b.def.word], DateTime.now()));
   }
@@ -2928,7 +3014,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   Future<void> _openWordJob(WordJobKind kind) async {
     final who = _askAt(kind.building)?.who;
     final round = ref.read(wordJobsProvider)?.roundsToday(kind, DateTime.now()) ?? 0;
-    var best = false;
+    var best = false, helped = false;
     await showVillageSheet<void>(
       context,
       WordJobCard(
@@ -2939,6 +3025,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
           if (!ref.read(wordJobsProvider.notifier).finish(kind, DateTime.now(), round: round)) {
             return (coins: 0, heart: false);
           }
+          helped = true;
           if (round > 0) {
             ref.read(portfolioProvider.notifier).addCurrency(kLaterRoundCoins);
             return (coins: kLaterRoundCoins, heart: false);
@@ -2958,7 +3045,12 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         },
       ),
     );
-    if (!mounted || !best || who == null) return;
+    if (!mounted) return;
+    if (best && who != null) await _bestFriendMoment(who);
+    if (helped && who != null && mounted) await _promisePresent(who, kind.building);
+  }
+
+  Future<void> _bestFriendMoment(Villager who) async {
     await showRewardMoment(
       context,
       ribbon: 'Best friends!',
@@ -3019,7 +3111,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     setState(() => _planetBusy = true);
     await look(GardenStage.ask);
     if (!mounted) return;
-    var best = false;
+    var best = false, gardenHelped = false;
     final reduce = ref.read(settingsProvider).reduceMotion;
     await Navigator.of(context).push(PageRouteBuilder<void>(
       opaque: false,
@@ -3033,6 +3125,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         },
         onDone: () {
           if (!garden.finish(DateTime.now())) return (coins: 0, heart: false);
+          gardenHelped = true;
           final thanks = _book.thank(need.who.id);
           best = thanks.becameBestFriend;
           ref.read(portfolioProvider.notifier).addCurrency(kGardenCoins + (best ? kBestFriendCoins : 0));
@@ -3058,6 +3151,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       );
       if (!mounted) return;
     }
+    if (gardenHelped && mounted) await _promisePresent(need.who, 'GARDEN');
+    if (!mounted) return;
     setState(() {
       _helper = null;
       _planetBusy = false;

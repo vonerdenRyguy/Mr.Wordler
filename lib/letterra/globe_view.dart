@@ -58,8 +58,12 @@ class GlobeView extends StatefulWidget {
     this.zoomButtonsBottomFor,
     this.onEmptyHarborTap,
     this.needs = const [],
+    this.gifts = const [],
     this.helper,
   });
+
+  /// Presents and keepsakes standing by buildings of your own village.
+  final List<TownGift> gifts;
 
   /// The buildings of your own village where someone needs you.
   final List<TownNeed> needs;
@@ -144,6 +148,28 @@ class GlobeView extends StatefulWidget {
 /// among its building words): a ! over it, a button when [onTap] is there.
 /// Villager [who] stands by it, waiting.
 typedef TownNeed = ({int run, String label, String? who, VoidCallback? onTap});
+
+/// Something small standing by a building of your own village ([run], as in
+/// [TownNeed]): a present to open, or a keepsake. [spot] 0 is just right of
+/// the building, 1 just left, 2 further right... [build] makes it at a size.
+typedef TownGift = ({int run, int spot, String label, Widget Function(double size) build, VoidCallback? onTap});
+
+/// Where a [TownGift] at [spot] stands beside thing [i] of [town], or null
+/// when it is off screen or too small to see.
+Rect? giftRect(GlobeProjection proj, Size size, TinyTown town, int i, int spot) {
+  final k = town.spread(proj);
+  final s = standSpot(proj, size, town.place(town.standing(i, proj), k));
+  if (s == null) return null;
+  final grow = 1 + (TinyTown.farBig - 1) * town.far(proj);
+  final tall = s.cell * k * town.things[i].size * grow;
+  final side = math.min(72.0, s.cell * k * 1.1 * grow);
+  if (side < 16) return null;
+  final dir = spot.isEven ? 1 : -1, step = spot ~/ 2;
+  // On the ground in front, off to one side, clear of the building's front.
+  final x = s.at.dx + dir * (tall * 0.8 + side * (0.45 + 0.95 * step));
+  final rect = Rect.fromLTWH(x - side / 2, s.at.dy - side * 0.55 + tall * 0.12, side, side);
+  return (Offset.zero & size).inflate(side).overlaps(rect) ? rect : null;
+}
 
 /// The tilt of Home's planet, all of it in view.
 const kGlobeHomeLat = 0.46;
@@ -491,6 +517,40 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
     return out;
   }
 
+  /// Each of [GlobeView.gifts] on the ground beside its building, once you
+  /// are near enough to see it.
+  List<Widget> _giftSpots(GlobeProjection proj, Size size) {
+    final out = <Widget>[];
+    for (final v in widget.villages) {
+      if (v.slot != widget.focusSlot) continue;
+      final town = TinyTown.of(v);
+      for (final (n, g) in widget.gifts.indexed) {
+        final i = town.things.indexWhere((t) => t.run == g.run);
+        if (i < 0) continue;
+        final rect = giftRect(proj, size, town, i, g.spot);
+        if (rect == null) continue;
+        final side = rect.width;
+        final child = g.build(side);
+        out.add(Positioned.fromRect(
+          rect: rect,
+          child: g.onTap == null
+              ? IgnorePointer(child: ExcludeSemantics(child: child))
+              : Semantics(
+                  button: true,
+                  label: g.label,
+                  child: GestureDetector(
+                    key: ValueKey('globe-gift-$n'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: g.onTap,
+                    child: ExcludeSemantics(child: child),
+                  ),
+                ),
+        ));
+      }
+    }
+    return out;
+  }
+
   ({Rect rect, Widget child})? _needBadge(GlobeProjection proj, Size size, TownNeed need, int n) {
     for (final v in widget.villages) {
       if (v.slot != widget.focusSlot) continue;
@@ -795,6 +855,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
                         ),
                       ),
                     ),
+              ..._giftSpots(proj, size),
               ..._needBadges(proj, size),
               if (widget.showZoomButtons && !look)
                 Positioned(

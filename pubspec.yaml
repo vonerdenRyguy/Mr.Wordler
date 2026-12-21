@@ -50,6 +50,7 @@ flutter:
     - assets/fair/pictures/
     - assets/images/village_preview.png
     - assets/globe/
+    - assets/presents/
     - assets/intro/
     - assets/village/buildings/
     - assets/village/cards/
