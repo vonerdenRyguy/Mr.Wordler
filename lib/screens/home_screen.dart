@@ -57,6 +57,8 @@ import 'family_online_screens.dart';
 import 'family_page.dart';
 import '../fair/fair_controller.dart';
 import '../fair/fair_screen.dart';
+import '../fair/tug_news.dart';
+import '../fair/tug_screen.dart';
 import 'family_screens.dart';
 import 'helping_screens.dart';
 import 'lantern_screens.dart';
@@ -64,6 +66,7 @@ import 'home_tips.dart';
 import 'infinite_estate_screen.dart';
 import 'planet_moments.dart';
 import 'settings_screen.dart';
+import 'tug_scene.dart';
 import 'shop_screen.dart';
 import '../shop/shop_controller.dart';
 import 'word_level_screen.dart';
@@ -229,6 +232,75 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     } finally {
       _telling = false;
     }
+    await _playTug();
+  }
+
+  // Someone took their turn in a tug with you: it plays on the planet, once,
+  // and you pull now or later (tug_scene.dart). Never over anything else, and
+  // only on Play; until then it waits.
+  ({TugNews news, PlanetData data, int theirs, double sky})? _tug;
+  bool _tugLooking = false, _barsAway = false;
+  int _badgePop = 0;
+  final _skyKey = GlobalKey(), _badgeKey = GlobalKey();
+
+  bool get _calm {
+    if (!mounted || !_onTop || _telling || _tug != null || _page != HomePage.play.index) return false;
+    final s = ref.read(settingsProvider);
+    return _village != null &&
+        _planet.value != null &&
+        s.loaded &&
+        s.homeIntroSeen &&
+        (s.storySeen || !ref.read(openingStoryOnProvider));
+  }
+
+  Future<void> _playTug() async {
+    if (_tugLooking || !_calm) return;
+    _tugLooking = true;
+    try {
+      await ref.read(fairPhoneTugProvider.notifier).ready;
+      if (!mounted) return;
+      await ref.read(fairProvider.notifier).ready;
+      if (!_calm || tugNews(ref).isEmpty) return;
+      final sky = (_skyKey.currentContext?.findRenderObject() as RenderBox?)?.size.height;
+      if (sky == null) return;
+      final news = await takeTugNews(ref);
+      if (news == null || !_calm) return;
+      final data = _planet.value!;
+      setState(() {
+        _tug = (
+          news: news,
+          data: data,
+          theirs: tugHarbor(data, news.partner, ref.read(familyOnlineProvider).slots),
+          sky: sky,
+        );
+        _barsAway = true;
+      });
+    } finally {
+      _tugLooking = false;
+    }
+  }
+
+  void _endTug({bool pop = false}) {
+    if (!mounted) return;
+    setState(() {
+      _tug = null;
+      _barsAway = false;
+      if (pop) _badgePop++;
+    });
+  }
+
+  Future<void> _pullNow(TugNews news) async {
+    final route = MaterialPageRoute<void>(builder: (_) => TugScreen(tugId: news.game.id, kind: news.kind));
+    final done = Navigator.of(context).push(route);
+    // Home is as it was again once the round covers it.
+    route.animation?.addStatusListener((s) {
+      if (s == AnimationStatus.completed && _tug != null) _endTug();
+    });
+    await done;
+    if (!mounted) return;
+    if (_tug != null) _endTug();
+    _loadVillage();
+    await claimFamilyCoins(ref, context);
   }
 
   // The family's cards play one at a time; news that arrives meanwhile is told
@@ -559,6 +631,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   Future<void> _open(Widget screen) async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
     if (!mounted) return;
+    // Turns seen in the Fair need no scene.
+    if (screen is FairScreen) await takeTugNews(ref);
+    if (!mounted) return;
     // The village (buildings, Journal) may have changed.
     _loadVillage();
     await claimFamilyCoins(ref, context);
@@ -574,6 +649,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   Future<void> _introDone() async {
     await ref.read(settingsProvider.notifier).markHomeIntroSeen();
     await _pickFirstLevel();
+    await _playTug();
   }
 
   // A player who has never picked a word level picks one now (they can keep
@@ -737,6 +813,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   Widget build(BuildContext context) {
     // Loads the shop's tile colour for whoever is playing.
     ref.watch(shopProvider);
+    // Someone pulled while you look at Home.
+    ref.listen(fairPhoneTugProvider, (_, __) => _playTug());
+    ref.listen(familyOnlineProvider.select((s) => s.tugs), (_, __) => _playTug());
     // The family's villages changing (spec-19).
     ref.listen(familyOnlineProvider.select((s) => s.lands), (_, __) => _loadVillage());
     ref.listen(familyOnlineProvider.select((s) => s.roads), (_, __) {
@@ -846,6 +925,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       ),
       _PlayPage(
         planet: _planet,
+        skyKey: _skyKey,
+        badgeKey: _badgeKey,
+        badgePop: _badgePop,
         playedToday: playedToday,
         wordDone: wordClaimed || wordOfDay == null,
         streak: liveStreak,
@@ -905,16 +987,42 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                     ref.read(soundProvider).play(Sfx.whoosh);
                     setState(() => _page = i);
                     if (i == HomePage.family.index) showFirstTip(context, ref, FirstTip.family);
+                    if (i == HomePage.play.index) _playTug();
                   },
                   children: pages,
                 ),
               ),
             ),
+            if (_tug case final tug?)
+              Positioned.fill(
+                child: TugScene(
+                  key: ValueKey(tug.news.key),
+                  news: tug.news,
+                  data: tug.data,
+                  theirSlot: tug.theirs,
+                  me: myPlanetPlayer(players.current, online),
+                  skyHeight: tug.sky,
+                  turning: ref.watch(homePlanetTurnsProvider),
+                  reduceMotion: settings.reduceMotion,
+                  alive: ref.watch(ambientMotionProvider),
+                  badge: () {
+                    final box = _badgeKey.currentContext?.findRenderObject() as RenderBox?;
+                    return box == null || !box.attached ? null : box.localToGlobal(Offset(box.size.width / 2, 30));
+                  },
+                  onPull: () => _pullNow(tug.news),
+                  onHome: () => setState(() => _barsAway = false),
+                  onDone: () => _endTug(pop: true),
+                ),
+              ),
             Positioned(
               top: 0,
               left: 0,
               right: 0,
-              child: _ChromeBackdrop(
+              child: _Bar(
+                away: _barsAway,
+                still: settings.reduceMotion,
+                up: true,
+                child: _ChromeBackdrop(
                 pages: _pages,
                 clock: _clock,
                 page: _page,
@@ -940,13 +1048,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                     ),
                   ),
                 ),
-              ),
+              )),
             ),
             Positioned(
               left: 0,
               right: 0,
               bottom: 0,
-              child: _ReportSize(
+              child: _Bar(
+                away: _barsAway,
+                still: settings.reduceMotion,
+                up: false,
+                child: _ReportSize(
                 onSize: (s) => _setChrome(bottom: s.height),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -980,7 +1092,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                     ),
                   ],
                 ),
-              ),
+              )),
             ),
             if (_heartTick > 0)
               Positioned(
@@ -1109,6 +1221,9 @@ class _RenderReportSize extends RenderProxyBox {
 class _PlayPage extends ConsumerStatefulWidget {
   const _PlayPage({
     required this.planet,
+    required this.skyKey,
+    required this.badgeKey,
+    required this.badgePop,
     required this.playedToday,
     required this.wordDone,
     required this.streak,
@@ -1125,6 +1240,11 @@ class _PlayPage extends ConsumerStatefulWidget {
   final VoidCallback onJourney;
 
   final ValueNotifier<PlanetData?> planet;
+
+  /// Where the planet's picture and the Games button are, for the tug scene;
+  /// [badgePop] goes up when a turn was just saved for later.
+  final GlobalKey skyKey, badgeKey;
+  final int badgePop;
 
   /// For the Today strip: what is done today and the Daily streak.
   final bool playedToday;
@@ -1174,6 +1294,7 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
             top: 0,
             height: skyHeight,
             child: ValueListenableBuilder<PlanetData?>(
+              key: widget.skyKey,
               valueListenable: widget.planet,
               builder: (context, data, _) => data == null
                   ? const ColoredBox(color: kGlobeSky)
@@ -1205,7 +1326,12 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
                 children: [
                   Align(
                     alignment: Alignment.bottomRight,
-                    child: _GamesBadge(waiting: ref.watch(fairWaitingProvider), onTap: widget.onGames),
+                    child: _GamesBadge(
+                      key: widget.badgeKey,
+                      waiting: ref.watch(fairWaitingProvider),
+                      pop: reduce ? 0 : widget.badgePop,
+                      onTap: widget.onGames,
+                    ),
                   ),
                   const SizedBox(height: WSize.gap2),
                   ChunkyButton(
@@ -1230,7 +1356,10 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
 /// The round green Games badge (spec-21 K331): the Letter Fair, with a red
 /// number for bridges waiting for you.
 class _GamesBadge extends StatelessWidget {
-  const _GamesBadge({required this.waiting, required this.onTap});
+  const _GamesBadge({super.key, required this.waiting, this.pop = 0, required this.onTap});
+
+  /// The red number pops each time this goes up.
+  final int pop;
 
   final int waiting;
   final VoidCallback onTap;
@@ -1264,7 +1393,13 @@ class _GamesBadge extends StatelessWidget {
                 Positioned(
                   right: -4,
                   top: -4,
-                  child: Container(
+                  child: TweenAnimationBuilder<double>(
+                    key: ValueKey(pop),
+                    tween: Tween(begin: pop > 0 ? 2.0 : 1.0, end: 1.0),
+                    duration: Duration(milliseconds: pop > 0 ? 700 : 0),
+                    curve: Curves.elasticOut,
+                    builder: (_, k, child) => Transform.scale(scale: k, child: child),
+                    child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                     constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
                     alignment: Alignment.center,
@@ -1276,7 +1411,7 @@ class _GamesBadge extends StatelessWidget {
                     child: Text('$waiting',
                         textScaler: TextScaler.noScaling,
                         style: WText.buttonSmall.copyWith(fontSize: 14, color: WColors.white)),
-                  ),
+                  )),
                 ),
             ]),
             Text('Games',
@@ -2031,4 +2166,19 @@ class _Badge extends StatelessWidget {
       child: child,
     );
   }
+}
+
+/// Home's floating bars, sliding off while a scene plays on the planet.
+class _Bar extends StatelessWidget {
+  const _Bar({required this.away, required this.still, required this.up, required this.child});
+  final bool away, still, up;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSlide(
+        offset: Offset(0, away ? (up ? -1.1 : 1.1) : 0),
+        duration: still ? Duration.zero : const Duration(milliseconds: 380),
+        curve: Curves.easeInOutCubic,
+        child: child,
+      );
 }

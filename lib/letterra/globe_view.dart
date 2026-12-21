@@ -129,6 +129,13 @@ class GlobeView extends StatefulWidget {
   final double initialZoom;
   final bool showZoomButtons;
 
+  /// Where Home's planet faces just now, for a scene that starts and ends on it.
+  static double homeLon(int mySlot, Iterable<int> slots, {required bool turning}) {
+    if (!turning) return slotAngle(mySlot);
+    final plan = HomeTurn(mySlot, slots);
+    return plan.lonAt((_homeTurnClock.elapsedMicroseconds / 1e6) % plan.totalSeconds);
+  }
+
   @override
   State<GlobeView> createState() => GlobeViewState();
 }
@@ -138,11 +145,14 @@ class GlobeView extends StatefulWidget {
 /// Villager [who] stands by it, waiting.
 typedef TownNeed = ({int run, String label, String? who, VoidCallback? onTap});
 
+/// The tilt of Home's planet, all of it in view.
+const kGlobeHomeLat = 0.46;
+
 /// The camera latitude that suits a zoom: tilted to show the Lantern when the
 /// whole planet is in view, nearly level when zoomed into a village.
 double _latForZoom(double zoom) {
   final t = ((zoom - 1.25) / 3.0).clamp(0.0, 1.0);
-  return 0.46 + (0.04 - 0.46) * t;
+  return kGlobeHomeLat + (0.04 - kGlobeHomeLat) * t;
 }
 
 /// One clock for the Home planet's turn (see [GlobeViewState._planTurn]).

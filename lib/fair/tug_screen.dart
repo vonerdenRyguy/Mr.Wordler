@@ -265,7 +265,7 @@ class _TugScreenState extends ConsumerState<TugScreen> with WidgetsBindingObserv
         await ref.read(fairProvider.notifier).updateMrWTug(after);
         return after;
       case TugWith.phone:
-        final after = g.withRound(_seat, words);
+        final after = g.withRound(_seat, words, movedAt: DateTime.now().millisecondsSinceEpoch);
         await ref.read(fairPhoneTugProvider.notifier).update(after);
         return after;
       case TugWith.online:
