@@ -311,6 +311,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   Map<int, List<TownFolk>> _familyFolk = const {};
   Set<int> _reachedLandmarks = {};
   Set<String> _discoveredWords = {};
+  // The standing buildings the save last had (null: never stored).
+  Set<String>? _savedStanding;
   // Rack pinning is a pure UI affordance (no mechanical effect), so it's
   // deliberately not persisted -- it's about tracking intent within a
   // single visit, not a permanent record.
@@ -1574,6 +1576,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       _lastCashedOutScore = migrated.lastCashedOutScore;
       _reachedLandmarks = migrated.reachedLandmarks;
       _discoveredWords = migrated.discoveredWords;
+      _savedStanding = migrated.standing;
       // ── spec-15: restore explore state ──────────────────────────────────
       _mapSeed = migrated.mapSeed;
       _mapVersion = migrated.mapVersion;
@@ -2053,7 +2056,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       final newlyDiscovered = newDiscoveries(structures, _discoveredWords);
       // "Built" means standing (Ryan, 2026-12-21): save when that changes, so
       // the Fair and the Journey see it.
-      final standingChanged = !setEquals({for (final b in _structures) b.def.word}, {for (final b in structures) b.def.word});
+      final standingNow = {for (final b in structures) b.def.word};
+      final standingChanged = _savedStanding == null || !setEquals(_savedStanding, standingNow);
       final waiting = _sceneOn && !ref.read(settingsProvider).reduceMotion
           ? [
               if (newlyDiscovered.isNotEmpty) structures.lastWhere((b) => b.def.word == newlyDiscovered.first).ordered,
@@ -2076,7 +2080,10 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
           _discoveredWords = {..._discoveredWords, ...newlyDiscovered};
         }
       });
-      if (newlyDiscovered.isNotEmpty || standingChanged) await _saveVillage();
+      if (newlyDiscovered.isNotEmpty || standingChanged) {
+        await _saveVillage();
+        _savedStanding = standingNow;
+      }
       if (newlyDiscovered.isNotEmpty) {
         _celebrateNewBuildings(newlyDiscovered);
       }
