@@ -1,0 +1,250 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../letterra/planet.dart';
+import '../letterra/planet_data.dart';
+import '../online/family_online_controller.dart';
+import '../online/family_villages.dart';
+import '../players/players.dart';
+import 'fair_controller.dart';
+import 'picture_post.dart';
+import 'post_screen.dart';
+import 'tug_of_words.dart';
+import 'tug_screen.dart';
+import 'word_bridge.dart';
+import 'word_bridge_screen.dart';
+
+/// A turn someone in the family took in a game with you, while you were away:
+/// Home plays it as a scene on your planet, once, and you answer now or later
+/// (Ryan, 2026-12-21). Games with Mr. W never make news: he plays at once.
+sealed class TurnNews {
+  const TurnNews({required this.partner, required this.movedAt});
+
+  final Player partner;
+
+  /// When they played, ms since 1970 (0 if not known): the newest plays.
+  final int movedAt;
+
+  /// The scene of a turn is played once.
+  String get key;
+
+  /// What goes between the two villages.
+  TurnProp get prop;
+
+  /// The game's name, under the headline.
+  String get game;
+  String get headline;
+  String get line;
+
+  /// The button that opens the game.
+  String get now;
+
+  /// The screen [now] opens.
+  Widget screen();
+}
+
+enum TurnProp { rope, postcard, planks }
+
+/// Their round of Tug of Words is in (or the match is over).
+class TugNews extends TurnNews {
+  TugNews({required this.match, required this.kind, required this.seat, required super.partner})
+      : super(movedAt: match.movedAt);
+
+  final TugGame match;
+  final TugWith kind;
+
+  /// Yours; the other one has just pulled.
+  final int seat;
+
+  @override
+  String get key => '${kind.name}:${match.id}:${match.done ? 'end' : 'turn'}';
+  @override
+  TurnProp get prop => TurnProp.rope;
+  @override
+  String get game => 'Tug of Words';
+
+  int get theirPull => match.totalOf(1 - seat);
+
+  /// Squares the flag stands on your side before they pull, and after.
+  int get before => match.done ? ropeSquares(match.totalOf(seat)) : 0;
+  int get after => ropeSquares((match.done ? match.totalOf(seat) : 0) - theirPull);
+
+  @override
+  String get headline {
+    final n = theirPull;
+    return n == 0 ? '${partner.name} had a go!' : '${partner.name} pulled $n ${n == 1 ? 'step' : 'steps'}!';
+  }
+
+  @override
+  String get line => !match.done
+      ? 'Pull it back now, or save your turn for later.'
+      : switch (match.winner) {
+          null => 'Dead even!',
+          final w when w == seat => 'But your pull was stronger. You win!',
+          _ => 'That beats your pull. ${partner.name} wins this one.',
+        };
+
+  @override
+  String get now => match.done ? 'See the end' : 'Pull now';
+
+  @override
+  Widget screen() => TugScreen(tugId: match.id, kind: kind);
+}
+
+/// They sent you a postcard to spell, or had their go at the one you sent.
+class PostNews extends TurnNews {
+  PostNews({required this.post, required super.partner}) : super(movedAt: post.movedAt?.millisecondsSinceEpoch ?? 0);
+
+  final Post post;
+
+  /// It is yours to spell; else it is theirs, finished.
+  bool get toYou => !post.done;
+
+  @override
+  String get key => 'post:${post.id}:${post.done ? 'end' : 'sent'}';
+  @override
+  TurnProp get prop => TurnProp.postcard;
+  @override
+  String get game => 'Picture Post';
+
+  @override
+  String get headline => toYou
+      ? '${partner.name} sent you a postcard!'
+      : post.spelled
+          ? '${partner.name} spelled your word!'
+          : '${partner.name} had a go at your word';
+
+  @override
+  String get line => toYou
+      ? 'Spell the word from the pictures now, or save it for later.'
+      : post.spelled
+          ? 'Your pictures did it. Collect your stars now, or later.'
+          : 'See how close they got now, or later.';
+
+  @override
+  String get now => toYou ? 'Spell it' : 'See it';
+
+  @override
+  Widget screen() => PostScreen(postId: post.id);
+}
+
+/// They laid planks on your bridge (or laid the last one).
+class BridgeNews extends TurnNews {
+  const BridgeNews({
+    required this.id,
+    required this.bridge,
+    required this.kind,
+    required super.partner,
+    super.movedAt = 0,
+  });
+
+  final String id;
+  final BridgeGame bridge;
+  final BridgeWith kind;
+
+  /// Planks laid on their last turn.
+  int get laid {
+    final last = bridge.planks.last.move;
+    return bridge.planks.where((p) => p.move == last).length;
+  }
+
+  @override
+  String get key => 'bridge:$id:${bridge.done ? 'end' : bridge.moves}';
+  @override
+  TurnProp get prop => TurnProp.planks;
+  @override
+  String get game => 'Word Bridge';
+
+  @override
+  String get headline =>
+      bridge.done ? 'The bridge is built!' : '${partner.name} laid ${laid == 1 ? 'a plank' : '$laid planks'}!';
+
+  @override
+  String get line => bridge.done
+      ? '${partner.name} laid the last plank. See your word now, or later.'
+      : 'Lay yours now, or save your turn for later.';
+
+  @override
+  String get now => bridge.done ? 'See it' : 'Lay planks';
+
+  @override
+  Widget screen() => WordBridgeScreen(bridgeId: id, kind: kind);
+}
+
+/// Turns the others have taken that you haven't answered (or, for a game they
+/// finished, haven't seen the end of), oldest first.
+List<TurnNews> turnNews(WidgetRef ref) {
+  final players = ref.read(playersProvider), me = ref.read(currentPlayerIdProvider);
+  final online = ref.read(familyOnlineProvider), uid = online.account?.uid;
+  final claimed = ref.read(fairProvider).claimed;
+  Player? member(String id) => online.family?.member(id) == null ? null : familyPlayer(online, id);
+  Player? onPhone(String id) => switch (players.byId(id)) { final p? => phonePlanetPlayer(p), null => null };
+
+  // Tug of Words: they have played their round and now it's yours, or they
+  // played last and it's over.
+  bool theyJustPulled(TugGame g, int seat) => g.finished[1 - seat] && (!g.finished[seat] || g.first == seat);
+  // Word Bridge: they laid the last planks.
+  bool theyLaid(BridgeGame g, int seat) => g.planks.isNotEmpty && g.planks.last.seat != seat;
+
+  final posts = ref.read(postTableProvider);
+  final out = <TurnNews>[
+    for (final t in ref.read(fairPhoneTugProvider))
+      if (t.waitingOn(me) && theyJustPulled(t.game, t.game.seatOf(me)))
+        if (onPhone(t.partnerOf(me)) case final p?)
+          TugNews(match: t.game, kind: TugWith.phone, seat: t.game.seatOf(me), partner: p),
+    for (final b in ref.read(fairPhoneProvider))
+      if (b.waitingOn(me) && theyLaid(b.game, b.seatOf(me)))
+        if (onPhone(b.partnerOf(me)) case final p?)
+          BridgeNews(id: b.id, bridge: b.game, kind: BridgeWith.phone, partner: p),
+    if (uid != null) ...[
+      for (final t in online.tugs)
+        if (t.has(uid) && theyJustPulled(t.game, t.seatOf(uid)) && !claimed.contains(tugClaimKey(t.id)))
+          if (member(t.partnerOf(uid)) case final p?)
+            TugNews(match: t.game, kind: TugWith.online, seat: t.seatOf(uid), partner: p),
+      for (final b in online.bridges)
+        if (b.has(uid) && theyLaid(b.game, b.seatOf(uid)) && (b.game.done ? !claimed.contains(b.id) : b.turnOf(uid)))
+          if (member(b.partnerOf(uid)) case final p?)
+            BridgeNews(id: b.id, bridge: b.game, kind: BridgeWith.online, partner: p, movedAt: b.movedAt),
+    ],
+    if (posts.mode != PostMode.mrW)
+      for (final p in posts.posts)
+        if (p.from != kPostMrW &&
+            p.to != kPostMrW &&
+            ((p.to == posts.me && p.isSent && !p.done) ||
+                (p.from == posts.me && p.done && !claimed.contains(postClaimKey(p.id)))))
+          if ((posts.mode == PostMode.online ? member : onPhone)(p.to == posts.me ? p.from : p.to) case final who?)
+            PostNews(post: p, partner: who),
+  ];
+  // (A stable order: two at the same moment stay as they came.)
+  final at = {for (final (i, n) in out.indexed) n: i};
+  return out..sort((a, b) => a.movedAt != b.movedAt ? a.movedAt - b.movedAt : at[a]! - at[b]!);
+}
+
+const _seenKey = 'tugScenesSeen';
+
+/// The newest turn not shown yet, or null. All of them count as shown from now
+/// on: only the newest gets a scene, the rest wait on the Games button.
+Future<TurnNews?> takeTurnNews(WidgetRef ref) async {
+  final key = PlayerKeys.of(_seenKey);
+  final news = turnNews(ref);
+  final prefs = await SharedPreferences.getInstance();
+  final seen = prefs.getStringList(key) ?? const [];
+  final fresh = [for (final n in news) if (!seen.contains(n.key)) n];
+  if (fresh.isEmpty) return null;
+  // Enough to remember: games are tidied away after a week.
+  final all = [...seen, for (final n in fresh) n.key];
+  await prefs.setStringList(key, all.length > 80 ? all.sublist(all.length - 80) : all);
+  return fresh.last;
+}
+
+/// The harbor the other's side comes from: where their village is shown, else
+/// where it will be.
+int turnHarbor(PlanetData data, Player partner, Map<String, int>? slots) {
+  for (final e in data.players.entries) {
+    if (e.value.id == partner.id && e.key != data.mySlot) return e.key;
+  }
+  if (slots?[partner.id] case final s? when s != data.mySlot) return s;
+  final next = [for (final d in const [1, 7, 2, 6, 3, 5, 4]) (data.mySlot + d) % kHarborSlots];
+  return next.firstWhere((s) => !data.takenSlots.contains(s), orElse: () => next.first);
+}

@@ -10,7 +10,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart' hide ChangeNotifierProvi
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/explore/fog.dart';
 import 'package:namer_app/fair/fair_controller.dart';
+import 'package:namer_app/fair/picture_post.dart';
 import 'package:namer_app/fair/tug_of_words.dart';
+import 'package:namer_app/fair/word_bridge.dart';
 import 'package:namer_app/fair/tug_screen.dart';
 import 'package:namer_app/game/board_turn.dart';
 import 'package:namer_app/game/word_landing.dart';
@@ -85,7 +87,12 @@ void main() {
   }
 
   Future<void> open(WidgetTester tester, List<TugGame> games,
-      {bool reduce = false, List<String>? seen, double text = 1.15, String current = 'p1'}) async {
+      {bool reduce = false,
+      List<String>? seen,
+      double text = 1.15,
+      String current = 'p1',
+      List<PhoneBridge> bridges = const [],
+      List<Post> posts = const []}) async {
     tugPhone(tester, const Size(411, 914), text);
     SharedPreferences.setMockInitialValues({
       'homeIntroSeen': true,
@@ -102,6 +109,8 @@ void main() {
         'currentId': current,
         'nextNumber': 3,
       }),
+      if (bridges.isNotEmpty) FairPhoneController.prefsKey: jsonEncode([for (final b in bridges) b.toJson()]),
+      if (posts.isNotEmpty) 'fairPhonePosts': jsonEncode([for (final p in posts) PhonePost(post: p).toJson()]),
       FairPhoneTugController.prefsKey: jsonEncode([for (final g in games) PhoneTug(game: g).toJson()]),
       'infiniteEstateVillageSave': _village(const [('GARDEN', 5, 13, true), ('RAN', 8, 12, false), ('DOVE', 8, 13, false)]),
       'p2_infiniteEstateVillageSave': _village(const [('SHELL', 5, 13, true), ('HUT', 5, 9, false), ('EEL', 7, 13, false)]),
@@ -132,7 +141,7 @@ void main() {
 
   testWidgets('it plays by itself, Later winds it into the Games button, and it never plays again', (tester) async {
     await open(tester, [theirTurn()]);
-    await until(tester, k('tug-scene'), 10);
+    await until(tester, k('turn-scene'), 10);
     var ms = 0;
     for (final to in [250, 1000, 1700, 2500, 3100, 3500, 4150, 4800, 5350]) {
       await tester.pump(Duration(milliseconds: to - ms));
@@ -142,9 +151,9 @@ void main() {
     await wait(tester, 5);
     await shot(tester, 'card');
     expect(find.text('Mia pulled 5 steps!'), findsOneWidget);
-    expect(k('tug-scene-them'), findsOneWidget);
-    expect(k('tug-scene-me'), findsOneWidget);
-    await tester.tap(k('tug-scene-later'));
+    expect(k('turn-scene-them'), findsOneWidget);
+    expect(k('turn-scene-me'), findsOneWidget);
+    await tester.tap(k('turn-scene-later'));
     await tester.pump();
     ms = 0;
     for (final to in [350, 900, 1400, 1800]) {
@@ -154,14 +163,14 @@ void main() {
     }
     await wait(tester, 20);
     await shot(tester, 'home');
-    expect(k('tug-scene'), findsNothing);
+    expect(k('turn-scene'), findsNothing);
     expect(find.bySemanticsLabel(RegExp('^Games, [1-9]')), findsOneWidget);
     // The bars are back, and the turn still waits.
     await tester.tap(find.text('Me').last);
     await wait(tester);
     await tester.tap(find.text('Play').last);
     await wait(tester);
-    expect(k('tug-scene'), findsNothing);
+    expect(k('turn-scene'), findsNothing);
     expect(app(tester).read(fairPhoneTugProvider).single.waitingOn('p1'), isTrue);
     expect((await SharedPreferences.getInstance()).getStringList('tugScenesSeen'), ['phone:t1:turn']);
     expect(tester.takeException(), isNull);
@@ -169,18 +178,18 @@ void main() {
 
   testWidgets('a tap skips to the card, and Pull now opens your round', (tester) async {
     await open(tester, [theirTurn()]);
-    await until(tester, k('tug-scene'), 10);
-    expect(k('tug-scene-card'), findsNothing);
-    await tester.tap(k('tug-scene'));
+    await until(tester, k('turn-scene'), 10);
+    expect(k('turn-scene-card'), findsNothing);
+    await tester.tap(k('turn-scene'));
     await tester.pump();
-    expect(k('tug-scene-card'), findsOneWidget);
-    await tester.tap(k('tug-scene-now'));
+    expect(k('turn-scene-card'), findsOneWidget);
+    await tester.tap(k('turn-scene-now'));
     await wait(tester);
     expect(find.byType(TugScreen), findsOneWidget);
     expect(find.text('Your round: 90 seconds'), findsOneWidget);
     Navigator.of(tester.element(find.byType(TugScreen))).pop();
     await wait(tester);
-    expect(k('tug-scene'), findsNothing);
+    expect(k('turn-scene'), findsNothing);
     expect(k('home-my-village').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -194,41 +203,107 @@ void main() {
           done0: true,
           done1: true),
     ], reduce: true, text: 1.6);
-    await until(tester, k('tug-scene-card'));
+    await until(tester, k('turn-scene-card'));
     await shot(tester, 'end');
     expect(find.text('Mia pulled 1 step!'), findsOneWidget);
     expect(find.textContaining('You win!'), findsOneWidget);
     expect(find.text('See the end'), findsOneWidget);
-    await tester.tap(k('tug-scene-later'));
+    await tester.tap(k('turn-scene-later'));
     await wait(tester);
-    expect(k('tug-scene'), findsNothing);
+    expect(k('turn-scene'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('of several only the newest plays; none for your own turn, a match not begun, or one already seen',
       (tester) async {
     await open(tester, [theirTurn('old').withTime(5), theirTurn('new').withTime(9)]);
-    await until(tester, k('tug-scene'), 10);
+    await until(tester, k('turn-scene'), 10);
     expect((await SharedPreferences.getInstance()).getStringList('tugScenesSeen'), ['phone:old:turn', 'phone:new:turn']);
-    await tester.tap(k('tug-scene'));
+    await tester.tap(k('turn-scene'));
     await tester.pump();
-    await tester.tap(k('tug-scene-later'));
+    await tester.tap(k('turn-scene-later'));
     await wait(tester, 30);
-    expect(k('tug-scene'), findsNothing);
+    expect(k('turn-scene'), findsNothing);
 
     // Mia, who has pulled, sees nothing.
     await tester.pumpWidget(const SizedBox());
     await open(tester, [theirTurn()], current: 'p2');
     await wait(tester, 30);
-    expect(k('tug-scene'), findsNothing);
+    expect(k('turn-scene'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await open(tester, [tugGame('t2', seats: _seats, first: 1)]);
     await wait(tester, 30);
-    expect(k('tug-scene'), findsNothing);
+    expect(k('turn-scene'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await open(tester, [theirTurn()], seen: ['phone:t1:turn']);
     await wait(tester, 30);
-    expect(k('tug-scene'), findsNothing);
+    expect(k('turn-scene'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  Future<void> play(WidgetTester tester, String name, List<int> at) async {
+    await until(tester, k('turn-scene'), 10);
+    var ms = 0;
+    for (final to in at) {
+      await tester.pump(Duration(milliseconds: to - ms));
+      ms = to;
+      await shot(tester, '$name-$to');
+    }
+    await wait(tester, 5);
+    await shot(tester, '$name-card');
+  }
+
+  testWidgets('Word Bridge: the planks they laid drop into place', (tester) async {
+    await open(tester, const [], bridges: [
+      const PhoneBridge(
+        id: 'b1',
+        seats: ['p2', 'p1'],
+        game: BridgeGame(length: 5, hands: [['N'], ['A', 'I']], turn: 1, planks: [
+          Plank('T', 0, 0), Plank('R', 0, 0), Plank('A', 1, 1), Plank('I', 0, 2), Plank('N', 0, 2), //
+        ]),
+      ),
+    ]);
+    await play(tester, 'bridge', [2500, 3500, 4100]);
+    expect(find.text('The bridge is built!'), findsOneWidget);
+    await tester.tap(k('turn-scene-later'));
+    await wait(tester, 30);
+    expect(k('turn-scene'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Word Bridge: halfway, your turn', (tester) async {
+    await open(tester, const [], bridges: [
+      const PhoneBridge(
+        id: 'b2',
+        seats: ['p2', 'p1'],
+        game: BridgeGame(length: 6, hands: [['N'], ['A', 'I', 'S']], turn: 1, planks: [Plank('T', 0, 0), Plank('R', 0, 0)]),
+      ),
+    ]);
+    await play(tester, 'bridge2', [3500, 4000]);
+    expect(find.text('Mia laid 2 planks!'), findsOneWidget);
+    expect(find.text('Lay planks'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Picture Post: their postcard flies over; and a sent one comes back spelled', (tester) async {
+    const card = Post(id: 'x1', from: 'p2', to: 'p1', word: 'CAT', offered: ['cat'], sent: ['cat'], letters: 'CATS');
+    await open(tester, const [], posts: [card]);
+    await play(tester, 'post', [2300, 2600, 3000]);
+    expect(find.text('Mia sent you a postcard!'), findsOneWidget);
+    expect(find.text('Spell it'), findsOneWidget);
+    expect(k('turn-scene-postcard'), findsOneWidget);
+    await tester.tap(k('turn-scene-later'));
+    await wait(tester, 30);
+    expect(k('turn-scene'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, const [], posts: [
+      const Post(id: 'x2', from: 'p1', to: 'p2', word: 'CAT', offered: ['cat'], sent: ['cat'], letters: 'CATS', done: true, spelled: true),
+    ]);
+    await until(tester, k('turn-scene'), 10);
+    await tester.tap(k('turn-scene'));
+    await tester.pump();
+    expect(find.text('Mia spelled your word!'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

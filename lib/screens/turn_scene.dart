@@ -1,8 +1,9 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
-import '../fair/tug_news.dart';
+import '../fair/turn_news.dart';
 import '../fair/tug_of_words.dart' show kTugGoal;
 import '../letterra/globe_art.dart';
 import '../letterra/globe_painter.dart';
@@ -16,14 +17,14 @@ import '../sound/sound_service.dart';
 import '../ui/chunky_button.dart';
 import '../ui/tokens.dart';
 
-// Someone took their turn in a tug of war with you (Ryan, 2026-12-21; boards
-// GC1-GC5): Home's planet turns to the sea between your two villages, a rope
-// flies over from their pier, they heave, and a card asks: pull now, or later?
-// Later winds the rope into the Games button and turns back Home. Nothing
-// stays on the planet afterwards.
+// Someone took their turn in a game with you (Ryan, 2026-12-21; boards
+// GC1-GC5): Home's planet turns to the sea between your two villages and their
+// turn comes over from their pier (a rope they heave on, a postcard, planks
+// for your bridge), then a card asks: now, or later? Later sends it into the
+// Games button and turns back Home. Nothing stays on the planet afterwards.
 
-class TugScene extends StatefulWidget {
-  const TugScene({
+class TurnScene extends StatefulWidget {
+  const TurnScene({
     super.key,
     required this.news,
     required this.data,
@@ -40,7 +41,7 @@ class TugScene extends StatefulWidget {
     required this.onDone,
   });
 
-  final TugNews news;
+  final TurnNews news;
   final PlanetData data;
   final int theirSlot;
   final Player me;
@@ -62,7 +63,7 @@ class TugScene extends StatefulWidget {
   /// True while nothing of Home shows through, so Home needn't be drawn.
   final ValueChanged<bool> onCover;
 
-  /// Pull now (the scene stays until the round has opened over it).
+  /// Now (the scene stays until the round has opened over it).
   final VoidCallback onPull;
 
   /// Later: Home's bars may come back.
@@ -72,15 +73,25 @@ class TugScene extends StatefulWidget {
   final VoidCallback onDone;
 
   @override
-  State<TugScene> createState() => _TugSceneState();
+  State<TurnScene> createState() => _TurnSceneState();
 }
 
-class _TugSceneState extends State<TugScene> with TickerProviderStateMixin {
-  static const _heaves = [3300, 3950, 4600];
+class _TurnSceneState extends State<TurnScene> with TickerProviderStateMixin {
   static const _heaveMs = 420;
-  static const _inMs = 5600, _outMs = 2300;
+  static const _outMs = 2300;
 
-  late final AnimationController _in = AnimationController(vsync: this, duration: const Duration(milliseconds: _inMs))
+  /// When each heave, or plank, lands (ms).
+  late final List<int> _beats = switch (widget.news) {
+    TugNews(theirPull: > 0) => const [3300, 3950, 4600],
+    BridgeNews n => [for (var i = 0; i < n.laid; i++) 3300 + i * (n.laid > 3 ? 1950 ~/ n.laid : 650)],
+    _ => const [],
+  };
+
+  /// The card comes up after the last beat (the postcard has none).
+  late final int _cardAt = widget.news is PostNews ? 3300 : (_beats.isEmpty ? 3300 : _beats.last + 500);
+  late final int _inMs = _cardAt + 500;
+
+  late final AnimationController _in = AnimationController(vsync: this, duration: Duration(milliseconds: _inMs))
     ..addListener(() {
       _sounds();
       _cover();
@@ -140,15 +151,13 @@ class _TugSceneState extends State<TugScene> with TickerProviderStateMixin {
     widget.onCover(now);
   }
 
-  bool get _pulls => widget.news.theirPull > 0;
-
   void _sounds() {
     final ms = _in.value * _inMs;
     final cues = [
       (500.0, Sfx.whoosh),
       (2150.0, Sfx.whoosh),
-      if (_pulls)
-        for (final h in _heaves) (h + 120.0, Sfx.clack),
+      if (widget.news is PostNews) (2900.0, Sfx.tap),
+      for (final h in _beats) (h + 120.0, Sfx.clack),
     ];
     while (_heard < cues.length && ms >= cues[_heard].$1) {
       playSfx(context, cues[_heard].$2);
@@ -197,7 +206,7 @@ class _TugSceneState extends State<TugScene> with TickerProviderStateMixin {
         if (!did) _in.isCompleted ? _later() : _skip();
       },
       child: GestureDetector(
-        key: const ValueKey('tug-scene'),
+        key: const ValueKey('turn-scene'),
         behavior: HitTestBehavior.opaque,
         onTap: _skip,
         // (No swiping to the other pages meanwhile.)
@@ -231,16 +240,19 @@ class _TugSceneState extends State<TugScene> with TickerProviderStateMixin {
     Offset at(Offset pier) => proj.project(pier.dy, mid + lonDelta(mid, pier.dx).clamp(-1.05, 1.05)).p;
     final mine = at(_mine), theirs = at(_theirs);
 
-    // Three heaves, each a third of the way, with a little give after it.
+    // Three heaves, each a third of the way, with a little give after it; or
+    // a plank laid at each beat.
+    final news = widget.news;
     var pulled = 0.0, strain = 0.0;
-    if (_pulls) {
-      for (final h in _heaves) {
-        final k = _t(h.toDouble(), (h + _heaveMs).toDouble());
-        pulled += Curves.easeOutBack.transform(k) / 3;
-        if (k > 0 && k < 1) strain = math.sin(k * math.pi);
-      }
+    final laid = <double>[];
+    for (final h in _beats) {
+      final k = _t(h.toDouble(), (h + _heaveMs).toDouble());
+      pulled += Curves.easeOutBack.transform(k) / _beats.length;
+      laid.add(k);
+      if (k > 0 && k < 1) strain = math.sin(k * math.pi);
     }
-    final squares = widget.news.before + (widget.news.after - widget.news.before) * pulled;
+    if (news is! TugNews) strain = 0;
+    final squares = news is TugNews ? news.before + (news.after - news.before) * pulled : 0.0;
     final wind = _o(0, 700, Curves.easeInCubic);
     final swayAt = _sway.value * 2 * math.pi;
     final badge = widget.badge() ?? Offset(size.width - 46, size.height - 190);
@@ -306,12 +318,30 @@ class _TugSceneState extends State<TugScene> with TickerProviderStateMixin {
               ),
             ),
           ),
-          if (rope.thrown > 0 && wind < 1) Positioned.fill(child: CustomPaint(painter: _RopePainter(rope))),
-          marker(widget.news.partner, theirs, _t(1600, 2000, Curves.easeOutBack),
-              side * (strain * 0.3 + math.sin(swayAt) * 0.02), 'tug-scene-them'),
+          if (news is TugNews && rope.thrown > 0 && wind < 1)
+            Positioned.fill(child: CustomPaint(painter: _RopePainter(rope))),
+          if (news is BridgeNews && wind < 1)
+            Positioned.fill(
+              child: CustomPaint(
+                painter: _PlanksPainter(_Planks(
+                  from: Offset.lerp(mine.dx < theirs.dx ? mine : theirs, badge, wind)!,
+                  to: Offset.lerp(mine.dx < theirs.dx ? theirs : mine, badge, wind)!,
+                  length: news.bridge.length,
+                  before: news.bridge.planks.length - news.laid,
+                  laid: laid,
+                  shown: _t(2150, 2700, Curves.easeOut),
+                  size: 1 - wind * 0.85,
+                )),
+              ),
+            ),
+          if (news is PostNews && wind < 1 && _t(2150, 2160) > 0)
+            _postcard(theirs, mine, Offset.lerp(Offset((mine.dx + side * 88).clamp(56.0, size.width - 56), mine.dy - 64), badge, wind)!, 1 - wind * 0.8,
+                swayAt, _t(2150, 2900)),
+          marker(news.partner, theirs, _t(1600, 2000, Curves.easeOutBack),
+              side * (strain * 0.3 + math.sin(swayAt) * 0.02), 'turn-scene-them'),
           marker(widget.me, mine, _t(2750, 3150, Curves.easeOutBack), side * strain * 0.16 - math.sin(swayAt) * 0.02,
-              'tug-scene-me'),
-          if (strain > 0.05 && !_leaving)
+              'turn-scene-me'),
+          if (news is TugNews && strain > 0.05 && !_leaving)
             Positioned(
               left: (theirs.dx - 60).clamp(8.0, size.width - 128).toDouble(),
               top: math.max(24, theirs.dy - 142),
@@ -320,20 +350,183 @@ class _TugSceneState extends State<TugScene> with TickerProviderStateMixin {
             ),
           if (saved > 0)
             Positioned(right: 16, top: badge.dy - 78, child: Opacity(opacity: saved, child: const _Saved())),
-          if (_in.value * _inMs >= 5100 && _o(0, 350) < 1)
+          if (_in.value * _inMs >= _cardAt && _o(0, 350) < 1)
             Positioned(
               left: 0,
               right: 0,
               bottom: 0,
               child: FractionalTranslation(
-                translation: Offset(0, 1 - _t(5100, 5600, Curves.easeOutCubic) + _o(0, 350, Curves.easeInCubic)),
-                child: _Card(news: widget.news, onPull: _pull, onLater: _later),
+                translation: Offset(
+                    0, 1 - _t(_cardAt.toDouble(), _inMs.toDouble(), Curves.easeOutCubic) + _o(0, 350, Curves.easeInCubic)),
+                child: _Card(news: news, onPull: _pull, onLater: _later),
               ),
             ),
         ],
       ),
     );
   }
+}
+
+extension on _TurnSceneState {
+  /// The postcard flies over in an arc, [flight] 0..1, and lands at [rest].
+  Widget _postcard(Offset from, Offset to, Offset rest, double size, double swayAt, double flight) {
+    final k = Curves.easeInOut.transform(flight);
+    final span = (rest - from).distance;
+    final at = Offset.lerp(from, rest, k)! - Offset(0, span * 0.6 * 4 * k * (1 - k)) - Offset(0, 40 * (1 - k));
+    final tilt = flight < 1 ? (1 - k) * 2.4 + math.sin(k * 9) * 0.2 : math.sin(swayAt) * 0.06 - 0.08;
+    final s = (0.55 + 0.45 * k) * size;
+    return Positioned(
+      left: at.dx - 46,
+      top: at.dy - 34,
+      width: 92,
+      height: 68,
+      child: Transform.rotate(angle: tilt, child: Transform.scale(scale: s, child: const _Postcard())),
+    );
+  }
+}
+
+/// A postcard: a picture on the front, a stamp in the corner.
+class _Postcard extends StatelessWidget {
+  const _Postcard();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        key: const ValueKey('turn-scene-postcard'),
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+          color: WColors.white,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
+          boxShadow: const [BoxShadow(color: Color(0x553B2A1E), blurRadius: 8, offset: Offset(0, 5))],
+        ),
+        child: Stack(children: [
+          Positioned.fill(
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(3),
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [WColors.skyTint, WColors.sky, WColors.leaf],
+                  stops: [0, 0.55, 0.56],
+                ),
+              ),
+              child: const Icon(Icons.wb_sunny_rounded, color: WColors.sun, size: 24),
+            ),
+          ),
+          Positioned(
+            right: 2,
+            top: 2,
+            child: Container(
+              width: 16,
+              height: 19,
+              decoration: BoxDecoration(
+                color: WColors.coral,
+                border: Border.all(color: WColors.white, width: 2),
+              ),
+            ),
+          ),
+        ]),
+      );
+}
+
+/// How the bridge stands just now, from the left pier to the right.
+@immutable
+class _Planks {
+  const _Planks({
+    required this.from,
+    required this.to,
+    required this.length,
+    required this.before,
+    required this.laid,
+    required this.shown,
+    required this.size,
+  });
+
+  final Offset from, to;
+  final int length;
+
+  /// Planks already there, and how far each new one has dropped in (0..1).
+  final int before;
+  final List<double> laid;
+
+  /// The empty bridge appearing, 0..1.
+  final double shown;
+  final double size;
+
+  Offset at(double k) {
+    final span = (to - from).distance;
+    return Offset.lerp(from, to, k)! - Offset(0, span * 0.16 * 4 * k * (1 - k) * size);
+  }
+
+  bool same(_Planks o) =>
+      o.from == from &&
+      o.to == to &&
+      o.before == before &&
+      listEquals(o.laid, laid) &&
+      o.shown == shown &&
+      o.size == size;
+}
+
+class _PlanksPainter extends CustomPainter {
+  const _PlanksPainter(this.b);
+  final _Planks b;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (b.shown <= 0) return;
+    final s = math.max(0.35, b.size);
+    final edge = Paint()
+      ..color = WColors.ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5 * s;
+    // The two ropes it hangs from.
+    final rails = Path()..addPolygon([for (var i = 0; i <= 30; i++) b.at(i / 30 * b.shown)], false);
+    canvas.drawPath(
+        rails.shift(Offset(0, -14 * s)),
+        Paint()
+          ..color = const Color(0xFF9A6630)
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = 4 * s);
+    final step = 1 / b.length;
+    final w = (b.to - b.from).distance * step * 0.86;
+    for (var i = 0; i < b.length; i++) {
+      final k = (i + 0.5) * step;
+      if (k > b.shown) break;
+      final c = b.at(k), dir = b.at(k + 0.01) - b.at(k - 0.01);
+      final fresh = i - b.before;
+      final drop = fresh < 0 ? 1.0 : (fresh < b.laid.length ? b.laid[fresh] : 0.0);
+      canvas
+        ..save()
+        ..translate(c.dx, c.dy - (drop > 0 ? (1 - Curves.easeOutBack.transform(drop)) * 60 * s : 0))
+        ..rotate(math.atan2(dir.dy, dir.dx));
+      final r = RRect.fromRectAndRadius(
+          Rect.fromCenter(center: Offset.zero, width: w, height: 22 * s), Radius.circular(4 * s));
+      if (drop > 0) {
+        final face = Paint()..color = Color.lerp(const Color(0xFFE9B872), const Color(0xFFC98B47), (i % 3) / 2)!;
+        canvas
+          ..drawRRect(r.shift(Offset(0, 4 * s)), Paint()..color = const Color(0x402B1A0E))
+          ..drawRRect(r, face)
+          ..drawRRect(r, edge)
+          ..drawLine(Offset(-w * 0.3, -3 * s), Offset(w * 0.25, -3 * s),
+              Paint()
+                ..color = const Color(0x55FFFFFF)
+                ..strokeWidth = 2 * s);
+      } else {
+        canvas.drawRRect(
+            r,
+            Paint()
+              ..color = const Color(0x88FFFFFF)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2 * s);
+      }
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PlanksPainter oldDelegate) => !b.same(oldDelegate.b);
 }
 
 /// A person's round badge on a pin over their pier.
@@ -417,19 +610,13 @@ class _Saved extends StatelessWidget {
 
 class _Card extends StatelessWidget {
   const _Card({required this.news, required this.onPull, required this.onLater});
-  final TugNews news;
+  final TurnNews news;
   final VoidCallback onPull, onLater;
 
   @override
   Widget build(BuildContext context) {
-    final name = news.partner.name, n = news.theirPull, g = news.game;
-    final end = switch (g.winner) {
-      null => 'Dead even!',
-      final w when w == news.seat => 'But your pull was stronger. You win!',
-      _ => 'That beats your pull. $name wins this one.',
-    };
     return Container(
-      key: const ValueKey('tug-scene-card'),
+      key: const ValueKey('turn-scene-card'),
       padding: EdgeInsets.fromLTRB(20, 18, 20, 18 + MediaQuery.viewPaddingOf(context).bottom),
       decoration: const BoxDecoration(
         color: WColors.card,
@@ -448,20 +635,19 @@ class _Card extends StatelessWidget {
                 Semantics(
                   header: true,
                   liveRegion: true,
-                  child: Text(n == 0 ? '$name had a go!' : '$name pulled $n ${n == 1 ? 'step' : 'steps'}!',
-                      style: WText.heading.copyWith(fontSize: 24)),
+                  child: Text(news.headline, style: WText.heading.copyWith(fontSize: 24)),
                 ),
-                const Text('Tug of Words', style: WText.label),
+                Text(news.game, style: WText.label),
               ]),
             ),
           ]),
           const SizedBox(height: WSize.gap3),
-          Text(g.done ? end : 'Pull it back now, or save your turn for later.', style: WText.body),
+          Text(news.line, style: WText.body),
           const SizedBox(height: WSize.gap4),
           Row(children: [
             Expanded(
               child: ChunkyButton(
-                key: const ValueKey('tug-scene-later'),
+                key: const ValueKey('turn-scene-later'),
                 label: 'Later',
                 kind: ChunkyKind.secondary,
                 expand: true,
@@ -471,8 +657,8 @@ class _Card extends StatelessWidget {
             const SizedBox(width: WSize.gap3),
             Expanded(
               child: ChunkyButton(
-                key: const ValueKey('tug-scene-now'),
-                label: g.done ? 'See the end' : 'Pull now',
+                key: const ValueKey('turn-scene-now'),
+                label: news.now,
                 expand: true,
                 onPressed: onPull,
               ),

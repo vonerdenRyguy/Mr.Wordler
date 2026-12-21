@@ -57,8 +57,7 @@ import 'family_online_screens.dart';
 import 'family_page.dart';
 import '../fair/fair_controller.dart';
 import '../fair/fair_screen.dart';
-import '../fair/tug_news.dart';
-import '../fair/tug_screen.dart';
+import '../fair/turn_news.dart';
 import 'family_screens.dart';
 import 'helping_screens.dart';
 import 'lantern_screens.dart';
@@ -66,7 +65,7 @@ import 'home_tips.dart';
 import 'infinite_estate_screen.dart';
 import 'planet_moments.dart';
 import 'settings_screen.dart';
-import 'tug_scene.dart';
+import 'turn_scene.dart';
 import 'shop_screen.dart';
 import '../shop/shop_controller.dart';
 import 'word_level_screen.dart';
@@ -235,10 +234,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     await _playTug();
   }
 
-  // Someone took their turn in a tug with you: it plays on the planet, once,
+  // Someone took their turn in a game with you: it plays on the planet, once,
   // and you pull now or later (tug_scene.dart). Never over anything else, and
   // only on Play; until then it waits.
-  ({TugNews news, PlanetData data, int theirs, double sky})? _tug;
+  ({TurnNews news, PlanetData data, int theirs, double sky})? _tug;
   bool _tugLooking = false, _barsAway = false, _covered = false;
   int _badgePop = 0;
   final _skyKey = GlobalKey(), _badgeKey = GlobalKey();
@@ -260,17 +259,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       await ref.read(fairPhoneTugProvider.notifier).ready;
       if (!mounted) return;
       await ref.read(fairProvider.notifier).ready;
-      if (!_calm || tugNews(ref).isEmpty) return;
+      if (!_calm || turnNews(ref).isEmpty) return;
       final sky = (_skyKey.currentContext?.findRenderObject() as RenderBox?)?.size.height;
       if (sky == null) return;
-      final news = await takeTugNews(ref);
+      final news = await takeTurnNews(ref);
       if (news == null || !_calm) return;
       final data = _planet.value!;
       setState(() {
         _tug = (
           news: news,
           data: data,
-          theirs: tugHarbor(data, news.partner, ref.read(familyOnlineProvider).slots),
+          theirs: turnHarbor(data, news.partner, ref.read(familyOnlineProvider).slots),
           sky: sky,
         );
         _barsAway = true;
@@ -289,8 +288,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     });
   }
 
-  Future<void> _pullNow(TugNews news) async {
-    final route = MaterialPageRoute<void>(builder: (_) => TugScreen(tugId: news.game.id, kind: news.kind));
+  Future<void> _pullNow(TurnNews news) async {
+    final route = MaterialPageRoute<void>(builder: (_) => news.screen());
     final done = Navigator.of(context).push(route);
     // Home is as it was again once the round covers it.
     route.animation?.addStatusListener((s) {
@@ -632,7 +631,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
     if (!mounted) return;
     // Turns seen in the Fair need no scene.
-    if (screen is FairScreen) await takeTugNews(ref);
+    if (screen is FairScreen) await takeTurnNews(ref);
     if (!mounted) return;
     // The village (buildings, Journal) may have changed.
     _loadVillage();
@@ -815,7 +814,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     ref.watch(shopProvider);
     // Someone pulled while you look at Home.
     ref.listen(fairPhoneTugProvider, (_, __) => _playTug());
-    ref.listen(familyOnlineProvider.select((s) => s.tugs), (_, __) => _playTug());
+    ref.listen(familyOnlineProvider.select((s) => (s.tugs, s.bridges, s.posts)), (_, __) => _playTug());
+    ref.listen(fairPhoneProvider, (_, __) => _playTug());
+    ref.listen(fairPhonePostProvider, (_, __) => _playTug());
     // The family's villages changing (spec-19).
     ref.listen(familyOnlineProvider.select((s) => s.lands), (_, __) => _loadVillage());
     ref.listen(familyOnlineProvider.select((s) => s.roads), (_, __) {
@@ -1000,7 +1001,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
             ),
             if (_tug case final tug?)
               Positioned.fill(
-                child: TugScene(
+                child: TurnScene(
                   key: ValueKey(tug.news.key),
                   news: tug.news,
                   data: tug.data,

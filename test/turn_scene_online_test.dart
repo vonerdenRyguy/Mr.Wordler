@@ -63,7 +63,7 @@ void main() {
       }
     }
 
-    final scene = find.byKey(const ValueKey('tug-scene'));
+    final scene = find.byKey(const ValueKey('turn-scene'));
     await wait();
     expect(scene, findsNothing, reason: 'nobody has pulled yet');
 
@@ -75,7 +75,7 @@ void main() {
     await tester.tap(scene);
     await tester.pump();
     expect(find.textContaining('pulled 3 steps!'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('tug-scene-now')));
+    await tester.tap(find.byKey(const ValueKey('turn-scene-now')));
     await wait();
     expect(find.byType(TugScreen), findsOneWidget);
     expect(find.text('Your round: 90 seconds'), findsOneWidget);
