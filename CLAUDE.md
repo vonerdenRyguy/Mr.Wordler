@@ -1176,6 +1176,14 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   - Sheets show `FairHomeLine` (the building's picture; "Your Dock helps: ..." or "Spell FORT in the Hills and it
     helps here: ..."); building cards say "Helps at the Letter Fair: ...". Not done: a sign by the building on the
     planet, the "Words I've met" list.
+  - **A house comes first** (Ryan, 2026-12-21; reverses spec-43): homes are found on every settled letter
+    (`blockHomesOn` has no `buildings:` any more); a building word with a letter in a home is a plain word, kept
+    buildings too (`computeStructures(houseCells:)`, `magicRunsOn(loose:)`, `homeCellsOf`,
+    `houseCellsOnBoard`). Its card and landing note: "This DOCK is part of a house. Spell DOCK on its own to
+    build it." Brocc's A53 DOCK became a cottage.
+  - **"Built" means standing:** the save keeps `standing` (building words on the board; `builtNow` falls back to
+    `discoveredWords` for an older save until the village opens). The built chip, Journey, Me and Fair helpers
+    read it; first-building coins and region-complete still go by `discoveredWords`, so nothing pays twice.
 
 ## Product direction (set by Ryan, 2026-11-14)
 
