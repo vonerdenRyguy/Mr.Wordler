@@ -931,8 +931,11 @@ class GlobePainter extends CustomPainter {
       // looks bigger near you and smaller toward the horizon; the houses go by
       // that too, so roads keep their size beside them as the planet turns
       // (Ryan, 2026-12-21: they grew and shrank while dragging).
-      double wideAt(Offset at) =>
-          math.max((standSpot(proj, size, town.place(at, k))?.cell ?? proj.cellPixels) * k * 0.25, 0.9);
+      // The same width as ever where the camera looks; nearer or further than
+      // that, as much wider or thinner as a square looks there.
+      final atLook = proj.focal * _cellRad / proj._alt;
+      double wideAt(Offset at) => math.max(
+          proj.cellPixels * ((standSpot(proj, size, town.place(at, k))?.cell ?? atLook) / atLook) * k * 0.25, 0.9);
       final wide = wideAt(town.middle);
       final f = town.far(proj);
       if (f > 0 && town.cells.isNotEmpty) _paintClearing(canvas, proj, town, k, f);
