@@ -239,7 +239,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   // and you pull now or later (tug_scene.dart). Never over anything else, and
   // only on Play; until then it waits.
   ({TugNews news, PlanetData data, int theirs, double sky})? _tug;
-  bool _tugLooking = false, _barsAway = false;
+  bool _tugLooking = false, _barsAway = false, _covered = false;
   int _badgePop = 0;
   final _skyKey = GlobalKey(), _badgeKey = GlobalKey();
 
@@ -284,7 +284,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     if (!mounted) return;
     setState(() {
       _tug = null;
-      _barsAway = false;
+      _barsAway = _covered = false;
       if (pop) _badgePop++;
     });
   }
@@ -981,6 +981,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
             Positioned.fill(
               child: MediaQuery(
                 data: MediaQuery.of(context).copyWith(padding: EdgeInsets.only(top: chromeTop, bottom: chromeBottom)),
+                // (Not drawn, nor turning, under a scene that covers it.)
+                child: TickerMode(
+                  enabled: !_covered,
+                  child: Opacity(
+                  opacity: _covered ? 0 : 1,
                 child: PageView(
                   controller: _pages,
                   onPageChanged: (i) {
@@ -990,7 +995,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                     if (i == HomePage.play.index) _playTug();
                   },
                   children: pages,
-                ),
+                ))),
               ),
             ),
             if (_tug case final tug?)
@@ -1009,6 +1014,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                     final box = _badgeKey.currentContext?.findRenderObject() as RenderBox?;
                     return box == null || !box.attached ? null : box.localToGlobal(Offset(box.size.width / 2, 30));
                   },
+                  onCover: (c) => setState(() => _covered = c),
                   onPull: () => _pullNow(tug.news),
                   onHome: () => setState(() => _barsAway = false),
                   onDone: () => _endTug(pop: true),

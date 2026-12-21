@@ -34,6 +34,7 @@ class TugScene extends StatefulWidget {
     required this.reduceMotion,
     required this.alive,
     required this.badge,
+    required this.onCover,
     required this.onPull,
     required this.onHome,
     required this.onDone,
@@ -58,6 +59,9 @@ class TugScene extends StatefulWidget {
   /// Where the Games button is on the screen.
   final Offset? Function() badge;
 
+  /// True while nothing of Home shows through, so Home needn't be drawn.
+  final ValueChanged<bool> onCover;
+
   /// Pull now (the scene stays until the round has opened over it).
   final VoidCallback onPull;
 
@@ -77,15 +81,22 @@ class _TugSceneState extends State<TugScene> with TickerProviderStateMixin {
   static const _inMs = 5600, _outMs = 2300;
 
   late final AnimationController _in = AnimationController(vsync: this, duration: const Duration(milliseconds: _inMs))
-    ..addListener(_sounds);
+    ..addListener(() {
+      _sounds();
+      _cover();
+    });
   late final AnimationController _out = AnimationController(vsync: this, duration: const Duration(milliseconds: _outMs))
     ..addListener(() {
+      _cover();
       if (!_home && _out.value > 0.5) {
         _home = true;
         widget.onHome();
       }
     });
   late final AnimationController _sway = AnimationController(vsync: this, duration: const Duration(seconds: 4));
+  // The planet is one picture while the camera stands still.
+  final _still = SnapshotController();
+  bool _covering = false;
   bool _home = false, _leaving = false, _pulling = false;
   int _heard = 0;
 
@@ -117,7 +128,16 @@ class _TugSceneState extends State<TugScene> with TickerProviderStateMixin {
     _in.dispose();
     _out.dispose();
     _sway.dispose();
+    _still.dispose();
     super.dispose();
+  }
+
+  void _cover() {
+    if (widget.reduceMotion) return;
+    final now = _in.value * _inMs >= 250 && _out.value * _outMs < 1850;
+    if (now == _covering) return;
+    _covering = now;
+    widget.onCover(now);
   }
 
   bool get _pulls => widget.news.theirPull > 0;
@@ -205,6 +225,7 @@ class _TugSceneState extends State<TugScene> with TickerProviderStateMixin {
     final lat = kGlobeHomeLat + (0.16 - kGlobeHomeLat) * cam;
     final zoom = 1 + (near - 1) * cam;
     final globe = Size(size.width, widget.skyHeight + (size.height - widget.skyHeight) * cam);
+    _still.allowSnapshotting = cam == 1 && !widget.reduceMotion;
     final proj = GlobeProjection(size: globe, centerLon: lon, centerLat: lat, zoom: zoom);
     // Round the back of the planet: the rope ends at the edge you can see.
     Offset at(Offset pier) => proj.project(pier.dy, mid + lonDelta(mid, pier.dx).clamp(-1.05, 1.05)).p;
@@ -267,7 +288,8 @@ class _TugSceneState extends State<TugScene> with TickerProviderStateMixin {
             top: 0,
             width: globe.width,
             height: globe.height,
-            child: RepaintBoundary(
+            child: SnapshotWidget(
+              controller: _still,
               child: CustomPaint(
                 painter: GlobePainter(
                   centerLon: lon,
