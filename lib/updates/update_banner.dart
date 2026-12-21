@@ -52,10 +52,10 @@ class _UpdateBannerState extends ConsumerState<UpdateBanner> with WidgetsBinding
     final (title, line) = switch (u.stage) {
       UpdateStage.allow => (
           'One quick step',
-          'Android asks once: turn on "Allow from this source" for Mr. Wordler, then come back.'
+          'Android asks once: turn on the switch for Mr. Wordler, then come back.'
         ),
       UpdateStage.downloading => ('Getting the new version...', 'Your village and coins stay just as they are.'),
-      UpdateStage.installing => ('Tap Install', 'Android shows it next. Your village and coins stay.'),
+      UpdateStage.installing => ('One more tap', 'Tap Update (or Install) when Android asks. Your village and coins stay.'),
       UpdateStage.failed => ('That didn\'t work', 'Check the internet and try again.'),
       _ => (
           'A new Mr. Wordler is ready!',

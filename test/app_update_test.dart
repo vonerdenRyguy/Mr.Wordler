@@ -109,7 +109,7 @@ void main() {
 
     await tap(tester, 'update-now');
     expect(phone.log, ['download https://example.com/MrWordler-arm64.apk', 'install MrWordler-4086.apk']);
-    expect(find.text('Tap Install'), findsOneWidget);
+    expect(find.text('One more tap'), findsOneWidget);
 
     // Back without installing: Update again, and it isn't downloaded twice.
     final state = tester.state(find.byType(UpdateBanner)) as WidgetsBindingObserver;
