@@ -927,15 +927,24 @@ class GlobePainter extends CustomPainter {
   void _paintTownGround(Canvas canvas, GlobeProjection proj) {
     for (final v in villages) {
       final town = TinyTown.of(v), k = town.spread(proj);
-      // A quarter of a square, and never too thin to see.
-      final wide = math.max(proj.cellPixels * k * 0.25, 0.9);
+      // A quarter of a square where it is, and never too thin to see. A square
+      // looks bigger near you and smaller toward the horizon; the houses go by
+      // that too, so roads keep their size beside them as the planet turns
+      // (Ryan, 2026-12-21: they grew and shrank while dragging).
+      // The same width as ever where the camera looks; nearer or further than
+      // that, as much wider or thinner as a square looks there.
+      double wideAt(Offset at) => math.max(proj.cellPixels * squareLookAt(proj, town.place(at, k)) * k * 0.25, 0.9);
+      final wide = wideAt(town.middle);
       final f = town.far(proj);
       if (f > 0 && town.cells.isNotEmpty) _paintClearing(canvas, proj, town, k, f);
       if (f >= 1) continue;
       if (f > 0) canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, 1 - f));
-      final path = Path();
+      final pieces = <(Path, double)>[];
       final light = <Offset>[], dark = <Offset>[], edge = <Offset>[];
-      void road(Iterable<Offset> line) {
+      void road(List<Offset> line) {
+        if (line.isEmpty) return;
+        final path = Path();
+        pieces.add((path, wideAt(line[line.length ~/ 2])));
         var drawing = false;
         for (final at in line) {
           final spot = town.place(at, k), p = boardPoint(proj, spot.dy, spot.dx, 0);
@@ -949,7 +958,7 @@ class GlobePainter extends CustomPainter {
       }
 
       for (final way in town.ways) {
-        road(way.map(TinyTown.spot));
+        road([for (final c in way) TinyTown.spot(c)]);
       }
       // A home's whole block is its yard.
       for (final t in town.things) {
@@ -996,15 +1005,14 @@ class GlobePainter extends CustomPainter {
         (2.9, Color(0xFFDCB57A)),
         (1.8, Color(0xFFE9CB96)),
       ]) {
-        canvas.drawPath(
-          path,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeCap = StrokeCap.round
-            ..strokeJoin = StrokeJoin.round
-            ..strokeWidth = wide * wider
-            ..color = color,
-        );
+        final paint = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..color = color;
+        for (final (path, w) in pieces) {
+          canvas.drawPath(path, paint..strokeWidth = w * wider);
+        }
         if (edge.isNotEmpty && wider < 4 && wider > 2) {
           canvas.drawPoints(
             ui.PointMode.points,
@@ -1666,6 +1674,17 @@ final _walls = Expando<Map<int, int>>();
   final cell = proj.focal * kShoreCellRad / z * over, room = cell * 16;
   if (spot.dx < -room || spot.dy < -room || spot.dx > size.width + room || spot.dy > size.height + room) return null;
   return (at: spot, cell: cell, lean: math.atan2(p.dot(proj._r), p.dot(proj._u) + 1.1), z: z);
+}
+
+/// How big a square at [at] looks beside one where the camera looks (1): more
+/// near you, less further off, and 0 over the edge of the planet. Unlike
+/// [standSpot] it never gives up off the screen, so a road whose middle is out
+/// of sight doesn't change width.
+double squareLookAt(GlobeProjection proj, Offset at) {
+  final p = GlobePainter._point(at.dy, at.dx);
+  final over = ((p.dot(proj._eye) - 1) / (0.13 * (proj._eyeLen - 1))).clamp(0.0, 1.0).toDouble();
+  final z = (p - proj._eye).dot(proj._f);
+  return over * (proj._alt / math.max(z, proj._alt * 0.3));
 }
 
 /// A spot on the screen, [height] squares above the ground at ([row], [col]),
