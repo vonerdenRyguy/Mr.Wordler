@@ -451,35 +451,38 @@ class _BuildingPainter extends CustomPainter {
   final Color? silhouette;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final pic = switch (word) { 'DOCK' => 'pier', 'BOAT' => 'ship1', _ => TinyTown.picFor(word) };
-    final thing = _Thing(0)..quads.add(_Quad(pic, Offset.zero, 1)), over = <_Quad>[];
-    _moving(thing, over, [], TinyThing.alone(pic), 0, null, Offset.zero, kLifeUnit.toDouble(), 0.4, (_) => null);
-    final all = [...thing.quads, ...over];
-    Rect? box;
-    for (final q in all) {
-      final (_, _, w, h, ax, ay) = kLifeSheet[q.pic]!;
-      // (A string may hang out of the picture; a turned sail reaches as far.)
-      if (q.pic == 'line') continue;
-      final r = q.lean.abs() > 0.2
-          ? Rect.fromCircle(center: q.foot, radius: math.max(ax, ay) * q.scale)
-          : Rect.fromLTWH(q.foot.dx - ax * q.scale, q.foot.dy - ay * q.scale, w * q.scale, h * q.scale);
-      box = box?.expandToInclude(r) ?? r;
-    }
-    final fit = applyBoxFit(BoxFit.contain, box!.size, size).destination, k = fit.width / box.width;
-    final tint = silhouette;
-    canvas.save();
-    if (tint != null) canvas.saveLayer(Offset.zero & size, Paint()..colorFilter = ColorFilter.mode(tint, BlendMode.srcIn));
-    canvas.translate(size.width / 2, size.height / 2);
-    canvas.scale(k);
-    canvas.translate(-box.center.dx, -box.center.dy);
-    _draw(canvas, sheet, all);
-    if (tint != null) canvas.restore();
-    canvas.restore();
-  }
+  void paint(Canvas canvas, Size size) => paintBuildingPicture(canvas, size, sheet, word, silhouette: silhouette);
 
   @override
   bool shouldRepaint(_BuildingPainter old) => old.sheet != sheet || old.word != word || old.silhouette != silhouette;
+}
+
+/// [word]'s building, fitted into [size] at the canvas's origin.
+void paintBuildingPicture(Canvas canvas, Size size, ui.Image sheet, String word, {Color? silhouette}) {
+  final pic = switch (word) { 'DOCK' => 'pier', 'BOAT' => 'ship1', _ => TinyTown.picFor(word) };
+  final thing = _Thing(0)..quads.add(_Quad(pic, Offset.zero, 1)), over = <_Quad>[];
+  _moving(thing, over, [], TinyThing.alone(pic), 0, null, Offset.zero, kLifeUnit.toDouble(), 0.4, (_) => null);
+  final all = [...thing.quads, ...over];
+  Rect? box;
+  for (final q in all) {
+    final (_, _, w, h, ax, ay) = kLifeSheet[q.pic]!;
+    // (A string may hang out of the picture; a turned sail reaches as far.)
+    if (q.pic == 'line') continue;
+    final r = q.lean.abs() > 0.2
+        ? Rect.fromCircle(center: q.foot, radius: math.max(ax, ay) * q.scale)
+        : Rect.fromLTWH(q.foot.dx - ax * q.scale, q.foot.dy - ay * q.scale, w * q.scale, h * q.scale);
+    box = box?.expandToInclude(r) ?? r;
+  }
+  final fit = applyBoxFit(BoxFit.contain, box!.size, size).destination, k = fit.width / box.width;
+  final tint = silhouette;
+  canvas.save();
+  if (tint != null) canvas.saveLayer(Offset.zero & size, Paint()..colorFilter = ColorFilter.mode(tint, BlendMode.srcIn));
+  canvas.translate(size.width / 2, size.height / 2);
+  canvas.scale(k);
+  canvas.translate(-box.center.dx, -box.center.dy);
+  _draw(canvas, sheet, all);
+  if (tint != null) canvas.restore();
+  canvas.restore();
 }
 
 /// What a tap at [p] in [v]'s town means: a villager, else the house under the

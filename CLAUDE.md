@@ -1144,6 +1144,24 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     played today, `PersonLine.played`) and "N of M played today", the family word in letter tiles, and seven
     game badges on "Play a game together" ("7 games at the Letter Fair").
 
+- **spec-44a more jobs and a first art pass** (branch `spec-44a-more-jobs`, 2026-12-20, merged and pushed on
+  Ryan's OK after a look at the A53 build 2071; the new jobs were not played on a phone, tests only). Spec:
+  `specs\spec-44-every-building-a-job.md` (parts B Fair homes, C rest of the art, D the other jobs still to come).
+  - **8 more word jobs** (`WordJobKind`): HUT spelled right, BOAT same first sound, SHELL sound-alike pairs, BARN
+    sort into a group, HOUSE plurals, LODGE same meaning, TOWER opposites, CAVE words that spell a word
+    backwards. Easy lists for Sprout, hard for the rest; pairs show as "SEA / SEE" (`jobShown`). The card's
+    words come from `jobTitle` / `jobAsk` / `jobRightNote` / `jobWrongNote` / `jobDoneLine`; it shows the
+    building's picture, and the note box holds the space of the longest note so the choices never move. Every
+    word is checked in `test/word_jobs_test.dart`; each job is played in `test/word_job_card_test.dart`.
+  - **Journey:** the goal card is the task ("Spell a Shore building"), then the riddle, letter boxes, and
+    "Gives you". "Buildings that do things" shows built ones as small circles, the next three, then "...and N
+    more further up". Unbuilt buildings in a region are their real picture greyed (`kGreyMatrix`).
+  - **Art:** soft light/dark patches on the Build view's ground (`_patches`, one pixel per 4 squares, not on
+    sea) and more ground bits; a building word's badge shows its building (`paintBuildingPicture`, in
+    `town_layer.dart`) tucked into its first tile's top-left corner; Journey and Villagers on Me show a tower
+    and a villager.
+  - Known: `family_page_test` "this week: vote, then the goal" fails on master too (date-dependent).
+
 ## Product direction (set by Ryan, 2026-11-14)
 
 Mr. Wordler is becoming a **cooperative word game for families**, aimed

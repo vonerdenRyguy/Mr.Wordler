@@ -15,6 +15,7 @@ import 'close_up.dart';
 import 'globe_art.dart';
 import 'globe_painter.dart';
 import 'planet.dart';
+import 'town_layer.dart';
 
 const _n = kPlanetBoard;
 
@@ -65,7 +66,8 @@ class BuildScene extends BoardScene {
   /// Every mat there is to see, and how big it has popped up (1: all there).
   /// Between a letter leaving and the words being read again, one with a hole
   /// in it is left out.
-  Iterable<({Rect squares, Color color, IconData icon, double size})> standing(List<String?> letters, int turn) sync* {
+  Iterable<({Rect squares, Color color, IconData icon, double size, String? word})> standing(
+      List<String?> letters, int turn) sync* {
     bool same(List<int> a, List<int> b) => a.length == b.length && a.toSet().containsAll(b);
     for (final m in _mats) {
       if (waiting.any((w) => same(w, m.cells))) continue;
@@ -87,6 +89,7 @@ class BuildScene extends BoardScene {
         color: m.color,
         icon: m.icon,
         size: falling ? drop!.t.clamp(0.0, 1.2).toDouble() : 1,
+        word: m.word,
       );
     }
   }
@@ -167,12 +170,19 @@ class _GroundPainter extends CustomPainter {
     canvas.drawImageRect(map, Offset.zero & Size(map.width.toDouble(), map.height.toDouble()),
         const Rect.fromLTWH(kMapFrom, kMapFrom, kMapSpan, kMapSpan), Paint()..filterQuality = FilterQuality.medium);
     canvas.restore();
+    // Soft lighter and darker patches, so close up the grass isn't one flat
+    // colour (spec-44 a).
+    canvas.save();
+    canvas.transform(Float64List.fromList([x.dx, x.dy, 0, 0, y.dx, y.dy, 0, 0, 0, 0, 1, 0, o.dx, o.dy, 0, 1]));
+    canvas.drawImageRect(_patches(), const Rect.fromLTWH(0, 0, _pn + 0.0, _pn + 0.0),
+        const Rect.fromLTWH(0, 0, _n + 0.0, _n + 0.0), Paint()..filterQuality = FilterQuality.medium);
+    canvas.restore();
     if (!w.far) _bits(canvas, proj);
     if (fog case final fog?) {
       canvas.save();
       canvas.transform(Float64List.fromList([x.dx, x.dy, 0, 0, y.dx, y.dy, 0, 0, 0, 0, 1, 0, o.dx, o.dy, 0, 1]));
-      canvas.drawImageRect(fog, const Rect.fromLTWH(0, 0, _n + 0.0, _n + 0.0), const Rect.fromLTWH(0, 0, _n + 0.0, _n + 0.0),
-          Paint()..filterQuality = FilterQuality.medium);
+      canvas.drawImageRect(fog, const Rect.fromLTWH(0, 0, _n + 0.0, _n + 0.0),
+          const Rect.fromLTWH(0, 0, _n + 0.0, _n + 0.0), Paint()..filterQuality = FilterQuality.medium);
       canvas.restore();
     }
     if (!w.far) _grid(canvas);
@@ -188,14 +198,14 @@ class _GroundPainter extends CustomPainter {
         final b = boardOfScreen(r, c, w.turn, _n);
         final hash = (b.row * 73856093 ^ b.col * 19349663) & 0x7fffffff;
         final n = (hash >> 7) % 100;
-        if (n >= 26) continue;
+        if (n >= 40) continue;
         final band = bandAt(b.row, b.col);
         if (band == Band.deep) continue;
         final kind = groundBitFor(band, n);
         if (kind < 0) continue;
         transforms.add(RSTransform.fromComponents(
           rotation: 0,
-          scale: w.cell * 0.46 / kBitCell,
+          scale: w.cell * (0.4 + (hash >> 3) % 4 * 0.06) / kBitCell,
           anchorX: kBitCell / 2,
           anchorY: kBitCell * 0.9,
           translateX: (c + 0.3 + (hash % 5) / 10) * w.cell,
@@ -264,7 +274,8 @@ class _MatPainter extends CustomPainter {
   static TextPainter _icon(IconData i) => _icons[i] ??= TextPainter(
         text: TextSpan(
             text: String.fromCharCode(i.codePoint),
-            style: TextStyle(fontFamily: i.fontFamily, package: i.fontPackage, fontSize: 40, height: 1, color: WColors.ink)),
+            style: TextStyle(
+                fontFamily: i.fontFamily, package: i.fontPackage, fontSize: 40, height: 1, color: WColors.ink)),
         textDirection: TextDirection.ltr,
       )..layout();
 
@@ -272,28 +283,46 @@ class _MatPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final cell = window.cell;
     for (final m in scene.standing(letters, window.turn)) {
-      final all = Rect.fromLTRB(m.squares.left * cell, m.squares.top * cell, m.squares.right * cell, m.squares.bottom * cell);
+      final all =
+          Rect.fromLTRB(m.squares.left * cell, m.squares.top * cell, m.squares.right * cell, m.squares.bottom * cell);
       if (m.size <= 0 || !all.inflate(cell).overlaps(window.rect)) continue;
       canvas.save();
       canvas.translate(all.center.dx, all.center.dy);
       canvas.scale(m.size);
       canvas.translate(-all.center.dx, -all.center.dy);
       if (badges) {
-        // On its first corner, clear of the letters.
-        final at = all.topLeft.translate(-cell * 0.01, -cell * 0.01), r = cell * 0.2;
+        // A home's badge sits on its first corner. A building word's shows the
+        // building itself (spec-44 a), tucked into the top-left corner of its
+        // own first tile, where the letter leaves room, so it never covers a
+        // neighbour's letter.
+        final building = m.word != null && GlobeArt.loaded?.life != null;
+        final r = cell * (building ? 0.19 : 0.2);
+        final at = building
+            ? all.topLeft.translate(cell * 0.2, cell * 0.2)
+            : all.topLeft.translate(-cell * 0.01, -cell * 0.01);
         canvas.drawCircle(at.translate(0, cell * 0.03), r, Paint()..color = const Color(0x40203010));
-        canvas.drawCircle(at, r, Paint()..color = WColors.card);
+        canvas.drawCircle(at, r, Paint()..color = building ? WColors.skyTint : WColors.card);
+        if (building) {
+          canvas.save();
+          canvas.clipPath(Path()..addOval(Rect.fromCircle(center: at, radius: r)));
+          final box = r * 1.7;
+          canvas.translate(at.dx - box / 2, at.dy - box / 2);
+          paintBuildingPicture(canvas, Size(box, box), GlobeArt.loaded!.life, m.word!);
+          canvas.restore();
+        }
         canvas.drawCircle(
             at,
             r,
             Paint()
               ..style = PaintingStyle.stroke
-              ..strokeWidth = cell * 0.05
+              ..strokeWidth = cell * 0.04
               ..color = _deep(m.color));
-        final icon = _icon(m.icon), k = r * 1.35 / 40;
-        canvas.translate(at.dx, at.dy);
-        canvas.scale(k);
-        icon.paint(canvas, Offset(-icon.width / 2, -icon.height / 2));
+        if (!building) {
+          final icon = _icon(m.icon), k = r * 1.35 / 40;
+          canvas.translate(at.dx, at.dy);
+          canvas.scale(k);
+          icon.paint(canvas, Offset(-icon.width / 2, -icon.height / 2));
+        }
       } else {
         final mat = RRect.fromRectAndRadius(all.inflate(cell * 0.09), Radius.circular(cell * 0.24));
         canvas.drawRRect(mat.shift(Offset(0, cell * 0.08)), Paint()..color = _deep(m.color));
@@ -307,4 +336,51 @@ class _MatPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_MatPainter old) => old.scene != scene || old.window != window || !identical(old.letters, letters);
+}
+
+/// Patches: one pixel every 4 squares (stretched and softened when drawn).
+const _pn = _n ~/ 4;
+ui.Image? _patchImage;
+bool _patchStarted = false;
+
+/// The patch picture, or a clear one until it is made (the first frame).
+ui.Image _patches() {
+  if (_patchImage case final i?) return i;
+  if (!_patchStarted) {
+    _patchStarted = true;
+    final px = Uint8List(_pn * _pn * 4);
+    double v(int x, int y, int s) {
+      // Smooth value noise at scale [s].
+      double h(int a, int b) => (((a * 73856093) ^ (b * 19349663) ^ (s * 83492791)) & 0xffff) / 0xffff;
+      final fx = x / s, fy = y / s, ix = fx.floor(), iy = fy.floor();
+      final tx = fx - ix, ty = fy - iy;
+      final sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+      final a = h(ix, iy), b = h(ix + 1, iy), c = h(ix, iy + 1), d = h(ix + 1, iy + 1);
+      return (a + (b - a) * sx) + ((c + (d - c) * sx) - (a + (b - a) * sx)) * sy;
+    }
+
+    for (var y = 0; y < _pn; y++) {
+      for (var x = 0; x < _pn; x++) {
+        final n = v(x, y, 7) * 0.65 + v(x, y, 3) * 0.35 - 0.5;
+        final i = (y * _pn + x) * 4;
+        if (bandAt(y * 4 + 2, x * 4 + 2) == Band.deep) continue; // the sea stays clear
+        final a = (n.abs() * 70).clamp(0, 34).toInt();
+        // Light: warm sun; dark: deep green. Premultiplied.
+        final (r, g, b) = n > 0 ? (255, 250, 210) : (30, 70, 20);
+        px[i] = r * a ~/ 255;
+        px[i + 1] = g * a ~/ 255;
+        px[i + 2] = b * a ~/ 255;
+        px[i + 3] = a;
+      }
+    }
+    ui.decodeImageFromPixels(px, _pn, _pn, ui.PixelFormat.rgba8888, (img) => _patchImage = img);
+  }
+  return _clear ??= _blank();
+}
+
+ui.Image? _clear;
+ui.Image _blank() {
+  final rec = ui.PictureRecorder();
+  Canvas(rec);
+  return rec.endRecording().toImageSync(1, 1);
 }

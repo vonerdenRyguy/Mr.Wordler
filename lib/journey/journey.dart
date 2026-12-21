@@ -68,8 +68,13 @@ class RegionStop {
 
 /// The single next thing to do, in words.
 class JourneyGoal {
-  const JourneyGoal(this.text, {this.reach});
+  const JourneyGoal(this.text, {this.reach, this.clue, this.letters, this.gives});
   final String text;
+
+  /// For a building to spell: its riddle, how many letters, and what it does.
+  final String? clue;
+  final int? letters;
+  final String? gives;
 
   /// The region it is about.
   final int? reach;
@@ -161,15 +166,15 @@ JourneyGoal? nextGoal(List<RegionStop> stops) {
   for (final s in order) {
     for (final d in s.buildings) {
       if (d.hasAbility && !s.isBuilt(d)) {
-        return JourneyGoal('Spell ${regionBuildingName(s.band)}: "${d.clue}" (${d.word.length} letters). ${d.description}',
-            reach: s.reach);
+        return JourneyGoal('Spell ${regionBuildingName(s.band)}',
+            clue: d.clue, letters: d.word.length, gives: d.description, reach: s.reach);
       }
     }
   }
   for (final s in order) {
     for (final d in s.buildings) {
       if (!s.isBuilt(d)) {
-        return JourneyGoal('Spell ${regionBuildingName(s.band)}: "${d.clue}" (${d.word.length} letters)', reach: s.reach);
+        return JourneyGoal('Spell ${regionBuildingName(s.band)}', clue: d.clue, letters: d.word.length, reach: s.reach);
       }
     }
   }

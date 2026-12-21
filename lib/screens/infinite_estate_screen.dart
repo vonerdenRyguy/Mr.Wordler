@@ -2715,7 +2715,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                             ? null
                             : (
                                 run: job.run,
-                                label: job.kind == WordJobKind.mill ? 'The mill needs a hand' : 'Boats are waiting at the dock',
+                                label: jobNeedLabel(job.kind),
                                 onTap: () => _openWordJob(job.kind),
                               ),
                 folk: _restoring ? const {} : {..._familyFolk, data.mySlot: _folk()},
@@ -2804,11 +2804,11 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
           Navigator.of(sheetContext).pop();
           _helpGarden();
         });
-      case 'MILL' || 'DOCK':
-        final kind = def.word == 'MILL' ? WordJobKind.mill : WordJobKind.dock;
+      case final w when jobFor(w) != null:
+        final kind = jobFor(w)!;
         final done = ref.read(wordJobsProvider)?.doneToday(kind, DateTime.now()) ?? true;
         return BuildingAbility(
-          done ? 'Done for today' : (kind == WordJobKind.mill ? 'Help at the mill' : 'Help at the dock'),
+          done ? 'Done for today' : 'Help at the ${w.toLowerCase()}',
           done
               ? null
               : () {
@@ -2839,8 +2839,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     if (_restoring || jobs == null) return null;
     for (final kind in WordJobKind.values) {
       if (jobs.doneToday(kind, now)) continue;
-      final word = kind == WordJobKind.mill ? 'MILL' : 'DOCK';
-      final run = _structures.indexWhere((b) => b.def.word == word);
+      final run = _structures.indexWhere((b) => b.def.word == kind.building);
       if (run >= 0) return (run: run, kind: kind);
     }
     return null;

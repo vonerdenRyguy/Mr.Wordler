@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:namer_app/settings/word_level.dart';
+import 'package:namer_app/village/magic_word.dart';
 import 'package:namer_app/villagers/word_jobs.dart';
 
 void main() {
@@ -28,6 +29,79 @@ void main() {
       }
       expect(p.right.toSet().intersection(p.wrong.toSet()), isEmpty);
     }
+  });
+
+  List<String> parts(String pick) => pick.split(' ');
+
+  test('every spec-44 job word is real, and every trap is what it says', () {
+    void allReal(Iterable<JobPuzzle> ps) {
+      for (final p in ps) {
+        expect(p.right.length, greaterThanOrEqualTo(kJobPicks), reason: p.right.first);
+        expect(p.wrong.length, greaterThanOrEqualTo(3), reason: p.right.first);
+        expect(p.right.toSet().intersection(p.wrong.toSet()), isEmpty);
+        if (p.base.isNotEmpty) expect(words, contains(p.base));
+        for (final r in p.right) {
+          for (final w in parts(r)) {
+            expect(words, contains(w), reason: r);
+          }
+        }
+      }
+    }
+
+    // Spelling: the right ones are words, the wrong ones never are.
+    allReal([...kHutEasy, ...kHutHard]);
+    for (final p in [...kHutEasy, ...kHutHard]) {
+      for (final w in p.wrong) {
+        expect(words, isNot(contains(w)), reason: w);
+      }
+    }
+    // One and many: the wrong "many" is never a real word.
+    allReal([...kHouseEasy, ...kHouseHard]);
+    for (final p in [...kHouseEasy, ...kHouseHard]) {
+      for (final w in p.wrong) {
+        expect(words, contains(parts(w).first), reason: w);
+        expect(words, isNot(contains(parts(w).last)), reason: w);
+      }
+    }
+    // Backwards: the right ones make a word backwards, the wrong ones don't.
+    allReal([...kCaveEasy, ...kCaveHard]);
+    for (final p in [...kCaveEasy, ...kCaveHard]) {
+      for (final w in p.right) {
+        expect(words, contains(backwards(w)), reason: w);
+      }
+      for (final w in p.wrong) {
+        expect(words, contains(w), reason: w);
+        expect(words, isNot(contains(backwards(w))), reason: w);
+      }
+    }
+    // The rest: every word, right or wrong, is real.
+    for (final ps in [
+      [...kBoatEasy, ...kBoatHard],
+      [...kShellEasy, ...kShellHard],
+      [...kBarnEasy, ...kBarnHard],
+      [...kLodgeEasy, ...kLodgeHard],
+      [...kTowerEasy, ...kTowerHard],
+    ]) {
+      allReal(ps);
+      for (final p in ps) {
+        for (final w in p.wrong) {
+          for (final x in parts(w)) {
+            expect(words, contains(x), reason: w);
+          }
+        }
+      }
+    }
+  });
+
+  test('each job belongs to a building word that does something', () {
+    for (final k in WordJobKind.values) {
+      expect(jobFor(k.building), k);
+      expect(magicWordFor(k.building)?.hasAbility, isTrue, reason: k.building);
+    }
+    expect(jobFor('HUT'), WordJobKind.hut);
+    expect(jobFor('FORT'), isNull);
+    expect(jobShown(WordJobKind.shell, 'SEA SEE'), 'SEA / SEE');
+    expect(jobWord(WordJobKind.cave, kCaveEasy.first, 'STOP'), 'STOP / POTS');
   });
 
   test('a day shows three that fit and three that do not, the same all day', () {

@@ -147,7 +147,8 @@ class _JourneyScreenState extends ConsumerState<JourneyScreen> {
 
   // A built building: what its word means.
   void _showMeaning(String word) {
-    showVillageSheet<void>(context, MeaningCard(word: word, loadDefinition: ref.read(definitionServiceProvider).getDefinition));
+    showVillageSheet<void>(
+        context, MeaningCard(word: word, loadDefinition: ref.read(definitionServiceProvider).getDefinition));
   }
 
   /// The furthest open region: the one you are climbing now.
@@ -199,6 +200,8 @@ class _JobsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final built = jobs.where((j) => j.built).length;
+    final todo = [...jobs.where((j) => !j.built && j.reached), ...jobs.where((j) => !j.built && !j.reached)];
+    final next = todo.take(3).toList(), more = todo.length - next.length;
     return Container(
       key: const ValueKey('journey-jobs'),
       padding: const EdgeInsets.all(14),
@@ -216,7 +219,30 @@ class _JobsCard extends StatelessWidget {
             Text('$built of ${jobs.length}', style: WText.bodyBold),
           ]),
           const SizedBox(height: WSize.gap1),
-          for (final j in jobs)
+          // The ones built, small; then the next few to build (reached
+          // regions first), so the card stays short as the list grows.
+          if (built > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Wrap(spacing: 6, runSpacing: 6, children: [
+                for (final j in jobs.where((j) => j.built))
+                  Tooltip(
+                    message: j.def.word,
+                    child: Container(
+                      key: ValueKey('job-built-${j.def.word}'),
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: j.def.color,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: WColors.ink, width: 2),
+                      ),
+                      child: Icon(j.def.icon, color: WColors.ink, size: 18),
+                    ),
+                  ),
+              ]),
+            ),
+          for (final j in next)
             Padding(
               padding: const EdgeInsets.only(top: 10),
               child: Row(
@@ -237,11 +263,15 @@ class _JobsCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(j.built || j.reached ? j.def.word : '${j.def.word.length} letters', style: WText.bodyBold),
+                        if (j.built || j.reached)
+                          Text(j.def.word, style: WText.bodyBold)
+                        else ...[
+                          Text('A${regionBuildingName(j.def.band).substring(1)}', style: WText.bodyBold),
+                          const SizedBox(height: 4),
+                          _LetterBoxes(j.def.word.length),
+                        ],
                         Text(
-                          j.built
-                              ? j.def.description
-                              : '${j.def.description} Builds ${whereToBuild(j.def.band)}.',
+                          j.built ? j.def.description : '${j.def.description} Builds ${whereToBuild(j.def.band)}.',
                           style: WText.body.copyWith(fontSize: 15),
                         ),
                       ],
@@ -249,6 +279,12 @@ class _JobsCard extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+          if (more > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text('...and $more more further up',
+                  key: const ValueKey('job-more'), style: WText.body.copyWith(fontSize: 15, color: WColors.muted)),
             ),
         ],
       ),
@@ -281,6 +317,19 @@ class _GoalCard extends StatelessWidget {
               children: [
                 const Text('Next goal', style: WText.label),
                 Text(goal.text, style: WText.bodyBold),
+                if (goal.clue != null) ...[
+                  const SizedBox(height: 4),
+                  Text('"${goal.clue}"', key: const ValueKey('goal-clue'), style: WText.heading.copyWith(fontSize: 20)),
+                ],
+                if (goal.letters != null) ...[
+                  const SizedBox(height: 6),
+                  _LetterBoxes(goal.letters!, size: 20, color: WColors.ink),
+                ],
+                if (goal.gives != null) ...[
+                  const SizedBox(height: 6),
+                  Text('Gives you: ${goal.gives}',
+                      key: const ValueKey('goal-gives'), style: WText.body.copyWith(fontSize: 15)),
+                ],
               ],
             ),
           ),
@@ -315,7 +364,8 @@ class _StopRow extends StatelessWidget {
     final open = stop.state == StopState.here || stop.state == StopState.done;
     final node = switch (stop.state) {
       StopState.done => const Icon(Icons.check_circle, color: WColors.grass, size: 30),
-      StopState.here => Icon(isCurrent ? Icons.location_on : Icons.radio_button_unchecked, color: WColors.ink, size: 30),
+      StopState.here =>
+        Icon(isCurrent ? Icons.location_on : Icons.radio_button_unchecked, color: WColors.ink, size: 30),
       StopState.next => const Icon(Icons.visibility_outlined, color: WColors.ink, size: 28),
       StopState.later => const Icon(Icons.lock_outline, color: WColors.muted, size: 26),
     };
@@ -327,7 +377,10 @@ class _StopRow extends StatelessWidget {
             width: 40,
             child: Column(
               children: [
-                Expanded(child: Container(width: 4, color: first ? Colors.transparent : (open ? WColors.ink : WColors.muted.withOpacity(0.4)))),
+                Expanded(
+                    child: Container(
+                        width: 4,
+                        color: first ? Colors.transparent : (open ? WColors.ink : WColors.muted.withOpacity(0.4)))),
                 node,
                 Expanded(child: Container(width: 4, color: open ? WColors.ink : WColors.muted.withOpacity(0.4))),
               ],
@@ -362,7 +415,8 @@ class _StopCard extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: open ? Color.lerp(WColors.white, tint, 0.45) : WColors.paper,
-        border: Border.all(color: dim ? WColors.muted : WColors.ink, width: isCurrent ? WSize.outline + 1 : WSize.outlineSmall),
+        border: Border.all(
+            color: dim ? WColors.muted : WColors.ink, width: isCurrent ? WSize.outline + 1 : WSize.outlineSmall),
         borderRadius: BorderRadius.circular(WSize.radiusCard),
         boxShadow: isCurrent ? [BoxShadow(color: WColors.sun.withOpacity(0.8), blurRadius: 14)] : null,
       ),
@@ -372,7 +426,8 @@ class _StopCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(stop.band.displayName, style: WText.heading.copyWith(fontSize: 22, color: dim ? WColors.muted : WColors.ink)),
+                child: Text(stop.band.displayName,
+                    style: WText.heading.copyWith(fontSize: 22, color: dim ? WColors.muted : WColors.ink)),
               ),
               if (stop.state == StopState.done)
                 _Ribbon(text: 'All built!', color: WColors.sun)
@@ -441,7 +496,8 @@ class _Ribbon extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-        decoration: BoxDecoration(color: color, border: Border.all(color: WColors.ink, width: 2), borderRadius: BorderRadius.circular(20)),
+        decoration: BoxDecoration(
+            color: color, border: Border.all(color: WColors.ink, width: 2), borderRadius: BorderRadius.circular(20)),
         child: Text(text, style: WText.label.copyWith(color: WColors.ink)),
       );
 }
@@ -458,14 +514,18 @@ class _Bar extends StatelessWidget {
       borderRadius: BorderRadius.circular(8),
       child: Container(
         height: 12,
-        decoration: BoxDecoration(color: WColors.white, border: Border.all(color: WColors.ink, width: 1.5), borderRadius: BorderRadius.circular(8)),
+        decoration: BoxDecoration(
+            color: WColors.white,
+            border: Border.all(color: WColors.ink, width: 1.5),
+            borderRadius: BorderRadius.circular(8)),
         alignment: Alignment.centerLeft,
         // The bar fills up when the page opens.
         child: TweenAnimationBuilder<double>(
           tween: Tween(begin: reduce ? value : 0, end: value.clamp(0.0, 1.0)),
           duration: reduce ? Duration.zero : const Duration(milliseconds: 700),
           curve: Curves.easeOutCubic,
-          builder: (_, w, __) => FractionallySizedBox(widthFactor: w, child: Container(color: done && value >= 1 ? WColors.sun : WColors.grass)),
+          builder: (_, w, __) => FractionallySizedBox(
+              widthFactor: w, child: Container(color: done && value >= 1 ? WColors.sun : WColors.grass)),
         ),
       ),
     );
@@ -488,48 +548,39 @@ class _BuildingLine extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: built ? () => onMeaning(def.word) : null,
         child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: 38,
-            height: 38,
-            child: BuildingPicture(
-              def.word,
-              silhouette: built ? null : WColors.muted,
-              fallback: Icon(def.icon, color: built ? def.color : WColors.muted, size: 26),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: built
-                ? Text(def.displayName, style: WText.bodyBold)
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Semantics(
-                        label: '${def.word.length} letters',
-                        child: ExcludeSemantics(
-                          child: Wrap(spacing: 3, children: [
-                            for (var i = 0; i < def.word.length; i++)
-                              Container(
-                                width: 16,
-                                height: 16,
-                                decoration: BoxDecoration(
-                                  color: WColors.white,
-                                  border: Border.all(color: WColors.muted, width: 1.5),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                              ),
-                          ]),
-                        ),
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            SizedBox(
+              width: 38,
+              height: 38,
+              child: built
+                  ? BuildingPicture(def.word, fallback: Icon(def.icon, color: def.color, size: 26))
+                  // Still to build: the real picture, pale and grey, so you can
+                  // see what you are looking for.
+                  : Opacity(
+                      opacity: 0.45,
+                      child: ColorFiltered(
+                        colorFilter: const ColorFilter.matrix(kGreyMatrix),
+                        child: BuildingPicture(def.word, fallback: Icon(def.icon, color: WColors.muted, size: 26)),
                       ),
-                      Text('"${def.clue}"', style: WText.body.copyWith(fontSize: 14)),
-                    ],
-                  ),
-          ),
-          Icon(built ? Icons.check_circle : Icons.radio_button_unchecked, color: built ? WColors.grass : WColors.muted),
-        ],
-      ),
+                    ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: built
+                  ? Text(def.displayName, style: WText.bodyBold)
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _LetterBoxes(def.word.length),
+                        Text('"${def.clue}"', style: WText.body.copyWith(fontSize: 14)),
+                      ],
+                    ),
+            ),
+            Icon(built ? Icons.check_circle : Icons.radio_button_unchecked,
+                color: built ? WColors.grass : WColors.muted),
+          ],
+        ),
       ),
     );
   }
@@ -554,7 +605,8 @@ class _CountLine extends StatelessWidget {
           Expanded(child: Text(text, style: WText.body)),
           Text('$found of $total', style: WText.button),
           const SizedBox(width: 6),
-          Icon(done ? Icons.check_circle : Icons.radio_button_unchecked, size: 22, color: done ? WColors.grass : WColors.muted),
+          Icon(done ? Icons.check_circle : Icons.radio_button_unchecked,
+              size: 22, color: done ? WColors.grass : WColors.muted),
         ],
       ),
     );
@@ -612,4 +664,39 @@ class _PeakRow extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Turns a picture grey (keeps its light and dark).
+const kGreyMatrix = <double>[
+  0.30, 0.59, 0.11, 0, 0, //
+  0.30, 0.59, 0.11, 0, 0, //
+  0.30, 0.59, 0.11, 0, 0, //
+  0, 0, 0, 1, 0,
+];
+
+/// One empty box per letter of a word still to spell.
+class _LetterBoxes extends StatelessWidget {
+  const _LetterBoxes(this.count, {this.size = 16, this.color = WColors.muted});
+  final int count;
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: '$count letters',
+        child: ExcludeSemantics(
+          child: Wrap(spacing: 3, runSpacing: 3, children: [
+            for (var i = 0; i < count; i++)
+              Container(
+                width: size,
+                height: size,
+                decoration: BoxDecoration(
+                  color: WColors.white,
+                  border: Border.all(color: color, width: 1.5),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+          ]),
+        ),
+      );
 }

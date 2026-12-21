@@ -80,7 +80,8 @@ import '../ui/xp_pop.dart';
 import '../shop/shop_items.dart' show kClassicTile;
 import '../story/opening_story.dart';
 
-import '../villagers/villager_look.dart' show ownVillagerHarbor;
+import '../villagers/villager_look.dart' show ownVillagerHarbor, VillagerFace;
+import '../letterra/town_layer.dart' show BuildingPicture;
 import '../tips/first_tips.dart';
 
 typedef _Village = ({
@@ -1626,9 +1627,19 @@ class _MePage extends StatelessWidget {
       const SizedBox(height: kHomeGroupGap),
       const SectionHeading('EXPLORE'),
       Row(children: [
-        Expanded(child: _ExploreTile(icon: Icons.landscape_rounded, label: 'Journey', onTap: onJourney)),
+        Expanded(
+            child: _ExploreTile(
+                icon: Icons.landscape_rounded,
+                picture: const BuildingPicture('TOWER', fallback: Icon(Icons.landscape_rounded, size: 24, color: WColors.ink)),
+                label: 'Journey',
+                onTap: onJourney)),
         const SizedBox(width: WSize.gap3),
-        Expanded(child: _ExploreTile(icon: Icons.people, label: 'Villagers', onTap: onVillagers)),
+        Expanded(
+            child: _ExploreTile(
+                icon: Icons.people,
+                picture: const VillagerFace(id: 'v0', name: '', size: 36),
+                label: 'Villagers',
+                onTap: onVillagers)),
       ]),
       const Spacer(),
     ]);
@@ -1718,9 +1729,12 @@ class _ProfileCard extends StatelessWidget {
 
 /// One of Me's two big buttons: Journey, Villagers.
 class _ExploreTile extends StatefulWidget {
-  const _ExploreTile({required this.icon, required this.label, required this.onTap});
+  const _ExploreTile({required this.icon, this.picture, required this.label, required this.onTap});
 
   final IconData icon;
+
+  /// Drawn in the circle instead of [icon] (spec-44 a: painted, like the game).
+  final Widget? picture;
   final String label;
   final VoidCallback onTap;
 
@@ -1760,7 +1774,12 @@ class _ExploreTileState extends State<_ExploreTile> {
               boxShadow: wLip(WSize.lip),
             ),
             child: Row(children: [
-              RowIcon(icon: widget.icon),
+              RowIcon(
+                  icon: widget.icon,
+                  color: widget.picture == null ? WColors.sunTint : WColors.skyTint,
+                  child: widget.picture == null
+                      ? null
+                      : ClipOval(child: Padding(padding: const EdgeInsets.all(3), child: widget.picture))),
               const SizedBox(width: WSize.gap2),
               Expanded(
                 child: FittedBox(
