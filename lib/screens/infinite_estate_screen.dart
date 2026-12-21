@@ -392,6 +392,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   // completed through family letters).
   List<WordRun> _myRuns = const [];
   bool _refreshAgain = false;
+  // Fair hearts to hand out once the buildings have been read.
+  bool _heartsWaiting = false;
 
   // Everything you can see: your cleared land and the family's.
   FogMap get _seenFog {
@@ -1702,6 +1704,11 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   // building stands here, gives a villager a heart (once a day a game).
   Future<void> _takeFairHearts() async {
     if (!mounted || _book.isEmpty) return;
+    // Still working out what stands: a heart taken now could be lost.
+    if (_computingStructures) {
+      _heartsWaiting = true;
+      return;
+    }
     final games = await takeFairHearts({for (final b in _structures) b.def.word});
     if (!mounted || games.isEmpty) return;
     final lines = <String>[];
@@ -1982,6 +1989,10 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       } while (_refreshAgain && mounted);
     } finally {
       _computingStructures = false;
+    }
+    if (_heartsWaiting && mounted) {
+      _heartsWaiting = false;
+      unawaited(_takeFairHearts());
     }
   }
 

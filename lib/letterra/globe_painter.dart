@@ -706,7 +706,7 @@ class GlobePainter extends CustomPainter {
     _paintMap(canvas, size, proj, look);
     _paintFootbridges(canvas, proj);
     if (zoomedIn) _paintGroundBits(canvas, size, proj);
-    _paintTownGround(canvas, proj, size);
+    _paintTownGround(canvas, proj);
     // The light on a ball; close in there is no round edge left to shade.
     final round = (1 - (zoom - 1.5) / 1.5).clamp(0.0, 1.0).toDouble();
     if (round > 0) {
@@ -924,7 +924,7 @@ class GlobePainter extends CustomPainter {
   }
 
   /// The worn paths of every town, from door to door and down to the pier.
-  void _paintTownGround(Canvas canvas, GlobeProjection proj, Size size) {
+  void _paintTownGround(Canvas canvas, GlobeProjection proj) {
     for (final v in villages) {
       final town = TinyTown.of(v), k = town.spread(proj);
       // A quarter of a square where it is, and never too thin to see. A square
@@ -933,9 +933,7 @@ class GlobePainter extends CustomPainter {
       // (Ryan, 2026-12-21: they grew and shrank while dragging).
       // The same width as ever where the camera looks; nearer or further than
       // that, as much wider or thinner as a square looks there.
-      final atLook = proj.focal * _cellRad / proj._alt;
-      double wideAt(Offset at) => math.max(
-          proj.cellPixels * ((standSpot(proj, size, town.place(at, k))?.cell ?? atLook) / atLook) * k * 0.25, 0.9);
+      double wideAt(Offset at) => math.max(proj.cellPixels * squareLookAt(proj, town.place(at, k)) * k * 0.25, 0.9);
       final wide = wideAt(town.middle);
       final f = town.far(proj);
       if (f > 0 && town.cells.isNotEmpty) _paintClearing(canvas, proj, town, k, f);
@@ -1676,6 +1674,17 @@ final _walls = Expando<Map<int, int>>();
   final cell = proj.focal * kShoreCellRad / z * over, room = cell * 16;
   if (spot.dx < -room || spot.dy < -room || spot.dx > size.width + room || spot.dy > size.height + room) return null;
   return (at: spot, cell: cell, lean: math.atan2(p.dot(proj._r), p.dot(proj._u) + 1.1), z: z);
+}
+
+/// How big a square at [at] looks beside one where the camera looks (1): more
+/// near you, less further off, and 0 over the edge of the planet. Unlike
+/// [standSpot] it never gives up off the screen, so a road whose middle is out
+/// of sight doesn't change width.
+double squareLookAt(GlobeProjection proj, Offset at) {
+  final p = GlobePainter._point(at.dy, at.dx);
+  final over = ((p.dot(proj._eye) - 1) / (0.13 * (proj._eyeLen - 1))).clamp(0.0, 1.0).toDouble();
+  final z = (p - proj._eye).dot(proj._f);
+  return over * (proj._alt / math.max(z, proj._alt * 0.3));
 }
 
 /// A spot on the screen, [height] squares above the ground at ([row], [col]),
