@@ -70,6 +70,7 @@ import '../village/village_save.dart';
 import '../village/village_save_migration.dart';
 import '../letterra/tiny_town.dart' show TinyTown;
 import '../villagers/garden_job.dart';
+import '../villagers/word_asks.dart';
 import '../villagers/word_jobs.dart';
 import 'word_job_card.dart';
 import '../villagers/village_book.dart';
@@ -1067,6 +1068,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     if (!mounted) return;
     setState(() => _bookNotifier.value = book);
     _houseVillagers();
+    _handOutAsks();
     _saveVillage();
   }
 
@@ -2099,6 +2101,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         _celebrateNewBuildings(newlyDiscovered);
       }
       _houseVillagers();
+      _handOutAsks();
       await _celebrateHomes(homesBefore);
       if (!mounted) return;
       // A building word that just landed outside its region: say where it goes.
@@ -2627,7 +2630,9 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   void _onStreetTap(StreetHit hit) {
     switch (hit) {
       case StreetVillager(:final id):
-        openVillagerCard(id);
+        // Whoever waits by a building is there for that.
+        final ask = _openAsks().where((a) => a.who?.id == id).firstOrNull;
+        ask == null ? openVillagerCard(id) : _openAsk(ask.word);
       case StreetBuilding(:final run):
         if (run < _structures.length) _openBuildingCard(_structures[run]);
       case StreetHome(:final home):
@@ -2707,8 +2712,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   }
 
   Widget _planetPage() {
-    final garden = ref.watch(gardenProvider);
-    final jobs = ref.watch(wordJobsProvider);
+    ref.watch(openAsksProvider);
     final reduce = ref.watch(settingsProvider.select((st) => st.reduceMotion));
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: wordlerOverlayStyle,
@@ -2720,7 +2724,6 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
           builder: (context, _) {
             final data = _restoring ? widget.planet?.value : _livePlanet();
             if (data == null) return const Center(child: CircularProgressIndicator());
-            final need = _gardenNeed(garden), job = need == null ? _jobNeed(jobs) : null;
             final text = MediaQuery.textScalerOf(context).scale(1);
             final low = MediaQuery.paddingOf(context).bottom;
             final helper = !_restoring && _structures.isEmpty;
@@ -2757,17 +2760,19 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                 onEmptyHarborTap: _restoring ? null : (_) => _roomForFamily(),
                 onStreetTap: _restoring ? (_) {} : _onStreetTap,
                 helper: _helper,
-                need: _planetBusy
-                    ? null
-                    : need != null
-                        ? (run: need.run, label: '${need.who.name} needs a hand in the garden', onTap: _needGarden)
-                        : job == null
-                            ? null
-                            : (
-                                run: job.run,
-                                label: jobNeedLabel(job.kind),
-                                onTap: () => _openWordJob(job.kind),
-                              ),
+                needs: [
+                  if (!_planetBusy)
+                    for (final a in _openAsks())
+                      (
+                        run: a.run,
+                        who: a.who?.id,
+                        label: switch (jobFor(a.word)) {
+                          final kind? => [if (a.who case final who?) '${who.name} is waiting', jobNeedLabel(kind)].join('. '),
+                          _ => '${a.who?.name} needs a hand in the garden',
+                        },
+                        onTap: () => _openAsk(a.word),
+                      ),
+                ],
                 folk: _restoring ? const {} : {..._familyFolk, data.mySlot: _folk()},
                 overlay: (proj, cell) => [
                   if (!_planetBusy) _planetControls(data, proj.zoom, cell, helper),
@@ -2857,9 +2862,16 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       case final w when jobFor(w) != null:
         final kind = jobFor(w)!;
         final done = ref.read(wordJobsProvider)?.doneToday(kind, DateTime.now()) ?? true;
+        final ask = _askAt(w);
         return BuildingAbility(
-          done ? 'Done for today' : 'Help at the ${w.toLowerCase()}',
           done
+              ? 'Done for today'
+              : ask == null
+                  ? 'Nobody needs a hand today'
+                  : ask.who == null
+                      ? 'Help at the ${w.toLowerCase()}'
+                      : 'Help ${ask.who!.name}',
+          done || ask == null
               ? null
               : () {
                   Navigator.of(sheetContext).pop();
@@ -2883,21 +2895,38 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 
   // ── The Mill's and the Dock's word jobs (spec-43) ────────────────────────
 
-  /// The first building with a word job still to do today.
-  ({int run, WordJobKind kind})? _jobNeed([WordJobsData? data]) {
-    final jobs = data ?? ref.read(wordJobsProvider), now = DateTime.now();
-    if (_restoring || jobs == null) return null;
-    for (final kind in WordJobKind.values) {
-      if (jobs.doneToday(kind, now)) continue;
-      final run = _structures.indexWhere((b) => b.def.word == kind.building);
-      if (run >= 0) return (run: run, kind: kind);
+  /// Today's open requests (word_asks.dart): the building, and who waits by
+  /// it (null while nobody has moved in).
+  List<({int run, String word, Villager? who})> _openAsks() {
+    if (_restoring) return const [];
+    return [
+      for (final e in ref.read(openAsksProvider).entries)
+        if (_structures.indexWhere((b) => b.def.word == e.value) case final run when run >= 0)
+          if (_book.byId(e.key) case final who when who != null || (e.key == kNobody && e.value != 'GARDEN'))
+            (run: run, word: e.value, who: who),
+    ];
+  }
+
+  ({int run, String word, Villager? who})? _askAt(String word) =>
+      _openAsks().where((a) => a.word == word).firstOrNull;
+
+  // One request for each villager without one, once the village is read.
+  void _handOutAsks() {
+    if (!mounted || _restoring || _structures.isEmpty) return;
+    unawaited(ref.read(wordAsksProvider.notifier).handOutToday(
+        [for (final v in _book.villagers) v.id], [for (final b in _structures) b.def.word], DateTime.now()));
+  }
+
+  void _openAsk(String word) {
+    if (word == 'GARDEN') {
+      _needGarden();
+    } else if (jobFor(word) case final kind?) {
+      _openWordJob(kind);
     }
-    return null;
   }
 
   Future<void> _openWordJob(WordJobKind kind) async {
-    final now = DateTime.now();
-    final who = _book.isEmpty ? null : _book.villagers[(dayNumber(now) + kind.index + 1) % _book.count];
+    final who = _askAt(kind.building)?.who;
     var best = false;
     await showVillageSheet<void>(
       context,
@@ -2938,15 +2967,15 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   // The villager on the planet who is being helped just now.
   TownHelper? _helper;
 
-  /// Today's job: the first GARDEN, and who asks (they take turns); null when
-  /// there is none, or it is done.
-  ({int run, Villager who})? _gardenNeed([GardenData? data]) {
-    final garden = data ?? ref.read(gardenProvider), now = DateTime.now();
+  /// Today's job: the first GARDEN, and who asks; null when nobody asks there
+  /// today, or it is done.
+  ({int run, Villager who})? _gardenNeed() {
+    final garden = ref.read(gardenProvider), now = DateTime.now();
     if (_restoring || garden == null || garden.doneToday(now) || _book.isEmpty) return null;
     final run = _structures.indexWhere((b) => b.def.word == 'GARDEN');
     if (run < 0) return null;
-    final begun = garden.job?.day == dailyDateKey(now) ? _book.byId(garden.job!.who) : null;
-    return (run: run, who: begun ?? _book.villagers[dayNumber(now) % _book.count]);
+    final who = _askAt('GARDEN')?.who;
+    return who == null ? null : (run: run, who: who);
   }
 
   Future<void> _needGarden() async {

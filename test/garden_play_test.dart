@@ -142,10 +142,10 @@ void main() {
     testWidgets('a whole garden job at text size $text', (tester) async {
       await open(tester, text: text);
       await shot(tester, 'home-$text');
-      for (var i = 0; i < 40 && tester.widget<GlobeView>(find.byType(GlobeView)).need == null; i++) {
+      for (var i = 0; i < 40 && tester.widget<GlobeView>(find.byType(GlobeView)).needs.isEmpty; i++) {
         await wait(tester, 4);
       }
-      expect(tester.widget<GlobeView>(find.byType(GlobeView)).need, isNotNull, reason: 'Home shows the ! too');
+      expect(tester.widget<GlobeView>(find.byType(GlobeView)).needs, isNotEmpty, reason: 'Home shows the ! too');
       expect(find.byKey(const ValueKey('globe-need')), findsNothing, reason: 'but only to be seen');
       await toPlanet(tester);
       await until(tester, find.byKey(const ValueKey('globe-need')));
