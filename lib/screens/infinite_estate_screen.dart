@@ -15,6 +15,7 @@ import '../explore/fog.dart';
 import '../explore/island_map.dart';
 import '../letterra/band_info.dart';
 import '../explore/regions.dart';
+import '../fair/fair_homes.dart';
 import '../letterra/build_scene.dart';
 import '../letterra/close_up.dart' show myTileTint;
 import '../letterra/globe_art.dart';
@@ -98,7 +99,7 @@ import '../ui/wordler_scaffold.dart';
 import '../lore/chapter_card.dart';
 import '../lore/lore_data.dart';
 
-import 'package:flutter/foundation.dart' show ValueListenable, listEquals;
+import 'package:flutter/foundation.dart' show ValueListenable, listEquals, setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -310,6 +311,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   Map<int, List<TownFolk>> _familyFolk = const {};
   Set<int> _reachedLandmarks = {};
   Set<String> _discoveredWords = {};
+  // The standing buildings the save last had (null: never stored).
+  Set<String>? _savedStanding;
   // Rack pinning is a pure UI affordance (no mechanical effect), so it's
   // deliberately not persisted -- it's about tracking intent within a
   // single visit, not a permanent record.
@@ -1573,6 +1576,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       _lastCashedOutScore = migrated.lastCashedOutScore;
       _reachedLandmarks = migrated.reachedLandmarks;
       _discoveredWords = migrated.discoveredWords;
+      _savedStanding = migrated.standing;
       // ── spec-15: restore explore state ──────────────────────────────────
       _mapSeed = migrated.mapSeed;
       _mapVersion = migrated.mapVersion;
@@ -1690,7 +1694,32 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     // The family sees this player is playing (spec-19).
     unawaited(ref.read(familyOnlineProvider.notifier).markSeen());
     await _takeGifts();
+    await _takeFairHearts();
     if (widget.openVillagers && mounted) _openVillagersPage();
+  }
+
+  // spec-44 B: a Letter Fair game played since the last visit, whose home
+  // building stands here, gives a villager a heart (once a day a game).
+  Future<void> _takeFairHearts() async {
+    if (!mounted || _book.isEmpty) return;
+    final games = await takeFairHearts({for (final b in _structures) b.def.word});
+    if (!mounted || games.isEmpty) return;
+    final lines = <String>[];
+    var present = 0;
+    for (final g in games) {
+      final who = _book.villagers[(dayNumber(DateTime.now()) + g.index + 3) % _book.count];
+      final thanks = _book.thank(who.id);
+      if (!thanks.gained) continue;
+      _setBook(thanks.book);
+      if (thanks.becameBestFriend) present += kBestFriendCoins;
+      lines.add('${who.name} loved your ${g.title} game at the ${g.homeName}: +1 heart'
+          '${thanks.becameBestFriend ? ', best friends now (+$kBestFriendCoins coins)' : ''}');
+    }
+    if (lines.isEmpty) return;
+    if (present > 0) ref.read(portfolioProvider.notifier).addCurrency(present);
+    await _saveVillage();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(lines.join('\n'))));
   }
 
   // Letters of yours that stand on someone else's land (built there before
@@ -1791,6 +1820,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       lastCashedOutScore: _lastCashedOutScore,
       reachedLandmarks: _reachedLandmarks,
       discoveredWords: _discoveredWords,
+      standing: {for (final b in _structures) b.def.word},
       // spec-15 explore state
       mapSeed: _mapSeed,
       mapVersion: _mapVersion,
@@ -2014,14 +2044,20 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       }
       if (keptChanged || heldChanged) await _saveVillage();
       if (!mounted) return;
-      final structures = computeStructures(mine, kept: _keptBuildings);
-      final newlyDiscovered = newDiscoveries(structures, _discoveredWords);
       final loose = {...board.looseCells, ...offStar};
       final homesBefore = _homes;
+      // A house comes first (Ryan, 2026-12-21): homes are found on every
+      // letter, and a building word inside one is part of the house.
       final homes = blockHomesOn({
         for (var i = 0; i < cellsNow.length; i++)
           if (cellsNow[i] != null && !loose.contains(i)) i,
-      }, buildings: [for (final b in structures) ...b.ordered]);
+      });
+      final structures = computeStructures(mine, kept: _keptBuildings, houseCells: homeCellsOf(homes));
+      final newlyDiscovered = newDiscoveries(structures, _discoveredWords);
+      // "Built" means standing (Ryan, 2026-12-21): save when that changes, so
+      // the Fair and the Journey see it.
+      final standingNow = {for (final b in structures) b.def.word};
+      final standingChanged = _savedStanding == null || !setEquals(_savedStanding, standingNow);
       final waiting = _sceneOn && !ref.read(settingsProvider).reduceMotion
           ? [
               if (newlyDiscovered.isNotEmpty) structures.lastWhere((b) => b.def.word == newlyDiscovered.first).ordered,
@@ -2044,15 +2080,18 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
           _discoveredWords = {..._discoveredWords, ...newlyDiscovered};
         }
       });
-      if (newlyDiscovered.isNotEmpty) {
+      if (newlyDiscovered.isNotEmpty || standingChanged) {
         await _saveVillage();
+        _savedStanding = standingNow;
+      }
+      if (newlyDiscovered.isNotEmpty) {
         _celebrateNewBuildings(newlyDiscovered);
       }
       _houseVillagers();
       await _celebrateHomes(homesBefore);
       if (!mounted) return;
       // A building word that just landed outside its region: say where it goes.
-      if (wrongRegionNote(mine, placed, structures) case final note? when mounted) {
+      if (wrongRegionNote(mine, placed, structures, houseCells: homeCellsOf(homes)) case final note? when mounted) {
         final messenger = ScaffoldMessenger.of(context);
         messenger.hideCurrentSnackBar();
         messenger.showSnackBar(SnackBar(duration: const Duration(seconds: 5), content: Text(note)));
@@ -3018,6 +3057,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         builder: (sheetContext) => WordCard(
           runs: runs,
           loadDefinition: _loadDefinition,
+          houseCells: homeCellsOf(_homes),
           onWordChanged: (run) => setState(() => _highlight = run.positions.toSet()),
           onShowInWords: (run) {
             Navigator.of(sheetContext).pop();
@@ -3208,7 +3248,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                   onScoreTap: _refreshScore,
                   totalXp: ref.watch(portfolioProvider.select((p) => p.totalXp)),
                   reduceMotion: ref.watch(settingsProvider.select((s) => s.reduceMotion)),
-                  discoveredCount: _discoveredWords.length,
+                  discoveredCount: {for (final b in _structures) b.def.word}.length,
                   totalMagicWords: kMagicWords.length,
                   onJournal: _openJournal,
                   villagersMet: _book.count,

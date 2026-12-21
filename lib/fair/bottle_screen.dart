@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'fair_scenes.dart';
 import 'dart:io' show Platform;
 
@@ -16,6 +17,7 @@ import '../ui/chunky_card.dart';
 import '../ui/tokens.dart';
 import 'bottle_words.dart';
 import 'fair_controller.dart';
+import 'fair_homes.dart';
 
 // Bottle Words (spec-26 LF11-LF12): Gulp brings a bottle with a secret word.
 // Tap letters to fill a row, Try it, and the marks say which letters are in
@@ -63,7 +65,9 @@ class _BottleScreenState extends ConsumerState<BottleScreen> with SingleTickerPr
     await fair.ready;
     await ref.read(settingsProvider.notifier).ready;
     final words = await ref.read(bottleWordsProvider.future);
+    final homes = await ref.read(fairHomesProvider.future);
     if (!mounted) return;
+    _dock = homes.contains(FairGame.bottle);
     final level = ref.read(settingsProvider).wordLevel;
     final now = DateTime.now();
     BottleGame game;
@@ -96,10 +100,15 @@ class _BottleScreenState extends ConsumerState<BottleScreen> with SingleTickerPr
     if (game.done) await _pay();
   }
 
-  /// A new row: a Sprout's first letter is already in place.
-  String _start(BottleGame g) => g.level.firstShown ? g.answer[0] : '';
+  /// A new row: a Sprout's first letter is already in place, and one more
+  /// when the Dock is built (spec-44 B: bottles wash up at your dock).
+  String _start(BottleGame g) => g.answer.substring(0, _shownOf(g));
 
-  int get _lockedLetters => _game!.level.firstShown ? 1 : 0;
+  int _shownOf(BottleGame g) => (g.level.firstShown ? 1 : 0) + (_dock ? 1 : 0);
+
+  int get _lockedLetters => _shownOf(_game!);
+
+  bool _dock = false;
 
   void _tap(String letter) {
     final g = _game!;
@@ -144,6 +153,7 @@ class _BottleScreenState extends ConsumerState<BottleScreen> with SingleTickerPr
 
   /// Pays an opened bottle once (before its page shows the coins).
   Future<void> _pay() async {
+    unawaited(recordFairPlay(FairGame.bottle));
     final fair = ref.read(fairProvider.notifier);
     final portfolio = ref.read(portfolioProvider.notifier);
     await portfolio.ready;

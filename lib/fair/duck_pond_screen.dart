@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'fair_scenes.dart';
 import 'dart:io' show Platform;
 import 'dart:math';
@@ -16,6 +17,7 @@ import '../sound/sound_service.dart';
 import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
 import '../ui/tokens.dart';
+import 'fair_homes.dart';
 import 'duck_pond.dart';
 import 'fair_controller.dart';
 import 'fair_widgets.dart';
@@ -222,10 +224,16 @@ class _DuckPondScreenState extends ConsumerState<DuckPondScreen>
       final meaning =
           await ref.read(definitionServiceProvider).getDefinition(w);
       if (!mounted) return;
+      // spec-44 B: with the Well built, both clues come at once.
+      final both = hasFairHome(ref, FairGame.pond);
       setState(() {
-        _hintStage = 1;
+        _hintStage = both ? 2 : 1;
         _good = true;
         _message = 'Hint: ${meaning ?? 'a word of ${w.length} letters'}';
+        if (both) {
+          _glow = ducksFor(w, pond.letters)?.first;
+          _message = '$_message Look at the glowing duck.';
+        }
       });
     } else {
       setState(() {
@@ -245,6 +253,7 @@ class _DuckPondScreenState extends ConsumerState<DuckPondScreen>
   }
 
   Future<void> _pay() async {
+    unawaited(recordFairPlay(FairGame.pond));
     final fair = ref.read(fairProvider.notifier);
     final portfolio = ref.read(portfolioProvider.notifier);
     await portfolio.ready;

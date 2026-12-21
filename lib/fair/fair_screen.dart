@@ -17,6 +17,7 @@ import 'duck_pond.dart';
 import 'duck_pond_screen.dart';
 import 'fair_island.dart';
 import 'fair_controller.dart';
+import 'fair_homes.dart';
 import 'balloon_screen.dart';
 import 'picture_post.dart';
 import 'post_screen.dart';
@@ -48,6 +49,12 @@ class _FairScreenState extends ConsumerState<FairScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // spec-44 B: the village may have new buildings since last time; read
+      // them now so the games and sheets have them.
+      if (mounted) {
+        ref.invalidate(fairHomesProvider);
+        unawaited(ref.read(fairHomesProvider.future));
+      }
       // Mr. W's first-visit card (spec-37's tour, now a first tip).
       if (mounted) unawaited(showFirstTip(context, ref, FirstTip.fair));
       await ref.read(fairProvider.notifier).ready;
@@ -89,6 +96,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       final portfolio = ref.read(portfolioProvider.notifier);
       await portfolio.ready;
       final coins = await ref.read(fairProvider.notifier).claim(b.id, withMrW: false, now: DateTime.now());
+      unawaited(recordFairPlay(FairGame.bridge));
       if (coins > 0) portfolio.addPlayReward(coins);
       if (b.onPhone) await phone.markPaid(b.id, me);
       if (!mounted) break;
@@ -812,12 +820,27 @@ class _FairScreenState extends ConsumerState<FairScreen> {
         prize: _prize[id]!,
         status: t.full ? 'Six games going. Finish one to start another.' : t.line,
         foot: t.foot,
+        home: switch (_homeOf[id]) {
+          final g? => FairHomeLine(game: g),
+          null => null,
+        },
         actions: [if (!t.full && t.start != null) t.start!, if (!t.full && t.quick != null) t.quick!],
       ),
     );
     _sheetUp = false;
   }
 }
+
+/// spec-44 B: each tent's game, for its home building.
+const _homeOf = <String, FairGame>{
+  'bridge': FairGame.bridge,
+  'tug': FairGame.tug,
+  'pond': FairGame.pond,
+  'skelter': FairGame.slide,
+  'balloon': FairGame.balloon,
+  'post': FairGame.post,
+  'bottle': FairGame.bottle,
+};
 
 const _howTo = <String, List<String>>{
   'bridge': ['You and a friend share a secret word.', 'Take turns laying 1 to 3 letters as planks.', 'Any real word that fits finishes the bridge.'],

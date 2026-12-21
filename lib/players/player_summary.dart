@@ -63,7 +63,7 @@ class PlayerSummary {
       portfolioLevel: levelInfoForXp(portfolio['totalXp'] as int? ?? 0).level,
       coins: portfolio['currency'] as int? ?? 0,
       playedToday: daily['lastPlayedDateKey'] == dailyDateKey(now),
-      journal: (village['discoveredWords'] as List?)?.length ?? 0,
+      journal: ((village['standing'] ?? village['discoveredWords']) as List?)?.length ?? 0,
       region: region,
     );
   }

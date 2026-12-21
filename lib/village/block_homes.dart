@@ -124,10 +124,11 @@ class BlockHome {
 
 /// Every home on a board whose counted letters stand on [filled]: the grandest
 /// block first, then the next from what is left, so no letter holds up two.
-/// The same letters always give the same homes, in the same order. Letters of
-/// a building word ([buildings]) hold up their building, never a home too.
-List<BlockHome> blockHomesOn(Set<int> filled, {int boardWidth = kPlanetBoard, Iterable<int> buildings = const []}) {
-  final left = {...filled}..removeAll(buildings);
+/// The same letters always give the same homes, in the same order. A house
+/// comes first (Ryan, 2026-12-21): a building word spelled inside a block is
+/// part of the house, and builds only when it is spelled somewhere else.
+List<BlockHome> blockHomesOn(Set<int> filled, {int boardWidth = kPlanetBoard}) {
+  final left = {...filled};
   final out = <BlockHome>[];
   while (true) {
     BlockHome? best;
@@ -156,6 +157,15 @@ List<BlockHome> blockHomesOn(Set<int> filled, {int boardWidth = kPlanetBoard, It
     left.removeAll(best.cells);
   }
 }
+
+/// Every letter that holds up a home.
+Set<int> homeCellsOf(Iterable<BlockHome> homes) => {for (final h in homes) ...h.cells};
+
+/// The letters holding up homes on a saved board, leaving out [loose] ones.
+Set<int> houseCellsOnBoard(List<String?> cells, Set<int>? loose) => homeCellsOf(blockHomesOn({
+      for (var i = 0; i < cells.length; i++)
+        if (cells[i] != null && !(loose?.contains(i) ?? false)) i,
+    }));
 
 /// For each kind, how many homes are at least that good.
 List<int> homesAtLeast(List<BlockHome> homes) => [

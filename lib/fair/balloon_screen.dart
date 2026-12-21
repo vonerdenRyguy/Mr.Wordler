@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'fair_scenes.dart';
 import 'dart:math';
 
@@ -14,6 +15,7 @@ import '../sound/sound_service.dart';
 import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
 import '../ui/tokens.dart';
+import 'fair_homes.dart';
 import '../ui/wordler_dialog.dart';
 import 'big_balloon.dart';
 import 'fair_controller.dart';
@@ -175,6 +177,7 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
     final b = table.balloon!;
     final word = _working(b);
     final r = addLink(b, word, table.me, _today, isWord: _data!.isWord);
+    if (r.ok) unawaited(recordFairPlay(FairGame.balloon));
     if (!r.ok) {
       HapticFeedback.mediumImpact();
       setState(() {
@@ -308,10 +311,13 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
     if (_hintStage == 0) {
       final meaning = await ref.read(definitionServiceProvider).getDefinition(w);
       if (!mounted) return;
+      // spec-44 B: with the Balloon built, the next letter glows at once.
+      final both = hasFairHome(ref, FairGame.balloon);
       setState(() {
-        _hintStage = 1;
+        _hintStage = both ? 2 : 1;
         _good = true;
         _message = 'A word you can make: ${meaning ?? 'one that starts with ${b.startLetter}.'}';
+        if (both) _message = '$_message Try the glowing letter.';
       });
     } else {
       final next = nextLetterOf(w, _working(b));

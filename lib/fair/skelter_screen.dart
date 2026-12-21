@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'fair_scenes.dart';
 import 'dart:math';
 
@@ -16,6 +17,7 @@ import '../sound/sound_service.dart';
 import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
 import '../ui/tokens.dart';
+import 'fair_homes.dart';
 import 'fair_controller.dart';
 import 'fair_widgets.dart';
 import 'helter_skelter.dart';
@@ -207,6 +209,7 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
     final g = _data!.graph(slide.letters);
     final word = _working(slide);
     final r = addStep(slide, word, table.me, DateTime.now(), g);
+    if (r.ok) unawaited(recordFairPlay(FairGame.slide));
     if (!r.ok) {
       HapticFeedback.mediumImpact();
       setState(() {
@@ -347,7 +350,8 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
       });
       return;
     }
-    if (_hintStage == 0) {
+    // spec-44 B: with the Tower built, the first Hint shows the closer word.
+    if (_hintStage == 0 && !hasFairHome(ref, FairGame.slide)) {
       setState(() {
         _hintStage = 1;
         _good = true;

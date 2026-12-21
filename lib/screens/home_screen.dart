@@ -42,6 +42,7 @@ import '../ui/wallpaper.dart';
 import '../ui/wordler_dialog.dart';
 import '../explore/fog.dart';
 import '../explore/island_map.dart';
+import '../village/block_homes.dart' show houseCellsOnBoard;
 import '../village/structures.dart';
 import '../village/village_cards.dart';
 import '../village/village_save.dart';
@@ -379,10 +380,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     if (saved == null || saved.boardCells.every((c) => c == null)) {
       setState(() => _village = (
             hasSave: saved != null,
-            journal: saved?.discoveredWords.length ?? 0,
+            journal: saved?.builtNow.length ?? 0,
             buildings: 0,
             rack: saved?.rackCells ?? const [],
-            discovered: saved?.discoveredWords ?? const {},
+            discovered: saved?.builtNow ?? const {},
             fog: null,
             slot: saved?.planetSlot ?? 0,
             words: const [],
@@ -431,7 +432,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
             turn: harborTurn(saved.planetSlot ?? 0));
     if (!mounted || generation != _loadGeneration) return;
     final runs = read?.board.settledRuns ?? const <WordRun>[];
-    final structures = computeStructures(read?.mine ?? const [], kept: saved.keptBuildings);
+    final structures = computeStructures(read?.mine ?? const [],
+        kept: saved.keptBuildings, houseCells: houseCellsOnBoard(saved.boardCells, read?.board.looseCells));
     // An online family sees which buildings you have (spec-09).
     final counts = <String, int>{};
     for (final s in structures) {
@@ -447,10 +449,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     }
     setState(() => _village = (
           hasSave: true,
-          journal: saved.discoveredWords.length,
+          journal: {for (final s in structures) s.def.word}.length,
           buildings: structures.length,
           rack: saved.rackCells,
-          discovered: saved.discoveredWords,
+          discovered: {for (final s in structures) s.def.word},
           fog: fog,
           slot: migrated.planetSlot ?? 0,
           words: [for (final s in structures) s.def.word],

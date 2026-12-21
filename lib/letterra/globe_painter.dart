@@ -1640,7 +1640,7 @@ class GlobePainter extends CustomPainter {
 List<BlockHome> blockHomesOf(GlobeVillage v) => _blockHomes[v] ??= blockHomesOn({
       for (final c in v.letters.keys)
         if (!v.loose.contains(c)) c,
-    }, buildings: [for (final run in v.buildingRuns) ...run.cells]);
+    });
 
 final _blockHomes = Expando<List<BlockHome>>();
 
@@ -1706,10 +1706,13 @@ List<Offset>? blockTop(GlobeProjection proj, int cell) {
 /// on the globe. Only exact runs (a whole across or down line) count, and
 /// only in their own region (spec-22 E) unless [kept] from before.
 List<({String word, List<int> cells})> magicRunsOn(Map<int, String> letters,
-    {List<WordRun> kept = const [], int turn = 0}) {
+    {List<WordRun> kept = const [], int turn = 0, Set<int> loose = const {}}) {
   final out = <({String word, List<int> cells})>[];
+  // A house comes first (Ryan, 2026-12-21).
+  final houses = homeCellsOf(blockHomesOn({...letters.keys}..removeAll(loose)));
   bool builds(String word, List<int> cells, bool across) =>
-      kept.contains(WordRun(word, cells, across)) || buildingAt(word, cells) != null;
+      !cells.any(houses.contains) &&
+      (kept.contains(WordRun(word, cells, across)) || buildingAt(word, cells) != null);
   void scan(bool across) {
     // [across] here is a row of the grid; the reading (spec-41) may differ.
     final keys = letters.keys.toList()..sort();

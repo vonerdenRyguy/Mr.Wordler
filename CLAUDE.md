@@ -1162,6 +1162,29 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     and a villager.
   - Known: `family_page_test` "this week: vote, then the goal" fails on master too (date-dependent).
 
+- **spec-44b Fair homes** (branch `spec-44b-fair-homes`, 2026-12-20; A53 build 2073 checked: Dock sheet, the
+  bottle with a letter shown, Tug sheet, Dock card). Each Letter Fair game has a home building
+  (`lib/fair/fair_homes.dart`, `FairGame`): Bottle DOCK, Bridge BRIDGE, Tug FORT, Duck Pond WELL (until POND is a
+  building word), Helter Skelter TOWER, Big Balloon BALLOON, Picture Post HOUSE. "Built" = in the save's
+  `discoveredWords` (`fairHomesProvider`, refreshed when the Fair opens).
+  - **Helpers, all on your own phone only** (nothing in shared online games or the rules changed): Bottle shows
+    one more letter at the start; Bridge, Tug, Pond, Slide and Balloon hints jump to their second step at once;
+    Picture Post's hint also says the meaning. The spec's "Try another way twice", "a second Post hint", "gold
+    triple" and "theme words weigh 3" were left out because they live in shared game state.
+  - **Hearts:** playing a game records the day (`recordFairPlay`, key `PlayerKeys.of('fairHomesData')`); the
+    village pays one heart a game a day when it opens, if the home stands (`_takeFairHearts`, a SnackBar).
+  - Sheets show `FairHomeLine` (the building's picture; "Your Dock helps: ..." or "Spell FORT in the Hills and it
+    helps here: ..."); building cards say "Helps at the Letter Fair: ...". Not done: a sign by the building on the
+    planet, the "Words I've met" list.
+  - **A house comes first** (Ryan, 2026-12-21; reverses spec-43): homes are found on every settled letter
+    (`blockHomesOn` has no `buildings:` any more); a building word with a letter in a home is a plain word, kept
+    buildings too (`computeStructures(houseCells:)`, `magicRunsOn(loose:)`, `homeCellsOf`,
+    `houseCellsOnBoard`). Its card and landing note: "This DOCK is part of a house. Spell DOCK on its own to
+    build it." Brocc's A53 DOCK became a cottage.
+  - **"Built" means standing:** the save keeps `standing` (building words on the board; `builtNow` falls back to
+    `discoveredWords` for an older save until the village opens). The built chip, Journey, Me and Fair helpers
+    read it; first-building coins and region-complete still go by `discoveredWords`, so nothing pays twice.
+
 ## Product direction (set by Ryan, 2026-11-14)
 
 Mr. Wordler is becoming a **cooperative word game for families**, aimed

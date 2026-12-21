@@ -530,7 +530,8 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
               saved.boardCells, size,
               exempt: saved.keptBuildings,
               home: harborCell(saved.planetSlot ?? 0));
-      _structures = computeStructures(board?.settledRuns ?? const [], kept: saved.keptBuildings);
+      _structures = computeStructures(board?.settledRuns ?? const [],
+          kept: saved.keptBuildings, houseCells: houseCellsOnBoard(saved.boardCells, board?.looseCells));
       _words = board?.settledRuns ?? const [];
       final letters = {
         for (var i = 0; i < saved.boardCells.length; i++)
@@ -615,7 +616,7 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
       );
       // Stay where you are looking while their letters are still there.
       focus = visitFocus(land.letters, _structures, now: _focus);
-      _livesIn = residentsOf(land, blockHomesOn(land.letters.keys.toSet(), buildings: [for (final b in land.buildings) ...b.cells]));
+      _livesIn = residentsOf(land, blockHomesOn(land.letters.keys.toSet()));
       _people = [for (final v in land.villagers) (id: v.id, name: v.name, best: false, harbor: land.slot)];
       _folk = folkOfLand(land);
     }

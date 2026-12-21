@@ -28,7 +28,8 @@ import 'widget_test.dart' show loadAppFonts;
 // save pictures to build/shots/garden-*.png.
 const _n = kPlanetBoard;
 const _village = [
-  ('LODGE', 9, 9, false), ('ANT', 10, 12, false), ('GARB', 9, 12, true), ('GARDEN', 5, 13, true), //
+  // No block of letters around GARDEN, or it would be part of a house.
+  ('ANT', 10, 12, false), ('ALB', 10, 12, true), ('GARDEN', 5, 13, true), //
   ('BRIDGE', 12, 12, false), ('RAN', 12, 13, true), ('SIN', 14, 11, false), ('DROVE', 12, 15, true),
   ('VIDEO', 15, 15, false), ('GET', 11, 17, true), ('TRAIN', 13, 17, false),
 ];
@@ -67,7 +68,7 @@ void main() {
         used.add(at);
       }
     }
-    final words = {for (final w in _village) w.$1, 'AN', 'EN'};
+    final words = {for (final w in _village) w.$1};
     SharedPreferences.setMockInitialValues({
       'homeIntroSeen': true,
       'wordLevel': level,

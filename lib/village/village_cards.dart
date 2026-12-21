@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../fair/fair_homes.dart' show fairGameAt;
 import '../game/letter_tile.dart';
 import '../game/word_runs.dart';
 import '../letterra/planet.dart' show Band;
@@ -9,7 +10,7 @@ import '../letterra/town_layer.dart';
 import '../ui/chunky_button.dart';
 import '../ui/tokens.dart';
 import 'magic_word.dart';
-import 'structures.dart' show wrongRegionLine;
+import 'structures.dart' show notBuiltLine;
 
 // How many of `word`'s letters (two A's needed means two A's in hand) are in
 // the player's rack: "3 of 4 letters needed" on a building's card.
@@ -190,16 +191,20 @@ class BuildingCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
-                      color: def.hasAbility ? WColors.sun : WColors.boardCell,
+                      color: def.hasAbility || fairGameAt(def.word) != null ? WColors.sun : WColors.boardCell,
                       border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Text(def.hasAbility ? 'Ability' : 'Decor', style: WText.label.copyWith(color: WColors.ink)),
+                    child: Text(def.hasAbility || fairGameAt(def.word) != null ? 'Ability' : 'Decor', style: WText.label.copyWith(color: WColors.ink)),
                   ),
                   const SizedBox(height: 6),
                   Text(def.description, style: WText.body),
                   const SizedBox(height: 4),
                   Text('Builds ${whereToBuild(def.band)}', style: WText.label),
+                  if (fairGameAt(def.word) case final game?) ...[
+                    const SizedBox(height: 4),
+                    Text(game.cardLine, key: const ValueKey('card-fair-home'), style: WText.label),
+                  ],
                 ],
               ),
             ),
@@ -323,9 +328,13 @@ class WordCard extends StatefulWidget {
     required this.loadDefinition,
     this.onShowInWords,
     this.onWordChanged,
+    this.houseCells = const {},
   });
 
   final List<WordRun> runs;
+
+  /// Letters that hold up a house: a building word there is part of it.
+  final Set<int> houseCells;
   final DefinitionLoader loadDefinition;
   /// Null when only looking (another player's village).
   final ValueChanged<WordRun>? onShowInWords;
@@ -372,9 +381,9 @@ class _WordCardState extends State<WordCard> {
         _MeaningBox(word: run.word, loadDefinition: widget.loadDefinition),
         const SizedBox(height: WSize.gap2),
         if (magicWordFor(run.word) case final def?)
-          // spec-22 E: a building word in the wrong region.
+          // spec-22 E: a building word in the wrong region, or in a house.
           Text(
-            wrongRegionLine(def),
+            notBuiltLine(def, run.positions, widget.houseCells),
             key: const ValueKey('wrong-region'),
             style: WText.bodyBold,
           )

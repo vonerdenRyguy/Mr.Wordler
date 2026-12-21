@@ -18,6 +18,7 @@ import '../sound/sound_service.dart';
 import '../ui/chunky_button.dart';
 import '../ui/reward_moment.dart';
 import '../ui/tokens.dart';
+import 'fair_homes.dart';
 import '../ui/wordler_scaffold.dart';
 import 'fair_controller.dart';
 import 'word_bridge.dart';
@@ -212,6 +213,7 @@ class _WordBridgeScreenState extends ConsumerState<WordBridgeScreen> {
     final coins = await ref
         .read(fairProvider.notifier)
         .claim(widget.bridgeId, withMrW: _kind == BridgeWith.mrW, now: DateTime.now());
+    unawaited(recordFairPlay(FairGame.bridge));
     if (_kind == BridgeWith.phone) {
       await ref.read(fairPhoneProvider.notifier).markPaid(widget.bridgeId, ref.read(currentPlayerIdProvider));
     }
@@ -231,7 +233,8 @@ class _WordBridgeScreenState extends ConsumerState<WordBridgeScreen> {
   }
 
   void _hint(BridgeRules rules, BridgeGame g) {
-    final step = min(_hintStep + 1, 2);
+    // spec-44 B: with its home built, the first Hint goes straight to step 2.
+    final step = min(_hintStep + (_hintStep == 0 && hasFairHome(ref, FairGame.bridge) ? 2 : 1), 2);
     final h = rules.hint(g, step);
     final what = h.meaning != null ? 'A word that still works: "${h.meaning}"' : '${h.count} words still work.';
     setState(() {

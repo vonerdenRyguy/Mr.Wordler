@@ -143,9 +143,9 @@ void main() {
       expect(find.byType(GlobeView), findsNothing);
       look(tester, slot, row + 10.0, col + 13.5, 0.9);
       await tester.pump();
-      // Every letter is a tile; the garden and the hut lie on mats. (The block
-      // beside the garden takes in its letters, so no cottage stands there:
-      // a building word's letters hold up only their building.)
+      // Every letter is a tile; the hut and a cottage lie on mats. GARDEN's E
+      // and N are in the cottage's block, so GARDEN is part of the house, not
+      // a building (a house comes first, Ryan 2026-12-21).
       expect(find.byType(LetterTile).evaluate().length, greaterThan(20));
       expect(mats(tester), hasLength(2));
       await shot(tester, 'real$slot-close');
@@ -180,10 +180,10 @@ void main() {
     final size = tester.getSize(find.byType(GridBoardView));
     Offset on(int r, int c) =>
         origin + Offset(size.width / 2 + (c + 0.5 - 251) * 44, size.height / 2 + (r + 0.5 - 450) * 44);
-    // GARDEN's R: the Garden.
+    // GARDEN's R: part of a house, so only a word.
     await tester.tapAt(on(447, 251));
     await tester.pumpAndSettle();
-    expect(find.text('Garden'), findsWidgets);
+    expect(find.text('This GARDEN is part of a house. Spell GARDEN on its own to build it.'), findsOneWidget);
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     // The cottage's A: the home.
@@ -192,7 +192,8 @@ void main() {
     expect(find.text('Build here'), findsOneWidget);
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
-    // Drag the garden's G away: the garden is only letters again.
+    // Drag GARDEN's G away: ARDEN is no word, so its letters are unsure and
+    // the cottage they held up is only letters again.
     final ref = ProviderScope.containerOf(tester.element(find.byType(GridBoardView)));
     final before = mats(tester).length;
     final g = 445 * _n + 251;
