@@ -102,4 +102,82 @@ void main() {
     }
     expect(moved, isTrue);
   });
+
+  group('rounds through the day', () {
+    final morning = DateTime(2026, 12, 21, 9);
+    // Done counts by building, as the jobs save would give them.
+    WordAsks step(WordAsks was, Map<String, int> done, DateTime now, {List<String> who = const ['v1', 'v2']}) =>
+        nextAsks(
+          was: was,
+          villagers: who,
+          buildings: _all,
+          done: (b) => done[b] ?? 0,
+          now: now,
+        );
+
+    test('a new round starts an hour after everyone was helped, up to three a day', () {
+      final done = <String, int>{};
+      var a = step(const WordAsks(), done, morning);
+      expect(a.round, 0);
+      expect(a.by.length, 2);
+      var now = morning;
+      for (var round = 0; round < kAskRounds; round++) {
+        expect(a.round, round);
+        // Help the first: the round is not over.
+        final first = a.by.values.first;
+        done[first] = (done[first] ?? 0) + 1;
+        a = step(a, done, now);
+        expect(a.roundDone, isNull);
+        // Help the second: it is.
+        final second = a.by.values.last;
+        done[second] = (done[second] ?? 0) + 1;
+        now = now.add(const Duration(minutes: 5));
+        a = step(a, done, now);
+        expect(a.roundDone, now);
+        // Not yet after 59 minutes.
+        expect(step(a, done, now.add(const Duration(minutes: 59))).round, round);
+        now = now.add(kRoundGap);
+        a = step(a, done, now);
+        if (round + 1 < kAskRounds) {
+          expect(a.round, round + 1);
+          expect(a.by.length, 2, reason: 'everyone asks again');
+          expect(a.by.values, isNot(contains('GARDEN')), reason: 'the Garden asks once a day');
+        }
+      }
+      expect(a.round, kAskRounds - 1, reason: 'three rounds, then nothing until tomorrow');
+      expect(a.nextRoundAt, isNull);
+      final tomorrow = step(a, done, DateTime(2026, 12, 22, 9));
+      expect(tomorrow.round, 0);
+    });
+
+    test('a building first asked about in a later round still counts when helped', () {
+      // Two villagers, many buildings: the second round can ask at a building
+      // nobody asked about in the morning.
+      final done = <String, int>{};
+      const at = ['MILL', 'DOCK', 'HUT', 'BOAT', 'SHELL'];
+      WordAsks go(WordAsks w, DateTime now) =>
+          nextAsks(was: w, villagers: const ['v1', 'v2'], buildings: at, done: (b) => done[b] ?? 0, now: now);
+      var a = go(const WordAsks(), morning);
+      for (final b in a.by.values) {
+        done[b] = 1;
+      }
+      a = go(a, morning);
+      a = go(a, morning.add(kRoundGap));
+      expect(a.round, 1);
+      for (final b in a.by.values) {
+        expect(a.waiting(b, done[b] ?? 0), isTrue);
+        done[b] = (done[b] ?? 0) + 1;
+        expect(a.waiting(b, done[b]!), isFalse);
+      }
+    });
+
+    test('rounds are saved', () {
+      final a = WordAsks(day: '2026-12-21', by: const {'v1': 'MILL'}, round: 2, roundDone: morning, start: const {'MILL': 2});
+      final b = WordAsks.fromJson(a.toJson());
+      expect(b.round, 2);
+      expect(b.start, {'MILL': 2});
+      expect(b.roundDone, morning);
+      expect(WordAsks.fromJson(const {'day': '2026-12-21', 'by': {}}).round, 0);
+    });
+  });
 }

@@ -75,7 +75,9 @@ String jobWord(WordJobKind kind, JobPuzzle p, String pick) => switch (kind) {
 String backwards(String w) => w.split('').reversed.join();
 
 /// Today's puzzle for [kind] at [level]: the same for everyone on a day.
-JobPuzzle jobPuzzleFor(WordJobKind kind, DateTime now, WordLevel level) {
+/// [round] is how many times the job was already done today (rounds through
+/// the day): each round has its own puzzle.
+JobPuzzle jobPuzzleFor(WordJobKind kind, DateTime now, WordLevel level, {int round = 0}) {
   final easy = level == WordLevel.sprout;
   final list = switch (kind) {
     WordJobKind.mill => easy ? kMillEasy : kMillHard,
@@ -89,12 +91,12 @@ JobPuzzle jobPuzzleFor(WordJobKind kind, DateTime now, WordLevel level) {
     WordJobKind.tower => easy ? kTowerEasy : kTowerHard,
     WordJobKind.cave => easy ? kCaveEasy : kCaveHard,
   };
-  return list[dayNumber(now) % list.length];
+  return list[(dayNumber(now) + 3 * round) % list.length];
 }
 
 /// The picks shown: three that fit and three that don't, mixed by the day.
-List<String> jobChoices(JobPuzzle p, DateTime now) {
-  final day = dayNumber(now);
+List<String> jobChoices(JobPuzzle p, DateTime now, {int round = 0}) {
+  final day = dayNumber(now) + 5 * round;
   final right = [for (var i = 0; i < kJobPicks; i++) p.right[(day + i) % p.right.length]];
   final wrong = [for (var i = 0; i < 3 && i < p.wrong.length; i++) p.wrong[(day + i) % p.wrong.length]];
   final all = [...right, ...wrong];
@@ -108,21 +110,44 @@ List<String> jobChoices(JobPuzzle p, DateTime now) {
   return all;
 }
 
-/// When each job was last finished, by kind, and today's right picks so far.
+/// When each job was last finished, by kind, how many times that day, and
+/// the right picks so far in its current round.
 @immutable
 class WordJobsData {
-  const WordJobsData({this.doneOn = const {}, this.day, this.picked = const {}});
+  const WordJobsData(
+      {this.doneOn = const {}, this.day, this.picked = const {}, this.rounds = const {}, this.pickedRound = const {}});
   final Map<String, String> doneOn;
 
   /// The day [picked] belongs to.
   final String? day;
   final Map<String, List<String>> picked;
 
-  bool doneToday(WordJobKind k, DateTime now) => doneOn[k.name] == dailyDateKey(now);
-  List<String> pickedToday(WordJobKind k, DateTime now) =>
-      day == dailyDateKey(now) ? picked[k.name] ?? const [] : const [];
+  /// How many times each job was done on its [doneOn] day (missing: once, as
+  /// saved before rounds).
+  final Map<String, int> rounds;
 
-  Map<String, Object> toJson() => {'doneOn': doneOn, if (day != null) 'day': day!, 'picked': picked};
+  /// The round [picked] belongs to, by kind (missing: 0).
+  final Map<String, int> pickedRound;
+
+  /// How many times [k] was done today.
+  int roundsToday(WordJobKind k, DateTime now) => doneOn[k.name] == dailyDateKey(now) ? rounds[k.name] ?? 1 : 0;
+
+  bool doneToday(WordJobKind k, DateTime now) => roundsToday(k, now) > 0;
+
+  /// The right picks in today's [round] of [k] (by default the current one).
+  List<String> pickedToday(WordJobKind k, DateTime now, {int? round}) {
+    if (day != dailyDateKey(now)) return const [];
+    if ((pickedRound[k.name] ?? 0) != (round ?? roundsToday(k, now))) return const [];
+    return picked[k.name] ?? const [];
+  }
+
+  Map<String, Object> toJson() => {
+        'doneOn': doneOn,
+        if (day != null) 'day': day!,
+        'picked': picked,
+        if (rounds.isNotEmpty) 'rounds': rounds,
+        if (pickedRound.isNotEmpty) 'pickedRound': pickedRound,
+      };
 
   factory WordJobsData.fromJson(Map<String, dynamic> j) => WordJobsData(
         doneOn: {
@@ -140,8 +165,16 @@ class WordJobsData {
                     if (w is String) w
                 ],
         },
+        rounds: _ints(j['rounds']),
+        pickedRound: _ints(j['pickedRound']),
       );
 }
+
+Map<String, int> _ints(Object? m) => {
+      if (m is Map)
+        for (final e in m.entries)
+          if (e.value is int) '${e.key}': e.value as int,
+    };
 
 /// Saved per player as `wordJobsData`; null until it is read.
 class WordJobsController extends StateNotifier<WordJobsData?> {
@@ -167,28 +200,44 @@ class WordJobsController extends StateNotifier<WordJobsData?> {
     SharedPreferences.getInstance().then((p) => p.setString(_key, jsonEncode(d.toJson())));
   }
 
-  /// [pick] was right for today's [kind].
-  void pick(WordJobKind kind, String pick, DateTime now) {
+  /// [pick] was right for today's [round] of [kind] (by default the current
+  /// one).
+  void pick(WordJobKind kind, String pick, DateTime now, {int? round}) {
     final d = state;
     if (d == null) return;
-    final today = dailyDateKey(now), so = d.pickedToday(kind, now);
+    final r = round ?? d.roundsToday(kind, now);
+    final today = dailyDateKey(now), so = d.pickedToday(kind, now, round: r);
     if (so.contains(pick)) return;
+    final sameDay = d.day == today;
     _set(WordJobsData(
       doneOn: d.doneOn,
       day: today,
       picked: {
-        if (d.day == today) ...d.picked,
+        if (sameDay) ...d.picked,
         kind.name: [...so, pick]
+      },
+      rounds: d.rounds,
+      pickedRound: {
+        if (sameDay) ...d.pickedRound,
+        kind.name: r
       },
     ));
   }
 
-  /// Marks today's [kind] done. True only the first time, once all picks are
-  /// in: the caller then pays.
-  bool finish(WordJobKind kind, DateTime now) {
+  /// Marks today's [round] of [kind] done (by default the current one). True
+  /// only once a round, once all its picks are in: the caller then pays.
+  bool finish(WordJobKind kind, DateTime now, {int? round}) {
     final d = state;
-    if (d == null || d.doneToday(kind, now) || d.pickedToday(kind, now).length < kJobPicks) return false;
-    _set(WordJobsData(doneOn: {...d.doneOn, kind.name: dailyDateKey(now)}, day: d.day, picked: d.picked));
+    if (d == null) return false;
+    final r = round ?? d.roundsToday(kind, now);
+    if (d.roundsToday(kind, now) != r || d.pickedToday(kind, now, round: r).length < kJobPicks) return false;
+    _set(WordJobsData(
+      doneOn: {...d.doneOn, kind.name: dailyDateKey(now)},
+      day: d.day,
+      picked: d.picked,
+      rounds: {...d.rounds, kind.name: r + 1},
+      pickedRound: d.pickedRound,
+    ));
     return true;
   }
 }

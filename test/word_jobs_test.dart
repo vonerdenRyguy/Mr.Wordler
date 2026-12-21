@@ -139,4 +139,56 @@ void main() {
     final round = WordJobsData.fromJson(c.state!.toJson());
     expect(round.doneToday(WordJobKind.dock, now), isTrue);
   });
+
+  test('rounds: the same job again the same day, with a new puzzle each time', () async {
+    SharedPreferences.setMockInitialValues({});
+    final c = WordJobsController();
+    await c.ready;
+    final now = DateTime(2026, 12, 21, 9);
+    final puzzles = <String>{};
+    for (var r = 0; r < 3; r++) {
+      expect(c.state!.roundsToday(WordJobKind.dock, now), r);
+      final p = jobPuzzleFor(WordJobKind.dock, now, WordLevel.explorer, round: r);
+      puzzles.add(p.base);
+      for (final w in p.right.take(kJobPicks)) {
+        c.pick(WordJobKind.dock, w, now, round: r);
+      }
+      expect(c.finish(WordJobKind.dock, now, round: r), isTrue);
+      expect(c.finish(WordJobKind.dock, now, round: r), isFalse, reason: 'each round pays once');
+      expect(c.state!.pickedToday(WordJobKind.dock, now), isEmpty, reason: 'the next round starts empty');
+      expect(c.state!.pickedToday(WordJobKind.dock, now, round: r).length, kJobPicks,
+          reason: 'the card still shows what it found');
+    }
+    expect(puzzles.length, 3);
+    final back = WordJobsData.fromJson(c.state!.toJson());
+    expect(back.roundsToday(WordJobKind.dock, now), 3);
+    expect(back.roundsToday(WordJobKind.dock, now.add(const Duration(days: 1))), 0);
+  });
+
+  test('a save from before rounds counts as done once', () {
+    final old = WordJobsData.fromJson({
+      'doneOn': {'dock': '2026-12-21'},
+      'day': '2026-12-21',
+      'picked': {'dock': ['GOAT', 'BOAT', 'COAT']},
+    });
+    final now = DateTime(2026, 12, 21, 15);
+    expect(old.roundsToday(WordJobKind.dock, now), 1);
+    expect(old.pickedToday(WordJobKind.dock, now, round: 0).length, 3);
+    expect(old.pickedToday(WordJobKind.dock, now), isEmpty);
+  });
+
+  test('no job repeats its puzzle within a day', () {
+    for (final kind in WordJobKind.values) {
+      for (final level in [WordLevel.sprout, WordLevel.wordsmith]) {
+        for (var d = 0; d < 20; d++) {
+          final now = DateTime(2026, 12, 1).add(Duration(days: d));
+          final bases = {
+            for (var r = 0; r < 3; r++)
+              jobPuzzleFor(kind, now, level, round: r).base + jobPuzzleFor(kind, now, level, round: r).right.join(),
+          };
+          expect(bases.length, 3, reason: '$kind $level day $d');
+        }
+      }
+    }
+  });
 }

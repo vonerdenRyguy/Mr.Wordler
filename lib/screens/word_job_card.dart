@@ -99,8 +99,12 @@ String jobDoneLine(WordJobKind k) => switch (k) {
     };
 
 class WordJobCard extends ConsumerStatefulWidget {
-  const WordJobCard({super.key, required this.kind, required this.who, required this.onDone, this.now = DateTime.now});
+  const WordJobCard(
+      {super.key, required this.kind, required this.who, required this.onDone, this.round = 0, this.now = DateTime.now});
   final WordJobKind kind;
+
+  /// How many times this job was done today already: its puzzle.
+  final int round;
 
   /// The villager asking, or null for nobody in particular.
   final String? who;
@@ -115,21 +119,21 @@ class WordJobCard extends ConsumerStatefulWidget {
 
 class _WordJobCardState extends ConsumerState<WordJobCard> {
   late final DateTime _today = widget.now();
-  late final JobPuzzle _puzzle = jobPuzzleFor(widget.kind, _today, ref.read(settingsProvider).wordLevel);
-  late final List<String> _choices = jobChoices(_puzzle, _today);
+  late final JobPuzzle _puzzle = jobPuzzleFor(widget.kind, _today, ref.read(settingsProvider).wordLevel, round: widget.round);
+  late final List<String> _choices = jobChoices(_puzzle, _today, round: widget.round);
   String? _note;
   String? _wrong;
   WordJobReward? _reward;
 
   bool get _mill => widget.kind == WordJobKind.mill;
 
-  List<String> get _found => ref.read(wordJobsProvider)?.pickedToday(widget.kind, _today) ?? const [];
+  List<String> get _found => ref.read(wordJobsProvider)?.pickedToday(widget.kind, _today, round: widget.round) ?? const [];
 
   void _pick(String w) {
     if (_found.contains(w) || _reward != null) return;
     if (_puzzle.right.contains(w)) {
       playSfx(context, Sfx.clack);
-      ref.read(wordJobsProvider.notifier).pick(widget.kind, w, _today);
+      ref.read(wordJobsProvider.notifier).pick(widget.kind, w, _today, round: widget.round);
       setState(() {
         _wrong = null;
         _note = jobRightNote(widget.kind, _puzzle.base, w);

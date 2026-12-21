@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -14,6 +15,23 @@ import 'word_jobs.dart';
 // have helped. Nobody asks twice in a day, so a village with two villagers has
 // two requests a day, however many buildings have a job; the buildings take
 // turns from day to day.
+
+// Rounds through the day (Ryan, 2026-12-21: he loves finding a villager
+// waiting by the Hut): once everyone of a round has been helped, a new round
+// starts [kRoundGap] later, with new puzzles, up to [kAskRounds] a day. The
+// Garden only asks in the first round.
+
+/// Rounds of requests a day.
+const kAskRounds = 3;
+
+/// How long after a round is all done the next one starts
+/// (`--dart-define=ROUND_GAP_MINUTES=n` for a test build).
+const kRoundGap = Duration(minutes: int.fromEnvironment('ROUND_GAP_MINUTES', defaultValue: 60));
+
+/// Coins for a building's job done again the same day (the first time pays
+/// [kWordJobCoins] and a heart; later ones pay this and no heart, so best
+/// friends come no sooner).
+const kLaterRoundCoins = 3;
 
 /// Who asks when nobody has moved in yet: the first building still has its job.
 const kNobody = '';
@@ -56,15 +74,52 @@ Map<String, String> handOut({
   return out;
 }
 
+/// How many times [building]'s job was done today (the Garden: once at most).
+int roundsDone(String building, GardenData? garden, WordJobsData? jobs, DateTime now) {
+  if (building == 'GARDEN') return (garden?.doneToday(now) ?? true) ? 1 : 0;
+  final kind = jobFor(building);
+  if (kind == null || jobs == null) return kAskRounds;
+  return jobs.roundsToday(kind, now);
+}
+
+/// Whether [building] can't be asked about in [round] any more: its job was
+/// done as often as it can be today (the Garden: once, in the first round).
+bool usedUp(String building, int round, int done) =>
+    building == 'GARDEN' ? round > 0 || done > 0 : done >= kAskRounds;
+
 @immutable
 class WordAsks {
-  const WordAsks({this.day, this.by = const {}});
+  const WordAsks({this.day, this.by = const {}, this.round = 0, this.roundDone, this.start = const {}});
   final String? day;
 
   /// Villager id to building word.
   final Map<String, String> by;
 
-  Map<String, Object> toJson() => {if (day != null) 'day': day!, 'by': by};
+  /// How many times each asked-about building's job had been done today when
+  /// it was asked (missing: 0); the request is open until that goes up.
+  final Map<String, int> start;
+
+  /// Whether the request at [building] is still waiting, now that its job was
+  /// done [done] times today.
+  bool waiting(String building, int done) => done <= (start[building] ?? 0);
+
+  /// Today's round, from 0.
+  final int round;
+
+  /// When everyone in [round] had been helped; the next round starts
+  /// [kRoundGap] after.
+  final DateTime? roundDone;
+
+  /// When the next round starts, or null if there is none to wait for.
+  DateTime? get nextRoundAt => roundDone == null || round + 1 >= kAskRounds ? null : roundDone!.add(kRoundGap);
+
+  Map<String, Object> toJson() => {
+        if (day != null) 'day': day!,
+        'by': by,
+        if (round > 0) 'round': round,
+        if (roundDone != null) 'roundDone': roundDone!.millisecondsSinceEpoch,
+        if (start.isNotEmpty) 'start': start,
+      };
 
   factory WordAsks.fromJson(Map<String, dynamic> j) => WordAsks(
         day: j['day'] is String ? j['day'] as String : null,
@@ -73,16 +128,76 @@ class WordAsks {
             for (final e in m.entries)
               if (e.value is String) '${e.key}': e.value as String,
         },
+        round: j['round'] is int ? j['round'] as int : 0,
+        roundDone: j['roundDone'] is int ? DateTime.fromMillisecondsSinceEpoch(j['roundDone'] as int) : null,
+        start: {
+          if (j['start'] case final Map m)
+            for (final e in m.entries)
+              if (e.value is int) '${e.key}': e.value as int,
+        },
       );
+}
+
+/// The next state of today's requests: the same round with anyone new given
+/// one, the round marked done once everyone in it was helped, or the next
+/// round once [kRoundGap] has passed. [done] is how many times a building's
+/// job was done today.
+WordAsks nextAsks({
+  required WordAsks was,
+  required Iterable<String> villagers,
+  required Iterable<String> buildings,
+  required int Function(String building) done,
+  required DateTime now,
+  String? gardener,
+}) {
+  final today = dailyDateKey(now);
+  var round = was.day == today ? was.round : 0;
+  var roundDone = was.day == today ? was.roundDone : null;
+  var had = was.day == today ? was.by : const <String, String>{};
+  var start = was.day == today ? was.start : const <String, int>{};
+  if (roundDone != null && round + 1 < kAskRounds && !now.isBefore(roundDone.add(kRoundGap))) {
+    round++;
+    roundDone = null;
+    had = const {};
+    start = const {};
+  }
+  final r = round;
+  final by = handOut(
+    had: had,
+    villagers: villagers,
+    buildings: buildings,
+    done: (b) => usedUp(b, r, done(b)),
+    day: dayNumber(now) * kAskRounds + r,
+    gardener: r == 0 ? gardener : null,
+  );
+  final starts = {for (final b in by.values) b: start[b] ?? (had.containsValue(b) ? 0 : done(b))};
+  final next = WordAsks(day: today, by: by, round: r, start: starts);
+  if (roundDone == null && by.isNotEmpty && by.values.every((b) => !next.waiting(b, done(b)))) roundDone = now;
+  return WordAsks(day: today, by: by, round: r, roundDone: roundDone, start: starts);
 }
 
 /// Saved per player as `wordAsksData`; null until it is read.
 class WordAsksController extends StateNotifier<WordAsks?> {
   WordAsksController(this._ref) : super(null) {
     ready = _load();
+    // A finished job may finish the round, so look again.
+    _ref.listen(wordJobsProvider, (_, __) => _again());
+    _ref.listen(gardenProvider, (_, __) => _again());
   }
 
   final Ref _ref;
+  ({List<String> who, List<String> where})? _last;
+  Timer? _next;
+
+  void _again() {
+    if (_last case final l?) unawaited(handOutToday(l.who, l.where, DateTime.now()));
+  }
+
+  @override
+  void dispose() {
+    _next?.cancel();
+    super.dispose();
+  }
   final String _key = PlayerKeys.of('wordAsksData');
   late final Future<void> ready;
 
@@ -99,30 +214,40 @@ class WordAsksController extends StateNotifier<WordAsks?> {
   /// Hands out today's requests to [villagers] at the standing [buildings].
   Future<void> handOutToday(Iterable<String> villagers, Iterable<String> buildings, DateTime now) async {
     final who = villagers.toList(), where = buildings.toList();
+    _last = (who: who, where: where);
     final garden = _ref.read(gardenProvider.notifier), jobs = _ref.read(wordJobsProvider.notifier);
     await Future.wait([ready, garden.ready, jobs.ready]);
     if (!mounted) return;
-    final s = state, g = _ref.read(gardenProvider), today = dailyDateKey(now);
+    final s = state, g = _ref.read(gardenProvider), j = _ref.read(wordJobsProvider), today = dailyDateKey(now);
     if (s == null) return;
-    final by = handOut(
-      had: s.day == today ? s.by : const {},
+    final next = nextAsks(
+      was: s,
       villagers: who,
       buildings: where,
-      done: (b) => _doneToday(b, g, _ref.read(wordJobsProvider), now),
-      day: dayNumber(now),
+      done: (b) => roundsDone(b, g, j, now),
+      now: now,
       gardener: g?.job?.day == today ? g!.job!.who : null,
     );
-    if (s.day == today && mapEquals(by, s.by)) return;
-    final next = WordAsks(day: today, by: by);
+    _wake(next, now);
+    if (s.day == next.day &&
+        s.round == next.round &&
+        s.roundDone == next.roundDone &&
+        mapEquals(next.by, s.by) &&
+        mapEquals(next.start, s.start)) {
+      return;
+    }
     state = next;
     await (await SharedPreferences.getInstance()).setString(_key, jsonEncode(next.toJson()));
   }
-}
 
-bool _doneToday(String building, GardenData? garden, WordJobsData? jobs, DateTime now) {
-  if (building == 'GARDEN') return garden?.doneToday(now) ?? true;
-  final kind = jobFor(building);
-  return kind == null || (jobs?.doneToday(kind, now) ?? true);
+  // Looks again when the next round is due (or just after midnight).
+  void _wake(WordAsks a, DateTime now) {
+    _next?.cancel();
+    final at = a.nextRoundAt;
+    if (at == null) return;
+    final wait = at.difference(now) + const Duration(seconds: 1);
+    _next = Timer(wait.isNegative ? Duration.zero : wait, _again);
+  }
 }
 
 final wordAsksProvider = StateNotifierProvider<WordAsksController, WordAsks?>((ref) {
@@ -137,6 +262,6 @@ final openAsksProvider = Provider<Map<String, String>>((ref) {
   if (asks == null || asks.day != dailyDateKey(now)) return const {};
   return {
     for (final e in asks.by.entries)
-      if (!_doneToday(e.value, garden, jobs, now)) e.key: e.value,
+      if (asks.waiting(e.value, roundsDone(e.value, garden, jobs, now))) e.key: e.value,
   };
 });

@@ -2861,17 +2861,17 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         });
       case final w when jobFor(w) != null:
         final kind = jobFor(w)!;
-        final done = ref.read(wordJobsProvider)?.doneToday(kind, DateTime.now()) ?? true;
         final ask = _askAt(w);
+        final helped = (ref.read(wordJobsProvider)?.roundsToday(kind, DateTime.now()) ?? 0) > 0;
         return BuildingAbility(
-          done
-              ? 'Done for today'
-              : ask == null
-                  ? 'Nobody needs a hand today'
-                  : ask.who == null
-                      ? 'Help at the ${w.toLowerCase()}'
-                      : 'Help ${ask.who!.name}',
-          done || ask == null
+          ask == null
+              ? helped
+                  ? 'All done here for now'
+                  : 'Nobody needs a hand right now'
+              : ask.who == null
+                  ? 'Help at the ${w.toLowerCase()}'
+                  : 'Help ${ask.who!.name}',
+          ask == null
               ? null
               : () {
                   Navigator.of(sheetContext).pop();
@@ -2927,14 +2927,22 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 
   Future<void> _openWordJob(WordJobKind kind) async {
     final who = _askAt(kind.building)?.who;
+    final round = ref.read(wordJobsProvider)?.roundsToday(kind, DateTime.now()) ?? 0;
     var best = false;
     await showVillageSheet<void>(
       context,
       WordJobCard(
         kind: kind,
         who: who?.name,
+        round: round,
         onDone: () {
-          if (!ref.read(wordJobsProvider.notifier).finish(kind, DateTime.now())) return (coins: 0, heart: false);
+          if (!ref.read(wordJobsProvider.notifier).finish(kind, DateTime.now(), round: round)) {
+            return (coins: 0, heart: false);
+          }
+          if (round > 0) {
+            ref.read(portfolioProvider.notifier).addCurrency(kLaterRoundCoins);
+            return (coins: kLaterRoundCoins, heart: false);
+          }
           var heart = false;
           if (who != null) {
             final thanks = _book.thank(who.id);
