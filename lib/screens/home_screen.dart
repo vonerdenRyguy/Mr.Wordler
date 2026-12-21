@@ -42,6 +42,7 @@ import '../ui/wallpaper.dart';
 import '../ui/wordler_dialog.dart';
 import '../explore/fog.dart';
 import '../explore/island_map.dart';
+import '../village/block_homes.dart' show houseCellsOnBoard;
 import '../village/structures.dart';
 import '../village/village_cards.dart';
 import '../village/village_save.dart';
@@ -431,7 +432,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
             turn: harborTurn(saved.planetSlot ?? 0));
     if (!mounted || generation != _loadGeneration) return;
     final runs = read?.board.settledRuns ?? const <WordRun>[];
-    final structures = computeStructures(read?.mine ?? const [], kept: saved.keptBuildings);
+    final structures = computeStructures(read?.mine ?? const [],
+        kept: saved.keptBuildings, houseCells: houseCellsOnBoard(saved.boardCells, read?.board.looseCells));
     // An online family sees which buildings you have (spec-09).
     final counts = <String, int>{};
     for (final s in structures) {

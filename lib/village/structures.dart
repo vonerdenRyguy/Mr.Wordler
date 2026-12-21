@@ -31,10 +31,14 @@ Map<int, Color> buildingStripes(List<BoardStructure> structures) => {
 
 /// One structure per magic-word run. Every copy of a word is its own run,
 /// so two WELLs are two buildings. spec-22 E: a word builds only in its own
-/// region, unless it is one of the [kept] buildings that stood before.
-List<BoardStructure> computeStructures(List<WordRun> runs, {List<WordRun> kept = const []}) {
+/// region, unless it is one of the [kept] buildings that stood before. A word
+/// with a letter in a house ([houseCells]) is part of the house, not a
+/// building (Ryan, 2026-12-21).
+List<BoardStructure> computeStructures(List<WordRun> runs,
+    {List<WordRun> kept = const [], Set<int> houseCells = const {}}) {
   final structures = <BoardStructure>[];
   for (final run in runs) {
+    if (run.positions.any(houseCells.contains)) continue;
     final def = kept.contains(run) ? magicWordFor(run.word) : buildingAt(run.word, run.positions);
     if (def != null) {
       structures.add(BoardStructure(
@@ -51,16 +55,26 @@ List<BoardStructure> computeStructures(List<WordRun> runs, {List<WordRun> kept =
 /// The line to show when a letter in [placed] has just finished a building
 /// word that can't build where it stands, or null. [built] are the buildings
 /// standing now, so a kept one says nothing.
-String? wrongRegionNote(List<WordRun> runs, Set<int> placed, List<BoardStructure> built) {
+String? wrongRegionNote(List<WordRun> runs, Set<int> placed, List<BoardStructure> built,
+    {Set<int> houseCells = const {}}) {
   for (final run in runs) {
     if (!run.positions.any(placed.contains)) continue;
     final def = magicWordFor(run.word);
     if (def == null) continue;
     if (built.any((b) => b.def.word == def.word && b.positions.containsAll(run.positions))) continue;
-    return wrongRegionLine(def);
+    return notBuiltLine(def, run.positions, houseCells);
   }
   return null;
 }
+
+/// Why a building word on the board isn't a building: it is part of a house,
+/// or it is in the wrong region.
+String notBuiltLine(MagicWordDef def, List<int> cells, Set<int> houseCells) =>
+    cells.any(houseCells.contains) ? houseLine(def) : wrongRegionLine(def);
+
+/// "This DOCK is part of a house. Spell DOCK on its own to build it."
+String houseLine(MagicWordDef def) =>
+    'This ${def.word} is part of a house. Spell ${def.word} on its own to build it.';
 
 /// "GARDEN is a Meadow building. Spell it in the Meadow to build it."
 String wrongRegionLine(MagicWordDef def) =>

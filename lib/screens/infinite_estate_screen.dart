@@ -2040,14 +2040,16 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       }
       if (keptChanged || heldChanged) await _saveVillage();
       if (!mounted) return;
-      final structures = computeStructures(mine, kept: _keptBuildings);
-      final newlyDiscovered = newDiscoveries(structures, _discoveredWords);
       final loose = {...board.looseCells, ...offStar};
       final homesBefore = _homes;
+      // A house comes first (Ryan, 2026-12-21): homes are found on every
+      // letter, and a building word inside one is part of the house.
       final homes = blockHomesOn({
         for (var i = 0; i < cellsNow.length; i++)
           if (cellsNow[i] != null && !loose.contains(i)) i,
-      }, buildings: [for (final b in structures) ...b.ordered]);
+      });
+      final structures = computeStructures(mine, kept: _keptBuildings, houseCells: homeCellsOf(homes));
+      final newlyDiscovered = newDiscoveries(structures, _discoveredWords);
       final waiting = _sceneOn && !ref.read(settingsProvider).reduceMotion
           ? [
               if (newlyDiscovered.isNotEmpty) structures.lastWhere((b) => b.def.word == newlyDiscovered.first).ordered,
@@ -2078,7 +2080,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       await _celebrateHomes(homesBefore);
       if (!mounted) return;
       // A building word that just landed outside its region: say where it goes.
-      if (wrongRegionNote(mine, placed, structures) case final note? when mounted) {
+      if (wrongRegionNote(mine, placed, structures, houseCells: homeCellsOf(homes)) case final note? when mounted) {
         final messenger = ScaffoldMessenger.of(context);
         messenger.hideCurrentSnackBar();
         messenger.showSnackBar(SnackBar(duration: const Duration(seconds: 5), content: Text(note)));
@@ -3044,6 +3046,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         builder: (sheetContext) => WordCard(
           runs: runs,
           loadDefinition: _loadDefinition,
+          houseCells: homeCellsOf(_homes),
           onWordChanged: (run) => setState(() => _highlight = run.positions.toSet()),
           onShowInWords: (run) {
             Navigator.of(sheetContext).pop();
