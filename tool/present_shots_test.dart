@@ -38,7 +38,7 @@ GlobeVillage _lay(int row, int col) {
       if (_words.contains(word)) runs.add((word: word, cells: cells));
     }
   }
-  return GlobeVillage(slot: 0, name: 'Brocc', letters: letters, buildingRuns: runs, buildings: [for (final r in runs) r.word]);
+  return GlobeVillage(slot: 0, name: 'Pip', letters: letters, buildingRuns: runs, buildings: [for (final r in runs) r.word]);
 }
 
 Future<ui.Image> _png(String path) async {
