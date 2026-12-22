@@ -17,7 +17,7 @@ import 'package:namer_app/letterra/globe_painter.dart';
 import 'package:namer_app/letterra/globe_view.dart';
 import 'package:namer_app/letterra/planet.dart';
 import 'package:namer_app/letterra/planet_data.dart';
-import 'package:namer_app/letterra/street.dart' show kStreetZoom;
+import 'package:namer_app/letterra/street.dart' show kHouseZoom, kStreetZoom;
 import 'package:namer_app/main.dart';
 import 'package:namer_app/players/players.dart';
 import 'package:namer_app/screens/home_screen.dart';
@@ -167,9 +167,13 @@ void main() {
     await tester.timedDrag(globe, const Offset(-250, 0), const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
     expect(lonOf(tester), isNot(0));
+    // My village dives down into the town, where the villagers walk.
     await tester.tap(find.text('My village').last);
     await tester.pumpAndSettle();
-    expect(lonDelta(lonOf(tester), 0).abs(), lessThan(1e-6));
+    expect(tester.state<GlobeViewState>(globe).zoom, kHouseZoom);
+    expect(find.byType(GridBoardView), findsNothing);
+    tester.state<GlobeViewState>(globe).showWhole(0);
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('globe-village-0')));
     await tester.pump();
