@@ -650,8 +650,9 @@ List<double> _tint(ClimbSky sky) {
   final (r, g, b, add) = switch (sky) {
     ClimbSky.morning => (1.04, .97, .92, 6.0),
     ClimbSky.day => (1.0, 1.0, 1.0, 0.0),
-    ClimbSky.evening => (1.0, .82, .78, 0.0),
-    ClimbSky.night => (.5, .56, .86, 0.0),
+    ClimbSky.evening => (1.02, .88, .84, 4.0),
+    // moonlit, not murky: the paths and pawns still read
+    ClimbSky.night => (.64, .7, .98, 10.0),
   };
   return [r, 0, 0, 0, add, 0, g, 0, 0, add, 0, 0, b, 0, add, 0, 0, 0, 1, 0];
 }

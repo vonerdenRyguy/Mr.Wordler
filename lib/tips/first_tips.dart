@@ -32,6 +32,10 @@ enum FirstTip {
   fair,
   shop,
   family,
+  villagerAsk,
+  townLife,
+  letterBag,
+  lantern,
 }
 
 class FirstTipInfo {
@@ -98,9 +102,25 @@ extension FirstTipText on FirstTip {
             icon: Icons.storefront_rounded),
         FirstTip.family => const FirstTipInfo(
             title: 'Your family',
-            text:
-                "Guess today's family word together and see how everyone is doing. Play a game together opens the Fair.",
+            text: "Everyone's pawn stands on the region they've reached. Tap a pawn or a layer, and climb together "
+                'to the Lantern at the top!',
             icon: Icons.groups_rounded),
+        FirstTip.villagerAsk => const FirstTipInfo(
+            title: 'Someone needs a hand!',
+            text: 'A villager waving by a building needs a word. Tap them to see which word helps.',
+            icon: Icons.waving_hand_rounded),
+        FirstTip.townLife => const FirstTipInfo(
+            title: 'Your town is alive',
+            text: 'Zoom in to watch your villagers go about their day. Now and then one tells you what they think!',
+            icon: Icons.chat_bubble_rounded),
+        FirstTip.letterBag => const FirstTipInfo(
+            title: 'Your letter bag',
+            text: 'Letters that don\'t fit in your rack wait in the bag. Tap the bag to swap one in.',
+            icon: Icons.shopping_bag_rounded),
+        FirstTip.lantern => const FirstTipInfo(
+            title: 'The Great Lantern',
+            text: 'Everyone in the family has a pane. Spell a light word on yours to light it, and light them all together!',
+            icon: Icons.light_rounded),
       };
 }
 

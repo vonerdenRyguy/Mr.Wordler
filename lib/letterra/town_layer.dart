@@ -234,6 +234,7 @@ void paintTowns(
   ({List<int> cells, double t})? drop,
 }) {
   final out = <_Thing>[], over = <_Quad>[], smoke = <(Offset, double, double)>[];
+  final says = <({Offset at, String text, double t})>[];
   for (final v in villages) {
     final town = TinyTown.of(v), life = lives[v.slot], k = town.spread(proj), f = town.far(proj);
     for (final (i, t) in town.things.indexed) {
@@ -339,7 +340,11 @@ void paintTowns(
       final px = s.cell * k * _unit;
       final thing = _Thing(s.z - kShoreCellRad * 0.05);
       out.add(thing);
-      _person(thing, over, w, s.at, px, time);
+      final talk = life.talk;
+      final talking = talk != null && identical(talk.who, w);
+      _person(thing, over, w, s.at, px, time, quiet: talking);
+      // Only close enough in to read it.
+      if (talking && px >= 14) says.add((at: s.at.translate(0, -px * 1.15 - w.hop * px), text: talk.text, t: talk.t));
       if (w.put case final put?) {
         final at = standSpot(proj, size, town.place(put.at, k));
         if (at != null) out.add(_Thing(at.z)..quads.add(_Quad(put.pic, at.at.translate(0, -px * 0.27), px / kLifeUnit)));
@@ -352,10 +357,61 @@ void paintTowns(
     canvas.drawCircle(at, r, Paint()..color = Color.fromRGBO(255, 255, 255, o));
   }
   _draw(canvas, sheet, over);
+  for (final say in says) {
+    _speech(canvas, size, say.at, say.text, say.t);
+  }
+}
+
+// A speech bubble over a villager's head: it pops up, stays, and fades.
+void _speech(Canvas canvas, Size size, Offset tip, String text, double t) {
+  final k = math.min(1.0, math.min(t / 0.22, (TownLife.talkFor - t) / 0.4)).clamp(0.0, 1.0);
+  if (k <= 0) return;
+  final pop = t < 0.3 ? 0.7 + 0.3 * Curves.easeOutBack.transform((t / 0.3).clamp(0.0, 1.0)) : 1.0;
+  final tp = TextPainter(
+    text: TextSpan(
+        text: text,
+        style: TextStyle(
+            fontFamily: WFonts.body,
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+            height: 1.2,
+            color: WColors.ink.withOpacity(k))),
+    textAlign: TextAlign.center,
+    textDirection: TextDirection.ltr,
+    maxLines: 3,
+  )..layout(maxWidth: 170);
+  const padX = 10.0, padY = 6.0, tail = 8.0;
+  final w = tp.width + padX * 2, h = tp.height + padY * 2;
+  // Kept on screen, the tail still pointing at their head.
+  final left = (tip.dx - w / 2).clamp(6.0, math.max(6.0, size.width - w - 6)).toDouble();
+  final box = Rect.fromLTWH(left, tip.dy - tail - h, w, h);
+  canvas.save();
+  canvas.translate(tip.dx, tip.dy);
+  canvas.scale(pop);
+  canvas.translate(-tip.dx, -tip.dy);
+  final r = RRect.fromRectAndRadius(box, const Radius.circular(12));
+  final tx = tip.dx.clamp(box.left + 14, box.right - 14).toDouble();
+  final tailPath = Path()
+    ..moveTo(tx - 7, box.bottom - 1)
+    ..lineTo(tip.dx, tip.dy)
+    ..lineTo(tx + 7, box.bottom - 1)
+    ..close();
+  final shape = Path.combine(PathOperation.union, Path()..addRRect(r), tailPath);
+  canvas.drawPath(shape.shift(const Offset(0, 3)), Paint()..color = WColors.ink.withOpacity(0.25 * k));
+  canvas.drawPath(shape, Paint()..color = WColors.card.withOpacity(k));
+  canvas.drawPath(
+      shape,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = WColors.ink.withOpacity(k));
+  tp.paint(canvas, Offset(box.left + padX, box.top + padY));
+  canvas.restore();
 }
 
 // A villager: pale parts from the sheet, coloured in as they look.
-void _person(_Thing thing, List<_Quad> over, TownWalker w, Offset foot, double px, double time, {double lean = 0}) {
+void _person(_Thing thing, List<_Quad> over, TownWalker w, Offset foot, double px, double time,
+    {double lean = 0, bool quiet = false}) {
   final lies = w.pose.startsWith('lounge');
   final k = px / kLifeUnit, m = w.mirror && !lies, look = w.look;
   // Standing about, they breathe and tip their heads a little.
@@ -390,7 +446,7 @@ void _person(_Thing thing, List<_Quad> over, TownWalker w, Offset foot, double p
   put('h_${d}_${hair}_outfit', neck, look.outfit);
   put('h_${d}_${hair}_plain', neck);
   if (w.held case final held?) put(held, joint(gx, gy - 0.03), const Color(0xFFFFFFFF), 0.95);
-  if (w.bubble case final b?) over.add(_Quad(b, neck.translate(0, -px * 0.5), px * 0.5 * w.pop / 160));
+  if (w.bubble case final b? when !quiet) over.add(_Quad(b, neck.translate(0, -px * 0.5), px * 0.5 * w.pop / 160));
 }
 
 void _draw(Canvas canvas, ui.Image sheet, List<_Quad> quads) {

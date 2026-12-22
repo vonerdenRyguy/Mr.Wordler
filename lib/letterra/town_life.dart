@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../village/block_homes.dart';
 import '../villagers/villager_look.dart';
+import '../villagers/villager_talk.dart';
 import 'planet.dart' show kPlanetBoard;
 import 'tiny_town.dart';
 
@@ -12,8 +13,14 @@ import 'tiny_town.dart';
 /// have none of their own: then they lodge in a cottage).
 @immutable
 class TownFolk {
-  const TownFolk({required this.id, required this.name, this.harbor, this.best = false, this.home});
+  const TownFolk(
+      {required this.id, required this.name, this.harbor, this.best = false, this.home, this.wish, this.hearts = 0});
   final String id, name;
+
+  /// What they wish for, as it reads after "wishes for", and their hearts: for
+  /// what they say about town (villager_talk.dart).
+  final String? wish;
+  final int hearts;
 
   /// Whose village they live in, by harbor; null for your own.
   final int? harbor;
@@ -27,10 +34,12 @@ class TownFolk {
       other.name == name &&
       other.harbor == harbor &&
       other.best == best &&
+      other.wish == wish &&
+      other.hearts == hearts &&
       other.home?.cell == home?.cell;
 
   @override
-  int get hashCode => Object.hash(id, name, harbor, best, home?.cell);
+  int get hashCode => Object.hash(id, name, harbor, best, home?.cell, wish, hearts);
 }
 
 /// A door of one of the town's houses: [side] 0 is the front door, -1 and 1 the
@@ -339,6 +348,7 @@ class TownLife {
     for (final w in walkers) {
       _step(w, dt);
     }
+    _chat(dt);
     for (final w in walkers) {
       final use = w._steps.firstOrNull?.use ?? -1;
       if (use >= 0) stirs.putIfAbsent(use, () => 0);
@@ -357,6 +367,77 @@ class TownLife {
       final open = doors[d]! + (used ? dt : -dt) * 4;
       open <= 0 && !used ? doors.remove(d) : doors[d] = open.clamp(0.0, 1.0).toDouble();
     }
+  }
+
+  /// Who is saying something right now, what, and for how long already.
+  ({TownWalker who, String text, double t})? talk;
+
+  /// Seconds a line shows for.
+  static const talkFor = 4.8;
+
+  /// Whether anyone talks here (off for other people's towns far off).
+  bool talks = true;
+
+  /// The hour of the day, for good mornings and good nights.
+  int Function() hourNow = () => DateTime.now().hour;
+
+  // Quiet until the next line, and every line said this visit.
+  double _quiet = 3.5;
+  final _said = <String>{};
+  final _talkRnd = math.Random();
+
+  // Now and then one villager standing about says one line (never two at
+  // once, never the same twice in a visit).
+  void _chat(double dt) {
+    if (talk case final now?) {
+      final t = now.t + dt;
+      if (t > talkFor || now.who.hidden || !walkers.contains(now.who)) {
+        talk = null;
+        _quiet = 14 + _talkRnd.nextDouble() * 10;
+      } else {
+        talk = (who: now.who, text: now.text, t: t);
+      }
+      return;
+    }
+    if (!talks) return;
+    _quiet -= dt;
+    if (_quiet > 0) return;
+    final ready = [
+      for (final w in walkers)
+        if (!w.hidden && w.perch == null && w._steps.firstOrNull?.path == null) w,
+    ];
+    if (ready.isEmpty) {
+      _quiet = 2;
+      return;
+    }
+    final w = ready[_talkRnd.nextInt(ready.length)];
+    final t = _thing(w._where);
+    final near = t != null && (w.at - _standAt(w, w._where)).distance < 2.2;
+    final friends = [
+      for (final o in walkers)
+        if (!identical(o, w) && o.folk.harbor == w.folk.harbor && o.folk.name.isNotEmpty) o.folk.name,
+    ];
+    final line = pickLine(
+      TalkFacts(
+        name: w.folk.name,
+        id: w.folk.id,
+        place: near ? (t.block != null ? 'house' : t.pic) : null,
+        hour: hourNow(),
+        wish: w.folk.wish,
+        best: w.folk.best,
+        visitor: w.folk.harbor != null,
+        hearts: w.folk.hearts,
+        friend: friends.isEmpty ? null : friends[_talkRnd.nextInt(friends.length)],
+      ),
+      _said,
+      _talkRnd,
+    );
+    if (line == null) {
+      _quiet = 10;
+      return;
+    }
+    _said.add(line);
+    talk = (who: w, text: line, t: 0);
   }
 
   void _step(TownWalker w, double dt) {

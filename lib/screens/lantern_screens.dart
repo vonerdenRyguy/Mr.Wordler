@@ -17,6 +17,7 @@ import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
 import '../ui/tokens.dart';
 import '../ui/wordler_scaffold.dart';
+import '../tips/first_tips.dart';
 import 'helping_screens.dart' show CheerScreen, GiveLetterScreen;
 import 'square_art.dart';
 
@@ -36,7 +37,9 @@ class LanternScreen extends ConsumerWidget {
   final bool soloShone;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context, WidgetRef ref) => FirstTipOnOpen(tip: FirstTip.lantern, child: _page(context, ref));
+
+  Widget _page(BuildContext context, WidgetRef ref) {
     final online = ref.watch(familyOnlineProvider);
     final level = ref.watch(settingsProvider.select((s) => s.wordLevel));
     final family = online.sharesPlanet ? online.family : null;

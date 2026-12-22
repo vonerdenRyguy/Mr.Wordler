@@ -1403,7 +1403,14 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 
   // Your own villagers, for the town.
   List<TownFolk> _folk() => [
-        for (final v in _book.villagers) TownFolk(id: v.id, name: v.name, best: v.bestFriend, home: _livesIn[v.id]),
+        for (final v in _book.villagers)
+          TownFolk(
+              id: v.id,
+              name: v.name,
+              best: v.bestFriend,
+              home: _livesIn[v.id],
+              wish: v.wish?.describe(),
+              hearts: v.hearts),
       ];
 
   // Words view: a villager stands still on an empty square beside their word.
@@ -2142,6 +2149,12 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
             s.kind == SpecialKind.lore && !_foundSpecials.contains(s.id) && _fog.isCleared(s.cell))) {
       return FirstTip.riddleStone;
     }
+    if (_viewMode == _ViewMode.planet) {
+      if (_openAsks().isNotEmpty && want(FirstTip.villagerAsk)) return FirstTip.villagerAsk;
+      if (!_book.isEmpty && want(FirstTip.townLife)) return FirstTip.townLife;
+    } else if (ref.read(gridGameControllerProvider).bag.isNotEmpty && want(FirstTip.letterBag)) {
+      return FirstTip.letterBag;
+    }
     return null;
   }
 
@@ -2537,6 +2550,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     _planetCell = cell;
     _planetZoom = zoom;
     _viewMode = _ViewMode.planet;
+    // What's new up close (requests, the living town) says so once.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _nextFirstTip());
   }
 
   // Build: Words at the square in the middle of the planet's view.
