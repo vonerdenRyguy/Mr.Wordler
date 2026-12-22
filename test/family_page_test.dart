@@ -1,5 +1,5 @@
 // spec-24: the plain online Family tab: today's word, a line for each person,
-// this week and the card toward the Lantern, on one screen at the Samsung's
+// this week and the card toward the Lantern, under The Climb, at the Samsung's
 // text size.
 
 import 'dart:convert';
@@ -137,14 +137,23 @@ void main() {
   Finder person(int i) => find.byKey(ValueKey('person-${f.uid(i)}'));
   Finder inPage(Finder finder) => find.descendant(of: find.byType(FamilyPageView), matching: finder);
 
+  /// Scrolls to [finder] (the lines are under The Climb), then taps it.
+  Future<void> tapShown(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+  }
+
   ScrollPosition position(WidgetTester tester) =>
       tester.state<ScrollableState>(inPage(find.byType(Scrollable)).first).position;
 
-  /// Nothing on the Family tab needs scrolling, and the last card ends above
-  /// the dots.
-  void fitsOneScreen(WidgetTester tester, Finder lowest, String why) {
+  /// Nothing on the Family tab overflows, and scrolled down (The Climb sits
+  /// on top since 2026-12-21) the last card ends above the tab bar.
+  Future<void> fitsOneScreen(WidgetTester tester, Finder lowest, String why) async {
     expect(tester.takeException(), isNull, reason: why);
-    expect(position(tester).maxScrollExtent, 0, reason: why);
+    await tester.drag(inPage(find.byType(Scrollable)).first, const Offset(0, -3000));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: why);
     expect(tester.getRect(lowest).bottom, lessThanOrEqualTo(tester.getRect(find.byType(HomeTabBar)).top), reason: why);
   }
 
@@ -227,7 +236,7 @@ void main() {
           }
           final last = find.byKey(const ValueKey('toward-the-lantern'));
           expect(last, findsOneWidget);
-          fitsOneScreen(tester, last, '$people people');
+          await fitsOneScreen(tester, last, '$people people');
           await shot(tester, 'family_${people}_${screen.size.width.round()}');
         });
       }
@@ -238,7 +247,8 @@ void main() {
     await family(tester, size: 8, more: () => sendGift(1, 0, 'R'));
     await pumpHome(tester);
     expect(find.text('Meadow'), findsNWidgets(8));
-    expect(find.textContaining('played'), findsNothing);
+    // only The Climb's "0 of 8 played today", none on the lines
+    expect(find.textContaining('played'), findsOneWidget);
     expect(find.text('Open'), findsNothing);
     expect(tester.getRect(person(0)).top, tester.getRect(person(1)).top);
     expect(find.byKey(ValueKey('waiting-${f.uid(1)}')), findsOneWidget);
@@ -292,7 +302,7 @@ void main() {
   testWidgets('a person opens their page, with Visit; your own line, Ask for a letter', (tester) async {
     await family(tester);
     await pumpHome(tester);
-    await tester.tap(find.text('Ryan'));
+    await tapShown(tester, find.text('Ryan').last);
     await tester.pumpAndSettle();
     expect(find.text('Give a letter'), findsOneWidget);
     await tester.tap(find.text("Visit Ryan's village"));
@@ -312,7 +322,7 @@ void main() {
   testWidgets('visiting: when their village turns out to stand elsewhere, the view goes to it', (tester) async {
     await family(tester);
     await pumpHome(tester, fakeWords: true);
-    await tester.tap(find.text('Ryan'));
+    await tapShown(tester, find.text('Ryan').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text("Visit Ryan's village"));
     await tester.pumpAndSettle();
@@ -338,7 +348,7 @@ void main() {
     await pumpHome(tester);
     expect(find.text('Meadow · sent you an R'), findsOneWidget);
     await shot(tester, 'family_gift');
-    await tester.tap(find.text('Open'));
+    await tapShown(tester, find.text('Open'));
     await tester.pumpAndSettle();
     expect(find.byType(FromFamilyScreen), findsOneWidget);
     await tester.pageBack();
@@ -351,7 +361,7 @@ void main() {
     await family(tester, more: () => f.members[2].setWants(f.id, 'E', today));
     await pumpHome(tester);
     expect(find.text('Meadow · needs an E'), findsOneWidget);
-    await tester.tap(find.text('Send'));
+    await tapShown(tester, find.text('Send'));
     await tester.pumpAndSettle();
     final notes = (await tester.runAsync(() => f.members[2].watchNotes(f.id, [today]).first))!;
     expect(notes.single.letter, 'E');
@@ -403,7 +413,7 @@ void main() {
     final monday = DateTime.now().toUtc().weekday == DateTime.monday;
     await family(tester);
     await pumpHome(tester);
-    await tester.tap(find.text('Vote'));
+    await tapShown(tester, find.text('Vote'));
     await tester.pumpAndSettle();
     expect(find.text('Clear 540 squares of fog'), findsOneWidget);
     expect(find.text('Spell 21 words of 4+ letters'), findsOneWidget);
@@ -441,7 +451,7 @@ void main() {
     await card(const FamilyWeek(week: 'w'));
     expect(find.text('Pick our family goal'), findsOneWidget);
     expect(find.text('+20 coins each when done'), findsOneWidget);
-    await tester.tap(find.text('Vote'));
+    await tapShown(tester, find.text('Vote'));
     expect(taps, 1);
     await card(const FamilyWeek(week: 'w', picks: {'a': GoalKind.fog}));
     expect(find.text('1 of 3 voted'), findsOneWidget);
@@ -510,7 +520,7 @@ void main() {
     expect(find.text('Great Lantern: 0 of 3 lit'), findsOneWidget);
     expect(find.text('3 panes are still dark.'), findsOneWidget);
     await shot(tester, 'family_clouds_open');
-    await tester.tap(find.text('Great Lantern: 0 of 3 lit'));
+    await tapShown(tester, find.text('Great Lantern: 0 of 3 lit'));
     await tester.pumpAndSettle();
     expect(find.byType(LanternScreen), findsOneWidget);
     expect(find.text('Go to my pane'), findsOneWidget);
@@ -521,7 +531,7 @@ void main() {
   testWidgets('alone in the family: Invite your family shows the code', (tester) async {
     await family(tester, size: 1);
     await pumpHome(tester);
-    await tester.tap(find.text('Invite your family'));
+    await tapShown(tester, find.text('Invite your family'));
     await tester.pumpAndSettle();
     expect(find.byType(FamilyCodeScreen), findsOneWidget);
   });

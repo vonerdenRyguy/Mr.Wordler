@@ -9,7 +9,6 @@ import 'package:namer_app/fair/fair_controller.dart';
 import 'package:namer_app/fair/fair_screen.dart';
 import 'package:namer_app/fair/tug_of_words.dart';
 import 'package:namer_app/main.dart';
-import 'package:namer_app/screens/family_page.dart';
 import 'package:namer_app/settings/word_level.dart';
 import 'package:namer_app/ui/home_nav.dart';
 import 'package:namer_app/util/theme_notifier.dart';
@@ -69,7 +68,7 @@ void main() {
 
   for (final size in const [Size(390, 844), Size(411, 891)]) {
     for (final people in [2, 4]) {
-      testWidgets('one phone, $people people: under the family word, one screen ($size)', (tester) async {
+      testWidgets('one phone, $people people: under the family word ($size)', (tester) async {
         await pumpHome(tester, {
           'playersData': _players(people),
           FairPhoneTugController.prefsKey: jsonEncode([_fromSam('tf1').toJson()]),
@@ -80,10 +79,9 @@ void main() {
         expect(tester.getRect(card).top,
             greaterThanOrEqualTo(tester.getRect(find.byKey(const ValueKey('family-word-card'))).bottom));
         expect(tester.getRect(card).height, greaterThanOrEqualTo(48));
-        final scroll = tester.state<ScrollableState>(
-            find.descendant(of: find.byType(FamilyPageView), matching: find.byType(Scrollable)).first);
-        expect(scroll.position.maxScrollExtent, 0);
         expect(tester.takeException(), isNull);
+        await tester.ensureVisible(card);
+        await tester.pumpAndSettle();
         await tester.tap(card);
         await tester.pumpAndSettle();
         expect(find.byType(FairScreen), findsOneWidget);

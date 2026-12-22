@@ -51,6 +51,7 @@ flutter:
     - assets/images/village_preview.png
     - assets/globe/
     - assets/presents/
+    - assets/climb/
     - assets/intro/
     - assets/village/buildings/
     - assets/village/cards/

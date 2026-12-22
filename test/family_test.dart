@@ -315,7 +315,10 @@ void main() {
     for (final online in ['THIS WEEK', 'TOWARD THE LANTERN', 'Invite your family']) {
       expect(find.text(online), findsNothing);
     }
-    await tester.tap(find.text('Leo'));
+    // Leo's line, under The Climb (his pawn has his name too)
+    await tester.ensureVisible(find.text('Leo').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Leo').last);
     await tester.pumpAndSettle();
     expect(find.byType(VisitVillageScreen), findsOneWidget);
     await tester.pageBack();
@@ -354,16 +357,18 @@ void main() {
 
   for (final screen in [(size: const Size(390, 844), text: 1.0), (size: const Size(411, 891), text: 1.15)]) {
     for (final players in [2, 4, 6]) {
-      testWidgets('one phone: $players players fit one screen at ${screen.size.width.round()}', (tester) async {
+      testWidgets('one phone: $players players fit, scrolled, at ${screen.size.width.round()}', (tester) async {
         tester.platformDispatcher.textScaleFactorTestValue = screen.text;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         SharedPreferences.setMockInitialValues(phone(players));
         await pumpApp(tester, size: screen.size);
         await openFamily(tester, 'Nana');
         expect(tester.takeException(), isNull);
-        final scroll = tester.state<ScrollableState>(
-            find.descendant(of: find.byType(FamilyPageView), matching: find.byType(Scrollable)).first);
-        expect(scroll.position.maxScrollExtent, 0);
+        // The Climb is on top: scrolled down, nothing overflows.
+        await tester.drag(
+            find.descendant(of: find.byType(FamilyPageView), matching: find.byType(Scrollable)).first, const Offset(0, -3000));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
         // Five or more share lines.
         final first = tester.getRect(find.byKey(const ValueKey('person-p1'))).top;
         final second = tester.getRect(find.byKey(const ValueKey('person-p2'))).top;
