@@ -36,3 +36,16 @@ Set<int> newlyDoneRegions(Set<String> discovered, Set<int> done) => {
           reach,
     };
 
+
+/// The planet's goal card: the nearest region you have reached that still
+/// has buildings to make, or else the next region to reach. Null when every
+/// region's buildings are made.
+({int reach, List<MagicWordDef> words, int built, bool reached})? townGoalFor(Set<int> reached, Set<String> discovered) {
+  for (var reach = 0; reach < kBuildingBands.length; reach++) {
+    final words = buildingsOf(kBuildingBands[reach]);
+    final built = words.where((d) => discovered.contains(d.word)).length;
+    if (built == words.length) continue;
+    return (reach: reach, words: words, built: built, reached: reached.contains(reach));
+  }
+  return null;
+}

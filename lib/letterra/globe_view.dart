@@ -282,7 +282,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
   }
 
   /// Flies down to the village at [slot]; done when the camera is there.
-  Future<void> diveTo(int slot, {int? cell}) async {
+  Future<void> diveTo(int slot, {int? cell, double? zoom, int milliseconds = 1000}) async {
     var lat = 0.04, lon = slotAngle(slot);
     for (final v in widget.villages) {
       if (v.slot != slot) continue;
@@ -297,7 +297,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
       lat = s.lat;
       lon = s.lon;
     }
-    await _flyTo(lon: lon, zoom: widget.closeUp ? kStreetZoom : _maxZoom, lat: lat, milliseconds: 1000, curve: Curves.easeInOutCubic);
+    await _flyTo(lon: lon, zoom: zoom ?? (widget.closeUp ? kStreetZoom : _maxZoom), lat: lat, milliseconds: milliseconds, curve: Curves.easeInOutCubic);
   }
 
   /// Over to wherever villager [id] of your own town is just now.

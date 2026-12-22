@@ -2729,6 +2729,17 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     _openWordsAt(cell);
   }
 
+  // My village from the whole planet: down past the streets to where the
+  // villagers walk, and stay there.
+  Future<void> _intoMyVillage(PlanetData data) async {
+    if (_planetBusy) return;
+    setState(() => _planetBusy = true);
+    if (!ref.read(settingsProvider).reduceMotion) ref.read(soundProvider).play(Sfx.whoosh);
+    await _globe.currentState?.diveTo(data.mySlot, zoom: kHouseZoom, milliseconds: 1400);
+    if (!mounted) return;
+    setState(() => _planetBusy = false);
+  }
+
   Widget _planetPage() {
     ref.watch(openAsksProvider);
     ref.watch(presentsProvider);
@@ -2770,9 +2781,9 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                     low +
                     (zoom >= kBuildZoom
                         ? (helper ? 110 + 110 * text : 84)
-                        : data.find == null
+                        : _restoring
                             ? 84
-                            : 120 + 74 * text),
+                            : 150 + 60 * text),
                 glowCells: _planetBusy ? const [] : _glowCellsFor(data),
                 onGlowTap: (cell) => _showFind(data, cell),
                 onVillageTap: (slot) => _dive(data, slot),
@@ -2835,10 +2846,10 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
               const Spacer(),
               if (!near)
                 PlanetBottom(
-                  find: data.find,
-                  onFindMe: () => _globe.currentState?.flyHome(data.mySlot),
-                  onTurn: () => _globe.currentState?.turnTo(data.find!.cell),
-                  onShow: () => _showFind(data, data.find!.cell),
+                  goal: _restoring ? null : townGoalFor(_bandsReached ?? const {0, 1}, _discoveredWords),
+                  made: _discoveredWords,
+                  onMyVillage: () => _intoMyVillage(data),
+                  onGoal: _openJournal,
                 )
               else if (helper)
                 _firstBuildingHelper(cell)

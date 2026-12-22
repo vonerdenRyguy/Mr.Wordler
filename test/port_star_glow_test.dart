@@ -19,6 +19,8 @@ import 'package:namer_app/letterra/planet.dart';
 import 'package:namer_app/letterra/port.dart';
 import 'package:namer_app/letterra/port_view.dart';
 import 'package:namer_app/letterra/something_to_find.dart';
+import 'package:namer_app/letterra/street.dart' show kHouseZoom;
+import 'package:namer_app/screens/journey_screen.dart';
 import 'package:namer_app/main.dart';
 import 'package:namer_app/settings/word_level.dart';
 import 'package:namer_app/util/theme_notifier.dart';
@@ -286,27 +288,37 @@ void main() {
     expect(find.text('You reached the Woods!'), findsNothing);
   });
 
-  testWidgets('planet mode says what glows, and Show me opens the village there', (tester) async {
+  testWidgets('planet mode shows the next buildings to make, and My village flies down to the people',
+      (tester) async {
     await start(tester, save: _save(_word('WELL', _c(459, 248))));
     await tester.tap(find.byType(GlobeView));
     await tester.pumpAndSettle();
     await closeMoments(tester);
     tester.state<GlobeViewState>(find.byType(GlobeView)).showWhole(0);
     await tester.pumpAndSettle();
-    expect(find.textContaining('Something glows in the'), findsOneWidget);
-    expect(find.textContaining('letters or more'), findsOneWidget);
-    expect(find.text('My village'), findsOneWidget);
+    expect(find.text('Shore buildings: 0 of 4'), findsOneWidget);
+    expect(find.text('Build them all for +50 coins'), findsOneWidget);
+    expect(find.textContaining('Something glows'), findsNothing);
     // The zoom buttons sit above the card.
-    final card = tester.getRect(find.textContaining('Something glows'));
+    final card = tester.getRect(find.byKey(const ValueKey('planet-goal')));
     expect(tester.getRect(find.byKey(const ValueKey('globe-zoom-in'))).bottom, lessThan(card.top));
-    await tester.tap(find.textContaining('Something glows'));
+    await tester.tap(find.text('My village'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('globe-glow')), findsOneWidget);
-    await tester.tap(find.text('Show me'));
-    await tester.pumpAndSettle();
-    expect(find.byType(GridBoardView), findsOneWidget);
-    expect(find.byType(GlobeView), findsNothing);
+    expect(tester.state<GlobeViewState>(find.byType(GlobeView)).zoom, greaterThanOrEqualTo(kHouseZoom));
+    expect(find.byType(GlobeView), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the goal card opens the Journal', (tester) async {
+    await start(tester, save: _save(_word('WELL', _c(459, 248))));
+    await tester.tap(find.byType(GlobeView));
+    await tester.pumpAndSettle();
+    await closeMoments(tester);
+    tester.state<GlobeViewState>(find.byType(GlobeView)).showWhole(0);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('planet-goal')));
+    await tester.pumpAndSettle();
+    expect(find.byType(JourneyScreen), findsOneWidget);
   });
 
   testWidgets('with the Shrine of Sight three things glow', (tester) async {
@@ -320,7 +332,7 @@ void main() {
     expect(tester.widget<GlobeView>(find.byType(GlobeView)).glowCells.toSet(), hasLength(4)); // three finds, plus the beacon on the Woods' landmark (spec-36)
   });
 
-  testWidgets('nothing left to find: no glow, just Find my village', (tester) async {
+  testWidgets('nothing left to find: no glow, still My village', (tester) async {
     final map = IslandMap.letterra(seed: _seed, slot: 0);
     final save = _save(_word('WELL', _c(459, 248)))
       ..['foundSpecials'] = [for (final s in map.specials) s.id]
@@ -334,7 +346,7 @@ void main() {
     await closeMoments(tester);
     tester.state<GlobeViewState>(find.byType(GlobeView)).showWhole(0);
     await tester.pumpAndSettle();
-    expect(find.text('Find my village'), findsOneWidget);
+    expect(find.text('My village'), findsOneWidget);
     expect(find.byKey(const ValueKey('globe-glow')), findsNothing);
   });
 }
