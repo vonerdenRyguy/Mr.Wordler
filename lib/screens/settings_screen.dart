@@ -12,6 +12,7 @@ import '../game/letter_tile.dart';
 import '../settings/settings_controller.dart';
 import '../settings/word_level.dart';
 import '../sound/sound_service.dart';
+import '../story/opening_story.dart';
 import 'family_online_screens.dart';
 import 'family_screens.dart';
 import 'privacy_screen.dart';
@@ -253,6 +254,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         const Icon(Icons.help_outline, color: WColors.ink, size: 28),
                         const SizedBox(width: WSize.gap3),
                         Expanded(child: Text('How to play', style: WText.heading.copyWith(fontSize: 22))),
+                        const Icon(Icons.chevron_right, color: WColors.ink),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: WSize.gap3),
+                  ChunkyCard(
+                    key: const ValueKey('settings-watch-story'),
+                    onTap: () => OpeningStory.open(context),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.play_circle_outline, color: WColors.ink, size: 28),
+                        const SizedBox(width: WSize.gap3),
+                        Expanded(child: Text('Watch the story', style: WText.heading.copyWith(fontSize: 22))),
                         const Icon(Icons.chevron_right, color: WColors.ink),
                       ],
                     ),

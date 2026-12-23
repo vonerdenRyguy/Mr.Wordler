@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/dictionary/word_speaker.dart';
 import 'package:namer_app/main.dart';
 import 'package:namer_app/screens/lore_book_screen.dart';
+import 'package:namer_app/screens/settings_screen.dart';
 import 'package:namer_app/settings/settings_controller.dart';
 import 'package:namer_app/story/opening_story.dart';
 import 'package:namer_app/story/story_scenes.dart';
@@ -167,5 +168,29 @@ void main() {
     await run(tester, 1);
     expect(find.byType(OpeningStory), findsNothing);
     expect(find.text('Lore Book'), findsOneWidget);
+  });
+
+  testWidgets('Settings plays it again and comes back to Settings', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    phone(tester);
+    await tester.pumpWidget(ProviderScope(
+      child: ChangeNotifierProvider(
+        create: (_) => ThemeNotifier(),
+        child: MaterialApp(theme: buildWordlerTheme(), home: const SettingsScreen()),
+      ),
+    ));
+    await run(tester, 0.5);
+    final row = find.byKey(const ValueKey('settings-watch-story'));
+    await tester.scrollUntilVisible(row, 200, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(row);
+    await run(tester, 0.3);
+    await tester.tap(row);
+    await run(tester, 1);
+    expect(find.byType(OpeningStory), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('story-skip')));
+    await run(tester, 1);
+    expect(find.byType(OpeningStory), findsNothing);
+    expect(row, findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

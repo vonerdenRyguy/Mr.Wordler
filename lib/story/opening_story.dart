@@ -48,7 +48,7 @@ class OpeningStory extends ConsumerStatefulWidget {
   /// The last scene was tapped, or Skip.
   final VoidCallback onDone;
 
-  /// Plays it as a page of its own (the Lore Book's replay).
+  /// Plays it as a page of its own (the replay in Settings and the Lore Book).
   static Future<void> open(BuildContext context) => Navigator.of(context).push(PageRouteBuilder<void>(
         transitionDuration: const Duration(milliseconds: 300),
         pageBuilder: (context, _, __) => OpeningStory(onDone: () => Navigator.of(context).pop()),
