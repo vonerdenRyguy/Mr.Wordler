@@ -114,13 +114,13 @@ void main() {
     // No scroll bar anywhere.
     expect(find.byType(Scrollbar), findsNothing);
 
-    // Me: today's word with its reward chip, and four squares.
+    // Me: the climb, opening on the Shore.
     final words = parseWordsOfTheDay(File('assets/words/word_of_the_day.json').readAsStringSync());
     final today = wordOfDayFor(DateTime.now(), words);
     await goToHomePage(tester, 'Me');
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    onScreen(['Word to learn', 'Journey', 'Villagers']);
+    onScreen(['Sunny Shore', 'Villagers', 'Next: your first building']);
     expect(find.text(today.word), findsNothing); // a bonus in Today's list now
 
     // Family, with no family yet: two ways to start one.
@@ -281,9 +281,11 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(ErrorWidget), findsNothing);
     expect(find.text('The Journey'), findsOneWidget);
-    expect(find.text('Sunny Shore'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('climb-next')));
+    await tester.pumpAndSettle();
+    expect(find.text('Sunny Shore'), findsWidgets);
     expect(find.byKey(const ValueKey('b-HUT')), findsOneWidget);
-    expect(find.text('"A tiny shelter on the sand"'), findsOneWidget);
+    expect(find.text('A tiny shelter on the sand'), findsOneWidget);
   });
 
   testWidgets('Infinite Estate AppBar does not overflow on a narrow screen with larger system text',
