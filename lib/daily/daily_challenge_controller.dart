@@ -8,8 +8,10 @@ import '../portfolio/neighborhood.dart';
 import '../portfolio/portfolio_controller.dart';
 import '../portfolio/portfolio_data.dart';
 import '../portfolio/property_tier.dart';
+import '../settings/word_level.dart';
 import 'daily_challenge_data.dart';
 import 'daily_seed.dart';
+import 'daily_steps.dart';
 
 class DailyChallengeController extends StateNotifier<DailyChallengeData> {
   DailyChallengeController() : super(DailyChallengeData.initial()) {
@@ -39,12 +41,15 @@ class DailyChallengeController extends StateNotifier<DailyChallengeData> {
   // Records today's attempt (win or give-up) and updates the streak.
   // Playing "today" more than once is prevented by the caller checking
   // hasPlayedToday before ever starting a round, not by this method.
-  void recordAttempt({
+  // Returns the step this win opened, or null.
+  DailyStep? recordAttempt({
     required DateTime now,
     required bool completed,
     required int timeSeconds,
     required bool bonusWordFound,
     required PropertyTier tierAwarded,
+    required WordLevel level,
+    required DailyStep step,
     String? themeName,
     String? secretWord,
     int cluesUsed = 0,
@@ -54,10 +59,13 @@ class DailyChallengeController extends StateNotifier<DailyChallengeData> {
     final todayKey = dailyDateKey(now);
     final continuesStreak =
         completed && (isConsecutiveDay(state.lastPlayedDateKey, now) || (bridgedMissedDay && isOneMissedDay(state.lastPlayedDateKey, now)));
+    final before = state.stepsOf(level);
+    final after = completed ? before.addWin(step) : before;
     final newStreak = completed ? (continuesStreak ? state.streak + 1 : 1) : 0;
 
     state = state.copyWith(
       lastPlayedDateKey: todayKey,
+      steps: {...state.steps, level: after},
       streak: newStreak,
       completions: completed ? state.completions + 1 : state.completions,
       totalCompletionSeconds: completed ? state.totalCompletionSeconds + timeSeconds : state.totalCompletionSeconds,
@@ -74,6 +82,14 @@ class DailyChallengeController extends StateNotifier<DailyChallengeData> {
         levelName: levelName,
       ),
     );
+    _save();
+    final opening = before.opening(step);
+    return opening != null && after.isOpen(opening) ? opening : null;
+  }
+
+  /// Stands on another open step; kept for the days after too.
+  void chooseStep(WordLevel level, DailyStep step) {
+    state = state.copyWith(steps: {...state.steps, level: state.stepsOf(level).moveTo(step)});
     _save();
   }
 

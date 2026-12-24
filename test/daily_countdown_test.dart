@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:namer_app/daily/daily_steps.dart';
 import 'package:namer_app/daily/daily_puzzle.dart';
 import 'package:namer_app/daily/daily_seed.dart';
 import 'package:namer_app/game/word_landing.dart';
@@ -26,10 +27,10 @@ void main() {
     expect(formatUntilNextDaily(const Duration(seconds: -3)), '0m 0s');
   });
 
-  test('only Wordsmith races a clock', () {
-    expect(WordLevel.sprout.info.dailyLimit, isNull);
-    expect(WordLevel.explorer.info.dailyLimit, isNull);
-    expect(WordLevel.wordsmith.info.dailyLimit, const Duration(minutes: 3));
+  test('on Medium only Wordsmith races a clock', () {
+    expect(dailyRulesFor(WordLevel.sprout, DailyStep.medium).limit, isNull);
+    expect(dailyRulesFor(WordLevel.explorer, DailyStep.medium).limit, isNull);
+    expect(dailyRulesFor(WordLevel.wordsmith, DailyStep.medium).limit, const Duration(minutes: 3));
   });
 
   testWidgets('the Next in text shows the time left', (tester) async {
@@ -47,7 +48,7 @@ void main() {
           body: Builder(
             builder: (context) => ElevatedButton(
               onPressed: () =>
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => DailyChallengeScreen(today: today))),
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => DailyChallengeScreen(today: today, step: DailyStep.medium))),
               child: const Text('open daily'),
             ),
           ),
@@ -66,6 +67,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text("Time's up!"), findsOneWidget);
     await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Medium again'));
     await tester.pumpAndSettle();
     expect(find.text('open daily'), findsOneWidget);
   });

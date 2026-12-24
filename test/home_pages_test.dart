@@ -295,7 +295,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Daily puzzle'));
       await tester.pumpAndSettle();
-      expect(find.text('Clue'), findsOneWidget); // the Daily round
+      expect(find.text('16 letters, 3 minutes'), findsOneWidget); // the Daily's start page
     });
 
     testWidgets('tapping your village on the globe goes in', (tester) async {

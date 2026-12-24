@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:namer_app/daily/daily_steps.dart';
 import 'package:namer_app/daily/word_of_the_day.dart';
 import 'package:namer_app/game/word_landing.dart' show wordCheckProvider;
 import 'package:namer_app/letterra/globe_view.dart';
@@ -168,7 +169,7 @@ void main() {
                 onPressed: () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => const DailyChallengeScreen(),
+                    builder: (_) => const DailyChallengeScreen(step: DailyStep.medium),
                   ),
                 ),
                 child: const Text('open daily'),
@@ -200,7 +201,9 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byType(ErrorWidget), findsNothing);
-    // Giving up pops back to the root screen.
+    // Giving up asks about tomorrow's step, then goes back to the root screen.
+    await tester.tap(find.text('Medium again'));
+    await tester.pumpAndSettle();
     expect(find.text('open daily'), findsOneWidget);
 
     // Reopening today should now show the locked-out view, not a fresh board.

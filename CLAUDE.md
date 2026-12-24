@@ -981,6 +981,24 @@ merged together on 2026-11-14 after Ryan checked them on the phone
 
 - **The Daily checks itself** (branch `daily-layout`, 2026-12-23, Ryan's notes). No Check button and no letters-left count. Clue sits in the top bar at the left; the 16 letters are three rows of bigger tiles (8 across on a short phone). The round wins by itself 0.7 s after the last letter is placed in real words that all join up (`_checkBoard`; the clock can't take back a win during that pause, and a move during it keeps the round going). A full board that isn't right yet says why in one red line under the rack (`dailyProblem`). Explorer gets a small "Finish now" with 2 or fewer letters left. `GameLayout` is the Daily's only. Pictures: `flutter test tool/daily_shots_test.dart`.
 
+- **Daily steps** (branch `daily-layout`, 2026-12-23; not merged): each word
+  level has its own staircase, Easy / Medium / Hard / Expert.
+  - **Every number is in `lib/daily/daily_steps.dart`** (`kDailySteps`:
+    letters, board, clues, left over, seconds; `kStepCoins`;
+    `kWinsToOpen` 3). They are starting guesses until Ryan has test-played.
+    Medium is the old puzzle with the same letters. `WordLevelInfo` no
+    longer holds any round numbers.
+  - Saved in `dailyChallengeData.steps` per word level (`StepProgress`: the
+    step stood on, wins on each; wins never go down). Easy and Medium are
+    always open.
+  - `lib/screens/daily_steps_view.dart`: `DailyStartView` (before the round,
+    so no clock runs yet) and `StepAskView` (after it, only when a step just
+    opened or a round was lost above Easy). Tests skip the start page with
+    `DailyChallengeScreen(step: ...)`.
+  - **Test page** (`daily_test_screen.dart`): `--dart-define=DAILY_TEST=true`
+    puts "Test letters and time" on the Daily. Any letters / clock / left over,
+    as often as you like; saves nothing but its own list (`dailyTestTries`).
+    Never pass it for the friends' build.
 - **Villager homes and Reminders** (branch `block-houses-and-reminders`, cut from Sprint 1's, 2026-12-15, merged to master 2026-12-20 with spec-42; build 2052 on the A53, S24 not installed). Ryan and Max's idea; Ryan left the design to Claude Code and will look later.
   - **Villager homes:** a block of your letters with every square filled by real words grows a home on it. `lib/village/block_homes.dart` (pure): Cottage 2x2, Longhouse 2x3, Manor 3x3, Great Hall 3x4, Word Palace 4x4 (either way round); best first, no letter in two homes, unsure letters never count. Room 2/3/5/7/10, coins 10/15/30/50/100, wishes from someone living there pay +1..+5.
   - Coins are paid once per home of "this kind or better" (`homesPaid` in the village save, optional, no version bump), so taking a block apart and refilling it pays nothing. An old village's blocks are all paid on its first visit, in one moment.

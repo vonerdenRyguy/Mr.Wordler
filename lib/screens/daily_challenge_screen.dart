@@ -7,6 +7,7 @@ import '../daily/daily_challenge_controller.dart';
 import '../daily/daily_challenge_data.dart';
 import '../daily/daily_puzzle.dart';
 import '../daily/daily_seed.dart';
+import '../daily/daily_steps.dart';
 import '../daily/daily_tier.dart';
 import '../daily/share_card.dart';
 import '../online/family_online_controller.dart';
@@ -30,6 +31,8 @@ import '../ui/tokens.dart';
 import '../ui/wordler_dialog.dart';
 import '../ui/wordler_scaffold.dart';
 import '../village/village_cards.dart';
+import 'daily_steps_view.dart';
+import 'daily_test_screen.dart';
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
@@ -39,15 +42,29 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 // The Daily puzzle: everyone gets the same theme, secret word and
 // letters on a given UTC calendar date (see daily_puzzle.dart). There is no
 // Swap and no draw pool -- those letters are the whole round -- and a
-// Clue button helps find the secret word. One attempt per day: completing
-// or giving up locks today out; simply leaving does not.
+// Clue button helps find the secret word. The start page picks the step
+// (daily_steps.dart). One attempt per day: completing or giving up locks
+// today out; simply leaving does not.
 class DailyChallengeScreen extends ConsumerStatefulWidget {
-  const DailyChallengeScreen({super.key, @visibleForTesting this.today, @visibleForTesting this.level});
+  const DailyChallengeScreen(
+      {super.key, @visibleForTesting this.today, @visibleForTesting this.level, @visibleForTesting this.step})
+      : practice = null;
+
+  /// The test page: plays [puzzle] straight away, saves and pays nothing, and
+  /// pops with a [DailyTryResult].
+  const DailyChallengeScreen.practice({super.key, required DailyPuzzle puzzle, required DateTime day})
+      : practice = puzzle,
+        today = day,
+        level = null,
+        step = null;
 
   // Overridable only for tests, so a test can pick the day's puzzle.
   final DateTime? today;
   // Null = the player's saved word level.
   final WordLevel? level;
+  // Tests: skips the start page and plays this step.
+  final DailyStep? step;
+  final DailyPuzzle? practice;
 
   @override
   ConsumerState<DailyChallengeScreen> createState() => _DailyChallengeScreenState();
@@ -55,27 +72,39 @@ class DailyChallengeScreen extends ConsumerStatefulWidget {
 
 class _DailyChallengeScreenState extends ConsumerState<DailyChallengeScreen> {
   late final DateTime _today;
-  late final DailyPuzzle _puzzle;
+  late final WordLevel _level;
+  // Null until Play is tapped on the start page.
+  DailyPuzzle? _puzzle;
   late final bool _alreadyPlayed;
 
   @override
   void initState() {
     super.initState();
     _today = widget.today ?? DateTime.now();
-    // The level is fixed for the round: changing it in Settings applies to
-    // the next puzzle opened.
-    _puzzle = dailyPuzzleFor(_today, widget.level ?? ref.read(settingsProvider).wordLevel);
+    _level = widget.level ?? ref.read(settingsProvider).wordLevel;
+    final step = widget.step;
+    _puzzle = widget.practice ?? (step == null ? null : dailyPuzzleFor(_today, _level, step));
     // ConsumerState's `ref` (unlike ProviderScope.containerOf(context)) is
     // safe to read in initState.
-    _alreadyPlayed = ref.read(dailyChallengeProvider.notifier).hasPlayedToday(_today);
+    _alreadyPlayed = widget.practice == null &&
+        ref.read(dailyChallengeProvider.notifier).hasPlayedToday(_today);
     if (!_alreadyPlayed) initSpellCheck();
   }
 
   @override
   Widget build(BuildContext context) {
     if (_alreadyPlayed) return const _AlreadyPlayedView();
-    final secret = _puzzle.secretWord;
-    final info = _puzzle.level.info;
+    final puzzle = _puzzle;
+    if (puzzle == null) {
+      return DailyStartView(
+        level: _level,
+        themeName: dailyPuzzleFor(_today, _level).theme.name,
+        onPlay: (step) => setState(() => _puzzle = dailyPuzzleFor(_today, _level, step)),
+        extra: kDailyTest ? const DailyTestButton() : null,
+      );
+    }
+    final secret = puzzle.secretWord;
+    final info = puzzle.rules;
     return ProviderScope(
       overrides: [
         gridConfigProvider.overrideWithValue(
@@ -83,12 +112,15 @@ class _DailyChallengeScreenState extends ConsumerState<DailyChallengeScreen> {
             boardWidth: info.boardSize,
             boardHeight: info.boardSize,
             rackSize: info.letters,
-            initialRack: _puzzle.letters,
+            initialRack: puzzle.letters,
           ),
         ),
         landingNoteProvider.overrideWithValue((word) => word.toUpperCase() == secret ? 'Secret word!' : null),
       ],
-      child: MusicScope(track: MusicTrack.daily, child: _DailyChallengeBody(puzzle: _puzzle, today: _today)),
+      child: MusicScope(
+        track: MusicTrack.daily,
+        child: _DailyChallengeBody(puzzle: puzzle, today: _today, practice: widget.practice != null),
+      ),
     );
   }
 }
@@ -187,6 +219,7 @@ class _AlreadyPlayedView extends ConsumerWidget {
               ],
               const SizedBox(height: 16),
               const Text('Come back tomorrow for a new puzzle!', style: WText.body, textAlign: TextAlign.center),
+              if (kDailyTest) ...[const SizedBox(height: 16), const DailyTestButton()],
             ],
           ),
         ),
@@ -212,10 +245,12 @@ class _AlreadyPlayedView extends ConsumerWidget {
 }
 
 class _DailyChallengeBody extends ConsumerStatefulWidget {
-  const _DailyChallengeBody({required this.puzzle, required this.today});
+  const _DailyChallengeBody({required this.puzzle, required this.today, required this.practice});
 
   final DailyPuzzle puzzle;
   final DateTime today;
+  // The test page: nothing is saved or paid.
+  final bool practice;
 
   @override
   ConsumerState<_DailyChallengeBody> createState() => _DailyChallengeBodyState();
@@ -239,7 +274,12 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
   String _problem = '';
 
   String get _secret => widget.puzzle.secretWord;
-  WordLevelInfo get _info => widget.puzzle.level.info;
+  DailyRules get _info => widget.puzzle.rules;
+  WordLevel get _level => widget.puzzle.level;
+  DailyStep get _step => widget.puzzle.step;
+
+  void _endPractice(bool won) =>
+      Navigator.of(context).pop<DailyTryResult>((won: won, seconds: _elapsedSeconds));
 
   // Sprout: one clue per letter of the hidden word.
   int get _maxClues => _info.unlimitedClues ? _secret.length : _info.clues.length;
@@ -253,8 +293,8 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
     super.initState();
     _stopwatchManager = StopwatchManager(context);
     _stopwatchManager.start();
-    // Wordsmith races a countdown; Sprout and Explorer have none.
-    final limit = _info.dailyLimit;
+    // Only some steps race a clock.
+    final limit = _info.limit;
     if (limit != null) {
       _countdown = CountdownManager(context, duration: limit, onExpired: _timeUp);
       _countdown!.start();
@@ -281,6 +321,7 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
     if (_roundEnded || _winning || !mounted) return;
     _roundEnded = true;
     _stopwatchManager.stop();
+    if (widget.practice) return _endPractice(false);
     ref.read(dailyChallengeProvider.notifier).recordAttempt(
           now: widget.today,
           completed: false,
@@ -290,7 +331,9 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
           themeName: widget.puzzle.theme.name,
           secretWord: _secret,
           cluesUsed: _cluesUsed,
-          levelName: _info.name,
+          level: _level,
+          step: _step,
+          levelName: _level.info.name,
         );
     await showWordlerDialog<void>(
       context,
@@ -299,12 +342,38 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
       actions: [WordlerDialogAction('OK', () {})],
     );
     if (!mounted) return;
-    Navigator.of(context).popUntil((route) => route.isFirst);
+    _leaveAfter();
   }
 
-  int get _cluesUsed => ref.read(dailyChallengeProvider.notifier).cluesUsedToday(widget.today);
+  // Home, unless there is a step to choose for tomorrow: [opened] by this
+  // win, or an easier one after a lost round.
+  void _leaveAfter({bool won = false, DailyStep? opened}) {
+    if (won ? opened == null : _step.lower == null) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      return;
+    }
+    Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => StepAskView(level: _level, played: _step, opened: opened)));
+  }
+
+  int _practiceClues = 0;
+
+  int get _cluesUsed =>
+      widget.practice ? _practiceClues : ref.read(dailyChallengeProvider.notifier).cluesUsedToday(widget.today);
+
+  void _spendClue() {
+    if (widget.practice) {
+      _practiceClues++;
+    } else {
+      ref.read(dailyChallengeProvider.notifier).useClue(widget.today, max: _maxClues);
+    }
+  }
 
   Future<void> _giveUp() async {
+    if (widget.practice) {
+      _roundEnded = true;
+      return _endPractice(false);
+    }
     var confirmed = false;
     await showWordlerDialog<void>(
       context,
@@ -329,10 +398,12 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
           themeName: widget.puzzle.theme.name,
           secretWord: _secret,
           cluesUsed: _cluesUsed,
-          levelName: _info.name,
+          level: _level,
+          step: _step,
+          levelName: _level.info.name,
         );
     if (!mounted) return;
-    Navigator.of(context).popUntil((route) => route.isFirst);
+    _leaveAfter();
   }
 
   // The meaning for the meaning clue, with the word itself hidden, or null
@@ -353,7 +424,7 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
 
     if (_info.unlimitedClues) {
       // Sprout: each clue just shows the next letter in the strip.
-      ref.read(dailyChallengeProvider.notifier).useClue(widget.today, max: _maxClues);
+      _spendClue();
       HapticFeedback.selectionClick();
       setState(() {});
       return;
@@ -374,7 +445,7 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
       if (!show || !mounted) return;
     }
 
-    ref.read(dailyChallengeProvider.notifier).useClue(widget.today, max: _maxClues);
+    _spendClue();
     setState(() {});
     final gotIt = [WordlerDialogAction('Got it', () {})];
     final fallback = _fallbackIndex == _secret.length - 1
@@ -485,6 +556,7 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
     _roundEnded = true;
     _stopwatchManager.stop();
     _countdown?.stop();
+    if (widget.practice) return _endPractice(true);
     final timeSeconds = _elapsedSeconds;
     final cluesUsed = _cluesUsed;
     final tier = tierForDailyResult(
@@ -492,7 +564,8 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
       time: Duration(seconds: timeSeconds),
       bonusWordFound: secretFound,
     );
-    final coins = secretFound ? secretWordCoins(cluesUsed, unlimitedClues: _info.unlimitedClues) : 0;
+    final wordCoins = secretFound ? secretWordCoins(cluesUsed, unlimitedClues: _info.unlimitedClues) : 0;
+    final coins = wordCoins + _step.coins;
     // The result card shows the secret word's coins; it gets the reward
     // jingle (spec-12), or the plain chime for a finish without it.
     ref.read(soundProvider).play(secretFound ? Sfx.reward : Sfx.word);
@@ -502,7 +575,7 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
     final bridged = daily.streak > 0 &&
         isOneMissedDay(daily.lastPlayedDateKey, widget.today) &&
         ref.read(shopProvider.notifier).useStreakFreeze();
-    ref.read(dailyChallengeProvider.notifier).recordAttempt(
+    final opened = ref.read(dailyChallengeProvider.notifier).recordAttempt(
           bridgedMissedDay: bridged,
           now: widget.today,
           completed: true,
@@ -512,7 +585,9 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
           themeName: widget.puzzle.theme.name,
           secretWord: _secret,
           cluesUsed: cluesUsed,
-          levelName: _info.name,
+          level: _level,
+          step: _step,
+          levelName: _level.info.name,
         );
 
     // The family word is its own game now (spec-38): a finished Daily no
@@ -531,7 +606,7 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
 
     if (!mounted) return;
     if (_info.finishOnSecretWord) {
-      _showSproutResult(coins);
+      _showSproutResult(coins, opened);
       return;
     }
     final definitions = ref.read(definitionServiceProvider);
@@ -554,7 +629,7 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
           Text('Theme: ${widget.puzzle.theme.name}'),
           const SizedBox(height: 8),
           if (secretFound)
-            Text('Secret word found: $_secret! +$coins coins', style: WText.bodyBold.copyWith(color: WColors.grass))
+            Text('Secret word found: $_secret! +$wordCoins coins', style: WText.bodyBold.copyWith(color: WColors.grass))
           else ...[
             Text('The secret word was $_secret.', style: WText.bodyBold),
             FutureBuilder<String?>(
@@ -569,10 +644,14 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
               },
             ),
           ],
+          if (_step.coins > 0) ...[
+            const SizedBox(height: 8),
+            Text('${_step.label}: +${_step.coins} extra coins', style: WText.bodyBold.copyWith(color: WColors.grass)),
+          ],
         ],
       ),
       actions: [
-        WordlerDialogAction('Done', () => Navigator.of(context).popUntil((route) => route.isFirst)),
+        WordlerDialogAction('Done', () => _leaveAfter(won: true, opened: opened)),
         WordlerDialogAction('Share', () {
           final text = buildDailyShareText(
             dateKey: dailyDateKey(widget.today),
@@ -587,7 +666,7 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Result copied to clipboard!')),
           );
-          Navigator.of(context).popUntil((route) => route.isFirst);
+          _leaveAfter(won: true, opened: opened);
         }, kind: ChunkyKind.secondary),
       ],
     );
@@ -595,7 +674,7 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
 
   // The Sprout result: the word in big tiles, what it means, and a button
   // to hear it. The learning moment, so there is nothing else on it.
-  void _showSproutResult(int coins) {
+  void _showSproutResult(int coins, DailyStep? opened) {
     final speaker = ref.read(wordSpeakerProvider);
     final meaning = widget.puzzle.meaning;
     showWordlerDialog<void>(
@@ -641,7 +720,7 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
         ],
       ),
       actions: [
-        WordlerDialogAction('Done', () => Navigator.of(context).popUntil((route) => route.isFirst)),
+        WordlerDialogAction('Done', () => _leaveAfter(won: true, opened: opened)),
       ],
     );
   }
@@ -649,7 +728,7 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
   // Leaving doesn't record an attempt, so the player can come back later
   // today and start again with the same letters (and the same clues used).
   void _confirmLeave() {
-    if (_roundEnded) {
+    if (_roundEnded || widget.practice) {
       Navigator.of(context).pop();
       return;
     }
@@ -666,7 +745,9 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
 
   @override
   Widget build(BuildContext context) {
-    final cluesUsed = ref.watch(dailyChallengeProvider).cluesUsedOn(dailyDateKey(widget.today));
+    final cluesUsed = widget.practice
+        ? _practiceClues
+        : ref.watch(dailyChallengeProvider).cluesUsedOn(dailyDateKey(widget.today));
 
     final info = _info;
     final size = info.boardSize;
@@ -705,6 +786,9 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
             ? 'No more'
             : (info.unlimitedClues ? 'Next letter' : '$cluesLeft left');
 
+    // Two rows for a few letters, three for many.
+    final columns = info.letters <= 14 ? (info.letters / 2).ceil() : max(6, (info.letters / 3).ceil());
+
     // The back gesture asks first, the same as the Leave button.
     return PopScope(
       canPop: false,
@@ -721,12 +805,13 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
                 color: WModeColors.daily,
                 alert: _countdown!.remainingSeconds <= 30,
               )
-            : GamePill(label: '', value: info.name, color: info.color),
+            : GamePill(label: '', value: _step.label, color: _level.info.color),
         // Sprout has clues without limit, so nothing to give up on.
         giveUp: info.finishOnSecretWord ? null : _giveUp,
-        rackColumns: switch (info.letters) { <= 8 => 4, <= 12 => 6, _ => 6 },
-        shortRackColumns: info.letters > 12 ? 8 : null,
-        rackWidthFactor: info.letters <= 8 ? 0.75 : 1.0,
+        rackColumns: columns,
+        shortRackColumns: info.letters > 14 ? 8 : null,
+        // A few letters: a narrower rack, or the tiles would be huge.
+        rackWidthFactor: min(1.0, columns * 0.185),
         header: SecretWordStrip(
           themeName: widget.puzzle.theme.name,
           secretWord: _secret,
@@ -743,7 +828,7 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
           hint: info.finishOnSecretWord
               ? 'Spell the hidden word to finish.'
               : info.leftoverAllowed > 0
-                  ? 'You can finish with ${info.leftoverAllowed} letters left over.'
+                  ? 'You can finish with ${info.leftoverAllowed} letter${info.leftoverAllowed == 1 ? '' : 's'} left over.'
                   : 'Use every letter in words that join up.',
           onFinish: _finishNow,
         ),

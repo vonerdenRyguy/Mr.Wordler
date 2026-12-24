@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:namer_app/daily/daily_steps.dart';
 import 'package:namer_app/daily/daily_challenge_controller.dart';
 import 'package:namer_app/daily/daily_puzzle.dart';
 import 'package:namer_app/dictionary/definition_service.dart';
@@ -64,7 +65,7 @@ Future<void> _openDaily(WidgetTester tester, {String? meaning, bool Function(Str
         body: Builder(
           builder: (context) => ElevatedButton(
             onPressed: () =>
-                Navigator.push(context, MaterialPageRoute(builder: (_) => DailyChallengeScreen(today: _today))),
+                Navigator.push(context, MaterialPageRoute(builder: (_) => DailyChallengeScreen(today: _today, step: DailyStep.medium))),
             child: const Text('open daily'),
           ),
         ),
