@@ -1222,7 +1222,7 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     read it; first-building coins and region-complete still go by `discoveredWords`, so nothing pays twice.
   - **Roads keep their size** (2026-12-21, merged; S24 build 4079): a town road's width comes from how big a square looks where it is (`squareLookAt`, `globe_painter.dart`), like the houses, not one width for the zoom.
 
-- **Me tab climb** (2026-12-24, branch `me-climb`; boards MJ1-MJ5). Me is
+- **Me tab climb** (merged 2026-12-24; boards MJ1-MJ5). Me is
   your climb: one floating island per region up to the Lantern
   (`lib/screens/me_climb.dart`, `MeClimb`), opening on the one you stand on
   (`climbHere`), letter-tile steps between them, clouds over what is ahead.
