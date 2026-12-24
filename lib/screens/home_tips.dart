@@ -23,20 +23,15 @@ class HomeTip {
 /// What the tips look at.
 class TipFacts {
   const TipFacts({
-    required this.playedToday,
     required this.buildings,
     required this.waitingFromFamily,
-    required this.wordOfDayClaimed,
   });
-
-  final bool playedToday;
 
   /// Buildings in your village; null while it loads.
   final int? buildings;
 
   /// Gifts, cheers and requests from the online family.
   final int waitingFromFamily;
-  final bool wordOfDayClaimed;
 }
 
 /// The tip for [page], or null when there's nothing worth saying.
@@ -53,9 +48,6 @@ HomeTip? homeTipFor(HomePage page, TipFacts f) {
     case HomePage.family:
       return null;
     case HomePage.me:
-      // The Daily's own card asks first.
-      if (!f.playedToday) return null;
-      if (!f.wordOfDayClaimed) return const HomeTip('word-of-day', "Spell the word of the day in your village for +10 coins.");
       return null;
   }
 }

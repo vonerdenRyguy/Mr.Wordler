@@ -226,10 +226,10 @@ void main() {
     await goToHomePage(tester, 'Me');
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.byKey(const ValueKey('daily-card')), findsOneWidget);
-    // The same red "!" as the Me tab sits on the Daily puzzle.
-    expect(find.descendant(of: find.byKey(const ValueKey('daily-card')), matching: find.byKey(const ValueKey('daily-alert'))),
-        findsOneWidget);
+    // Today's things are on Play.
+    expect(find.text('Daily puzzle'), findsNothing);
+    expect(find.text('Word of the day'), findsNothing);
+    expect(find.text('Word to learn'), findsOneWidget);
     expect(find.byType(TipBar), findsNothing);
     for (final label in ['Journey', 'Villagers']) {
       final box = tester.getRect(find.text(label));
@@ -258,8 +258,6 @@ void main() {
     await pumpHome(tester);
     await goToHomePage(tester, 'Me');
     await tester.pumpAndSettle();
-    expect(find.text('Word of the day'), findsOneWidget);
-    expect(find.text('WORD OF THE DAY'), findsNothing);
     await tester.tap(find.text('Journey'));
     await tester.pumpAndSettle();
     expect(find.text('The Journey'), findsOneWidget);
@@ -282,18 +280,16 @@ void main() {
       }
     }
 
-    testWidgets('before the Daily is played, the Me tab wears a red ! and its card opens it', (tester) async {
+    testWidgets('the Today bar names the Daily first, and its list opens it', (tester) async {
       SharedPreferences.setMockInitialValues(prefs());
       await pumpHome(tester);
-      expect(find.text('!'), findsOneWidget);
+      expect(find.text('!'), findsNothing);
+      expect(find.text('Next: Daily puzzle'), findsOneWidget);
       expect(find.byKey(const ValueKey('home-my-village')), findsOneWidget);
       expect(find.text('My village'), findsOneWidget);
       expect(find.text('PLAY'), findsNothing);
-      expect(find.text('Daily puzzle'), findsNothing); // Play is the planet's
-      fitsBetweenBars(tester, ['My village']);
-      await goToHomePage(tester, 'Me');
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Daily puzzle'));
+      fitsBetweenBars(tester, ['Next: Daily puzzle', 'My village']);
+      await openDailyFromToday(tester);
       await tester.pumpAndSettle();
       expect(find.text('16 letters, 3 minutes'), findsOneWidget); // the Daily's start page
     });
@@ -308,13 +304,12 @@ void main() {
       expect(find.text('Swap'), findsOneWidget); // the village
     });
 
-    testWidgets('Time Attack is gone from Home; a played Daily is one quiet line on Me', (tester) async {
+    testWidgets('Time Attack is gone from Home; a played Daily is ticked in the list', (tester) async {
       SharedPreferences.setMockInitialValues(prefs(played: true));
       await pumpHome(tester);
       expect(find.text('Time Attack'), findsNothing);
-      await goToHomePage(tester, 'Me');
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Daily puzzle'));
+      expect(find.text('Next: 3 new village words'), findsOneWidget);
+      await openDailyFromToday(tester);
       await tester.pumpAndSettle();
       expect(find.text("You've already played today!"), findsOneWidget);
     });
@@ -334,36 +329,28 @@ void main() {
 
   group('homeTipFor', () {
     TipFacts facts({
-      bool played = false,
       int? buildings = 1,
       int waiting = 0,
-      bool claimed = true,
     }) =>
         TipFacts(
-          playedToday: played,
           buildings: buildings,
           waitingFromFamily: waiting,
-          wordOfDayClaimed: claimed,
         );
 
     test('Play: family first, then a first building; never the Daily', () {
       expect(homeTipFor(HomePage.play, facts(waiting: 2))!.id, 'family-waiting');
       expect(homeTipFor(HomePage.play, facts()), isNull);
-      expect(homeTipFor(HomePage.play, facts(played: true, buildings: 0))!.id, 'first-building');
-      expect(homeTipFor(HomePage.play, facts(played: true)), isNull);
+      expect(homeTipFor(HomePage.play, facts(buildings: 0))!.id, 'first-building');
       // Still loading the village: say nothing yet.
-      expect(homeTipFor(HomePage.play, facts(played: true, buildings: null)), isNull);
+      expect(homeTipFor(HomePage.play, facts(buildings: null)), isNull);
     });
 
     test('Family: no tip, whatever is going on (spec-24)', () {
       expect(homeTipFor(HomePage.family, facts()), isNull);
       expect(homeTipFor(HomePage.family, facts(waiting: 3)), isNull);
-      expect(homeTipFor(HomePage.family, facts(played: true, claimed: false)), isNull);
     });
 
-    test('Me: after the Daily, the word of the day until it is claimed', () {
-      expect(homeTipFor(HomePage.me, facts(claimed: false)), isNull);
-      expect(homeTipFor(HomePage.me, facts(played: true, claimed: false))!.id, 'word-of-day');
+    test('Me: no tip', () {
       expect(homeTipFor(HomePage.me, facts()), isNull);
     });
   });

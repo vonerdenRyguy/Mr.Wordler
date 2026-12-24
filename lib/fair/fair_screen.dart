@@ -36,7 +36,10 @@ import '../tips/first_tips.dart';
 /// The fair picture.
 
 class FairScreen extends ConsumerStatefulWidget {
-  const FairScreen({super.key});
+  const FairScreen({super.key, this.open});
+
+  /// A game to open the card of (from Today's list): 'tug' or 'bridge'.
+  final String? open;
 
   @override
   ConsumerState<FairScreen> createState() => _FairScreenState();
@@ -64,7 +67,21 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       _closeSheet();
       await _collect();
     }
+      await _openAsked();
     });
+  }
+
+  Map<String, _TentTile> _tents = const {};
+
+  /// Opens the card of the game asked for. When a match is already open there
+  /// is nothing to start: it waits at the bottom of the page.
+  Future<void> _openAsked() async {
+    final id = widget.open;
+    if (id == null || !mounted || !_onTop) return;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || !_onTop) return;
+    final tent = _tents[id];
+    if (tent != null && tent.start != null && !tent.full) await _showSheet(id, tent);
   }
 
   /// A bridge your partner finished (on this phone, or on theirs online):
@@ -679,6 +696,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       'post': _postTent(fair),
       'bottle': _bottleTent(fair),
     };
+    _tents = tents;
     int yourTurns(String game) => rows.where((r) => r.game == game && r.yourTurn).length;
     final waiting = <String, int>{
       'bridge': yourTurns('bridge'),

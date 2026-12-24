@@ -165,6 +165,7 @@ class _WordBridgeScreenState extends ConsumerState<WordBridgeScreen> {
       _hintStep = 0;
     });
     if (!await _save(g, r.game!)) return;
+    unawaited(recordFairPlay(FairGame.bridge));
     if (r.game!.done) {
       await _finish(rules, r.game!);
     } else {

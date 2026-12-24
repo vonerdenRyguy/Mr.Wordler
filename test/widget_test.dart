@@ -120,7 +120,8 @@ void main() {
     await goToHomePage(tester, 'Me');
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    onScreen(['Word of the day', today.word, 'Word to learn', 'Journey', 'Villagers']);
+    onScreen(['Word to learn', 'Journey', 'Villagers']);
+    expect(find.text(today.word), findsNothing); // a bonus in Today's list now
 
     // Family, with no family yet: two ways to start one.
     await goToHomePage(tester, 'Family');
@@ -139,13 +140,12 @@ void main() {
 
     final words = parseWordsOfTheDay(File('assets/words/word_of_the_day.json').readAsStringSync());
     final today = wordOfDayFor(DateTime.now(), words);
-    await goToHomePage(tester, 'Me');
-    await tester.tap(find.text('Word of the day'));
+    await openToday(tester);
+    await tester.tap(find.byKey(const ValueKey('today-bonus')));
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Word of the day'), findsNWidgets(2)); // the strip and the sheet
-    // The meaning is in the sheet (the strip keeps Me calm).
+    expect(find.text('Word of the day'), findsOneWidget);
     expect(find.text(today.meaning), findsOneWidget);
     expect(find.text('Spell it in your village today for +10 coins.'), findsOneWidget);
     expect(find.bySemanticsLabel(today.word), findsOneWidget);
