@@ -6,6 +6,7 @@ import '../ui/chunky_card.dart';
 import '../village/magic_word.dart';
 import 'fair_homes.dart';
 import '../ui/tokens.dart';
+import '../ui/sheet_bars.dart';
 
 // spec-37: the Letter Fair island is the menu. Every game is a place on the
 // picture with a flag over it; tapping the flag opens that game's sheet.
@@ -94,7 +95,7 @@ class FairIsland extends StatelessWidget {
           ),
           for (final f in flags)
             Positioned(
-              left: (r.left + f.fx * r.width - 52).clamp(4.0, box.width - 108),
+              left: (r.left + f.fx * r.width - 52).clamp(12.0, box.width - 118),
               top: r.top + f.fy * r.height - 22,
               width: 104,
               child: _Flag(flag: f),
@@ -303,7 +304,7 @@ Future<void> showFairSheet(BuildContext context, Widget sheet) => showModalBotto
       isScrollControlled: true,
       backgroundColor: WColors.card,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (_) => sheet,
+      builder: (_) => SheetBars(child: sheet),
     );
 
 /// spec-44 B: a game's home building: its picture and what it does for you,

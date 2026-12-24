@@ -399,6 +399,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     _clock.dispose();
     _pages.dispose();
     _planet.dispose();
+    _familyScrolled.dispose();
     super.dispose();
   }
 
@@ -752,6 +753,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     });
   }
 
+  final _familyScrolled = ValueNotifier<double>(0);
+
+  bool _noteScroll(Notification n) {
+    final at = switch (n) {
+      ScrollUpdateNotification(:final metrics) => metrics,
+      ScrollMetricsNotification(:final metrics) => metrics,
+      _ => null,
+    };
+    if (at != null && at.axis == Axis.vertical && _page == HomePage.family.index) _familyScrolled.value = at.pixels;
+    return false;
+  }
+
   void _goTo(int page) {
     final reduceMotion = ref.read(settingsProvider).reduceMotion;
     if (reduceMotion) {
@@ -1022,7 +1035,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                   enabled: !_covered,
                   child: Opacity(
                   opacity: _covered ? 0 : 1,
-                child: PageView(
+                child: NotificationListener<Notification>(
+                  onNotification: _noteScroll,
+                  child: PageView(
                   controller: _pages,
                   onPageChanged: (i) {
                     ref.read(soundProvider).play(Sfx.whoosh);
@@ -1031,7 +1046,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                     if (i == HomePage.play.index) _playTug();
                   },
                   children: pages,
-                ))),
+                )))),
               ),
             ),
             if (_tug case final tug?)
@@ -1069,6 +1084,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                 clock: _clock,
                 page: _page,
                 top: true,
+                scrolled: _familyScrolled,
                 child: _ReportSize(
                   onSize: (s) => _setChrome(top: s.height),
                   child: SafeArea(
@@ -1189,12 +1205,16 @@ class _PageBody extends StatelessWidget {
 /// swipe.
 class _ChromeBackdrop extends StatelessWidget {
   const _ChromeBackdrop(
-      {required this.pages,
+      {this.scrolled,
+      required this.pages,
       required this.clock,
       required this.page,
       required this.top,
       required this.child});
 
+  /// How far the Family page is scrolled. At its top the evening sky runs up
+  /// behind the bar; the paper comes in as the page slides under it.
+  final ValueNotifier<double>? scrolled;
   final PageController pages;
   final Animation<double> clock;
   final int page;
@@ -1205,10 +1225,11 @@ class _ChromeBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: pages,
+      animation: Listenable.merge([pages, scrolled]),
       builder: (context, child) {
         final at = pages.hasClients && pages.positions.length == 1 ? (pages.page ?? page.toDouble()) : page.toDouble();
-        final cover = (at - HomePage.play.index).clamp(0.0, 1.0);
+        final down = scrolled == null ? 1.0 : (scrolled!.value / 40).clamp(0.0, 1.0);
+        final cover = (at - HomePage.play.index).clamp(0.0, 1.0) * down;
         const kind = WallpaperKind.pattern;
         return Stack(children: [
           if (cover > 0)

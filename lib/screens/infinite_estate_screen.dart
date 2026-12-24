@@ -2841,7 +2841,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                         ? (helper ? 110 + 110 * text : 84)
                         : _restoring
                             ? 84
-                            : 150 + 60 * text),
+                            : 162 + 62 * text),
                 glowCells: _planetBusy ? const [] : _glowCellsFor(data),
                 onGlowTap: (cell) => _showFind(data, cell),
                 onVillageTap: (slot) => _dive(data, slot),
