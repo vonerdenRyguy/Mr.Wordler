@@ -1259,7 +1259,7 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     the word level and its boxes say SECRET WORD; a new player's word level
     starts with nothing picked; the Family tip needs a family.
 
-- **Polish round 2** (branch `polish-2`, 2026-12-24; not merged until Ryan's
+- **Polish round 2** (branch `polish-2`, merged to master 2026-12-24 on Ryan's
   OK). Start-up is the W tile on paper from the first moment
   (`tool/icon/make_icon.py` makes the adaptive icon and splash; no dark
   start-up), `WordlerLoading` replaces every spinner. The game draws behind
