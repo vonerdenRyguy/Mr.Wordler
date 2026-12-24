@@ -201,7 +201,7 @@ void main() {
       expect(int.parse(all.last.id.substring(1)), greaterThan(1), reason: 'a new number, never one paid before');
       expect(all.last.steps, isEmpty);
       expect(all.last.letters, 3, reason: 'Sam is a Sprout: 3 letters');
-      expect(c.read(skelterTableProvider).slide!.id, 's2');
+      expect(c.read(skelterTableProvider).slide!.id, all.last.id);
       expect(tester.takeException(), isNull);
     });
 
