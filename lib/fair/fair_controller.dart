@@ -24,6 +24,7 @@ import 'picture_post.dart';
 import 'tug_of_words.dart';
 import 'word_bridge.dart';
 import '../util/keep_unreadable.dart';
+import '../daily/new_day.dart';
 
 // The Letter Fair's own save (spec-21), per player: bridges and Tug of Words
 // matches (spec-25) with Mr. W, which finished games have paid, today's coin
@@ -1019,6 +1020,7 @@ final fairWaitingGamesProvider = Provider<List<FairWaiting>>((ref) {
 /// Bottle Words waiting: today's unopened bottle, and each bottle from
 /// family not yet opened.
 final bottleWaitingProvider = Provider<int>((ref) {
+  ref.watch(todayKeyProvider);
   final fair = ref.watch(fairProvider);
   final online = ref.watch(familyOnlineProvider);
   final uid = online.account?.uid;
@@ -1123,6 +1125,7 @@ final fairPhonePondProvider =
 /// The family's picks for today's pond. Alone it is empty; the one-phone
 /// family reads the phone's list, an online family the server's.
 final pondCrowdProvider = Provider<PondCrowd>((ref) {
+  ref.watch(todayKeyProvider);
   final players = ref.watch(playersProvider);
   final me = ref.watch(currentPlayerIdProvider);
   final online = ref.watch(familyOnlineProvider);
@@ -1160,6 +1163,7 @@ final pondCrowdProvider = Provider<PondCrowd>((ref) {
 /// Duck Pond waiting: today's pond until you are done, then 1 again when
 /// someone new has picked since you last looked.
 final pondWaitingProvider = Provider<int>((ref) {
+  ref.watch(todayKeyProvider);
   final fair = ref.watch(fairProvider);
   final crowd = ref.watch(pondCrowdProvider);
   final today = fair.pond?.day == pondDayNumber(DateTime.now()) ? fair.pond : null;
@@ -1427,6 +1431,7 @@ final skelterActionsProvider = Provider<SkelterActions>((ref) {
 /// Helter Skelter waiting: a slide to start, your turn on an open one, or a
 /// finished one you haven't looked at.
 final slideWaitingProvider = Provider<int>((ref) {
+  ref.watch(todayKeyProvider);
   final table = ref.watch(skelterTableProvider);
   final fair = ref.watch(fairProvider);
   final s = table.slide;
@@ -1714,6 +1719,7 @@ Balloon? unseenLiftOff(Balloon? b, String me, List<String> seen) {
 /// Big Balloon waiting: you can add today's link, or a lift-off is waiting.
 /// With no balloon yet, one is waiting to be started.
 final balloonWaitingProvider = Provider<int>((ref) {
+  ref.watch(todayKeyProvider);
   final table = ref.watch(balloonTableProvider);
   final fair = ref.watch(fairProvider);
   final b = table.balloon;

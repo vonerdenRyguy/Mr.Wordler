@@ -83,6 +83,7 @@ import '../story/opening_story.dart';
 
 import '../villagers/villager_look.dart' show ownVillagerHarbor;
 import '../tips/first_tips.dart';
+import '../daily/new_day.dart';
 
 typedef _Village = ({
   bool hasSave,
@@ -875,6 +876,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     ref.listen(familyOnlineProvider.select((s) => (s.tugs, s.bridges, s.posts)), (_, __) => _playTug());
     ref.listen(fairPhoneProvider, (_, __) => _playTug());
     ref.listen(fairPhonePostProvider, (_, __) => _playTug());
+    // A new day: the Daily, today's list and the word of the day start again.
+    ref.watch(todayKeyProvider);
+    ref.listen(todayKeyProvider, (_, __) => _loadVillage());
     // The family's villages changing (spec-19).
     ref.listen(familyOnlineProvider.select((s) => s.lands), (_, __) => _loadVillage());
     ref.listen(familyOnlineProvider.select((s) => s.roads), (_, __) {

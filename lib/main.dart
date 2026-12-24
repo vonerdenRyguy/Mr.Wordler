@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 // ChangeNotifierProvider is defined by both riverpod and provider; this
 // app uses provider's version for ThemeNotifier, so hide riverpod's.
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide ChangeNotifierProvider;
+import 'package:namer_app/daily/new_day.dart';
 import 'package:namer_app/letterra/globe_art.dart';
 import 'package:namer_app/online/family_online_controller.dart';
 import 'package:namer_app/online/firebase_family_backend.dart';
@@ -125,7 +126,7 @@ class MyApp extends StatelessWidget {
       }),
       // The village tune plays from the start (spec-12); the Daily and
       // Time Attack bring their own while they're open.
-      home: const SoundLifecycle(child: ReminderLifecycle(child: MusicScope(track: MusicTrack.village, child: AppRoot()))),
+      home: const SoundLifecycle(child: ReminderLifecycle(child: MusicScope(track: MusicTrack.village, child: DayWatch(child: AppRoot())))),
     );
   }
 }
