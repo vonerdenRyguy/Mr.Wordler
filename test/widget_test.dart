@@ -217,7 +217,7 @@ void main() {
     final title = tester.widget<Text>(find.text('Daily puzzle'));
     expect(title.overflow, isNot(TextOverflow.ellipsis));
     expect(tester.getRect(find.text('Daily puzzle')).right, lessThanOrEqualTo(1080));
-    expect(find.textContaining('gave up'), findsOneWidget);
+    expect(find.text('Not finished this time'), findsOneWidget);
 
     // The share button should copy a result summary without throwing.
     await tester.tap(find.text('Share Result'));
@@ -324,7 +324,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Infinite Estate shows 10 rack tiles in 2 rows and a Swap button beside the rack', (WidgetTester tester) async {
+  testWidgets('Infinite Estate shows 10 rack tiles in 2 rows across the whole bottom, and Swap at the top', (WidgetTester tester) async {
     await openInfiniteEstate(tester);
 
     expect(tester.takeException(), isNull);
@@ -333,6 +333,13 @@ void main() {
     final rows = tiles.map((e) => tester.getCenter(find.byWidget(e.widget)).dy.round()).toSet();
     expect(rows.length, 2);
     expect(find.text('Swap'), findsOneWidget);
+
+    // The letters fill the bottom edge to edge; nothing sits beside them.
+    final screen = tester.getSize(find.byType(MaterialApp));
+    final tray = tester.getRect(find.byKey(const ValueKey('rack-tray')));
+    expect((tray.left, tray.right, tray.bottom), (0, screen.width, screen.height));
+    expect(tester.getCenter(find.byKey(const ValueKey('swap-letters'))).dy, lessThan(120));
+    expect(find.byKey(const ValueKey('shuffle-rack')), findsNothing);
   });
 
   testWidgets('the first Swap is free; then with 0 coins it says "Need 5 coins" and does nothing',

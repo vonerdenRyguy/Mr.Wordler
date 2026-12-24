@@ -185,36 +185,31 @@ class GridGameController extends StateNotifier<GridGameState> {
     return true;
   }
 
-  // Mixes up the order of the rack's base letters, leaving the `keepIndices`
-  // (pinned or gifted letters) where they are. Free; no letters change.
-  // Returns false if there is nothing to mix.
-  bool shuffleRack({Set<int> keepIndices = const {}, Random? random}) {
-    final base = state.config.rackSize;
+  /// Makes sure [word] can be spelled from the first rack slots, trading each
+  /// letter with the pool so no letter is made or lost. Changes nothing if the
+  /// pool lacks one. (A brand-new village only.)
+  void dealFirst(String word) {
     final rack = List<String?>.from(state.rackCells);
-    final slots = [
-      for (int i = 0; i < base && i < rack.length; i++)
-        if (rack[i] != null && !keepIndices.contains(i)) i,
-    ];
-    if (slots.length < 2) return false;
-    final letters = [for (final i in slots) rack[i]!];
-    final before = List<String>.from(letters);
-    // A few tries so a mix never leaves the rack looking untouched.
-    for (int attempt = 0; attempt < 5; attempt++) {
-      letters.shuffle(random);
-      if (!_sameOrder(letters, before)) break;
+    final pool = List<String>.from(state.pool);
+    final dealt = List<String>.from(state.dealtLetters);
+    if (word.length > rack.length) return;
+    for (var i = 0; i < word.length; i++) {
+      final here = rack[i];
+      if (here == word[i]) continue;
+      final at = rack.indexOf(word[i], i);
+      if (at > i) {
+        rack[at] = here;
+      } else {
+        if (!pool.remove(word[i])) return;
+        if (here != null) {
+          pool.add(here);
+          dealt.remove(here);
+        }
+        dealt.add(word[i]);
+      }
+      rack[i] = word[i];
     }
-    for (int k = 0; k < slots.length; k++) {
-      rack[slots[k]] = letters[k];
-    }
-    state = state.copyWith(rackCells: rack);
-    return true;
-  }
-
-  bool _sameOrder(List<String> a, List<String> b) {
-    for (int i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
+    state = state.copyWith(rackCells: rack, pool: pool, dealtLetters: dealt);
   }
 
   // Fills any empty base rack slot (index < rackSize) from the pool, e.g.

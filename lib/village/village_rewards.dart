@@ -4,6 +4,16 @@ import 'structures.dart';
 // Infinite Estate's small rewards, as pure rules so they're easy to test.
 
 const int firstBuildingCoins = 10;
+
+/// The word a brand-new village's first letters can always spell: a Sunny
+/// Shore building.
+const String kFirstWord = 'HUT';
+
+/// Whether [rack] holds every letter of [word].
+bool hasLettersFor(String word, List<String?> rack) {
+  final left = List<String?>.from(rack);
+  return word.split('').every(left.remove);
+}
 const int swapCoinCost = 5;
 
 /// Magic words built now that have never been built before. Words already

@@ -33,7 +33,6 @@ import '../letterra/port_view.dart';
 import '../portfolio/level_info.dart';
 import '../settings/settings_controller.dart' show settingsProvider;
 import 'island_map_screen.dart';
-import '../game/board_grid.dart';
 import '../game/board_turn.dart';
 import '../game/letter_tile.dart' show LetterTile;
 import '../village/drop_reasons.dart';
@@ -318,6 +317,9 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   Set<String> _discoveredWords = {};
   // The standing buildings the save last had (null: never stored).
   Set<String>? _savedStanding;
+  // Whether the words have been read once this visit; until then nothing is
+  // known to stand, so the save keeps what it had.
+  bool _scanned = false;
   // Rack pinning is a pure UI affordance (no mechanical effect), so it's
   // deliberately not persisted -- it's about tracking intent within a
   // single visit, not a permanent record.
@@ -1696,6 +1698,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       // A brand-new village starts on the shore with a clear patch round it.
       _fog = FogMap.empty().clearAround([_harborIndex], radius: kStartClearRadius);
       _starStart = true;
+      // The first word is never luck: the letters of a building are there.
+      ref.read(gridGameControllerProvider.notifier).dealFirst(kFirstWord);
     }
     _useShrines();
     // The shore and the meadow are where everyone starts: never celebrated.
@@ -1855,7 +1859,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       lastCashedOutScore: _lastCashedOutScore,
       reachedLandmarks: _reachedLandmarks,
       discoveredWords: _discoveredWords,
-      standing: {for (final b in _structures) b.def.word},
+      standing: _scanned ? {for (final b in _structures) b.def.word} : _savedStanding,
       // spec-15 explore state
       mapSeed: _mapSeed,
       mapVersion: _mapVersion,
@@ -1877,6 +1881,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       homesPaid: _homesPaid,
       regionsDone: _regionsDone,
       planetSlot: _slot,
+      turn: _turn,
       migratedFrom: _migratedFrom,
       starStart: _starStart,
       starDone: _starDone,
@@ -1886,14 +1891,6 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       lanternSeen: _lanternSeen,
       landSlots: _landSlots,
     ));
-  }
-
-  // Mixes up the rack; pinned and gifted letters stay where they are.
-  void _shuffleRack() {
-    playSfx(context, Sfx.tap);
-    ref.read(gridGameControllerProvider.notifier).shuffleRack(
-          keepIndices: {..._pinnedRackIndices, ..._giftRackIndices},
-        );
   }
 
   void _togglePin(int rackIndex) {
@@ -2106,6 +2103,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
           : const <List<int>>[];
       setState(() {
         if (waiting.isNotEmpty) _houseWaiting = [..._houseWaiting, ...waiting];
+        _scanned = true;
         _structures = structures;
         _homes = homes;
         _wordRuns = runs;
@@ -2156,7 +2154,6 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   FirstTip? _firstTipNow() {
     bool want(FirstTip t) => firstTipWanted(ref, t);
     if (want(FirstTip.village)) return FirstTip.village;
-    if (_structures.isNotEmpty && want(FirstTip.firstBuilding)) return FirstTip.firstBuilding;
     if (!_book.isEmpty && want(FirstTip.villager)) return FirstTip.villager;
     if ((!_book.isEmpty || _homes.isNotEmpty) && want(FirstTip.villagerHome)) return FirstTip.villagerHome;
     if ((_bandsReached ?? const {}).any((b) => b >= 2) && want(FirstTip.newRegion)) return FirstTip.newRegion;
@@ -2381,6 +2378,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         ? 'You built a ${names.first}!'
         : 'You built a ${names.sublist(0, names.length - 1).join(', a ')} and a ${names.last}!';
     final what = names.length == 1 ? defs.first.description : null;
+    // The very first one says what just happened, and where the rest are.
+    final first = names.length == 1 && {for (final b in _structures) b.def.word}.length == 1;
     unawaited(_inTurn(() => _newBuildingMoment(
           defs.first.word,
           () => showRewardMoment(
@@ -2388,8 +2387,13 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
             ribbon: 'New building!',
             title: title,
             message: [
-              if (what != null) what,
-              'Tap ${names.length == 1 ? 'it' : 'them'} to see more.',
+              if (first) ...[
+                'Your word became a real ${names.first.toLowerCase()}!',
+                'The Journey shows every word that builds.',
+              ] else ...[
+                if (what != null) what,
+                'Tap ${names.length == 1 ? 'it' : 'them'} to see more.',
+              ],
             ].join('\n'),
             coins: coins,
             buttonLabel: 'Hooray!',
@@ -2533,17 +2537,6 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     final data = _livePlanet();
     final owner = landOwner(i ~/ kPlanetBoard, i % kPlanetBoard, _slot, data.takenSlots);
     return owner == null ? null : data.players[owner]?.name;
-  }
-
-  void _nextGridStyle() {
-    final next = ref.read(settingsProvider).boardGrid.next;
-    ref.read(settingsProvider.notifier).setBoardGrid(next);
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(SnackBar(
-      duration: const Duration(milliseconds: 1400),
-      content: Text(next == BoardGridStyle.off ? 'Grid off' : 'Grid: ${next.label}'),
-    ));
   }
 
   void _drawFromWell() {
@@ -3410,6 +3403,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         resizeToAvoidBottomInset: false,
         backgroundColor: WColors.paper,
         body: SafeArea(
+          bottom: false,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -3428,7 +3422,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                       child: ChunkyButton(
                         key: const ValueKey('words-planet'),
                         label: 'Planet',
-                        icon: Icons.public,
+                        // A narrow phone has room for the word only.
+                        icon: MediaQuery.sizeOf(context).width < 380 ? null : Icons.public,
                         kind: ChunkyKind.mode,
                         modeColor: WColors.sun,
                         size: ChunkySize.small,
@@ -3437,14 +3432,14 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                       ),
                     ),
                     const SizedBox(width: WSize.gap2),
-                    // Sprint 1: the board's grid, round and round its styles.
-                    ChunkyIconButton(
-                      key: const ValueKey('words-grid'),
-                      icon: ref.watch(settingsProvider.select((s) => s.boardGrid)) == BoardGridStyle.off
-                          ? Icons.grid_off
-                          : Icons.grid_on,
-                      tooltip: 'Board grid: ${ref.watch(settingsProvider.select((s) => s.boardGrid)).label}',
-                      onPressed: _nextGridStyle,
+                    _SwapButton(
+                      allPinned: _allBaseSlotsPinned(
+                          ref.watch(gridGameControllerProvider.select((s) => s.rackCells))),
+                      freeLeft: _freeSwapsLeft,
+                      packs: ref.watch(shopProvider.select((s) => s.heldOf(kSwapPack))),
+                      canAfford:
+                          ref.watch(portfolioProvider.select((p) => p.currency)) >= InfiniteEstateScreen.swapCost,
+                      onSwap: _swapRack,
                     ),
                     const SizedBox(width: WSize.gap2),
                     ChunkyIconButton(
@@ -3559,70 +3554,17 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                   ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(WSize.gamePadding, WSize.gap3, WSize.gamePadding, WSize.gamePadding),
-                child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // The rack sized to its content (square tiles, every row
-                          // visible; a bonus letter adds a row), with Swap in a
-                          // column beside it, so the board gets the height.
-                          LayoutBuilder(builder: (context, constraints) {
-                            const swapWidth = 72.0;
-                            const gap = 8.0;
-                            const frame = WSize.outline * 2 + 4 * 2;
-                            final rackLength = ref.watch(gridGameControllerProvider.select((s) => s.rackCells.length));
-                            final cell = (constraints.maxWidth - swapWidth - gap - frame) / 5;
-                            final rackHeight = (rackLength / 5).ceil() * cell + frame;
-                            return Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: Container(
-                                    padding: const EdgeInsets.all(4),
-                                    decoration: BoxDecoration(
-                                      color: WColors.soil,
-                                      border: Border.all(color: WColors.ink, width: WSize.outline),
-                                      borderRadius: BorderRadius.circular(18),
-                                    ),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                                      children: [
-                                        GridRackView(
-                                          theme: estateTheme,
-                                          crossAxisCount: 5,
-                                          childAspectRatio: 1.0,
-                                          bordered: false,
-                                          cellPadding: 2,
-                                          pinnedIndices: _pinnedRackIndices,
-                                          onTogglePin: _togglePin,
-                                          stripes: {for (final i in _giftRackIndices) i: WColors.sun},
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: gap),
-                                SizedBox(
-                                  width: swapWidth,
-                                  height: rackHeight,
-                                  child: _SwapColumn(
-                                    allPinned: _allBaseSlotsPinned(
-                                        ref.watch(gridGameControllerProvider.select((s) => s.rackCells))),
-                                    freeLeft: _freeSwapsLeft,
-                                    packs: ref.watch(shopProvider.select((s) => s.heldOf(kSwapPack))),
-                                    canAfford: ref.watch(portfolioProvider.select((p) => p.currency)) >=
-                                        InfiniteEstateScreen.swapCost,
-                                    onSwap: _swapRack,
-                                    onShuffle: _shuffleRack,
-                                  ),
-                                ),
-                              ],
-                            );
-                          }),
-                        ],
-                      ),
+              _RackTray(
+                child: GridRackView(
+                  theme: estateTheme,
+                  crossAxisCount: 5,
+                  childAspectRatio: 1.0,
+                  bordered: false,
+                  cellPadding: 3,
+                  pinnedIndices: _pinnedRackIndices,
+                  onTogglePin: _togglePin,
+                  stripes: {for (final i in _giftRackIndices) i: WColors.sun},
+                ),
               ),
             ],
           ),
@@ -3633,11 +3575,21 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 }
 
 /// What a brand-new village says until its first word is down.
-class _StarHint extends StatelessWidget {
+class _StarHint extends ConsumerWidget {
   const _StarHint();
 
   @override
-  Widget build(BuildContext context) => const Center(child: MrWNote(text: 'Your first word must cover the gold star'));
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Only while its letters are still in hand (a Swap can take them).
+    final ready = ref.watch(gridGameControllerProvider.select((s) => hasLettersFor(kFirstWord, s.rackCells)));
+    return Center(
+      child: MrWNote(
+        text: ready
+            ? 'Your first word must cover the gold star. Try $kFirstWord!'
+            : 'Your first word must cover the gold star',
+      ),
+    );
+  }
 }
 
 // The row under the top bar: village score plus every structure ability
@@ -3738,57 +3690,55 @@ class _VillageActionBar extends StatelessWidget {
   }
 }
 
-// "Swap" in a column beside the rack: icon, label, and what it costs.
-class _SwapColumn extends StatelessWidget {
-  const _SwapColumn({
+/// The letters, filling the whole bottom of the screen edge to edge (Ryan,
+/// 2026-12-24). On a wide screen the tiles stop growing and sit in the middle.
+class _RackTray extends StatelessWidget {
+  const _RackTray({required this.child});
+
+  final Widget child;
+
+  static const _maxWidth = 520.0;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        key: const ValueKey('rack-tray'),
+        padding: EdgeInsets.fromLTRB(6, 6, 6, 6 + MediaQuery.paddingOf(context).bottom),
+        decoration: const BoxDecoration(
+          color: WColors.soil,
+          border: Border(top: BorderSide(color: WColors.ink, width: WSize.outline)),
+        ),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _maxWidth),
+            // The grid would add the bottom inset a second time.
+            child: MediaQuery.removePadding(context: context, removeBottom: true, removeTop: true, child: child),
+          ),
+        ),
+      );
+}
+
+/// Swap, in the top row: trade the letters you haven't pinned, and what it
+/// costs this time.
+class _SwapButton extends StatelessWidget {
+  const _SwapButton({
     required this.allPinned,
     required this.freeLeft,
     required this.packs,
     required this.canAfford,
     required this.onSwap,
-    required this.onShuffle,
   });
+
+  final bool allPinned;
+  final int freeLeft;
 
   /// Swaps bought in the Shop.
   final int packs;
-  final bool allPinned;
-  final int freeLeft;
   final bool canAfford;
   final VoidCallback onSwap;
-  final VoidCallback onShuffle;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Expanded(child: _swapButton()),
-        const SizedBox(height: 2),
-        Semantics(
-          button: true,
-          label: 'Shuffle the rack',
-          excludeSemantics: true,
-          child: GestureDetector(
-            key: const ValueKey('shuffle-rack'),
-            behavior: HitTestBehavior.opaque,
-            onTap: onShuffle,
-            child: Container(
-              height: 34,
-              margin: const EdgeInsets.only(bottom: WSize.lip),
-              decoration: BoxDecoration(
-                color: WColors.card,
-                border: Border.all(color: WColors.ink, width: WSize.outline),
-                borderRadius: BorderRadius.circular(WSize.radiusButton),
-                boxShadow: wLip(WSize.lip),
-              ),
-              child: const Icon(Icons.shuffle, color: WColors.ink, size: 22),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _swapButton() {
     const cost = InfiniteEstateScreen.swapCost;
     final free = freeLeft > 0;
     final enabled = !allPinned && (free || packs > 0 || canAfford);
@@ -3805,11 +3755,14 @@ class _SwapColumn extends StatelessWidget {
       label: 'Swap letters, $chip',
       excludeSemantics: true,
       child: GestureDetector(
+        key: const ValueKey('swap-letters'),
         behavior: HitTestBehavior.opaque,
         onTap: enabled ? onSwap : null,
         child: Container(
+          width: 112,
+          height: WSize.tapTarget,
           margin: const EdgeInsets.only(bottom: WSize.lip),
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
           decoration: BoxDecoration(
             color: enabled ? WColors.card : WColors.boardCell,
             border: Border.all(color: ink, width: WSize.outline),
@@ -3818,23 +3771,27 @@ class _SwapColumn extends StatelessWidget {
           ),
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(allPinned ? Icons.push_pin : Icons.swap_horiz, color: ink, size: 26),
-              Text('Swap', style: WText.buttonSmall.copyWith(color: ink)),
-              const SizedBox(height: 4),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                decoration: BoxDecoration(
-                  color: chipColor,
-                  border: Border.all(color: ink, width: WSize.outlineSmall),
-                  borderRadius: BorderRadius.circular(10),
+            child: Row(
+              children: [
+                Icon(allPinned ? Icons.push_pin : Icons.swap_horiz, color: ink, size: 26),
+                const SizedBox(width: 4),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Swap', style: WText.buttonSmall.copyWith(color: ink, height: 1.1)),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      decoration: BoxDecoration(
+                        color: chipColor,
+                        border: Border.all(color: ink, width: WSize.outlineSmall),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(chip, style: WText.label.copyWith(color: ink, height: 1.1)),
+                    ),
+                  ],
                 ),
-                child: Text(chip, textAlign: TextAlign.center, style: WText.label.copyWith(color: ink, height: 1.1)),
-              ),
-            ],
-          ),
+              ],
+            ),
           ),
         ),
       ),

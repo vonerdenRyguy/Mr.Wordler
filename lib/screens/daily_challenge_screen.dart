@@ -205,7 +205,7 @@ class _AlreadyPlayedView extends ConsumerWidget {
                 Text(
                   result.completed
                       ? 'Completed in ${formatSeconds(result.timeSeconds)}${result.bonusWordFound ? ' (secret word found!)' : ''}'
-                      : "Today's attempt: gave up",
+                      : 'Not finished this time',
                   style: WText.body,
                   textAlign: TextAlign.center,
                 ),
@@ -926,15 +926,25 @@ class SecretWordStrip extends StatelessWidget {
               ),
             ),
             const SizedBox(width: WSize.gap2),
-            for (int i = 0; i < secretWord.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(left: 4),
-                child: _SecretSlot(
-                  key: ValueKey('secret-slot-$i'),
-                  letter: revealed.contains(i) ? secretWord[i] : null,
-                  found: found,
-                ),
-              ),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                const Text('SECRET WORD', style: WText.label, textScaler: TextScaler.noScaling),
+                const SizedBox(height: 2),
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  for (int i = 0; i < secretWord.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4),
+                      child: _SecretSlot(
+                        key: ValueKey('secret-slot-$i'),
+                        letter: revealed.contains(i) ? secretWord[i] : null,
+                        found: found,
+                      ),
+                    ),
+                ]),
+              ],
+            ),
             if (found) ...[
               const SizedBox(width: 6),
               const Icon(Icons.check_circle, color: WColors.grass, size: 24),

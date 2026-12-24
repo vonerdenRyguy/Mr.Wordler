@@ -236,7 +236,7 @@ class TugWords {
 
 /// The rules: dealing, checking a word, hints and Mr. W's round.
 class TugRules {
-  TugRules(this.words, {this.everyday = const {}, this.meanings = const {}});
+  TugRules(this.words, {this.everyday = const {}, this.meanings = const {}, this.hidden = const {}});
 
   final TugWords words;
 
@@ -245,6 +245,15 @@ class TugRules {
 
   /// Meanings keyed by lowercase word.
   final Map<String, String> meanings;
+
+  /// Real words the game itself never says (not for kids), uppercase.
+  final Set<String> hidden;
+
+  /// [playable] without the [hidden] ones: what a hint or Mr. W may say.
+  List<String> _sayable(List<String> letters, Set<String> used) => [
+        for (final w in playable(letters, used))
+          if (!hidden.contains(w)) w
+      ];
 
   /// Words [letters] can make that aren't in [used].
   List<String> playable(List<String> letters, Set<String> used) => [
@@ -313,7 +322,7 @@ class TugRules {
   /// doesn't give the word away. The same letters and words played always
   /// get the same word, so a second tap stays on it.
   TugHint hint(List<String> letters, Set<String> used, WordLevel level) {
-    final can = playable(letters, used);
+    final can = _sayable(letters, used);
     if (can.isEmpty) return const TugHint();
     final normal = normalLengthFor(level);
     var pool = [
@@ -368,7 +377,7 @@ class TugRules {
     var second = gap ~/ 2 + random.nextInt(3);
     while (second < total) {
       final one = random.nextInt(young ? 4 : 5) < 3;
-      final can = playable(letters, used);
+      final can = _sayable(letters, used);
       String? pick;
       var pulls = 0;
       for (final steps in one ? const [1, 2] : const [2, 1]) {

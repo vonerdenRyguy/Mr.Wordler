@@ -23,3 +23,12 @@ Set<String> parseWordList(String text) => {
 
 /// Whether [word] (any case) is a real word in the game.
 Future<bool> isWord(String word) async => (await loadWordList()).contains(word.toLowerCase());
+
+/// Real words the game never offers a player (hints, Mr. W's words), uppercase;
+/// spelling them yourself still counts. From tool/dictionary/sources.
+Future<Set<String>> loadNotForKids() => _notForKids ??= () async {
+      final text = await rootBundle.loadString('assets/words/not_for_kids.txt');
+      return {for (final w in parseWordList(text)) w.toUpperCase()};
+    }();
+
+Future<Set<String>>? _notForKids;

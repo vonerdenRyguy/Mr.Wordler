@@ -30,10 +30,14 @@ class WordLevelScreen extends ConsumerStatefulWidget {
 }
 
 class _WordLevelScreenState extends ConsumerState<WordLevelScreen> {
-  late WordLevel _picked = ref.read(settingsProvider).wordLevel;
+  // Nothing is picked for a new player: the biggest level isn't a default.
+  late WordLevel? _picked = ref.read(settingsProvider).chosenWordLevel ??
+      (widget.firstTime ? null : ref.read(settingsProvider).wordLevel);
 
   Future<void> _use() async {
-    await ref.read(settingsProvider.notifier).setWordLevel(_picked);
+    final picked = _picked;
+    if (picked == null) return;
+    await ref.read(settingsProvider.notifier).setWordLevel(picked);
     if (mounted) Navigator.of(context).pop(true);
   }
 
@@ -69,10 +73,10 @@ class _WordLevelScreenState extends ConsumerState<WordLevelScreen> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(WSize.screenPadding, 0, WSize.screenPadding, WSize.screenPadding),
               child: ChunkyButton(
-                label: 'Use ${_picked.info.name}',
+                label: _picked == null ? 'Tap a level' : 'Use ${_picked!.info.name}',
                 size: ChunkySize.big,
                 expand: true,
-                onPressed: _use,
+                onPressed: _picked == null ? null : _use,
               ),
             ),
           ),

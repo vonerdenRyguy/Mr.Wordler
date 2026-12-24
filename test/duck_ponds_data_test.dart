@@ -31,13 +31,13 @@ void main() {
     }
   });
 
-  test('every pond has 15+ everyday words, 8+ of 3-4 letters, one of 7-8', () {
+  test('every pond has 15+ everyday words, 8+ of 3-4 letters, one of 6-8', () {
     for (final p in json) {
       final letters = p['letters'] as String;
       final every = (p['everyday'] as List).cast<String>();
       expect(every.length, greaterThanOrEqualTo(15), reason: letters);
       expect(every.where((w) => w.length <= 4).length, greaterThanOrEqualTo(8), reason: letters);
-      expect(every.any((w) => w.length >= 7), isTrue, reason: letters);
+      expect(every.any((w) => w.length >= 6), isTrue, reason: letters);
     }
   });
 

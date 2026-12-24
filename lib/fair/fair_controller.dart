@@ -8,7 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../daily/daily_easy_words.dart';
 import '../dictionary/local_meanings.dart';
-import '../dictionary/word_list.dart' show kWordListAsset, loadWordList;
+import '../dictionary/word_list.dart' show kWordListAsset, loadNotForKids, loadWordList;
 import '../online/family_online_controller.dart';
 import '../online/posts_online.dart';
 import '../players/players.dart';
@@ -1759,7 +1759,7 @@ final bridgeRulesProvider = FutureProvider<BridgeRules>((ref) async {
     for (final e in jsonDecode(await rootBundle.loadString('assets/words/bridge_words.json')) as List)
       BridgeWord(e['word'] as String, e['meaning'] as String),
   ];
-  return BridgeRules(BridgeWords(words), bundled: bundled);
+  return BridgeRules(BridgeWords(words), bundled: bundled, hidden: await loadNotForKids());
 });
 
 List<String> _lengthWords(String text) => [
@@ -1778,7 +1778,8 @@ final tugRulesProvider = FutureProvider<TugRules>((ref) async {
     for (final list in kEasyWords.values)
       for (final e in list) e.word,
   };
-  return TugRules(words, everyday: everyday, meanings: await loadLocalMeanings());
+  return TugRules(words,
+      everyday: everyday, meanings: await loadLocalMeanings(), hidden: await loadNotForKids());
 });
 
 TugWords _tugWords(String text) => TugWords(const LineSplitter().convert(text));
