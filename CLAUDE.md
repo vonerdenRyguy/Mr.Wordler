@@ -1239,6 +1239,25 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   - **Word to learn is put away** (Ryan: "for now"): `LearnScreen` and
     `WordBookScreen` and their saves are kept, but nothing opens them.
   - `flutter test tool/me_climb_shots_test.dart` renders `build/shots/me-*.png`.
+- **Polish round 1** (branch `polish`, 2026-12-24; from four review agents,
+  Ryan picked "the blockers and the first 10 minutes").
+  - **Village saves:** `_snapshot` now saves `turn` (without it harbors 2-6
+    were scrambled on every visit), and a save before the first word scan
+    keeps the buildings the save already had (`_scanned`).
+  - **Village Words screen:** letters fill the bottom edge to edge
+    (`_RackTray`), Swap is in the top row (`_SwapButton`, key
+    `swap-letters`), no Shuffle and no grid button (the grid style is in
+    Settings only). `tool/village_words_shots_test.dart` renders it.
+  - **Words:** two lists. `hand_bad_words.txt` = not words at all;
+    `assets/words/not_for_kids.txt` (from `tool/dictionary/sources/`) = count
+    if a player spells them, but no game offers or plays them. After changing
+    either, run `tool/dictionary/clean_game_words.py`; `test/kid_words_test.dart`
+    guards it. Bottle Words and Duck Pond pick by position: replace an entry in
+    place, never delete one.
+  - **First ten minutes:** a brand-new village is dealt HUT's letters
+    (`kFirstWord`, `dealFirst`); welcome is 3 cards; the Daily's tip follows
+    the word level and its boxes say SECRET WORD; a new player's word level
+    starts with nothing picked; the Family tip needs a family.
 
 ## Product direction (set by Ryan, 2026-11-14)
 

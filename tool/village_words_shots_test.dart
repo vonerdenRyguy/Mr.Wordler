@@ -24,6 +24,7 @@ void main() {
   setUpAll(loadAppFonts);
   for (final (name, size, text, inset) in [
     ('phone', const Size(411, 891), 1.15, 24.0),
+    ('new', const Size(411, 891), 1.15, 24.0),
     ('small', const Size(360, 640), 1.0, 0.0),
     ('big-text', const Size(411, 891), 1.75, 24.0),
     ('tablet', const Size(800, 1200), 1.0, 0.0),
@@ -53,7 +54,8 @@ void main() {
         joinRule: true,
         starDone: true,
       );
-      SharedPreferences.setMockInitialValues({'infiniteEstateVillageSave': jsonEncode(save.toJson())});
+      SharedPreferences.setMockInitialValues(
+          {if (name != 'new') 'infiniteEstateVillageSave': jsonEncode(save.toJson())});
       await skipHomeIntro();
       final key = GlobalKey();
       await tester.pumpWidget(RepaintBoundary(
