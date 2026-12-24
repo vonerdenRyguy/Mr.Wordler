@@ -1880,6 +1880,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       homesPaid: _homesPaid,
       regionsDone: _regionsDone,
       planetSlot: _slot,
+      turn: _turn,
       migratedFrom: _migratedFrom,
       starStart: _starStart,
       starDone: _starDone,
