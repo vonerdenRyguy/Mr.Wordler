@@ -318,6 +318,9 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   Set<String> _discoveredWords = {};
   // The standing buildings the save last had (null: never stored).
   Set<String>? _savedStanding;
+  // Whether the words have been read once this visit; until then nothing is
+  // known to stand, so the save keeps what it had.
+  bool _scanned = false;
   // Rack pinning is a pure UI affordance (no mechanical effect), so it's
   // deliberately not persisted -- it's about tracking intent within a
   // single visit, not a permanent record.
@@ -1855,7 +1858,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       lastCashedOutScore: _lastCashedOutScore,
       reachedLandmarks: _reachedLandmarks,
       discoveredWords: _discoveredWords,
-      standing: {for (final b in _structures) b.def.word},
+      standing: _scanned ? {for (final b in _structures) b.def.word} : _savedStanding,
       // spec-15 explore state
       mapSeed: _mapSeed,
       mapVersion: _mapVersion,
@@ -2106,6 +2109,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
           : const <List<int>>[];
       setState(() {
         if (waiting.isNotEmpty) _houseWaiting = [..._houseWaiting, ...waiting];
+        _scanned = true;
         _structures = structures;
         _homes = homes;
         _wordRuns = runs;
