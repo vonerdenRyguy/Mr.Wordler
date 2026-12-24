@@ -436,7 +436,7 @@ void main() {
     expect(find.byType(ErrorWidget), findsNothing);
     expect(find.text('Overall'), findsOneWidget);
     expect(find.text('Daily puzzle'), findsOneWidget);
-    expect(find.text('Infinite Estate'), findsOneWidget);
+    expect(find.text('My village'), findsOneWidget);
     expect(find.text('Theme Rush (best times)'), findsNothing);
     expect(find.text('Free Play top times'), findsNothing);
   });

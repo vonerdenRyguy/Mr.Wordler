@@ -1721,7 +1721,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     // in front of you.
     final art = GlobeArt.loaded;
     if (art != null && !art.hasMapFor(_landHarbors)) {
-      await art.prepareMapFor(_landHarbors).catchError((_) {});
+      // (A picture never holds the village up: past this it follows later.)
+      await art.prepareMapFor(_landHarbors).catchError((_) {}).timeout(const Duration(milliseconds: 1500), onTimeout: () {});
       if (!mounted) return;
     }
     setState(() => _restoring = false);
