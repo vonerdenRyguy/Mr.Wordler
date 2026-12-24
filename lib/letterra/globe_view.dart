@@ -237,11 +237,9 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    if (GlobeArt.loaded == null) {
-      GlobeArt.load().then((_) {
-        if (mounted) setState(() {});
-      }, onError: (_) {});
-    }
+    GlobeArt.whenLoaded(() {
+      if (mounted) setState(() {});
+    });
     _anim.addListener(() {
       final t = _curve.transform(_anim.value);
       setState(() {

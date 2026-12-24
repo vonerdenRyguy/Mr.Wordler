@@ -38,11 +38,9 @@ class _VillagerAlbumPageState extends ConsumerState<VillagerAlbumPage> with Sing
   @override
   void initState() {
     super.initState();
-    if (GlobeArt.loaded == null) {
-      GlobeArt.load().then((_) {
-        if (mounted) setState(() {});
-      });
-    }
+    GlobeArt.whenLoaded(() {
+      if (mounted) setState(() {});
+    });
   }
 
   @override

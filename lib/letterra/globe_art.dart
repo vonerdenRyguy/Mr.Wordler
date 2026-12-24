@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -105,6 +106,14 @@ class GlobeArt {
   static Future<GlobeArt>? _loading;
 
   static Future<GlobeArt> load() => _loading ??= _read();
+
+  /// For a screen that shows the art: [then] runs once it has loaded, if it
+  /// wasn't already. Does nothing in tests (one that wants the art calls
+  /// [load]), or whether it arrives in time would depend on the computer.
+  static void whenLoaded(void Function() then) {
+    if (loaded != null || Platform.environment.containsKey('FLUTTER_TEST')) return;
+    load().then((_) => then(), onError: (_) {});
+  }
 
   static Future<GlobeArt> _read() async {
     // All at once: the phone unpacks them side by side, so the game opens
