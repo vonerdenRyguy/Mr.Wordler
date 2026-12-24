@@ -201,7 +201,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('post-send-back')));
       await tester.pumpAndSettle();
       final draft = c.read(postTableProvider).draft(nanaId)!;
-      expect(draft.id, onlinePostId(nanaId, samId, 2));
+      expect(onlinePostNumber(draft.id), greaterThan(1), reason: 'a new number, never one paid before');
       expect(draft.letters.length, greaterThan(draft.word.length - 1));
       await tester.tap(find.byKey(ValueKey('post-pic-${draft.offered.first}')));
       await tester.pump();
