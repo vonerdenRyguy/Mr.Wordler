@@ -160,7 +160,7 @@ class _AlreadyPlayedView extends ConsumerWidget {
                 const SizedBox(height: 8),
                 Text(
                   result.completed
-                      ? 'Completed in ${formatSeconds(result.timeSeconds)} -- ${result.tierAwarded.label}${result.bonusWordFound ? ' (secret word found!)' : ''}'
+                      ? 'Completed in ${formatSeconds(result.timeSeconds)}${result.bonusWordFound ? ' (secret word found!)' : ''}'
                       : "Today's attempt: gave up",
                   style: WText.body,
                   textAlign: TextAlign.center,
@@ -188,7 +188,6 @@ class _AlreadyPlayedView extends ConsumerWidget {
       completed: result.completed,
       timeSeconds: result.timeSeconds,
       streak: streak,
-      tier: result.tierAwarded,
       bonusWordFound: result.bonusWordFound,
       themeName: result.themeName,
       cluesUsed: result.cluesUsed,
@@ -489,7 +488,8 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
     final portfolioController = ref.read(portfolioProvider.notifier);
     final portfolioData = ref.read(portfolioProvider);
     awardDailyTileToPortfolio(portfolioController, portfolioData, tier);
-    portfolioController.addXp(secretFound ? 150 : 100);
+    final xp = secretFound ? 150 : 100;
+    portfolioController.addXp(xp);
     if (coins > 0) portfolioController.addCurrency(coins);
 
     if (!mounted) return;
@@ -509,9 +509,9 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
           Text('Time: ${_stopwatchManager.elapsedTime}'),
           const SizedBox(height: 8),
           Row(children: [
-            Icon(tier.icon, color: WColors.ink),
+            const Icon(Icons.star_rounded, color: WColors.ink),
             const SizedBox(width: 8),
-            Text('Awarded: ${tier.label}', style: WText.bodyBold),
+            Text('+$xp XP', style: WText.bodyBold),
           ]),
           const SizedBox(height: 8),
           Text('Theme: ${widget.puzzle.theme.name}'),
@@ -542,7 +542,6 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
             completed: true,
             timeSeconds: timeSeconds,
             streak: ref.read(dailyChallengeProvider).streak,
-            tier: tier,
             bonusWordFound: secretFound,
             themeName: widget.puzzle.theme.name,
             cluesUsed: cluesUsed,

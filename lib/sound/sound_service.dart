@@ -27,6 +27,7 @@ enum Sfx {
 
 enum MusicTrack {
   village('music_village'),
+  songs('music_songs'), // the village, once the Shrine of Songs is found
   daily('music_daily'),
   timeAttack('music_time_attack');
 

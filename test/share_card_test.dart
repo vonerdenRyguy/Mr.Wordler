@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/daily/daily_puzzle.dart';
 import 'package:namer_app/daily/share_card.dart';
-import 'package:namer_app/portfolio/property_tier.dart';
 
 void main() {
   String share({bool completed = true, bool found = true, int clues = 0}) => buildDailyShareText(
@@ -9,7 +8,6 @@ void main() {
         completed: completed,
         timeSeconds: 125,
         streak: 3,
-        tier: PropertyTier.house,
         bonusWordFound: found,
         themeName: 'Animals',
         cluesUsed: clues,
@@ -20,6 +18,8 @@ void main() {
     expect(text, contains('Daily puzzle'));
     expect(text, contains('Theme: Animals'));
     expect(text, contains('02:05'));
+    // The old property prizes are gone from the game.
+    expect(text, isNot(anyOf(contains('House'), contains('Cottage'))));
     expect(text, contains('Secret word found! (no clues)'));
     expect(share(clues: 2), isNot(contains('(no clues)')));
     expect(share(found: false), isNot(contains('Secret word')));
@@ -33,7 +33,6 @@ void main() {
       completed: true,
       timeSeconds: 60,
       streak: 1,
-      tier: PropertyTier.cottage,
       bonusWordFound: true,
       themeName: puzzle.theme.name,
     );

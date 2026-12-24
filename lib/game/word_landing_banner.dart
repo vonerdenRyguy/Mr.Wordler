@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../sound/sound_service.dart';
+import '../ui/tokens.dart';
 import '../village/magic_word.dart';
 import 'word_landing.dart';
 
@@ -24,7 +25,19 @@ void showLandingXp(WidgetRef ref, int xp) {
   ref.read(landingXpProvider.notifier).state = (xp: xp, seq: (last?.seq ?? 0) + 1);
 }
 
+/// A short sentence under the word: why it cleared no fog. [seq] goes up each
+/// time so the same note shows again.
+typedef LandingHint = ({String text, int seq});
+final landingHintProvider = StateProvider<LandingHint?>((ref) => null);
+
+/// Sets [landingHintProvider] to [text].
+void showLandingHint(WidgetRef ref, String text) {
+  final last = ref.read(landingHintProvider);
+  ref.read(landingHintProvider.notifier).state = (text: text, seq: (last?.seq ?? 0) + 1);
+}
+
 const _bannerMs = 1400;
+const _hintMs = 4000; // long enough to read a sentence
 const _inMs = 200;
 const _outMs = 300;
 
@@ -42,6 +55,8 @@ class _WordLandingBannerState extends ConsumerState<WordLandingBanner> with Sing
   late final AnimationController _controller;
   String? _text;
   int? _xp;
+  String? _hint;
+  int _ms = _bannerMs;
   int _lastXpSeq = 0;
   int _lastSeq = -1;
   int _lastClackSeq = -1;
@@ -55,9 +70,15 @@ class _WordLandingBannerState extends ConsumerState<WordLandingBanner> with Sing
           setState(() {
             _text = null;
             _xp = null;
+            _hint = null;
           });
         }
       });
+  }
+
+  void _setMs(int ms) {
+    _ms = ms;
+    _controller.duration = Duration(milliseconds: ms);
   }
 
   @override
@@ -84,8 +105,10 @@ class _WordLandingBannerState extends ConsumerState<WordLandingBanner> with Sing
       _lastSeq = next.seq;
       sound.play(next.words.any((w) => magicWordFor(w.word) != null) ? Sfx.magic : Sfx.word);
       final noteFor = ref.read(landingNoteProvider);
+      _setMs(_bannerMs);
       setState(() {
         _xp = null;
+        _hint = null;
         _text = next.words.map((w) {
           final note = noteFor(w.word);
           return note == null ? w.word : '${w.word} · $note';
@@ -108,6 +131,18 @@ class _WordLandingBannerState extends ConsumerState<WordLandingBanner> with Sing
       if (!showing || _controller.value > 0.5) _controller.forward(from: showing ? 0.3 : 0);
     });
 
+    ref.listen<LandingHint?>(landingHintProvider, (prev, next) {
+      if (next == null) return;
+      // The word stays up, and longer, so there is time to read.
+      final at = _text != null && _controller.isAnimating ? _controller.value * _ms : 0.0;
+      _setMs(_hintMs);
+      setState(() {
+        _hint = next.text;
+        _text ??= '';
+      });
+      _controller.forward(from: at / _hintMs);
+    });
+
     final text = _text;
     if (text == null) return const SizedBox.shrink();
     final xp = _xp;
@@ -119,9 +154,9 @@ class _WordLandingBannerState extends ConsumerState<WordLandingBanner> with Sing
         child: AnimatedBuilder(
           animation: _controller,
           builder: (context, child) {
-            final ms = _controller.value * _bannerMs;
+            final ms = _controller.value * _ms;
             final fadeIn = (ms / _inMs).clamp(0.0, 1.0);
-            final fadeOut = ((_bannerMs - ms) / _outMs).clamp(0.0, 1.0);
+            final fadeOut = ((_ms - ms) / _outMs).clamp(0.0, 1.0);
             final opacity = reduceMotion ? 1.0 : (fadeIn < 1 ? fadeIn : fadeOut);
             final slide = reduceMotion ? 0.0 : -12 * (1 - Curves.easeOut.transform(fadeIn));
             return Opacity(
@@ -134,12 +169,25 @@ class _WordLandingBannerState extends ConsumerState<WordLandingBanner> with Sing
             children: [
               if (text.isNotEmpty) _wordBox(text),
               if (xp != null) _XpSticker(key: ValueKey('xp-sticker-$_lastXpSeq'), xp: xp, reduceMotion: reduceMotion),
+              if (_hint case final hint?) _hintBox(hint),
             ],
           ),
         ),
       ),
     );
   }
+
+  Widget _hintBox(String hint) => Container(
+        key: const ValueKey('landing-hint'),
+        margin: const EdgeInsets.only(top: 6, left: 16, right: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration: BoxDecoration(
+          color: WColors.card,
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: const [BoxShadow(color: Color(0x553B2A1E), offset: Offset(0, 2), blurRadius: 4)],
+        ),
+        child: Text(hint, textAlign: TextAlign.center, style: WText.bodyBold),
+      );
 
   Widget _wordBox(String text) => Container(
             padding: const EdgeInsets.fromLTRB(18, 6, 18, 8),

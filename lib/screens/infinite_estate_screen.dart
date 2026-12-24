@@ -40,7 +40,7 @@ import '../game/grid_board_widget.dart';
 import '../game/grid_config.dart';
 import '../game/grid_game_state.dart';
 import '../game/grid_providers.dart';
-import '../game/word_landing_banner.dart' show showLandingXp;
+import '../game/word_landing_banner.dart' show showLandingHint, showLandingXp;
 import '../game/word_landing.dart' show fixedLettersProvider, readingTurnProvider, startCellProvider, wordCheckProvider;
 import '../game/word_runs.dart';
 import '../online/family_online_controller.dart';
@@ -678,6 +678,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _saveTidiedForLeaving();
+    _songs?.leaveMusic(MusicTrack.songs);
     _familyPlanet.villageClosed();
     _transformController.dispose();
     _glide?.dispose();
@@ -869,7 +870,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   // - Activates special tiles that sit under any new cell:
   //     treasure chest  → 20 coins
   //     golden square   → marks the cell as golden (boosts XP formula)
-  //     shrine          → unlocks the shrine kind (ability visible in later commits)
+  //     shrine          → its gift starts at once, and a moment says what it is
   //     boulder/landmark → noted in foundSpecials (rewards in later commits)
   // - Updates _everUsed and _everWords so each reward fires only once.
   Future<void> _processExploreRewards(List<WordRun> runs) async {
@@ -882,6 +883,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     var newXp = 0;
     var newCoins = 0;
     final newlyActivated = <String>[];
+    final newShrines = <ShrineKind>[];
+    String? hint;
     // spec-19: towards the family's week: squares nobody had cleared, and
     // words of 4 or more letters.
     final family = _inOnlineFamily;
@@ -930,6 +933,9 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         final before = _fog.clearedCount;
         _fog = _fog.clearAround(run.positions, radius: radius);
         if (_fog.clearedCount != before) fogChanged = true;
+      } else if (_fog.clearAround(run.positions, radius: radius).clearedCount != _fog.clearedCount) {
+        // There was fog to clear here: say why it stayed.
+        hint = fogNote(run, ringAt: _islandMap.climbRingAt, isWater: _islandMap.isWaterIndex, level: level);
       }
 
       // ── Specials ────────────────────────────────────────────────────────
@@ -952,6 +958,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
           case SpecialKind.shrine:
             final kind = special.shrine!;
             _shrines = {..._shrines, kind};
+            newShrines.add(kind);
           case SpecialKind.villager:
           case SpecialKind.lore:
             break;
@@ -974,12 +981,12 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 
     if (newXp <= 0 && newCoins <= 0 && !fogChanged && newlyActivated.isEmpty) return;
 
-    final portfolio = ref.read(portfolioProvider);
-    final levelBefore = levelInfoForXp(portfolio.totalXp).level;
     if (newXp > 0) {
       ref.read(portfolioProvider.notifier).addXp(newXp);
       _showXpFloat(newXp);
     }
+    if (hint != null && !fogChanged) showLandingHint(ref, hint);
+    if (newShrines.isNotEmpty) _useShrines();
     if (newCoins > 0) ref.read(portfolioProvider.notifier).addCurrency(newCoins);
     if (fogChanged) setState(() {}); // redraw fog overlay
     // Regions reached are your own climbing, not the family's.
@@ -992,16 +999,21 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     await _saveVillage();
     if (celebrate) await _celebrateRegion(reached);
     if (!mounted) return;
+    for (final shrine in newShrines) {
+      await _inTurn(() => showRewardMoment(
+            context,
+            ribbon: 'You found a shrine!',
+            title: shrine.displayName,
+            message: shrine.gift,
+            buttonLabel: 'Hooray!',
+            sound: Sfx.magic,
+          ));
+      if (!mounted) return;
+    }
     await _showNewLore();
     if (!mounted) return;
 
-    // Level-up treats (fire at most once per level, in order).
-    if (newXp > 0) {
-      final levelAfter = levelInfoForXp(ref.read(portfolioProvider).totalXp).level;
-      for (var lv = levelBefore + 1; lv <= levelAfter; lv++) {
-        if (!_levelTreats.contains(lv)) await _doLevelTreat(lv);
-      }
-    }
+    if (newXp > 0) await _payLevels();
   }
 
   // spec-22 E: +50 coins, once, for every building of a region. Already paid
@@ -1354,12 +1366,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   // XP outside a word (a wish), with the same level-up treats.
   Future<void> _giveXp(int xp) async {
     if (!mounted || xp <= 0) return;
-    final levelBefore = levelInfoForXp(ref.read(portfolioProvider).totalXp).level;
     ref.read(portfolioProvider.notifier).addXp(xp);
-    final levelAfter = levelInfoForXp(ref.read(portfolioProvider).totalXp).level;
-    for (var lv = levelBefore + 1; lv <= levelAfter; lv++) {
-      if (!_levelTreats.contains(lv)) await _doLevelTreat(lv);
-    }
+    await _payLevels();
   }
 
   // VillagerHost: what the card and the Your villagers page ask of the screen.
@@ -1682,6 +1690,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       _fog = FogMap.empty().clearAround([_harborIndex], radius: kStartClearRadius);
       _starStart = true;
     }
+    _useShrines();
     // The shore and the meadow are where everyone starts: never celebrated.
     _bandsReached ??= {0, 1, ...regionsCleared(_fog)};
     _placeStar();
@@ -2252,7 +2261,24 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     }
   }
 
-  int get _freeSwapsLeft => freeSwapsLeft(used: _freeSwapsUsed, hasFarm: _hasFarm);
+  int get _freeSwapsLeft => freeSwapsLeft(
+      used: _freeSwapsUsed, hasFarm: _hasFarm, hasWind: _shrines.contains(ShrineKind.wind));
+
+  // The shrines that act by themselves: the song and the extra letter (Wind
+  // and Sight are asked about where they count).
+  void _useShrines() {
+    if (_shrines.contains(ShrineKind.songs) && _songs == null) {
+      final sound = ref.read(soundProvider);
+      _songs = sound;
+      sound.enterMusic(MusicTrack.songs);
+    }
+    if (_shrines.contains(ShrineKind.plenty)) {
+      ref.read(gridGameControllerProvider.notifier).addPlentyLetter();
+    }
+  }
+
+  // Set while the Shrine of Songs' music plays here.
+  SoundController? _songs;
 
   // A small gold "+N XP" sticker under the word banner (was a purple
   // SnackBar until 2026-12-10: Ryan found it too big).
@@ -2261,20 +2287,23 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     showLandingXp(ref, xp);
   }
 
-  // spec-15: show a level-up reward moment for reaching [level] and apply
-  // any treat (larger rack for Shrine of Plenty is handled on shrine
-  // activation; here we just celebrate).
-  Future<void> _doLevelTreat(int level) async {
-    _levelTreats = {..._levelTreats, level};
+  // Coins for every level reached and not yet paid, in one moment. Paid
+  // before it opens. Levels from the Daily or the fair are caught up here.
+  Future<void> _payLevels() async {
+    final level = levelInfoForXp(ref.read(portfolioProvider).totalXp).level;
+    final due = unpaidLevels(level, _levelTreats);
+    if (due.isEmpty) return;
+    _levelTreats = {..._levelTreats, ...due};
+    final coins = due.fold<int>(0, (sum, lv) => sum + levelCoins(lv));
+    ref.read(portfolioProvider.notifier).addCurrency(coins);
     await _saveVillage();
     if (!mounted) return;
     unawaited(_inTurn(() => showRewardMoment(
           context,
           ribbon: 'Level up!',
           title: 'Level $level!',
-          message: 'Your village is growing. Keep exploring!',
-          coins: 0,
-          buttonLabel: 'Onward!',
+          message: 'Your village is growing.',
+          coins: coins,
         )));
   }
 
@@ -3750,7 +3779,7 @@ class _SwapColumn extends StatelessWidget {
     final String chip = allPinned
         ? 'All letters pinned'
         : (free
-            ? (freeLeft > 1 ? 'Free x2' : 'Free')
+            ? (freeLeft > 1 ? 'Free x$freeLeft' : 'Free')
             : (packs > 0 ? 'Pack x$packs' : (canAfford ? '$cost coins' : 'Need $cost coins')));
     final chipColor = !enabled ? WColors.boardCell : ((free || packs > 0) ? WColors.leaf : WColors.sun);
     final ink = enabled ? WColors.ink : WColors.muted;

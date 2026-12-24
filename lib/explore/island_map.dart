@@ -44,13 +44,14 @@ enum ShrineKind {
   /// Forest shrine — three things glow in planet mode instead of one (spec-22).
   sight,
 
-  /// River far-bank shrine — +1 free Swap per visit.
+  /// Hills shrine — +1 free Swap per visit.
   wind,
 
-  /// Hills shrine — a new music loop.
+  /// Hills shrine — a new song in the village.
   songs,
 
-  /// Mountains shrine — +1 rack letter.
+  /// Mountains shrine — an extra letter waits in the letter bag (the rack
+  /// itself stays at 10).
   plenty;
 
   String get displayName => switch (this) {
@@ -58,6 +59,14 @@ enum ShrineKind {
         ShrineKind.wind => 'Shrine of Wind',
         ShrineKind.songs => 'Shrine of Songs',
         ShrineKind.plenty => 'Shrine of Plenty',
+      };
+
+  /// What it does, told when it is found.
+  String get gift => switch (this) {
+        ShrineKind.sight => 'From now on, three places glow on your planet instead of one.',
+        ShrineKind.wind => 'From now on, you get one more free Swap every visit.',
+        ShrineKind.songs => 'Listen! Your village has a new song.',
+        ShrineKind.plenty => 'From now on, an extra letter waits in your bag when you visit.',
       };
 }
 
@@ -195,8 +204,8 @@ class IslandMap {
   }
 
   /// The Letterra map for the person on harbor [slot] (spec-18). Only the
-  /// first villager depends on the slot; everything else is the same for
-  /// everyone with the same [seed].
+  /// first villager, the Meadow path and the shrines depend on the slot;
+  /// everything else is the same for everyone with the same [seed].
   factory IslandMap.letterra({
     required int seed,
     int slot = 0,
@@ -463,6 +472,7 @@ class IslandMap {
       _placeMoreVillagers(result, used);
       _placeMeadowPath(result, used);
       _placeLoreTablets(result, used);
+      _bringShrinesNear(result, used);
     }
 
     return result;
@@ -500,6 +510,44 @@ class IslandMap {
       final cell = options[rng.nextInt(options.length)];
       used.add(cell);
       result.add(SpecialTile(id: 'm$k', kind: k.isEven ? SpecialKind.chest : SpecialKind.goldenSquare, cell: cell));
+    }
+  }
+
+  /// How far from the Lantern each shrine stands on your own climb.
+  static const _shrineAt = {
+    ShrineKind.sight: 143.0,
+    ShrineKind.wind: 110.0,
+    ShrineKind.songs: 90.0,
+    ShrineKind.plenty: 58.0,
+  };
+
+  /// A shrine's gift is for everyone, but most of the shared spots lie on land
+  /// that is someone else's or kept for a friend, where no letter may go. On
+  /// your own map such a shrine stands on your own climb instead, in the same
+  /// region and with the same id. Last of all, so nothing else moves.
+  void _bringShrinesNear(List<SpecialTile> result, Set<int> used) {
+    final rng = math.Random(seed ^ 0x541 ^ slot);
+    final everyone = {for (var s = 0; s < kHarborSlots; s++) s};
+    final a = slotAngle(slot);
+    bool mine(int r, int c) => !isReserved(r, c, {slot}) && landOwner(r, c, slot, everyone) == null;
+    for (var i = 0; i < result.length; i++) {
+      final tile = result[i];
+      final kind = tile.shrine;
+      if (kind == null || mine(tile.cell ~/ boardWidth, tile.cell % boardWidth)) continue;
+      final ring = ringAtIndex(tile.cell);
+      final options = <int>{};
+      for (var along = _shrineAt[kind]! - 4; along <= _shrineAt[kind]! + 4; along++) {
+        for (var side = -10.0; side <= 10; side++) {
+          final r = (kLanternRow + along * math.cos(a) - side * math.sin(a)).round();
+          final c = (kLanternCol + along * math.sin(a) + side * math.cos(a)).round();
+          if (ringAt(r, c) != ring || !mine(r, c) || used.contains(r * boardWidth + c)) continue;
+          options.add(r * boardWidth + c);
+        }
+      }
+      if (options.isEmpty) continue;
+      final cell = options.elementAt(rng.nextInt(options.length));
+      used.add(cell);
+      result[i] = SpecialTile(id: tile.id, kind: tile.kind, cell: cell, shrine: kind);
     }
   }
 

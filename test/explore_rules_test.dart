@@ -414,8 +414,7 @@ void main() {
       final run = WordRun('CAT', [0, 1, 2], true);
       final note = fogNote(run, ringAt: forest, isWater: noWater, level: WordLevel.wordsmith);
       expect(note, isNotNull);
-      expect(note, contains('4+'));
-      expect(note, contains('forest'));
+      expect(note, 'Words of 4 or more letters clear the fog here.');
     });
 
     test('returns river note when no crossing', () {

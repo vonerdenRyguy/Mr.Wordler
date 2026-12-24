@@ -31,6 +31,7 @@ void main() {
   save('music_village', village(), peak: 0.7);
   save('music_daily', daily(), peak: 0.7);
   save('music_time_attack', timeAttack(), peak: 0.7);
+  save('music_songs', songs(), peak: 0.7);
 }
 
 // ---- building blocks ----------------------------------------------------------
@@ -251,6 +252,22 @@ List<double> village() => loop(
       leadEvery: 1,
       restChance: 0.35,
       seed: 3,
+    );
+
+/// The Shrine of Songs: the village's second song, a slow music box over a
+/// soft brush. F - C - Dm - Bb, then F - C - Bb - C.
+List<double> songs() => loop(
+      bpm: 88,
+      chords: [
+        [53, 57, 60], [55, 60, 64], [57, 62, 65], [58, 62, 65],
+        [53, 57, 60], [55, 60, 64], [58, 62, 65], [55, 60, 64],
+      ],
+      scale: const [65, 67, 69, 72, 74, 77, 79, 81, 84],
+      lead: bell,
+      leadEvery: 1,
+      restChance: 0.25,
+      brush: true,
+      seed: 11,
     );
 
 /// The Daily puzzle: a thoughtful music box. F - Dm - Bb - C, twice.

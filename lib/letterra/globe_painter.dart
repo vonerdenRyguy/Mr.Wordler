@@ -1597,7 +1597,7 @@ class GlobePainter extends CustomPainter {
       text: TextSpan(
         text: text,
         style: const TextStyle(
-          fontFamily: 'AtkinsonHyperlegible',
+          fontFamily: 'Atkinson',
           fontWeight: FontWeight.w700,
           fontSize: 14,
           color: WColors.ink,

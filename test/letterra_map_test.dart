@@ -63,11 +63,16 @@ void main() {
     }
   });
 
-  test('only the first villager depends on the slot', () {
+  test('only the first villager, the Meadow path and the shrines depend on the slot', () {
     final b = IslandMap.letterra(seed: 7, slot: 4, takenSlots: {0, 4});
     for (var i = 0; i < a.specials.length; i++) {
       if (a.specials[i].id == 'v0' || a.specials[i].id.startsWith('m')) {
         expect(b.specials[i].cell, isNot(a.specials[i].cell));
+      } else if (a.specials[i].shrine != null) {
+        // On your own climb, but the same shrine in the same region.
+        expect(b.specials[i].id, a.specials[i].id);
+        expect(b.specials[i].shrine, a.specials[i].shrine);
+        expect(b.ringAtIndex(b.specials[i].cell), a.ringAtIndex(a.specials[i].cell));
       } else {
         expect(b.specials[i].cell, a.specials[i].cell);
       }

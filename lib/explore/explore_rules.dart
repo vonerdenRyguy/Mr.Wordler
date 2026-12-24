@@ -178,16 +178,15 @@ String? fogNote(
   }
 
   if (hasWater && !isCrossing(run, isWater: isWater)) {
-    return 'Spell across the river with ${minLength(Ring.river, level)}+ letters.';
+    return 'Cross the whole river with ${minLength(Ring.river, level)} or more letters to clear the fog.';
   }
 
   if (strictestRing != null) {
-    return 'The ${strictestRing.displayName.toLowerCase()} needs '
-        '${minLength(strictestRing, level)}+ letters to clear the fog.';
+    return 'Words of ${minLength(strictestRing, level)} or more letters clear the fog here.';
   }
 
   if (hasWater && len < minLength(Ring.river, level)) {
-    return 'Spell across the river with ${minLength(Ring.river, level)}+ letters.';
+    return 'Cross the whole river with ${minLength(Ring.river, level)} or more letters to clear the fog.';
   }
 
   return null; // fog clears — no note

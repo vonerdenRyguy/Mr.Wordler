@@ -339,6 +339,17 @@ class GridGameController extends StateNotifier<GridGameState> {
     return slot;
   }
 
+  // Shrine of Plenty: with nothing in the letter bag, one letter from the pool
+  // (picked like a refill) waits there. Never piles up. Returns false when
+  // nothing was added.
+  bool addPlentyLetter() {
+    if (state.bag.isNotEmpty || state.pool.isEmpty) return false;
+    final pool = List<String>.from(state.pool);
+    final drawn = _drawRefill(pool, state.rackCells);
+    state = state.copyWith(pool: pool, bag: [drawn], dealtLetters: [...state.dealtLetters, drawn]);
+    return true;
+  }
+
   // Swaps a bag letter with a rack letter (or, for an empty slot, just
   // moves it in). Returns false when either index is out of range.
   bool swapBagWithRack(int bagIndex, int rackIndex) {

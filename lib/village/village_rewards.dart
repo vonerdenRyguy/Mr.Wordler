@@ -14,16 +14,29 @@ Set<String> newDiscoveries(List<BoardStructure> structures, Set<String> discover
 /// Coins for building [words] for the first time.
 int coinsForDiscoveries(Set<String> words) => words.length * firstBuildingCoins;
 
-/// Free Swaps each visit: 1 for everyone, 2 with a Farm.
-int freeSwapsPerVisit({required bool hasFarm}) => hasFarm ? 2 : 1;
+/// Free Swaps each visit: 1 for everyone, one more with a Farm and one more
+/// with the Shrine of Wind.
+int freeSwapsPerVisit({required bool hasFarm, bool hasWind = false}) => 1 + (hasFarm ? 1 : 0) + (hasWind ? 1 : 0);
 
 /// How many free Swaps are left this visit.
-int freeSwapsLeft({required int used, required bool hasFarm}) =>
-    (freeSwapsPerVisit(hasFarm: hasFarm) - used).clamp(0, 2);
+int freeSwapsLeft({required int used, required bool hasFarm, bool hasWind = false}) {
+  final left = freeSwapsPerVisit(hasFarm: hasFarm, hasWind: hasWind) - used;
+  return left < 0 ? 0 : left;
+}
 
 /// What the next Swap costs: free ones are used before coins.
-int nextSwapCost({required int used, required bool hasFarm}) =>
-    freeSwapsLeft(used: used, hasFarm: hasFarm) > 0 ? 0 : swapCoinCost;
+int nextSwapCost({required int used, required bool hasFarm, bool hasWind = false}) =>
+    freeSwapsLeft(used: used, hasFarm: hasFarm, hasWind: hasWind) > 0 ? 0 : swapCoinCost;
+
+/// Coins for reaching [level]: 10, and 25 for every fifth one.
+int levelCoins(int level) => level % 5 == 0 ? 25 : 10;
+
+/// Levels up to [level] whose coins haven't been paid ([paid]), lowest first.
+/// Points from the Daily and the fair count too, so there can be several.
+List<int> unpaidLevels(int level, Set<int> paid) => [
+      for (var lv = 2; lv <= level; lv++)
+        if (!paid.contains(lv)) lv,
+    ];
 
 /// spec-22 E: coins once for building every building of a region.
 const int regionDoneCoins = 50;

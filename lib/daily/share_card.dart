@@ -1,20 +1,4 @@
 import '../util/format.dart';
-import '../portfolio/property_tier.dart';
-
-String _tierEmoji(PropertyTier tier) {
-  switch (tier) {
-    case PropertyTier.mansion:
-      return '\u{1F3F0}';
-    case PropertyTier.house:
-      return '\u{1F3E0}';
-    case PropertyTier.cottage:
-      return '\u{1F6D6}';
-    case PropertyTier.vacantLot:
-      return '\u{1F331}';
-    case PropertyTier.empty:
-      return '\u{274C}';
-  }
-}
 
 // Wordle-style copy/paste-able result summary. Deliberately never
 // includes the secret word itself -- only the theme and whether it was
@@ -25,7 +9,6 @@ String buildDailyShareText({
   required bool completed,
   required int timeSeconds,
   required int streak,
-  required PropertyTier tier,
   required bool bonusWordFound,
   String? themeName,
   int cluesUsed = 0,
@@ -41,7 +24,7 @@ String buildDailyShareText({
     return buffer.toString();
   }
 
-  buffer.writeln('\u{23F1}\u{FE0F} ${formatSeconds(timeSeconds)}   $days   ${_tierEmoji(tier)} ${tier.label}');
+  buffer.writeln('\u{23F1}\u{FE0F} ${formatSeconds(timeSeconds)}   $days');
   if (bonusWordFound) {
     buffer.write('\u{2728} Secret word found!${cluesUsed == 0 ? ' (no clues)' : ''}');
   }
