@@ -43,7 +43,7 @@ void main() {
       ),
     ));
     await tester.tap(find.text('open daily'));
-    for (int i = 0; i < 60 && find.text('Check words').evaluate().isEmpty; i++) {
+    for (int i = 0; i < 60 && find.text('Clue').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
   }
@@ -57,7 +57,7 @@ void main() {
     await tester.tap(find.text('Keep playing'));
     await pumpFor(tester);
     expect(find.text("Leave today's puzzle?"), findsNothing);
-    expect(find.text('Check words'), findsOneWidget);
+    expect(find.text('Clue'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Leave round'));
     await pumpFor(tester);
@@ -98,7 +98,7 @@ void main() {
       ),
     ));
     await tester.tap(find.text('open daily'));
-    for (int i = 0; i < 60 && find.text('Check words').evaluate().isEmpty; i++) {
+    for (int i = 0; i < 60 && find.text('Clue').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
 
@@ -123,7 +123,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       child: MaterialApp(home: const DailyChallengeScreen()),
     ));
-    for (int i = 0; i < 60 && find.text('Check words').evaluate().isEmpty; i++) {
+    for (int i = 0; i < 60 && find.text('Clue').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
     expect(find.text('Give up'), findsOneWidget);

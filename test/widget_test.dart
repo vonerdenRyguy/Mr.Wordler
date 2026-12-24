@@ -182,11 +182,11 @@ void main() {
     await tester.tap(find.text('open daily'));
     // Reaching the ready state starts a perpetual stopwatch, so wait for
     // it with bounded pumps instead of pumpAndSettle (see pumpUntilFound).
-    await pumpUntilFound(tester, find.text('Check words'));
+    await pumpUntilFound(tester, find.text('Clue'));
 
     expect(tester.takeException(), isNull);
     expect(find.byType(ErrorWidget), findsNothing);
-    expect(find.text('Check words'), findsOneWidget);
+    expect(find.text('Clue'), findsOneWidget);
     expect(find.text('Give up'), findsOneWidget);
     expect(oneLetterTileFinder(), findsNWidgets(16));
 

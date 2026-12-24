@@ -327,17 +327,37 @@ void main() {
     await leaveRound(tester);
   });
 
-  test('Check wins once few enough letters are left', () {
+  test('a round wins with every letter placed; Explorer may finish with 2 left', () {
     DailyCheck check(bool ok, int left, int allowed) =>
         dailyCheckOutcome(boardOk: ok, lettersLeft: left, leftoverAllowed: allowed);
-    // Explorer: 2 may be left over.
-    expect(check(true, 2, 2), DailyCheck.win);
+    // Explorer: 2 may be left over, but it's the player's call.
+    expect(check(true, 2, 2), DailyCheck.canFinish);
     expect(check(true, 0, 2), DailyCheck.win);
-    expect(check(true, 3, 2), DailyCheck.placeMore);
+    expect(check(true, 3, 2), DailyCheck.playing);
     expect(check(false, 0, 2), DailyCheck.notYet);
     // Wordsmith: every letter.
     expect(check(true, 0, 0), DailyCheck.win);
-    expect(check(true, 1, 0), DailyCheck.notYet);
+    expect(check(true, 1, 0), DailyCheck.playing);
+  });
+
+  testWidgets('Explorer: Finish now shows with 2 letters left and ends the round', (tester) async {
+    _phone(tester);
+    await _openDaily(tester, WordLevel.explorer);
+    final container = ProviderScope.containerOf(tester.element(find.byType(GameLayout)));
+    final controller = container.read(gridGameControllerProvider.notifier);
+    // 10 letters: a row of 8 and 2 below its first.
+    final spots = [for (int i = 0; i < 8; i++) i, 8, 16];
+    for (int i = 0; i < 9; i++) {
+      controller.moveTile(TileLocation(TileZone.rack, i), TileLocation(TileZone.board, spots[i]));
+    }
+    await _pumpFor(tester);
+    expect(find.text('Finish now'), findsNothing);
+    controller.moveTile(const TileLocation(TileZone.rack, 9), TileLocation(TileZone.board, spots[9]));
+    await _pumpFor(tester, 12);
+    await tester.tap(find.text('Finish now'));
+    await _pumpFor(tester, 6);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Done'), findsOneWidget);
   });
 }
 

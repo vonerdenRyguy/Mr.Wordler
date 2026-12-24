@@ -42,7 +42,12 @@ class WordCheckResult {
 class WordValidator {
   final Map<String, Set<int>> _wordPositionsMap = {};
 
-  Future<bool> isValidWord(String word) => isWord(word);
+  /// [isValid] defaults to the dictionary; tests can pass a fake.
+  WordValidator([this._isValid]);
+
+  final Future<bool> Function(String word)? _isValid;
+
+  Future<bool> isValidWord(String word) => _isValid?.call(word) ?? isWord(word);
 
   Future<({Iterable<Set<int>> positions, List<String> words})>
   _checkColumn(List<String?> board, int boardWidth, int boardHeight, int columnIndex) async {

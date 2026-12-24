@@ -2,7 +2,7 @@ import '../util/format.dart';
 import 'dart:math';
 
 import 'package:namer_app/components/timer.dart';
-import '../components/valid_word_check.dart' show initSpellCheck;
+import '../components/valid_word_check.dart' show WordCheckResult, initSpellCheck;
 import '../daily/daily_challenge_controller.dart';
 import '../daily/daily_challenge_data.dart';
 import '../daily/daily_puzzle.dart';
@@ -18,6 +18,7 @@ import '../game/letter_tile.dart';
 import '../settings/settings_controller.dart';
 import '../settings/word_level.dart';
 import '../sound/sound_service.dart';
+import '../game/word_landing.dart';
 import '../game/word_landing_banner.dart';
 import '../portfolio/portfolio_controller.dart';
 import '../shop/shop_controller.dart';
@@ -28,9 +29,9 @@ import '../ui/game_layout.dart';
 import '../ui/tokens.dart';
 import '../ui/wordler_dialog.dart';
 import '../ui/wordler_scaffold.dart';
-import '../ui/check_result_dialog.dart';
 import '../village/village_cards.dart';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -92,23 +93,34 @@ class _DailyChallengeScreenState extends ConsumerState<DailyChallengeScreen> {
   }
 }
 
-/// What pressing Check does in a Daily round.
+/// Where a Daily round stands. The round checks itself after every move.
 enum DailyCheck {
-  /// Every word is real and joined up, and few enough letters are left.
+  /// Letters are still to be placed; nothing to say yet.
+  playing,
+
+  /// Every letter is placed, in real words that all join up: the round is won.
   win,
 
-  /// The words are fine, but more letters must be placed first (only at a
-  /// level that allows leftovers, where "how many more" is worth saying).
-  placeMore,
+  /// Real joined-up words with only the few letters left that this level
+  /// allows: the player may finish now or keep going.
+  canFinish,
 
-  /// Show the usual list of words found.
+  /// Enough letters are placed, but something isn't a word or doesn't join.
   notYet,
 }
 
 DailyCheck dailyCheckOutcome({required bool boardOk, required int lettersLeft, required int leftoverAllowed}) {
+  if (lettersLeft > leftoverAllowed) return DailyCheck.playing;
   if (!boardOk) return DailyCheck.notYet;
-  if (lettersLeft <= leftoverAllowed) return DailyCheck.win;
-  return leftoverAllowed > 0 ? DailyCheck.placeMore : DailyCheck.notYet;
+  return lettersLeft == 0 ? DailyCheck.win : DailyCheck.canFinish;
+}
+
+/// The one line that says why a full board hasn't won yet.
+String dailyProblem(WordCheckResult result) {
+  if (result.areValid) return 'Every letter has to join up in one group.';
+  final words = {for (final w in result.words) w.toUpperCase()}.toList();
+  if (words.length == 1) return "${words.first} isn't a word yet.";
+  return "${words[0]} and ${words.length == 2 ? words[1] : '${words.length - 1} more'} aren't words yet.";
 }
 
 class _AlreadyPlayedView extends ConsumerWidget {
@@ -215,11 +227,16 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
   bool _roundEnded = false;
   // Set the first time the secret word is spelled on the board. It stays
   // set if the word is broken up again (the player knows it now); the bonus
-  // itself needs the word on the board at the final Check.
+  // itself needs the word on the board when the round is won.
   bool _secretFound = false;
   // The meaning clue had nothing to show (offline), so it gave a letter
   // instead (see _fallbackIndex).
   bool _fallbackShown = false;
+  // Set while the last word glows for a moment before the result shows, so
+  // the clock can't take back a win.
+  bool _winning = false;
+  DailyCheck _status = DailyCheck.playing;
+  String _problem = '';
 
   String get _secret => widget.puzzle.secretWord;
   WordLevelInfo get _info => widget.puzzle.level.info;
@@ -261,7 +278,7 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
   // The countdown reached zero: the round ends like a give-up, after a
   // friendly note.
   Future<void> _timeUp() async {
-    if (_roundEnded || !mounted) return;
+    if (_roundEnded || _winning || !mounted) return;
     _roundEnded = true;
     _stopwatchManager.stop();
     ref.read(dailyChallengeProvider.notifier).recordAttempt(
@@ -411,36 +428,56 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
     }
   }
 
-  Future<void> _onCheckPressed() async {
-    final controller = ref.read(gridGameControllerProvider.notifier);
-    final result = await controller.checkWords();
-    if (_roundEnded) return;
-    if (!mounted) return;
+  int get _lettersLeft => ref.read(gridGameControllerProvider).rackCells.where((c) => c != null).length;
 
-    final lettersLeft = ref.read(gridGameControllerProvider).rackCells.where((c) => c != null).length;
-    final allowed = _info.leftoverAllowed;
-    final outcome = dailyCheckOutcome(
-      boardOk: result.areValid && result.areConnected,
-      lettersLeft: lettersLeft,
-      leftoverAllowed: allowed,
-    );
-    if (outcome == DailyCheck.placeMore) {
-      // Explorer: good words so far, just not enough letters placed yet.
-      final more = lettersLeft - allowed;
-      showWordlerDialog<void>(
-        context,
-        title: 'Good words!',
-        bodyText: 'Place $more more letter${more == 1 ? '' : 's'} to finish.',
-        actions: [WordlerDialogAction('OK', () {})],
+  // Runs after every move. Wins by itself once every letter is placed in
+  // real words that join up.
+  Future<void> _checkBoard() async {
+    if (_roundEnded || _info.finishOnSecretWord) return;
+    final board = ref.read(gridGameControllerProvider).boardCells;
+    var status = DailyCheck.playing;
+    WordCheckResult? result;
+    if (_lettersLeft <= _info.leftoverAllowed) {
+      result = await ref
+          .read(gridGameControllerProvider.notifier)
+          .checkWords(isValid: ref.read(wordCheckProvider));
+      if (!mounted || _roundEnded || !_boardStill(board)) return;
+      status = dailyCheckOutcome(
+        boardOk: result.areValid && result.areConnected,
+        lettersLeft: _lettersLeft,
+        leftoverAllowed: _info.leftoverAllowed,
       );
-      return;
     }
-    if (outcome == DailyCheck.notYet) {
-      showCheckResultDialog(context, result);
-      return;
+    setState(() {
+      _status = status;
+      _problem = status == DailyCheck.notYet ? dailyProblem(result!) : '';
+    });
+    if (status != DailyCheck.win) return;
+
+    // A short pause lets the last word glow on the board first.
+    _winning = true;
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    _winning = false;
+    if (!mounted || _roundEnded) return;
+    if (_boardStill(board)) {
+      _finishWith(result!);
+    } else if (_countdown?.remainingSeconds == 0) {
+      _timeUp();
     }
-    _finish(secretFound: result.words.map((w) => w.toUpperCase()).contains(_secret));
   }
+
+  bool _boardStill(List<String?> board) => listEquals(board, ref.read(gridGameControllerProvider).boardCells);
+
+  // "Finish" with a letter or two left over, where the level allows it.
+  Future<void> _finishNow() async {
+    final result =
+        await ref.read(gridGameControllerProvider.notifier).checkWords(isValid: ref.read(wordCheckProvider));
+    if (!mounted || !result.areValid || !result.areConnected) return;
+    _finishWith(result);
+  }
+
+  void _finishWith(WordCheckResult result) =>
+      _finish(secretFound: result.words.map((w) => w.toUpperCase()).contains(_secret));
 
   // The round is won: save it, pay out, and show the result.
   void _finish({required bool secretFound}) {
@@ -634,6 +671,7 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
     final info = _info;
     final size = info.boardSize;
     ref.listen<List<String?>>(gridGameControllerProvider.select((s) => s.boardCells), (prev, next) {
+      _checkBoard();
       if (_secretFound || !boardContainsWord(next, size, size, _secret)) return;
       setState(() => _secretFound = true);
       if (info.finishOnSecretWord) {
@@ -684,12 +722,10 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
                 alert: _countdown!.remainingSeconds <= 30,
               )
             : GamePill(label: '', value: info.name, color: info.color),
-        showLettersLeft: !info.finishOnSecretWord,
         // Sprout has clues without limit, so nothing to give up on.
         giveUp: info.finishOnSecretWord ? null : _giveUp,
-        onCheck: _onCheckPressed,
-        showCheck: !info.finishOnSecretWord,
-        rackColumns: switch (info.letters) { <= 8 => 4, <= 12 => 6, <= 16 => 8, _ => 7 },
+        rackColumns: switch (info.letters) { <= 8 => 4, <= 12 => 6, _ => 6 },
+        shortRackColumns: info.letters > 12 ? 8 : null,
         rackWidthFactor: info.letters <= 8 ? 0.75 : 1.0,
         header: SecretWordStrip(
           themeName: widget.puzzle.theme.name,
@@ -697,15 +733,52 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
           revealed: revealed,
           found: _secretFound,
         ),
-        leading: ClueButton(
+        clue: ClueButton(
           status: clueStatus,
           onPressed: (_secretFound || cluesLeft == 0) ? null : _onClue,
         ),
-        actionHint: info.finishOnSecretWord
-            ? 'Spell the hidden word to finish.'
-            : info.leftoverAllowed > 0
-                ? 'You can finish with ${info.leftoverAllowed} letters left over.'
-                : 'Find the secret word for a bonus.',
+        footer: _RoundFooter(
+          status: _status,
+          problem: _problem,
+          hint: info.finishOnSecretWord
+              ? 'Spell the hidden word to finish.'
+              : info.leftoverAllowed > 0
+                  ? 'You can finish with ${info.leftoverAllowed} letters left over.'
+                  : 'Use every letter in words that join up.',
+          onFinish: _finishNow,
+        ),
+      ),
+    );
+  }
+}
+
+/// The line under the rack: how to finish, what's wrong with a full board,
+/// or a Finish button once a level that allows leftovers could end here.
+class _RoundFooter extends StatelessWidget {
+  const _RoundFooter({required this.status, required this.problem, required this.hint, required this.onFinish});
+
+  final DailyCheck status;
+  final String problem;
+  final String hint;
+  final VoidCallback onFinish;
+
+  @override
+  Widget build(BuildContext context) {
+    final wrong = status == DailyCheck.notYet;
+    // One height for all three, so the board never jumps.
+    return SizedBox(
+      height: WSize.tapTarget,
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: status == DailyCheck.canFinish
+              ? ChunkyButton(label: 'Finish now', size: ChunkySize.small, onPressed: onFinish)
+              : Semantics(
+                  liveRegion: true,
+                  child: Text(wrong ? problem : hint,
+                      style: wrong ? WText.bodyBold.copyWith(color: WColors.brick) : WText.body),
+                ),
+        ),
       ),
     );
   }
