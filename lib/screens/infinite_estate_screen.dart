@@ -1698,6 +1698,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       // A brand-new village starts on the shore with a clear patch round it.
       _fog = FogMap.empty().clearAround([_harborIndex], radius: kStartClearRadius);
       _starStart = true;
+      // The first word is never luck: the letters of a building are there.
+      ref.read(gridGameControllerProvider.notifier).dealFirst(kFirstWord);
     }
     _useShrines();
     // The shore and the meadow are where everyone starts: never celebrated.
@@ -2152,7 +2154,6 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   FirstTip? _firstTipNow() {
     bool want(FirstTip t) => firstTipWanted(ref, t);
     if (want(FirstTip.village)) return FirstTip.village;
-    if (_structures.isNotEmpty && want(FirstTip.firstBuilding)) return FirstTip.firstBuilding;
     if (!_book.isEmpty && want(FirstTip.villager)) return FirstTip.villager;
     if ((!_book.isEmpty || _homes.isNotEmpty) && want(FirstTip.villagerHome)) return FirstTip.villagerHome;
     if ((_bandsReached ?? const {}).any((b) => b >= 2) && want(FirstTip.newRegion)) return FirstTip.newRegion;
@@ -2377,6 +2378,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         ? 'You built a ${names.first}!'
         : 'You built a ${names.sublist(0, names.length - 1).join(', a ')} and a ${names.last}!';
     final what = names.length == 1 ? defs.first.description : null;
+    // The very first one says what just happened, and where the rest are.
+    final first = names.length == 1 && {for (final b in _structures) b.def.word}.length == 1;
     unawaited(_inTurn(() => _newBuildingMoment(
           defs.first.word,
           () => showRewardMoment(
@@ -2384,8 +2387,13 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
             ribbon: 'New building!',
             title: title,
             message: [
-              if (what != null) what,
-              'Tap ${names.length == 1 ? 'it' : 'them'} to see more.',
+              if (first) ...[
+                'Your word became a real ${names.first.toLowerCase()}!',
+                'The Journey shows every word that builds.',
+              ] else ...[
+                if (what != null) what,
+                'Tap ${names.length == 1 ? 'it' : 'them'} to see more.',
+              ],
             ].join('\n'),
             coins: coins,
             buttonLabel: 'Hooray!',
@@ -3567,11 +3575,21 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 }
 
 /// What a brand-new village says until its first word is down.
-class _StarHint extends StatelessWidget {
+class _StarHint extends ConsumerWidget {
   const _StarHint();
 
   @override
-  Widget build(BuildContext context) => const Center(child: MrWNote(text: 'Your first word must cover the gold star'));
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Only while its letters are still in hand (a Swap can take them).
+    final ready = ref.watch(gridGameControllerProvider.select((s) => hasLettersFor(kFirstWord, s.rackCells)));
+    return Center(
+      child: MrWNote(
+        text: ready
+            ? 'Your first word must cover the gold star. Try $kFirstWord!'
+            : 'Your first word must cover the gold star',
+      ),
+    );
+  }
 }
 
 // The row under the top bar: village score plus every structure ability

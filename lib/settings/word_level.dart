@@ -46,7 +46,7 @@ extension WordLevelDetails on WordLevel {
         WordLevel.wordsmith => const WordLevelInfo(
             name: 'Wordsmith',
             goodFor: 'Good for about 13 and up',
-            summary: '3 clues, and a clock on the harder steps.',
+            summary: '3 clues, with a clock after the first step.',
             howItPlays: 'Longer words. Use every letter, with 3 clues to help.',
             color: WColors.sun,
           ),

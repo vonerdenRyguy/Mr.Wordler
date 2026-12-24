@@ -706,7 +706,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       if (picked != true || !mounted) return;
     }
     // A first-time card here, not over the Daily: its clock may be running.
-    if (!playedToday) await showFirstTip(context, ref, FirstTip.daily);
+    if (!playedToday) {
+      await showFirstTip(context, ref, FirstTip.daily, text: dailyTipFor(ref.read(settingsProvider).wordLevel));
+    }
     if (!mounted) return;
     await _open(const DailyChallengeScreen());
     if (!mounted || !_onTop || !ref.read(reminderQuestionProvider)) return;
@@ -1025,7 +1027,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                   onPageChanged: (i) {
                     ref.read(soundProvider).play(Sfx.whoosh);
                     setState(() => _page = i);
-                    if (i == HomePage.family.index) showFirstTip(context, ref, FirstTip.family);
+                    if (i == HomePage.family.index && hasFamily) showFirstTip(context, ref, FirstTip.family);
                     if (i == HomePage.play.index) _playTug();
                   },
                   children: pages,

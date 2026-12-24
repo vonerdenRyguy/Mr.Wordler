@@ -21,7 +21,6 @@ import '../ui/tokens.dart';
 
 enum FirstTip {
   village,
-  firstBuilding,
   journey,
   villager,
   villagerHome,
@@ -60,10 +59,6 @@ extension FirstTipText on FirstTip {
             title: 'Your village',
             text: 'Start your first word on the gold star. Every word after it must touch your village.',
             icon: Icons.star_rounded),
-        FirstTip.firstBuilding => const FirstTipInfo(
-            title: 'Your word grew a building!',
-            text: 'Each region has its own building words. The Journey lists them all.',
-            tiles: 'HUT'),
         FirstTip.journey => const FirstTipInfo(
             title: 'The Journey',
             text: 'Here are your regions, what you have built and what is left. The next region waits behind the fog.',
@@ -86,7 +81,7 @@ extension FirstTipText on FirstTip {
             icon: Icons.menu_book_rounded),
         FirstTip.daily => const FirstTipInfo(
             title: 'The Daily puzzle',
-            text: 'One puzzle a day, sized to your word level. Your whole family gets the same theme.',
+            text: 'Use every letter in words that join up. One hidden word fits the theme: find it for extra coins.',
             icon: Icons.calendar_today_rounded),
         FirstTip.loreBook => const FirstTipInfo(
             title: 'The Lore Book',
@@ -94,7 +89,7 @@ extension FirstTipText on FirstTip {
             icon: Icons.auto_stories_rounded),
         FirstTip.fair => const FirstTipInfo(
             title: 'The Letter Fair',
-            text: 'Tap a flag to see how that game works. A red number means someone is waiting for you.',
+            text: 'Tap a flag to see how that game works. A red number means there is something to play.',
             icon: Icons.festival_rounded),
         FirstTip.shop => const FirstTipInfo(
             title: "Mr. W's Shop",
@@ -123,6 +118,14 @@ extension FirstTipText on FirstTip {
             icon: Icons.light_rounded),
       };
 }
+
+/// The Daily's tip for [level]: what to do in that player's own puzzle.
+String dailyTipFor(WordLevel level) => switch (level) {
+      WordLevel.sprout => 'Spell the hidden word! It fits the theme, and there is one box for each letter.',
+      WordLevel.explorer =>
+        'Use your letters in words that join up. One hidden word fits the theme: find it for extra coins.',
+      WordLevel.wordsmith => FirstTip.daily.info.text,
+    };
 
 /// The first tips this player has seen. Per player
 /// (`PlayerKeys.of('firstTipsSeen')`), so a parent's don't use up a kid's.

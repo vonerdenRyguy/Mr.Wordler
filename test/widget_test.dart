@@ -217,7 +217,7 @@ void main() {
     final title = tester.widget<Text>(find.text('Daily puzzle'));
     expect(title.overflow, isNot(TextOverflow.ellipsis));
     expect(tester.getRect(find.text('Daily puzzle')).right, lessThanOrEqualTo(1080));
-    expect(find.textContaining('gave up'), findsOneWidget);
+    expect(find.text('Not finished this time'), findsOneWidget);
 
     // The share button should copy a result summary without throwing.
     await tester.tap(find.text('Share Result'));

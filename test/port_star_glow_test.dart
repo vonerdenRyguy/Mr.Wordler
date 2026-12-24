@@ -215,7 +215,7 @@ void main() {
       (tester) async {
     await start(tester);
     await enter(tester);
-    expect(find.text('Your first word must cover the gold star'), findsOneWidget);
+    expect(find.textContaining('Your first word must cover the gold star'), findsOneWidget);
     expect(find.byType(GoldStarMark), findsOneWidget);
     expect(box(tester).read(startCellProvider), isNotNull);
     final star = box(tester).read(startCellProvider)!;
@@ -226,12 +226,12 @@ void main() {
     expect((await saved())['starStart'], isTrue);
     expect((await saved())['everUsed'], isEmpty);
     expect(box(tester).read(gridGameControllerProvider).boardCells[off], isNotNull);
-    expect(find.text('Your first word must cover the gold star'), findsOneWidget);
+    expect(find.textContaining('Your first word must cover the gold star'), findsOneWidget);
 
     // On the star.
     await pair(tester, star);
     await closeMoments(tester);
-    expect(find.text('Your first word must cover the gold star'), findsNothing);
+    expect(find.textContaining('Your first word must cover the gold star'), findsNothing);
     var s = await saved();
     expect(s['starDone'], isTrue);
     expect(s['everUsed'], containsAll([star, star + 1]));
@@ -247,7 +247,7 @@ void main() {
     await closeMoments(tester);
     s = await saved();
     expect(s['starDone'], isTrue);
-    expect(find.text('Your first word must cover the gold star'), findsNothing);
+    expect(find.textContaining('Your first word must cover the gold star'), findsNothing);
     expect(box(tester).read(startCellProvider), isNull);
   });
 

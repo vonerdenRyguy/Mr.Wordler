@@ -237,7 +237,7 @@ class TipBar extends StatelessWidget {
   }
 }
 
-/// The first-time welcome: five short pages (swipe or Next) on how the game
+/// The first-time welcome: three short pages (swipe or Next) on how the game
 /// works, ending with how Home's pages are laid out. Replayable from
 /// Settings > How to play.
 class HomeIntroCard extends StatefulWidget {
@@ -264,16 +264,6 @@ const _welcomePages = [
       'Spell words, build a village and explore a whole planet. Play on your own or with your family.'),
   _WelcomePage('Make words', 'CAT',
       'Drag letters from your rack onto the board. Words go across or down, every word must be real, and each one must touch another.'),
-  _WelcomePage('Building words', 'DOCK',
-      'Some words grow a building: HUT, DOCK, MILL, GARDEN and more. Each one builds in its own region. In your village, the mountain chip counts what you have built, like 1/29 built.'),
-  _WelcomePage('Buildings have jobs', 'MILL',
-      'Some buildings have a word job each day: the GARDEN grows words, the MILL joins two words, the DOCK finds rhymes. Help for coins and hearts. The Journey lists them all.'),
-  _WelcomePage('Villagers', 'FRIEND',
-      'Little people wait out in the fog. Reach one with a word and they move in. The people chip counts who you have found, like 1/20 friends.'),
-  _WelcomePage('Explore', 'FOG',
-      'Words clear the fog. Each new region asks for longer words and has its own buildings. The Journey shows where you are going next.'),
-  _WelcomePage('Come back every day', 'DAILY',
-      'Play the Daily puzzle, the Letter Fair games and your family\'s word. Everything earns coins for Mr. W\'s Shop.'),
 ];
 
 class _HomeIntroCardState extends State<HomeIntroCard> {
@@ -354,7 +344,7 @@ class _HomeIntroCardState extends State<HomeIntroCard> {
             child: Text('Swipe to look around', textAlign: TextAlign.center, style: WText.heading.copyWith(fontSize: 28)),
           ),
           const SizedBox(height: 10),
-          _line(Icons.person, 'Me', 'your level, words, coins and Shop'),
+          _line(Icons.person, 'Me', 'your level, your Journey and your villagers'),
           _line(Icons.home, 'Play', 'your village and games (you start here)'),
           _line(Icons.groups, 'Family', 'play together and see each other\'s progress'),
         ]),

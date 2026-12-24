@@ -58,7 +58,7 @@ void main() {
   testWidgets('the welcome ends on how to swipe around; Got it hides it', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await pumpHome(tester);
-    for (final title in ['Make words', 'Building words', 'Buildings have jobs', 'Villagers', 'Explore', 'Come back every day', 'Swipe to look around']) {
+    for (final title in ['Make words', 'Swipe to look around']) {
       await tester.tap(find.text('Next').evaluate().isNotEmpty ? find.text('Next') : find.text('Got it'));
       await tester.pumpAndSettle();
       expect(find.text(title), findsOneWidget);

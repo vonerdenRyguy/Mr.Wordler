@@ -185,6 +185,33 @@ class GridGameController extends StateNotifier<GridGameState> {
     return true;
   }
 
+  /// Makes sure [word] can be spelled from the first rack slots, trading each
+  /// letter with the pool so no letter is made or lost. Changes nothing if the
+  /// pool lacks one. (A brand-new village only.)
+  void dealFirst(String word) {
+    final rack = List<String?>.from(state.rackCells);
+    final pool = List<String>.from(state.pool);
+    final dealt = List<String>.from(state.dealtLetters);
+    if (word.length > rack.length) return;
+    for (var i = 0; i < word.length; i++) {
+      final here = rack[i];
+      if (here == word[i]) continue;
+      final at = rack.indexOf(word[i], i);
+      if (at > i) {
+        rack[at] = here;
+      } else {
+        if (!pool.remove(word[i])) return;
+        if (here != null) {
+          pool.add(here);
+          dealt.remove(here);
+        }
+        dealt.add(word[i]);
+      }
+      rack[i] = word[i];
+    }
+    state = state.copyWith(rackCells: rack, pool: pool, dealtLetters: dealt);
+  }
+
   // Fills any empty base rack slot (index < rackSize) from the pool, e.g.
   // right after a migrated save that held fewer letters than the rack
   // size, so the player opens to a full rack. No-op if nothing is empty.
