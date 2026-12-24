@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import '../fair/word_bridge.dart';
 
 // Word Bridge between members of an online family (spec-21), as saved at
@@ -20,6 +22,15 @@ String onlineBridgeId(String uid1, String uid2, int n) {
 
 /// The number at the end of a bridge id (0 if there isn't one).
 int onlineBridgeNumber(String id) => int.tryParse(id.split('_').last) ?? 0;
+
+/// The number for the next game, given those still [there]. Finished games are
+/// tidied away after a week, so counting only what's there used to start again
+/// at a number already paid for, and the new game paid nothing. Every day
+/// starts at its own number instead.
+int nextGameNumber(Iterable<int> there, DateTime now) {
+  final day = max(0, now.toUtc().difference(DateTime.utc(2026, 12)).inDays) * 10 + 1;
+  return there.fold(day, (next, n) => max(next, n + 1));
+}
 
 class OnlineBridge {
   const OnlineBridge({

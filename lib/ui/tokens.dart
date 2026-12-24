@@ -162,14 +162,20 @@ ThemeData buildWordlerTheme() {
   );
 }
 
-/// Dark status bar icons on paper, and a paper navigation bar.
+/// The game is drawn behind the phone's own bars, so the sky and the sea run
+/// to the edges of the glass. Dark signs on them, as most pages are light.
 const wordlerOverlayStyle = SystemUiOverlayStyle(
-  statusBarColor: WColors.paper,
+  statusBarColor: Colors.transparent,
   statusBarIconBrightness: Brightness.dark,
   statusBarBrightness: Brightness.light,
-  systemNavigationBarColor: WColors.paper,
+  systemNavigationBarColor: Colors.transparent,
+  systemNavigationBarDividerColor: Colors.transparent,
+  systemNavigationBarContrastEnforced: false,
   systemNavigationBarIconBrightness: Brightness.dark,
 );
+
+/// For pages with something brown at the bottom (Home's tabs, the letters).
+final wordlerOverlayOnSoil = wordlerOverlayStyle.copyWith(systemNavigationBarIconBrightness: Brightness.light);
 
 /// WCAG 2 contrast ratio between two opaque colors (1.0 to 21.0).
 double contrastRatio(Color a, Color b) {

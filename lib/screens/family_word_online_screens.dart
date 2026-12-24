@@ -21,6 +21,7 @@ import '../village/magic_word.dart';
 import 'family_screens.dart' show VisitVillageScreen;
 import 'family_word_play.dart';
 import 'helping_screens.dart';
+import '../ui/loading_screen.dart';
 
 // The family word and the family map online (spec-09). Everyone in an online
 // family, on every phone, shares one word a day; each person's finished
@@ -140,7 +141,7 @@ class _OnlineFamilyWordScreenState extends ConsumerState<OnlineFamilyWordScreen>
     final me = online.me;
     final words = ref.watch(wordsOfTheDayProvider).valueOrNull;
     if (family == null || me == null || words == null || words.isEmpty) {
-      return const WordlerScaffold(title: "Today's family word", body: Center(child: CircularProgressIndicator()));
+      return const WordlerScaffold(title: "Today's family word", body: WordlerLoading());
     }
     final now = DateTime.now();
     final entry = familyWordFor(now, words);

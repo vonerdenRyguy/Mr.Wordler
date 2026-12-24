@@ -23,6 +23,7 @@ import '../ui/wordler_scaffold.dart';
 import 'fair_controller.dart';
 import 'fair_widgets.dart';
 import 'tug_of_words.dart';
+import '../ui/loading_screen.dart';
 
 // Tug of Words (spec-25b, boards TW6-TW9): plain cards, letter tiles and nine
 // squares of rope. Tap Start and a countdown runs; spell as many words as you
@@ -476,7 +477,7 @@ class _TugScreenState extends ConsumerState<TugScreen> with WidgetsBindingObserv
         title: 'Tug of Words',
         plain: true,
         body: rules == null || g == null
-            ? const Center(child: CircularProgressIndicator())
+            ? const WordlerLoading()
             : SafeArea(
                 top: false,
                 child: SingleChildScrollView(

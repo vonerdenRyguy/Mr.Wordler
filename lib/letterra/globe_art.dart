@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -88,10 +89,9 @@ enum GlobeSprite {
 }
 
 class GlobeArt {
-  GlobeArt._(this._land, this._bays, this.sprites, this.town, this.life);
+  GlobeArt._(this._land, this.sprites, this.town, this.life);
 
   final ui.Image _land;
-  final ui.Image _bays;
   final ui.Image sprites;
 
   /// The buildings and the parts of the cottages (town_sheet.dart).
@@ -107,42 +107,81 @@ class GlobeArt {
 
   static Future<GlobeArt> load() => _loading ??= _read();
 
-  static Future<GlobeArt> _read() async {
-    Future<ui.Image> image(String name) async {
-      final data = await rootBundle.load('assets/globe/$name');
-      final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
-      return (await codec.getNextFrame()).image;
-    }
-
-    return loaded = GlobeArt._(await image('map_land.jpg'), await image('map_bays.jpg'), await image('sprites.png'),
-        await image('town.webp'), await image('life.webp'));
+  /// For a screen that shows the art: [then] runs once it has loaded, if it
+  /// wasn't already. Does nothing in tests (one that wants the art calls
+  /// [load]), or whether it arrives in time would depend on the computer.
+  static void whenLoaded(void Function() then) {
+    if (loaded != null || Platform.environment.containsKey('FLUTTER_TEST')) return;
+    load().then((_) => then(), onError: (_) {});
   }
 
-  final _maps = <int, ui.Image>{};
+  static Future<GlobeArt> _read() async {
+    // All at once: the phone unpacks them side by side, so the game opens
+    // sooner.
+    final all = await Future.wait(
+        [for (final n in const ['map_land.jpg', 'sprites.png', 'town.webp', 'life.webp']) _picture(n)]);
+    return loaded = GlobeArt._(all[0], all[1], all[2], all[3]);
+  }
+
+  static Future<ui.Image> _picture(String name) async {
+    final data = await rootBundle.load('assets/globe/$name');
+    final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+    final image = (await codec.getNextFrame()).image;
+    codec.dispose();
+    return image;
+  }
+
+  // Each map is about 40 MB once unpacked, so only two are ever kept: the one
+  // with land everywhere, and the last one with open bays.
+  ui.Image? _mixed;
+  int _mixedKey = -1;
+  final _making = <int, Future<void>>{};
+
+  static int _keyOf(Set<int> taken) => taken.fold(0, (key, s) => key | 1 << s);
+
+  /// Is the map for these harbors ready to draw?
+  bool hasMapFor(Set<int> taken) => taken.length >= kHarborSlots || _mixedKey == _keyOf(taken);
+
+  /// Makes the map for these harbors, reading the bays picture only for as
+  /// long as it takes.
+  Future<void> prepareMapFor(Set<int> taken) {
+    if (hasMapFor(taken)) return Future.value();
+    final key = _keyOf(taken);
+    return _making.putIfAbsent(key, () async {
+      try {
+        final bays = await _picture('map_bays.jpg');
+        _mixed = _mix(bays, taken);
+        _mixedKey = key;
+        bays.dispose();
+      } finally {
+        unawaited(_making.remove(key));
+      }
+    });
+  }
 
   /// The map with land at the [taken] harbors and open bays at the others.
-  ui.Image mapFor(Set<int> taken) {
-    var key = 0;
+  /// Until [prepareMapFor] has made it: the last one, or land everywhere.
+  ui.Image mapFor(Set<int> taken) => taken.length >= kHarborSlots ? _land : _mixed ?? _land;
+
+  ui.Image _mix(ui.Image bays, Set<int> taken) {
+    final w = _land.width.toDouble();
+    final centre = ui.Offset(w * (kLanternCol + 0.5 - kMapFrom) / kMapSpan, w * (kLanternRow + 0.5 - kMapFrom) / kMapSpan);
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder);
+    canvas.drawImage(bays, ui.Offset.zero, ui.Paint());
     for (final s in taken) {
-      key |= 1 << s;
+      const half = math.pi / kHarborSlots;
+      ui.Offset at(double lon) => centre + ui.Offset(math.sin(lon), math.cos(lon)) * w;
+      final a = slotAngle(s);
+      canvas.save();
+      canvas.clipPath(ui.Path()..addPolygon([centre, at(a - half), at(a), at(a + half)], true));
+      canvas.drawImage(_land, ui.Offset.zero, ui.Paint());
+      canvas.restore();
     }
-    return _maps.putIfAbsent(key, () {
-      final w = _land.width.toDouble();
-      final centre = ui.Offset(w * (kLanternCol + 0.5 - kMapFrom) / kMapSpan, w * (kLanternRow + 0.5 - kMapFrom) / kMapSpan);
-      final recorder = ui.PictureRecorder();
-      final canvas = ui.Canvas(recorder);
-      canvas.drawImage(_bays, ui.Offset.zero, ui.Paint());
-      for (final s in taken) {
-        const half = math.pi / kHarborSlots;
-        ui.Offset at(double lon) => centre + ui.Offset(math.sin(lon), math.cos(lon)) * w;
-        final a = slotAngle(s);
-        canvas.save();
-        canvas.clipPath(ui.Path()..addPolygon([centre, at(a - half), at(a), at(a + half)], true));
-        canvas.drawImage(_land, ui.Offset.zero, ui.Paint());
-        canvas.restore();
-      }
-      return recorder.endRecording().toImageSync(_land.width, _land.height);
-    });
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(_land.width, _land.height);
+    picture.dispose();
+    return image;
   }
 }
 

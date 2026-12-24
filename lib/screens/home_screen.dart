@@ -83,6 +83,7 @@ import '../story/opening_story.dart';
 
 import '../villagers/villager_look.dart' show ownVillagerHarbor;
 import '../tips/first_tips.dart';
+import '../daily/new_day.dart';
 
 typedef _Village = ({
   bool hasSave,
@@ -399,6 +400,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     _clock.dispose();
     _pages.dispose();
     _planet.dispose();
+    _familyScrolled.dispose();
     super.dispose();
   }
 
@@ -752,6 +754,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     });
   }
 
+  final _familyScrolled = ValueNotifier<double>(0);
+
+  bool _noteScroll(Notification n) {
+    final at = switch (n) {
+      ScrollUpdateNotification(:final metrics) => metrics,
+      ScrollMetricsNotification(:final metrics) => metrics,
+      _ => null,
+    };
+    if (at != null && at.axis == Axis.vertical && _page == HomePage.family.index) _familyScrolled.value = at.pixels;
+    return false;
+  }
+
   void _goTo(int page) {
     final reduceMotion = ref.read(settingsProvider).reduceMotion;
     if (reduceMotion) {
@@ -862,6 +876,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     ref.listen(familyOnlineProvider.select((s) => (s.tugs, s.bridges, s.posts)), (_, __) => _playTug());
     ref.listen(fairPhoneProvider, (_, __) => _playTug());
     ref.listen(fairPhonePostProvider, (_, __) => _playTug());
+    // A new day: the Daily, today's list and the word of the day start again.
+    ref.watch(todayKeyProvider);
+    ref.listen(todayKeyProvider, (_, __) => _loadVillage());
     // The family's villages changing (spec-19).
     ref.listen(familyOnlineProvider.select((s) => s.lands), (_, __) => _loadVillage());
     ref.listen(familyOnlineProvider.select((s) => s.roads), (_, __) {
@@ -1006,7 +1023,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     // Wait for the planet's data, so Home never shows a bare sky and zeroes.
     if (_planet.value == null && !_waited && !Platform.environment.containsKey('FLUTTER_TEST')) return const LoadingScreen();
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: wordlerOverlayStyle,
+      value: wordlerOverlayOnSoil,
       child: Scaffold(
         backgroundColor: WColors.paper,
         // The pages fill the screen and the top bar, tip, dots and tabs
@@ -1022,7 +1039,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                   enabled: !_covered,
                   child: Opacity(
                   opacity: _covered ? 0 : 1,
-                child: PageView(
+                child: NotificationListener<Notification>(
+                  onNotification: _noteScroll,
+                  child: PageView(
                   controller: _pages,
                   onPageChanged: (i) {
                     ref.read(soundProvider).play(Sfx.whoosh);
@@ -1031,7 +1050,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                     if (i == HomePage.play.index) _playTug();
                   },
                   children: pages,
-                ))),
+                )))),
               ),
             ),
             if (_tug case final tug?)
@@ -1069,6 +1088,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                 clock: _clock,
                 page: _page,
                 top: true,
+                scrolled: _familyScrolled,
                 child: _ReportSize(
                   onSize: (s) => _setChrome(top: s.height),
                   child: SafeArea(
@@ -1189,12 +1209,16 @@ class _PageBody extends StatelessWidget {
 /// swipe.
 class _ChromeBackdrop extends StatelessWidget {
   const _ChromeBackdrop(
-      {required this.pages,
+      {this.scrolled,
+      required this.pages,
       required this.clock,
       required this.page,
       required this.top,
       required this.child});
 
+  /// How far the Family page is scrolled. At its top the evening sky runs up
+  /// behind the bar; the paper comes in as the page slides under it.
+  final ValueNotifier<double>? scrolled;
   final PageController pages;
   final Animation<double> clock;
   final int page;
@@ -1205,10 +1229,11 @@ class _ChromeBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: pages,
+      animation: Listenable.merge([pages, scrolled]),
       builder: (context, child) {
         final at = pages.hasClients && pages.positions.length == 1 ? (pages.page ?? page.toDouble()) : page.toDouble();
-        final cover = (at - HomePage.play.index).clamp(0.0, 1.0);
+        final down = scrolled == null ? 1.0 : (scrolled!.value / 40).clamp(0.0, 1.0);
+        final cover = (at - HomePage.play.index).clamp(0.0, 1.0) * down;
         const kind = WallpaperKind.pattern;
         return Stack(children: [
           if (cover > 0)

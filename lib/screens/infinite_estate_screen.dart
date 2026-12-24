@@ -107,6 +107,7 @@ import 'package:flutter/foundation.dart' show ValueListenable, listEquals, setEq
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../ui/loading_screen.dart';
 
 enum _ViewMode { words, planet }
 
@@ -744,6 +745,9 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   // plain coloured squares, as before.
   bool get _sceneOn => GlobeArt.loaded != null;
 
+  /// Harbors that are land on this board, not open sea.
+  Set<int> get _landHarbors => {..._islandMap.takenSlots, ..._islandMap.familySlots};
+
   BuildScene? _scene;
   List<Object?> _sceneKey = const [];
   ui.Image? _fogPicture;
@@ -766,13 +770,21 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     final art = GlobeArt.loaded;
     if (art == null) return null;
     _drawFog();
-    final key = [_structures, _homes, _fogPicture, _drop, _houseWaiting, _slot, _islandMap, LetterTile.faceTint];
+    final land = _landHarbors;
+    final mapReady = art.hasMapFor(land);
+    if (!mapReady) {
+      // Someone just joined the shore: redraw once their land is painted.
+      unawaited(art.prepareMapFor(land).then((_) {
+        if (mounted) setState(() {});
+      }).catchError((_) {}));
+    }
+    final key = [_structures, _homes, _fogPicture, _drop, _houseWaiting, _slot, _islandMap, LetterTile.faceTint, mapReady];
     if (_scene != null && _sameItems(key, _sceneKey)) return _scene;
     _sceneKey = key;
     return _scene = BuildScene(
       art: art,
       slot: _slot,
-      land: {..._islandMap.takenSlots, ..._islandMap.familySlots},
+      land: land,
       runs: [for (final b in _structures) (word: b.def.word, cells: b.ordered, color: b.def.color, icon: b.def.icon)],
       homes: _homes,
       fog: _fogPicture,
@@ -1705,6 +1717,14 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     // The shore and the meadow are where everyone starts: never celebrated.
     _bandsReached ??= {0, 1, ...regionsCleared(_fog)};
     _placeStar();
+    // The coast is painted before the board shows, so it never changes shape
+    // in front of you.
+    final art = GlobeArt.loaded;
+    if (art != null && !art.hasMapFor(_landHarbors)) {
+      // (A picture never holds the village up: past this it follows later.)
+      await art.prepareMapFor(_landHarbors).catchError((_) {}).timeout(const Duration(milliseconds: 1500), onTimeout: () {});
+      if (!mounted) return;
+    }
     setState(() => _restoring = false);
     // The family as it stands now (changes arrive through build's listener).
     if (_inOnlineFamily) _applyFamily(read: false);
@@ -2791,7 +2811,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
           animation: widget.planet ?? _bookNotifier,
           builder: (context, _) {
             final data = _restoring ? widget.planet?.value : _livePlanet();
-            if (data == null) return const Center(child: CircularProgressIndicator());
+            if (data == null) return const WordlerLoading();
             final text = MediaQuery.textScalerOf(context).scale(1);
             final low = MediaQuery.paddingOf(context).bottom;
             final helper = !_restoring && _structures.isEmpty;
@@ -2821,7 +2841,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                         ? (helper ? 110 + 110 * text : 84)
                         : _restoring
                             ? 84
-                            : 150 + 60 * text),
+                            : 162 + 62 * text),
                 glowCells: _planetBusy ? const [] : _glowCellsFor(data),
                 onGlowTap: (cell) => _showFind(data, cell),
                 onVillageTap: (slot) => _dive(data, slot),
@@ -3384,10 +3404,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     if (_viewMode == _ViewMode.planet) return _planetPage();
 
     if (_restoring) {
-      return const WordlerScaffold(
-        title: 'Infinite Estate',
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const WordlerScaffold(title: 'My village', body: WordlerLoading());
     }
 
     final stripes = buildingStripes(_structures);
@@ -3398,7 +3415,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 
     // Leaving never needs a confirm: the village saves after every change.
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: wordlerOverlayStyle,
+      value: wordlerOverlayOnSoil,
       child: Scaffold(
         resizeToAvoidBottomInset: false,
         backgroundColor: WColors.paper,

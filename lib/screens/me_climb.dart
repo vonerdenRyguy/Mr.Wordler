@@ -176,11 +176,9 @@ class _MeClimbState extends ConsumerState<MeClimb> {
   @override
   void initState() {
     super.initState();
-    if (GlobeArt.loaded == null) {
-      GlobeArt.load().then((_) {
-        if (mounted) setState(() {});
-      });
-    }
+    GlobeArt.whenLoaded(() {
+      if (mounted) setState(() {});
+    });
   }
 
   @override

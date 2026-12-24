@@ -21,6 +21,7 @@ import 'fair_homes.dart';
 import 'fair_controller.dart';
 import 'fair_widgets.dart';
 import 'helter_skelter.dart';
+import '../ui/loading_screen.dart';
 
 // Helter Skelter (spec-28 LF5-LF6): a word slide the family goes down together.
 // Tap a letter of the last word, tap a new letter, and slide down with the new
@@ -390,7 +391,7 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
         backgroundColor: WColors.skyTint,
         body: SafeArea(
           child: slide == null || _data == null
-              ? Column(children: [const FairHeader('Helter Skelter'), const Expanded(child: Center(child: CircularProgressIndicator()))])
+              ? Column(children: [const FairHeader('Helter Skelter'), const Expanded(child: WordlerLoading())])
               : Column(
                   children: [
                     const FairHeader('Helter Skelter'),

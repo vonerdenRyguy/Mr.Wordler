@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../players/players.dart';
 import 'portfolio_data.dart';
 import 'property_tier.dart';
+import '../util/keep_unreadable.dart';
 
 // Global (not per-screen-scoped, unlike the grid game engine) -- the
 // player's Portfolio persists across the whole app session and every
@@ -33,6 +34,7 @@ class PortfolioController extends StateNotifier<PortfolioData> {
     } catch (_) {
       // Corrupt or incompatible old save data -- keep the fresh initial
       // state rather than crash the app on launch.
+      await keepUnreadable(prefs, _prefsKey, raw);
     }
   }
 

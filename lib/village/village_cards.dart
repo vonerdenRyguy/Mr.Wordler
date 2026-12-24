@@ -11,6 +11,7 @@ import '../ui/chunky_button.dart';
 import '../ui/tokens.dart';
 import 'magic_word.dart';
 import 'structures.dart' show notBuiltLine;
+import '../ui/sheet_bars.dart';
 
 // How many of `word`'s letters (two A's needed means two A's in hand) are in
 // the player's rack: "3 of 4 letters needed" on a building's card.
@@ -41,7 +42,7 @@ Future<T?> showVillageSheet<T>(BuildContext context, Widget child) {
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (context) => _SheetFrame(child: child),
+    builder: (context) => SheetBars(child: _SheetFrame(child: child)),
   );
 }
 

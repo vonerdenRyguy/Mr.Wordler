@@ -196,10 +196,12 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('skelter-next')));
       await tester.pumpAndSettle();
       final all = (await tester.runAsync(() => nana.watchSlides(fid).first))!;
-      expect(all.map((s) => s.id), ['s1', 's2']);
+      expect(all, hasLength(2));
+      expect(all.first.id, 's1');
+      expect(int.parse(all.last.id.substring(1)), greaterThan(1), reason: 'a new number, never one paid before');
       expect(all.last.steps, isEmpty);
       expect(all.last.letters, 3, reason: 'Sam is a Sprout: 3 letters');
-      expect(c.read(skelterTableProvider).slide!.id, 's2');
+      expect(c.read(skelterTableProvider).slide!.id, all.last.id);
       expect(tester.takeException(), isNull);
     });
 

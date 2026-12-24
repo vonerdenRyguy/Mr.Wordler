@@ -5,6 +5,7 @@ import '../game/grid_providers.dart';
 import '../game/letter_tile.dart';
 import 'pill_chip.dart';
 import 'tokens.dart';
+import 'sheet_bars.dart';
 
 /// The letter bag chip at the end of the rack (spec-17): "+23" with a bag
 /// icon. Letters that don't fit the 10-letter rack wait here, and each rack
@@ -56,7 +57,7 @@ Future<void> showLetterBag(BuildContext context) {
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => UncontrolledProviderScope(container: container, child: const _LetterBagSheet()),
+    builder: (_) => UncontrolledProviderScope(container: container, child: const SheetBars(child: _LetterBagSheet())),
   );
 }
 

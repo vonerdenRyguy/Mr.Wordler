@@ -6,6 +6,7 @@ import '../explore/island_map.dart';
 import '../game/word_runs.dart' show HeldRun, WordRun;
 import '../players/players.dart';
 import '../villagers/village_book.dart';
+import '../util/keep_unreadable.dart';
 
 // Everything needed to resume a village exactly where it was left: the
 // board/rack/pool (so structures can be re-derived and play continues
@@ -445,6 +446,7 @@ class VillageSaveController {
       return VillageSaveData.fromJson(jsonDecode(raw) as Map<String, dynamic>);
     } catch (_) {
       // Corrupt/old save data -- treat as "no save" rather than crash.
+      await keepUnreadable(prefs, _key, raw);
       return null;
     }
   }

@@ -1259,6 +1259,18 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     the word level and its boxes say SECRET WORD; a new player's word level
     starts with nothing picked; the Family tip needs a family.
 
+- **Polish round 2** (branch `polish-2`, 2026-12-24; not merged until Ryan's
+  OK). Start-up is the W tile on paper from the first moment
+  (`tool/icon/make_icon.py` makes the adaptive icon and splash; no dark
+  start-up), `WordlerLoading` replaces every spinner. The game draws behind
+  the phone's bars (`wordlerOverlayStyle`; `wordlerOverlayOnSoil` over brown;
+  `SheetBars` round every bottom sheet). Upright only. `FriendlyError` for a
+  broken page. `GlobeArt` keeps at most two maps (`prepareMapFor`), and only
+  loads by itself outside tests (`whenLoaded`). Unreadable saves are set aside
+  as `<key>_unreadable`. Online game numbers start from the day
+  (`nextGameNumber`) so a game is never one already paid. `DayWatch` /
+  `todayKeyProvider` notice a new day: watch it wherever "today" matters.
+
 ## Product direction (set by Ryan, 2026-11-14)
 
 Mr. Wordler is becoming a **cooperative word game for families**, aimed

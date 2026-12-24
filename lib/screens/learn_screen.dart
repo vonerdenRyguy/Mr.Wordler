@@ -13,6 +13,7 @@ import '../ui/chunky_card.dart';
 import '../ui/reward_moment.dart';
 import '../ui/tokens.dart';
 import '../ui/wordler_scaffold.dart';
+import '../ui/loading_screen.dart';
 
 // Word to Learn (spec-39): today's uncommon word in four quick cards:
 // meet it, guess its meaning, read the full meaning, use it in a sentence.
@@ -78,7 +79,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
     return WordlerScaffold(
       title: 'Word to learn',
       body: words.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const WordlerLoading(),
         error: (_, __) => const Center(child: Text('No word today.', style: WText.body)),
         data: (all) {
           if (all.isEmpty) return const Center(child: Text('No word today.', style: WText.body));

@@ -46,7 +46,7 @@ class StatsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: WSize.gap3),
           _StatsSection(
-            title: 'Infinite Estate',
+            title: 'My village',
             rows: [
               _StatRow('High score', '${modeStats.infiniteEstateHighScore}'),
             ],

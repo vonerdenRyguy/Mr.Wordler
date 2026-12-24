@@ -21,6 +21,7 @@ import 'fair_homes.dart';
 import 'duck_pond.dart';
 import 'fair_controller.dart';
 import 'fair_widgets.dart';
+import '../ui/loading_screen.dart';
 
 // Duck Pond (spec-27 LF1-LF2): eight ducks, each carrying a letter. Tap ducks
 // to spell a word, keep three, say "I'm done", then see everyone's words: a
@@ -295,7 +296,7 @@ class _DuckPondScreenState extends ConsumerState<DuckPondScreen>
         backgroundColor: WColors.skyTint,
         body: SafeArea(
           child: pond == null
-              ? const Center(child: CircularProgressIndicator())
+              ? const WordlerLoading()
               : Column(
                   children: [
                     const FairHeader('Duck Pond'),

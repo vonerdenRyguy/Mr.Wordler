@@ -21,6 +21,7 @@ import 'big_balloon.dart';
 import 'fair_controller.dart';
 import 'fair_widgets.dart';
 import 'skelter_screen.dart' show SkelterTile;
+import '../ui/loading_screen.dart';
 
 // Big Balloon (spec-29 LF9-LF10): the family's week-long word chain. Each word
 // starts with the last letter of the one before and adds sandbags; when the
@@ -383,7 +384,7 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
               const FairHeader('Big Balloon'),
               Expanded(
                 child: b == null || _data == null
-                    ? const Center(child: CircularProgressIndicator())
+                    ? const WordlerLoading()
                     : SingleChildScrollView(
                         key: const ValueKey('balloon-scroll'),
                         padding: const EdgeInsets.fromLTRB(WSize.gap2, 0, WSize.gap2, WSize.gap1),
