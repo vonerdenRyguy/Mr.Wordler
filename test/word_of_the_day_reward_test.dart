@@ -6,8 +6,12 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide ChangeNotifierProvider;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:namer_app/daily/today_list.dart';
 import 'package:namer_app/daily/word_of_the_day.dart';
 import 'package:namer_app/daily/word_of_the_day_controller.dart';
+import 'package:namer_app/game/grid_board_widget.dart';
+import 'package:namer_app/game/grid_providers.dart';
+import 'package:namer_app/game/tile_location.dart';
 import 'package:namer_app/game/word_landing.dart';
 import 'package:namer_app/main.dart';
 import 'package:namer_app/portfolio/portfolio_controller.dart';
@@ -16,7 +20,7 @@ import 'package:namer_app/village/magic_word.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'home_test_helpers.dart' show skipHomeIntro;
+import 'home_test_helpers.dart' show openToday, skipHomeIntro;
 
 const _size = 500;
 const _mid = _size ~/ 2;
@@ -90,13 +94,12 @@ void main() {
     await tester.tap(find.byTooltip('Leave village (it saves automatically)'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('home-my-village')), findsOneWidget);
-    // The Me page's word card now says Done.
-    await tester.tap(find.text('Me').last);
-    await tester.pumpAndSettle();
-    expect(find.text('Done'), findsOneWidget);
+    // The bonus in Today's list now says Done.
+    await openToday(tester);
+    expect(find.descendant(of: find.byKey(const ValueKey('today-bonus')), matching: find.text('Done')), findsOneWidget);
     expect(find.text('+10 coins'), findsNothing);
     final coinsBefore = container.read(portfolioProvider).currency;
-    await tester.tap(find.text('Play').last);
+    await tester.tapAt(const Offset(200, 60));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('home-my-village')));
@@ -131,6 +134,35 @@ void main() {
     expect(container.read(portfolioProvider).currency, 0);
     expect(container.read(wordOfDayProvider.notifier).claimedToday(DateTime.now()), isFalse);
     expect(find.textContaining('Word of the day!'), findsNothing);
+  });
+
+  testWidgets("a new village word counts in Today's list once; standing words don't count again", (tester) async {
+    final container = await openVillageWith(tester, 'WELL');
+    await tester.tap(find.text('Hooray!'));
+    await tester.pumpAndSettle();
+    expect(container.read(todayListProvider).words, isEmpty); // it stood there already
+
+    // An E over the first L makes EL.
+    final village = ProviderScope.containerOf(tester.element(find.byType(GridBoardView)));
+    final cells = village.read(gridGameControllerProvider).boardCells;
+    final l = cells.indexWhere((x) => x == 'L');
+    village
+        .read(gridGameControllerProvider.notifier)
+        .moveTile(const TileLocation(TileZone.rack, 0), TileLocation(TileZone.board, l - _size));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate,
+        const Duration(seconds: 20));
+    expect(container.read(todayListProvider).words, ['EL']);
+
+    // The next day the same letters are still there: nothing new.
+    await container.read(todayListProvider.notifier).addWords(['CAT'], DateTime(2020));
+    expect(container.read(todayListProvider).words, ['CAT']);
+    await tester.tap(find.byTooltip('Leave village (it saves automatically)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Next: Daily puzzle'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('home-my-village')));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate,
+        const Duration(seconds: 20));
+    expect(container.read(todayListProvider).words, ['CAT']);
   });
 
   testWidgets('a word with a misspelled crossing builds nothing and pays nothing', (tester) async {

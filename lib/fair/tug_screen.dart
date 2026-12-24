@@ -251,6 +251,8 @@ class _TugScreenState extends ConsumerState<TugScreen> with WidgetsBindingObserv
     });
     playSfx(context, Sfx.reward);
     final after = await _save(g, words);
+    // Your round is played, whether or not theirs is.
+    if (after != null) unawaited(recordFairPlay(FairGame.tug));
     if (!mounted) return;
     setState(() => _saving = false);
     if (after != null && after.done) await _finish(after);

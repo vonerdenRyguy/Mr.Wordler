@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide ChangeNotifierProvider;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:namer_app/daily/daily_steps.dart';
 import 'package:namer_app/daily/daily_challenge_controller.dart';
 import 'package:namer_app/screens/daily_challenge_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -34,7 +35,7 @@ void main() {
             builder: (context) => ElevatedButton(
               onPressed: () => Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const DailyChallengeScreen()),
+                MaterialPageRoute(builder: (_) => const DailyChallengeScreen(step: DailyStep.medium)),
               ),
               child: const Text('open daily'),
             ),
@@ -43,7 +44,7 @@ void main() {
       ),
     ));
     await tester.tap(find.text('open daily'));
-    for (int i = 0; i < 60 && find.text('Check words').evaluate().isEmpty; i++) {
+    for (int i = 0; i < 60 && find.text('Clue').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
   }
@@ -57,7 +58,7 @@ void main() {
     await tester.tap(find.text('Keep playing'));
     await pumpFor(tester);
     expect(find.text("Leave today's puzzle?"), findsNothing);
-    expect(find.text('Check words'), findsOneWidget);
+    expect(find.text('Clue'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Leave round'));
     await pumpFor(tester);
@@ -89,7 +90,7 @@ void main() {
             builder: (context) => ElevatedButton(
               onPressed: () => Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const DailyChallengeScreen()),
+                MaterialPageRoute(builder: (_) => const DailyChallengeScreen(step: DailyStep.medium)),
               ),
               child: const Text('open daily'),
             ),
@@ -98,7 +99,7 @@ void main() {
       ),
     ));
     await tester.tap(find.text('open daily'));
-    for (int i = 0; i < 60 && find.text('Check words').evaluate().isEmpty; i++) {
+    for (int i = 0; i < 60 && find.text('Clue').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
 
@@ -121,9 +122,9 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(home: const DailyChallengeScreen()),
+      child: MaterialApp(home: const DailyChallengeScreen(step: DailyStep.medium)),
     ));
-    for (int i = 0; i < 60 && find.text('Check words').evaluate().isEmpty; i++) {
+    for (int i = 0; i < 60 && find.text('Clue').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
     expect(find.text('Give up'), findsOneWidget);

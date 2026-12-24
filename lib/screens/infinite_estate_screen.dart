@@ -6,6 +6,7 @@ import '../components/bananagramsTiles.dart';
 import '../components/valid_word_check.dart' show initSpellCheck;
 import '../daily/daily_seed.dart';
 import '../daily/word_of_the_day.dart';
+import '../daily/today_list.dart';
 import '../daily/word_of_the_day_controller.dart';
 import '../dictionary/definition_service.dart';
 import '../dictionary/local_meanings.dart';
@@ -873,7 +874,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   //     shrine          → its gift starts at once, and a moment says what it is
   //     boulder/landmark → noted in foundSpecials (rewards in later commits)
   // - Updates _everUsed and _everWords so each reward fires only once.
-  Future<void> _processExploreRewards(List<WordRun> runs) async {
+  Future<void> _processExploreRewards(List<WordRun> runs, Set<int> placed) async {
     if (runs.isEmpty) return;
     final level = ref.read(settingsProvider).wordLevel;
     final radius = clearRadius(level);
@@ -890,6 +891,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     final family = _inOnlineFamily;
     final seenBefore = family ? _seenFog.clearedCount : 0;
     var longWords = 0;
+    final todayWords = <String>[];
 
     for (final run in runs) {
       // spec-19: a family member's letter in your word earns you nothing, but
@@ -911,6 +913,10 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         _newLore.add(lore);
       }
       final newCells = reached.where((p) => !theirs.contains(p)).toList();
+      // Today's list: a word on a new square, or one never spelled before.
+      if (newCells.isNotEmpty || (!_everWords.contains(run.word) && run.positions.any(placed.contains))) {
+        todayWords.add(run.word);
+      }
       if (newCells.isEmpty) continue;
 
       // ── XP ──────────────────────────────────────────────────────────────
@@ -979,7 +985,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
           ));
     }
 
-    if (newXp <= 0 && newCoins <= 0 && !fogChanged && newlyActivated.isEmpty) return;
+    if (todayWords.isNotEmpty) unawaited(_countToday(todayWords, quiet: hint != null && !fogChanged));
+    if (newXp <= 0 && newCoins <= 0 && !fogChanged && newlyActivated.isEmpty)  return;
 
     if (newXp > 0) {
       ref.read(portfolioProvider.notifier).addXp(newXp);
@@ -2133,7 +2140,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       // A road is made as soon as a word of yours reaches them; its moment
       // waits its turn. (Never awaited: offline it can take a long while.)
       unawaited(_joinNeighbours(mine));
-      await _processExploreRewards(mine);
+      await _processExploreRewards(mine, placed);
       await _processVillagers(mine);
       await _claimWordOfDay(mine);
       await _claimClouds();
@@ -2187,6 +2194,15 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     } finally {
       _tipQueued = false;
     }
+  }
+
+  /// Adds [words] to today's list and says how far it is. [quiet]: something
+  /// more useful is being said under the word.
+  Future<void> _countToday(List<String> words, {required bool quiet}) async {
+    final n = await ref.read(todayListProvider.notifier).addWords(words, DateTime.now());
+    if (n == null || quiet || !mounted) return;
+    showLandingHint(
+        ref, n >= kTodayWords ? "Today's $kTodayWords new words are done!" : 'Today: $n of $kTodayWords new words');
   }
 
   static bool _sameHeld(List<HeldRun> a, List<HeldRun> b) {

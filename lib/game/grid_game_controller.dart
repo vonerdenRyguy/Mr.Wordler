@@ -397,8 +397,9 @@ class GridGameController extends StateNotifier<GridGameState> {
     );
   }
 
-  Future<WordCheckResult> checkWords() {
-    return _validator.findValidWords(
+  Future<WordCheckResult> checkWords({Future<bool> Function(String word)? isValid}) {
+    final validator = isValid == null ? _validator : WordValidator(isValid);
+    return validator.findValidWords(
       state.boardCells,
       state.config.boardWidth,
       state.config.boardHeight,

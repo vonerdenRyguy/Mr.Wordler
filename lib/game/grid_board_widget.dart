@@ -883,7 +883,12 @@ class GridRackView extends ConsumerWidget {
     this.bordered = true,
     this.cellPadding = 4.0,
     this.stripes = const {},
+    this.centerLastRow = false,
   });
+
+  // Centers a last row that isn't full, instead of leaving a gap on its
+  // right (the Daily: every row must be on screen, nothing scrolls).
+  final bool centerLastRow;
 
   // Rack index -> stripe color (Infinite Estate: a gift from the family).
   final Map<int, Color> stripes;
@@ -907,31 +912,43 @@ class GridRackView extends ConsumerWidget {
     // rackCells.length rather than config.rackSize: the rack can hold
     // extra bonus slots beyond its base size (see drawBonusLetter).
     final rackSize = ref.watch(gridGameControllerProvider.select((s) => s.rackCells.length));
+    final cells = List.generate(rackSize, (index) {
+      return Padding(
+        padding: EdgeInsets.all(cellPadding),
+        child: AspectRatio(
+          aspectRatio: 1.0,
+          child: GridTileWidget(
+            location: TileLocation(TileZone.rack, index),
+            isBoardStyle: false,
+            theme: theme,
+            isPinned: pinnedIndices.contains(index),
+            onTogglePin: onTogglePin,
+            stripe: stripes[index],
+          ),
+        ),
+      );
+    });
     return Container(
       decoration: bordered ? BoxDecoration(border: Border.all(color: Colors.black, width: 2.0)) : null,
       child: Center(
-        child: GridView.count(
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: crossAxisCount,
-          childAspectRatio: childAspectRatio,
-          shrinkWrap: true,
-          children: List.generate(rackSize, (index) {
-            return Padding(
-              padding: EdgeInsets.all(cellPadding),
-              child: AspectRatio(
-                aspectRatio: 1.0,
-                child: GridTileWidget(
-                  location: TileLocation(TileZone.rack, index),
-                  isBoardStyle: false,
-                  theme: theme,
-                  isPinned: pinnedIndices.contains(index),
-                  onTogglePin: onTogglePin,
-                  stripe: stripes[index],
-                ),
+        child: centerLastRow
+            ? LayoutBuilder(builder: (context, constraints) {
+                // Rounded down, or a hair of rounding drops a slot a row.
+                final width = (constraints.maxWidth / crossAxisCount * 4).floorToDouble() / 4;
+                return Wrap(
+                  alignment: WrapAlignment.center,
+                  children: [
+                    for (final cell in cells) SizedBox(width: width, height: width / childAspectRatio, child: cell),
+                  ],
+                );
+              })
+            : GridView.count(
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisCount: crossAxisCount,
+                childAspectRatio: childAspectRatio,
+                shrinkWrap: true,
+                children: cells,
               ),
-            );
-          }),
-        ),
       ),
     );
   }

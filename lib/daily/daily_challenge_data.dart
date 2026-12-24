@@ -1,4 +1,6 @@
 import '../portfolio/property_tier.dart';
+import '../settings/word_level.dart';
+import 'daily_steps.dart';
 
 // Result of a single day's attempt, kept so the "already played today"
 // screen and (later) the share card can show what happened without
@@ -73,6 +75,11 @@ class DailyChallengeData {
   final String? cluesDateKey;
   final int cluesUsed;
 
+  // Each word level's staircase; a level not here is untouched.
+  final Map<WordLevel, StepProgress> steps;
+
+  StepProgress stepsOf(WordLevel level) => steps[level] ?? const StepProgress();
+
   const DailyChallengeData({
     required this.lastPlayedDateKey,
     required this.streak,
@@ -82,6 +89,7 @@ class DailyChallengeData {
     required this.lastResult,
     this.cluesDateKey,
     this.cluesUsed = 0,
+    this.steps = const {},
   });
 
   int cluesUsedOn(String dateKey) => cluesDateKey == dateKey ? cluesUsed : 0;
@@ -107,6 +115,7 @@ class DailyChallengeData {
     DailyResult? lastResult,
     String? cluesDateKey,
     int? cluesUsed,
+    Map<WordLevel, StepProgress>? steps,
   }) {
     return DailyChallengeData(
       lastPlayedDateKey: lastPlayedDateKey ?? this.lastPlayedDateKey,
@@ -117,6 +126,7 @@ class DailyChallengeData {
       lastResult: lastResult ?? this.lastResult,
       cluesDateKey: cluesDateKey ?? this.cluesDateKey,
       cluesUsed: cluesUsed ?? this.cluesUsed,
+      steps: steps ?? this.steps,
     );
   }
 
@@ -129,6 +139,7 @@ class DailyChallengeData {
         'lastResult': lastResult?.toJson(),
         'cluesDateKey': cluesDateKey,
         'cluesUsed': cluesUsed,
+        'steps': {for (final e in steps.entries) e.key.name: e.value.toJson()},
       };
 
   factory DailyChallengeData.fromJson(Map<String, dynamic> json) => DailyChallengeData(
@@ -142,5 +153,10 @@ class DailyChallengeData {
             : null,
         cluesDateKey: json['cluesDateKey'] as String?,
         cluesUsed: json['cluesUsed'] as int? ?? 0,
+        steps: {
+          for (final level in WordLevel.values)
+            if ((json['steps'] as Map?)?[level.name] case final Map<String, dynamic> saved)
+              level: StepProgress.fromJson(saved),
+        },
       );
 }

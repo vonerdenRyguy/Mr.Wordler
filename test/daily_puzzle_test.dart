@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/daily/daily_puzzle.dart';
 import 'package:namer_app/daily/daily_seed.dart';
 import 'package:namer_app/game/balanced_draw.dart';
-import 'package:namer_app/settings/word_level.dart';
 
 void main() {
   final start = DateTime.utc(2026, 11, 14, 12);
@@ -30,7 +29,7 @@ void main() {
       final puzzle = dailyPuzzleFor(start.add(Duration(days: d)));
       final letters = puzzle.letters;
       final why = 'day $d (${puzzle.secretWord}): ${letters.join()}';
-      expect(letters.length, WordLevel.wordsmith.info.letters, reason: why);
+      expect(letters.length, puzzle.rules.letters, reason: why);
       expect(puzzle.theme.words.contains(puzzle.secretWord), isTrue, reason: why);
 
       final left = List<String>.from(letters);

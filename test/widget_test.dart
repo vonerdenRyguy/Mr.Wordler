@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:namer_app/daily/daily_steps.dart';
 import 'package:namer_app/daily/word_of_the_day.dart';
 import 'package:namer_app/game/word_landing.dart' show wordCheckProvider;
 import 'package:namer_app/letterra/globe_view.dart';
@@ -119,7 +120,8 @@ void main() {
     await goToHomePage(tester, 'Me');
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    onScreen(['Word of the day', today.word, 'Word to learn', 'Journey', 'Villagers']);
+    onScreen(['Word to learn', 'Journey', 'Villagers']);
+    expect(find.text(today.word), findsNothing); // a bonus in Today's list now
 
     // Family, with no family yet: two ways to start one.
     await goToHomePage(tester, 'Family');
@@ -138,13 +140,12 @@ void main() {
 
     final words = parseWordsOfTheDay(File('assets/words/word_of_the_day.json').readAsStringSync());
     final today = wordOfDayFor(DateTime.now(), words);
-    await goToHomePage(tester, 'Me');
-    await tester.tap(find.text('Word of the day'));
+    await openToday(tester);
+    await tester.tap(find.byKey(const ValueKey('today-bonus')));
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Word of the day'), findsNWidgets(2)); // the strip and the sheet
-    // The meaning is in the sheet (the strip keeps Me calm).
+    expect(find.text('Word of the day'), findsOneWidget);
     expect(find.text(today.meaning), findsOneWidget);
     expect(find.text('Spell it in your village today for +10 coins.'), findsOneWidget);
     expect(find.bySemanticsLabel(today.word), findsOneWidget);
@@ -168,7 +169,7 @@ void main() {
                 onPressed: () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => const DailyChallengeScreen(),
+                    builder: (_) => const DailyChallengeScreen(step: DailyStep.medium),
                   ),
                 ),
                 child: const Text('open daily'),
@@ -182,11 +183,11 @@ void main() {
     await tester.tap(find.text('open daily'));
     // Reaching the ready state starts a perpetual stopwatch, so wait for
     // it with bounded pumps instead of pumpAndSettle (see pumpUntilFound).
-    await pumpUntilFound(tester, find.text('Check words'));
+    await pumpUntilFound(tester, find.text('Clue'));
 
     expect(tester.takeException(), isNull);
     expect(find.byType(ErrorWidget), findsNothing);
-    expect(find.text('Check words'), findsOneWidget);
+    expect(find.text('Clue'), findsOneWidget);
     expect(find.text('Give up'), findsOneWidget);
     expect(oneLetterTileFinder(), findsNWidgets(16));
 
@@ -200,7 +201,9 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byType(ErrorWidget), findsNothing);
-    // Giving up pops back to the root screen.
+    // Giving up asks about tomorrow's step, then goes back to the root screen.
+    await tester.tap(find.text('Medium again'));
+    await tester.pumpAndSettle();
     expect(find.text('open daily'), findsOneWidget);
 
     // Reopening today should now show the locked-out view, not a fresh board.

@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:namer_app/daily/daily_steps.dart';
 import 'package:namer_app/daily/daily_easy_words.dart';
 import 'package:namer_app/daily/daily_puzzle.dart';
 import 'package:namer_app/daily/daily_seed.dart';
@@ -87,7 +88,7 @@ Future<_FakeSpeaker> _openDaily(WidgetTester tester, WordLevel level) async {
         body: Builder(
           builder: (context) => ElevatedButton(
             onPressed: () => Navigator.push(
-                context, MaterialPageRoute(builder: (_) => DailyChallengeScreen(today: _today, level: level))),
+                context, MaterialPageRoute(builder: (_) => DailyChallengeScreen(today: _today, level: level, step: DailyStep.medium))),
             child: const Text('open daily'),
           ),
         ),
@@ -134,9 +135,8 @@ void main() {
 
       for (final level in WordLevel.values) {
         final puzzle = dailyPuzzleFor(date, level);
-        final info = level.info;
         expect(puzzle.theme.id, full.theme.id);
-        expect(puzzle.letters.length, info.letters, reason: '$level day $d');
+        expect(puzzle.letters.length, puzzle.rules.letters, reason: '$level day $d');
         // The secret word can be spelled from the letters.
         final pool = [...puzzle.letters];
         for (final l in puzzle.secretWord.split('')) {
@@ -205,7 +205,7 @@ void main() {
     final secret = puzzle.secretWord;
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Sprout'), findsOneWidget);
+    expect(find.text('Medium'), findsOneWidget);
     expect(find.text('Check words'), findsNothing);
     expect(find.text('Give up'), findsNothing);
     expect(find.text('Next letter'), findsOneWidget);
@@ -232,8 +232,8 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('You found it!'), findsOneWidget);
     expect(find.text(puzzle.meaning!), findsOneWidget);
-    expect(find.text('+20 coins'), findsOneWidget);
-    expect(container.read(portfolioProvider).currency, 20);
+    expect(find.text('+25 coins'), findsOneWidget); // 20 for the word, 5 for Medium
+    expect(container.read(portfolioProvider).currency, 25);
 
     await tester.tap(find.text('Hear the word'));
     await _pumpFor(tester, 2);
@@ -249,7 +249,7 @@ void main() {
     await _openDaily(tester, WordLevel.explorer);
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Explorer'), findsOneWidget);
+    expect(find.text('Medium'), findsOneWidget);
     expect(find.text('5 left'), findsOneWidget);
     expect(find.text('You can finish with 2 letters left over.'), findsOneWidget);
     final container = ProviderScope.containerOf(tester.element(find.byType(GameLayout)));
@@ -294,50 +294,76 @@ void main() {
   testWidgets('a new player picks a level before their first Daily, and only once', (tester) async {
     await pumpApp(tester);
     expect(tester.takeException(), isNull);
-    await goToHomePage(tester, 'Me');
-    await tester.tap(find.text('Daily puzzle'));
+    await openDailyFromToday(tester);
     await tester.pumpAndSettle();
     expect(find.text('Your word level'), findsOneWidget);
     await tester.tap(find.text('Sprout'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Use Sprout'));
     await _pumpFor(tester, 8);
-    expect(find.text('Sprout'), findsOneWidget);
+    expect(find.text('8 letters, no clock'), findsOneWidget);
+    await tester.tap(find.text('Play'));
+    await _pumpFor(tester, 8);
+    expect(find.text('Medium'), findsOneWidget);
 
     await leaveRound(tester);
     expect(tester.takeException(), isNull);
 
     // The second time there is no picker.
-    await goToHomePage(tester, 'Me');
-    await tester.tap(find.text('Daily puzzle'));
+    await openDailyFromToday(tester);
     await _pumpFor(tester, 8);
     expect(find.text('Your word level'), findsNothing);
-    expect(find.text('Sprout'), findsOneWidget);
+    expect(find.text('8 letters, no clock'), findsOneWidget);
+    await tester.tap(find.text('Play'));
+    await _pumpFor(tester, 8);
+    expect(find.text('Medium'), findsOneWidget);
     await leaveRound(tester);
   });
 
   testWidgets('a saved level opens its own puzzle straight away', (tester) async {
     SharedPreferences.setMockInitialValues({SettingsController.wordLevelKey: 'explorer'});
     await pumpApp(tester);
-    await goToHomePage(tester, 'Me');
-    await tester.tap(find.text('Daily puzzle'));
+    await openDailyFromToday(tester);
     await _pumpFor(tester, 8);
     expect(find.text('Your word level'), findsNothing);
-    expect(find.text('Explorer'), findsOneWidget);
+    expect(find.text('12 letters, no clock'), findsOneWidget);
+    await tester.tap(find.text('Play'));
+    await _pumpFor(tester, 8);
+    expect(find.text('Medium'), findsOneWidget);
     await leaveRound(tester);
   });
 
-  test('Check wins once few enough letters are left', () {
+  test('a round wins with every letter placed; Explorer may finish with 2 left', () {
     DailyCheck check(bool ok, int left, int allowed) =>
         dailyCheckOutcome(boardOk: ok, lettersLeft: left, leftoverAllowed: allowed);
-    // Explorer: 2 may be left over.
-    expect(check(true, 2, 2), DailyCheck.win);
+    // Explorer: 2 may be left over, but it's the player's call.
+    expect(check(true, 2, 2), DailyCheck.canFinish);
     expect(check(true, 0, 2), DailyCheck.win);
-    expect(check(true, 3, 2), DailyCheck.placeMore);
+    expect(check(true, 3, 2), DailyCheck.playing);
     expect(check(false, 0, 2), DailyCheck.notYet);
     // Wordsmith: every letter.
     expect(check(true, 0, 0), DailyCheck.win);
-    expect(check(true, 1, 0), DailyCheck.notYet);
+    expect(check(true, 1, 0), DailyCheck.playing);
+  });
+
+  testWidgets('Explorer: Finish now shows with 2 letters left and ends the round', (tester) async {
+    _phone(tester);
+    await _openDaily(tester, WordLevel.explorer);
+    final container = ProviderScope.containerOf(tester.element(find.byType(GameLayout)));
+    final controller = container.read(gridGameControllerProvider.notifier);
+    // 10 letters: a row of 8 and 2 below its first.
+    final spots = [for (int i = 0; i < 8; i++) i, 8, 16];
+    for (int i = 0; i < 9; i++) {
+      controller.moveTile(TileLocation(TileZone.rack, i), TileLocation(TileZone.board, spots[i]));
+    }
+    await _pumpFor(tester);
+    expect(find.text('Finish now'), findsNothing);
+    controller.moveTile(const TileLocation(TileZone.rack, 9), TileLocation(TileZone.board, spots[9]));
+    await _pumpFor(tester, 12);
+    await tester.tap(find.text('Finish now'));
+    await _pumpFor(tester, 6);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Done'), findsOneWidget);
   });
 }
 

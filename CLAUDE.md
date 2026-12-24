@@ -979,6 +979,42 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   - **The pictures are placeholders** drawn in `story_art.dart`. Ryan's painted layers go in `assets/intro/` by the file names in its `README.md`; each one found there replaces that layer, no code change. `flutter test tool/story_shots_test.dart` renders every scene to `build/shots/story-*.png`. Tests: `test/opening_story_test.dart`.
   - The sprint plan is the Claude Doc "Mr Wordler: 4-month sprint plan" (https://claude.ai/artifact/AdXPExY9PixHgnFJzt8Ef4).
 
+- **The Daily checks itself** (branch `daily-layout`, 2026-12-23, Ryan's notes). No Check button and no letters-left count. Clue sits in the top bar at the left; the 16 letters are three rows of bigger tiles (8 across on a short phone). The round wins by itself 0.7 s after the last letter is placed in real words that all join up (`_checkBoard`; the clock can't take back a win during that pause, and a move during it keeps the round going). A full board that isn't right yet says why in one red line under the rack (`dailyProblem`). Explorer gets a small "Finish now" with 2 or fewer letters left. `GameLayout` is the Daily's only. Pictures: `flutter test tool/daily_shots_test.dart`.
+
+- **Today's list** (branch `today-bar`, on top of `daily-layout`; canvas TB1-TB4).
+  A slim bar on Play above My village (`TodayBar`, `lib/screens/today_view.dart`)
+  opens a sheet: the Daily (win or lose), 3 new village words, a bonus word
+  (the word of the day) and one extra Letter Fair game a day.
+  - `lib/daily/today_list.dart`: saved per player as `todayListData`. Both
+    things done = a present, +25 coins (`kTodayCoins`), once a day; it waits if
+    not opened. `daysDone` counts finished days for Your road (not built).
+    Missing a day costs nothing.
+  - A village word counts when it covers a new square, or was never spelled
+    before and a letter of it was just laid (`_processExploreRewards`).
+  - Extra game (`kTodayGames`: Duck Pond, Tug, Bottle Words, Word Bridge, one
+    a day in turn): +10 once, read from `fairHomesData.played`. Tug and Word
+    Bridge now count as played after your own turn.
+  - Me lost the Daily, the word of the day and the red "!"; it keeps Word to
+    learn. `HomeScreen._tellToday` pays and shows the moments.
+  - `tool/today_shots_test.dart` renders `build/shots/today-*.png`.
+- **Daily steps** (branch `daily-layout`, 2026-12-23; not merged): each word
+  level has its own staircase, Easy / Medium / Hard / Expert.
+  - **Every number is in `lib/daily/daily_steps.dart`** (`kDailySteps`:
+    letters, board, clues, left over, seconds; `kStepCoins`;
+    `kWinsToOpen` 3). They are starting guesses until Ryan has test-played.
+    Medium is the old puzzle with the same letters. `WordLevelInfo` no
+    longer holds any round numbers.
+  - Saved in `dailyChallengeData.steps` per word level (`StepProgress`: the
+    step stood on, wins on each; wins never go down). Easy and Medium are
+    always open.
+  - `lib/screens/daily_steps_view.dart`: `DailyStartView` (before the round,
+    so no clock runs yet) and `StepAskView` (after it, only when a step just
+    opened or a round was lost above Easy). Tests skip the start page with
+    `DailyChallengeScreen(step: ...)`.
+  - **Test page** (`daily_test_screen.dart`): `--dart-define=DAILY_TEST=true`
+    puts "Test letters and time" on the Daily. Any letters / clock / left over,
+    as often as you like; saves nothing but its own list (`dailyTestTries`).
+    Never pass it for the friends' build.
 - **Villager homes and Reminders** (branch `block-houses-and-reminders`, cut from Sprint 1's, 2026-12-15, merged to master 2026-12-20 with spec-42; build 2052 on the A53, S24 not installed). Ryan and Max's idea; Ryan left the design to Claude Code and will look later.
   - **Villager homes:** a block of your letters with every square filled by real words grows a home on it. `lib/village/block_homes.dart` (pure): Cottage 2x2, Longhouse 2x3, Manor 3x3, Great Hall 3x4, Word Palace 4x4 (either way round); best first, no letter in two homes, unsure letters never count. Room 2/3/5/7/10, coins 10/15/30/50/100, wishes from someone living there pay +1..+5.
   - Coins are paid once per home of "this kind or better" (`homesPaid` in the village save, optional, no version bump), so taking a block apart and refilling it pays nothing. An old village's blocks are all paid on its first visit, in one moment.

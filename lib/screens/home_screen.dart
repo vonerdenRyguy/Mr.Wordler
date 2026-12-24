@@ -11,7 +11,8 @@ import '../game/word_runs.dart' show WordRun;
 import '../ui/home_rows.dart';
 import '../ui/loading_screen.dart';
 import '../daily/daily_challenge_controller.dart';
-import '../daily/daily_seed.dart' show isConsecutiveDay;
+import '../daily/daily_seed.dart' show dailyDateKey, isConsecutiveDay;
+import '../daily/today_list.dart';
 import '../daily/word_of_the_day.dart';
 import '../daily/word_of_the_day_controller.dart';
 import '../learn/learn_controller.dart';
@@ -30,11 +31,7 @@ import '../players/player_summary.dart';
 import '../players/players.dart';
 import '../portfolio/portfolio_controller.dart';
 import '../settings/settings_controller.dart';
-import '../settings/word_level.dart';
 import '../sound/sound_service.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import '../lore/lore_data.dart';
-import '../lore/postcards.dart';
 import '../ui/chunky_button.dart';
 import '../ui/home_nav.dart';
 import '../ui/tokens.dart';
@@ -56,6 +53,9 @@ import 'daily_challenge_screen.dart';
 import 'family_online_screens.dart';
 import 'family_page.dart';
 import '../fair/fair_controller.dart';
+import '../fair/bottle_screen.dart';
+import '../fair/duck_pond_screen.dart';
+import '../fair/fair_homes.dart';
 import '../fair/fair_screen.dart';
 import '../fair/turn_news.dart';
 import 'family_screens.dart';
@@ -67,15 +67,17 @@ import 'planet_moments.dart';
 import 'settings_screen.dart';
 import 'turn_scene.dart';
 import 'shop_screen.dart';
+import 'today_view.dart';
 import '../shop/shop_controller.dart';
 import 'word_level_screen.dart';
-import '../ui/next_daily.dart';
+import '../ui/reward_moment.dart';
 import 'journey_screen.dart';
 import '../reminders/reminder_controller.dart';
 import '../reminders/reminder_screens.dart' show askAboutReminders;
 import '../reminders/reminders.dart';
 import '../villagers/word_asks.dart';
 import '../villagers/village_book.dart' show Villager;
+import '../villagers/presents.dart' show kPresentAsset;
 import 'saved_villagers_host.dart';
 import 'villager_album.dart';
 import '../ui/xp_pop.dart';
@@ -124,23 +126,6 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProviderStateMixin {
   _Village? _village;
-
-  /// spec-34: the Journey's next goal, for the banner on Play.
-  String? _journeyGoal;
-
-  // spec-36: a note from Mr. W replaces the goal banner until it is tapped.
-  Postcard? _postcard;
-
-  Future<void> _dismissPostcard() async {
-    final card = _postcard;
-    if (card == null) return;
-    final prefs = await SharedPreferences.getInstance();
-    final key = PlayerKeys.of('postcardsSeen');
-    await prefs.setStringList(key, [...?prefs.getStringList(key), card.id]);
-    if (!mounted) return;
-    setState(() => _postcard = null);
-    _loadVillage();
-  }
 
   /// The slow loop behind Me and Family (clouds, drifting pattern). It only
   /// runs while one of those pages is showing and Reduce motion is off.
@@ -194,10 +179,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     }
     // After the first frame, so Home draws straight away with the static
     // picture.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       _loadVillage();
       // Family-word coins won while someone else held the phone.
-      claimFamilyCoins(ref, context);
+      await claimFamilyCoins(ref, context);
+      await _tellToday();
     });
   }
 
@@ -438,13 +424,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     unawaited(ref.read(reminderProvider.notifier).plan());
     unawaited(_openTappedNote());
     _find = _findIn(saved);
-    final prefs = await SharedPreferences.getInstance();
-    _postcard = postcardFor(saved, {...?prefs.getStringList(PlayerKeys.of('postcardsSeen'))});
-    _journeyGoal = goalFromSave(
-      saved,
-      cloudsOpen: (saved?.wallSeen ?? false) || kCloudsTestOpen || (ref.read(familyOnlineProvider).planet?.wallOpen ?? false),
-      level: ref.read(settingsProvider).wordLevel,
-    )?.text;
     if (saved == null || saved.boardCells.every((c) => c == null)) {
       setState(() => _village = (
             hasSave: saved != null,
@@ -636,6 +615,60 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     // The village (buildings, Journal) may have changed.
     _loadVillage();
     await claimFamilyCoins(ref, context);
+    await _tellToday();
+  }
+
+  // Today's list (2026-12-24): the present once both things are done, and the
+  // extra game's coins. Paid before the moment opens. Off screen it waits: the
+  // bar says so.
+  Future<void> _tellToday() async {
+    if (!mounted) return;
+    final list = ref.read(todayListProvider.notifier);
+    await list.settle(ref.read(dailyChallengeProvider).lastPlayedDateKey);
+    if (!mounted || !_onTop) return;
+    final settings = ref.read(settingsProvider);
+    if (!settings.loaded || !settings.homeIntroSeen) return;
+    final portfolio = ref.read(portfolioProvider.notifier);
+    await portfolio.ready;
+    if (!mounted || !_onTop) return;
+    if (ref.read(todayListProvider).waiting && await list.openPresent()) {
+      portfolio.addCurrency(kTodayCoins);
+      if (!mounted) return;
+      await showRewardMoment(context,
+          title: 'Today is done!',
+          message: 'A present for you: $kTodayCoins coins.',
+          picture: Image.asset(kPresentAsset, width: 130, height: 130),
+          coins: kTodayCoins,
+          buttonLabel: 'Open it');
+    }
+    final now = DateTime.now();
+    final game = todayGame(now);
+    if ((await loadFairHomes()).played[game.name] != dailyDateKey(now)) return;
+    if (!mounted || !_onTop || !await list.claimExtra(now)) return;
+    portfolio.addCurrency(kTodayExtraCoins);
+    if (!mounted) return;
+    await showRewardMoment(context,
+        title: 'Extra prize!', message: 'You played ${game.title} today.', coins: kTodayExtraCoins);
+  }
+
+  Future<void> _openToday(TodayFacts facts, WordOfDay? word) async {
+    if (facts.present) return _tellToday();
+    final choice = await showVillageSheet<TodayChoice>(context, TodaySheet(facts: facts));
+    if (choice == null || !mounted) return;
+    switch (choice) {
+      case TodayChoice.daily:
+        await _openDaily(facts.dailyDone);
+      case TodayChoice.village:
+        await _open(InfiniteEstateScreen(planet: _planet));
+      case TodayChoice.bonus:
+        if (word != null) _openWordOfDay(word, facts.bonusDone);
+      case TodayChoice.extra:
+        await _open(switch (facts.game) {
+          FairGame.pond => const DuckPondScreen(),
+          FairGame.bottle => const BottleScreen(),
+          final g => FairScreen(open: g.name),
+        });
+    }
   }
 
   // The opening story is over: the word level comes next, then the welcome
@@ -835,7 +868,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     });
     final portfolio = ref.watch(portfolioProvider);
     final settings = ref.watch(settingsProvider);
-    final wordLevel = settings.wordLevel;
     final level = levelInfoForXp(portfolio.totalXp);
     final daily = ref.watch(dailyChallengeProvider);
     final now = DateTime.now();
@@ -846,6 +878,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     final wordOfDay = (words == null || words.isEmpty) ? null : wordOfDayFor(now, words);
     ref.watch(wordOfDayProvider);
     final wordClaimed = ref.read(wordOfDayProvider.notifier).claimedToday(now);
+    final todayList = ref.watch(todayListProvider);
+    final todayNow = todayList.on(dailyDateKey(now));
+    final today = TodayFacts(
+      dailyDone: playedToday,
+      words: todayNow.words.length,
+      present: todayList.waiting,
+      extraDone: todayNow.extraDone,
+      game: todayGame(now),
+      streak: liveStreak,
+      bonusWord: wordOfDay?.word,
+      bonusDone: wordClaimed,
+    );
     final learn = ref.watch(learnProvider);
     final players = ref.watch(playersProvider);
     ref.listen(tappedReminderProvider, (_, __) => _openTappedNote());
@@ -875,10 +919,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     if (requests < _requestsSeen) _requestsSeen = requests;
     final unseen = newNotes.difference(_tabSeen).length + requests - _requestsSeen;
     final facts = TipFacts(
-      playedToday: playedToday,
       buildings: _village?.buildings,
       waitingFromFamily: unseen,
-      wordOfDayClaimed: wordClaimed || wordOfDay == null,
     );
     final hidden = ref.watch(hiddenTipsProvider);
     final tip = settings.showTips ? homeTipFor(HomePage.values[_page], facts) : null;
@@ -906,15 +948,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         level: level,
         player: players.current,
         lanternLighter: _village?.lanternSeen ?? false,
-        wordOfDay: wordOfDay,
-        wordClaimed: wordClaimed,
-        wordLevel: wordLevel,
-        playedToday: playedToday,
-        streak: liveStreak,
-        now: now,
-        onDaily: () => _openDaily(playedToday),
         onRename: _renameMe,
-        onWordOfDay: wordOfDay == null ? null : () => _openWordOfDay(wordOfDay, wordClaimed),
         onJourney: _openJourney,
         onVillagers: _openVillagers,
         learnDone: learn.doneToday(now),
@@ -929,15 +963,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         skyKey: _skyKey,
         badgeKey: _badgeKey,
         badgePop: _badgePop,
-        playedToday: playedToday,
-        wordDone: wordClaimed || wordOfDay == null,
-        streak: liveStreak,
-        onDaily: () => _openDaily(playedToday),
+        today: today,
+        onToday: () => _openToday(today, wordOfDay),
         onPlanet: _openPlanet,
         onVisit: () => _open(InfiniteEstateScreen(planet: _planet)),
         onGames: () => _open(const FairScreen()),
-        journeyGoal: _postcard?.text ?? _journeyGoal,
-        onJourney: _postcard != null ? _dismissPostcard : _openJourney,
       ),
       if (!hasFamily)
         Wallpaper(
@@ -1092,7 +1122,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                       index: _page,
                       onTap: _goTo,
                       tabs: [
-                        HomeTabInfo('Me', Icons.person, alert: !playedToday && _page != HomePage.me.index),
+                        const HomeTabInfo('Me', Icons.person),
                         const HomeTabInfo('Play', Icons.home),
                         HomeTabInfo('Family', Icons.groups, badge: _page == HomePage.family.index ? 0 : unseen),
                       ],
@@ -1223,28 +1253,20 @@ class _RenderReportSize extends RenderProxyBox {
 // ---- Play ---------------------------------------------------------------------
 
 /// Play (spec-18b): the planet slowly turning by itself. Tap it for planet
-/// mode; the gold button goes straight into your village. The Daily is on Me
-/// (spec-22). Swipes always change pages.
+/// mode; the gold button goes straight into your village, and the slim
+/// bar above it opens Today's list. Swipes always change pages.
 class _PlayPage extends ConsumerStatefulWidget {
   const _PlayPage({
     required this.planet,
     required this.skyKey,
     required this.badgeKey,
     required this.badgePop,
-    required this.playedToday,
-    required this.wordDone,
-    required this.streak,
-    required this.onDaily,
+    required this.today,
+    required this.onToday,
     required this.onPlanet,
     required this.onVisit,
     required this.onGames,
-    this.journeyGoal,
-    required this.onJourney,
   });
-
-  /// spec-34: the next goal, shown as a banner above the Today strip.
-  final String? journeyGoal;
-  final VoidCallback onJourney;
 
   final ValueNotifier<PlanetData?> planet;
 
@@ -1253,11 +1275,9 @@ class _PlayPage extends ConsumerStatefulWidget {
   final GlobalKey skyKey, badgeKey;
   final int badgePop;
 
-  /// For the Today strip: what is done today and the Daily streak.
-  final bool playedToday;
-  final bool wordDone;
-  final int streak;
-  final VoidCallback onDaily;
+  /// The slim bar: what is done today, and what is next.
+  final TodayFacts today;
+  final VoidCallback onToday;
   final VoidCallback onPlanet;
   final VoidCallback onVisit;
 
@@ -1288,7 +1308,7 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
     return LayoutBuilder(builder: (context, constraints) {
       // The planet's picture runs to the edges; its middle sits between the
       // top bar and the button (a little low, for the Lantern on top).
-      const banner = 0.0; // the goal banner and Today strip live on Me now
+      final banner = todayBarHeight(scale) + WSize.gap2;
       final controlsTop = constraints.maxHeight - pad.bottom - 78 - 12 * scale - banner;
       final skyHeight = math.max(300.0, pad.top + controlsTop + 76);
       return Stack(
@@ -1340,6 +1360,8 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
                       onTap: widget.onGames,
                     ),
                   ),
+                  const SizedBox(height: WSize.gap2),
+                  TodayBar(key: const ValueKey('today-bar'), facts: widget.today, onTap: widget.onToday),
                   const SizedBox(height: WSize.gap2),
                   ChunkyButton(
                     key: const ValueKey('home-my-village'),
@@ -1575,47 +1597,6 @@ class _FloatingHeart extends StatelessWidget {
   }
 }
 
-class _CalendarTile extends StatelessWidget {
-  const _CalendarTile({required this.month, required this.day, this.small = false});
-
-  final String month;
-  final int day;
-
-  /// A row's size (Me's Today card), else the old card's.
-  final bool small;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: small ? 42 : 48,
-      height: small ? 44 : 52,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: WColors.white,
-        border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Column(children: [
-        Container(
-          width: double.infinity,
-          color: WColors.brick,
-          padding: const EdgeInsets.symmetric(vertical: 1),
-          child: Text(month,
-              textAlign: TextAlign.center,
-              textScaler: TextScaler.noScaling,
-              style: WText.buttonSmall.copyWith(fontSize: 11, color: WColors.white)),
-        ),
-        Expanded(
-          child: Center(
-            child: Text('$day',
-                textScaler: TextScaler.noScaling, style: WText.number.copyWith(fontSize: small ? 20 : 24, color: WColors.ink)),
-          ),
-        ),
-      ]),
-    );
-  }
-}
-
 // ---- Me -----------------------------------------------------------------------
 
 /// spec-19: the Lantern lighter badge on your picture.
@@ -1645,15 +1626,7 @@ class _MePage extends StatelessWidget {
     required this.reduceMotion,
     required this.level,
     required this.player,
-    required this.wordOfDay,
-    required this.wordClaimed,
-    required this.wordLevel,
-    required this.playedToday,
-    required this.streak,
-    required this.now,
-    required this.onDaily,
     required this.onRename,
-    required this.onWordOfDay,
     required this.onJourney,
     required this.onVillagers,
     required this.learnDone,
@@ -1675,26 +1648,15 @@ class _MePage extends StatelessWidget {
   final bool lanternLighter;
   final LevelInfo level;
   final Player player;
-  final WordOfDay? wordOfDay;
-  final bool wordClaimed;
-  final WordLevel wordLevel;
-  final bool playedToday;
-  final int streak;
-  final DateTime now;
-  final VoidCallback onDaily;
   final VoidCallback onRename;
-  final VoidCallback? onWordOfDay;
   final VoidCallback onJourney;
   final VoidCallback onVillagers;
-
-  static const _months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
   @override
   Widget build(BuildContext context) {
     final toNext = (level.xpForNextLevel - level.xpIntoLevel).clamp(0, 1 << 30);
-    final word = wordOfDay;
-    // Three groups, each a heading over one card (2026-12-10): you, today's
-    // three things, and where to explore.
+    // Three groups, each a heading over one card (2026-12-10): you, a word to
+    // learn, and where to explore. Today's things are on Play (2026-12-24).
     return _PageBody(children: [
       _ProfileCard(
         reduceMotion: reduceMotion,
@@ -1705,50 +1667,8 @@ class _MePage extends StatelessWidget {
         onRename: onRename,
       ),
       const SizedBox(height: kHomeGroupGap),
-      SectionHeading('TODAY',
-          trailing: playedToday ? const NextDailyText() : null),
+      const SectionHeading('LEARN'),
       GroupCard(children: [
-        HomeRow(
-          key: ValueKey(playedToday ? 'daily-done' : 'daily-card'),
-          semanticsLabel: playedToday
-              ? 'Daily puzzle. Done for today${streak >= 2 ? '. $streak-day streak' : ''}'
-              : 'Daily puzzle. Not played yet${streak >= 2 ? '. $streak-day streak' : ''}',
-          // The same red "!" as the Me tab, so it's clear what that one is for.
-          leading: Stack(clipBehavior: Clip.none, children: [
-            _CalendarTile(month: _months[now.month - 1], day: now.day, small: true),
-            if (!playedToday)
-              const Positioned(top: -9, right: -11, child: AlertBadge('!', key: ValueKey('daily-alert'))),
-          ]),
-          title: 'Daily puzzle',
-          subtitle: playedToday
-              ? (streak >= 2 ? '$streak days in a row' : 'Played today')
-              : (streak >= 2 ? '$streak-day streak. Keep it going!' : 'A new one is ready!'),
-          trailing: playedToday
-              ? const RowDone()
-              : const RowChip(text: 'Play', color: WColors.sun, icon: Icons.play_arrow_rounded),
-          onTap: onDaily,
-        ),
-        HomeRow(
-          semanticsLabel: word == null
-              ? 'Word of the day'
-              : 'Word of the day: ${word.word}. ${wordClaimed ? 'Done' : 'Spell it in your village for $kWordOfDayCoins coins'}. Open.',
-          leading: const RowIcon(icon: Icons.eco, color: WColors.leafTint, iconColor: WColors.grass),
-          title: 'Word of the day',
-          titleWidget: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Word of the day', maxLines: 1, style: WText.label),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(word?.word ?? '', maxLines: 1, style: WText.heading.copyWith(fontSize: 22, letterSpacing: 2)),
-            ),
-          ]),
-          trailing: word == null
-              ? null
-              : wordClaimed
-                  ? const RowDone()
-                  : const RowChip(text: '+$kWordOfDayCoins', icon: Icons.monetization_on),
-          onTap: onWordOfDay,
-        ),
         HomeRow(
           key: const ValueKey('me-learn'),
           semanticsLabel: learnDone

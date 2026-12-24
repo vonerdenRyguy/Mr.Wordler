@@ -5,6 +5,7 @@ import '../game/balanced_draw.dart';
 import '../settings/word_level.dart';
 import 'daily_easy_words.dart';
 import 'daily_seed.dart';
+import 'daily_steps.dart';
 import 'daily_themes.dart';
 
 // Today's Daily puzzle (spec-05): a theme, a secret word from that theme,
@@ -15,7 +16,9 @@ class DailyPuzzle {
   final DailyTheme theme;
   final WordLevel level;
   final String secretWord; // uppercase
-  final List<String> letters; // exactly level.info.letters, uppercase
+  final List<String> letters; // exactly rules.letters, uppercase
+  final DailyStep step;
+  final DailyRules rules;
 
   /// What the secret word means, when it is bundled with the app (Sprout
   /// words). Null = look it up.
@@ -25,7 +28,9 @@ class DailyPuzzle {
     required this.theme,
     required this.secretWord,
     required this.letters,
+    required this.rules,
     this.level = WordLevel.wordsmith,
+    this.step = DailyStep.medium,
     this.meaning,
   });
 }
@@ -36,17 +41,27 @@ const int kDailyLetterCount = 21;
 // The balanced-rack rules for a letter count: (min vowels, max vowels,
 // max hard letters, max of any one letter).
 ({int minVowels, int maxVowels, int maxHard, int maxOfOne}) _rulesFor(int count) => switch (count) {
+      <= 6 => (minVowels: 2, maxVowels: 3, maxHard: 0, maxOfOne: 2),
       <= 8 => (minVowels: 3, maxVowels: 4, maxHard: 0, maxOfOne: 2),
       <= 12 => (minVowels: 4, maxVowels: 5, maxHard: 1, maxOfOne: 2),
       <= 16 => (minVowels: 5, maxVowels: 7, maxHard: 1, maxOfOne: 3),
-      _ => (minVowels: 7, maxVowels: 9, maxHard: 2, maxOfOne: 3),
+      <= 21 => (minVowels: 7, maxVowels: 9, maxHard: 2, maxOfOne: 3),
+      _ => (minVowels: 8, maxVowels: 10, maxHard: 2, maxOfOne: 3),
     };
 
 /// Today's puzzle for a word level (spec-06). Every level shares the day's
 /// theme. Wordsmith gets any of its words; Explorer gets one of
 /// the theme's shorter words (5 letters or fewer); Sprout gets a 3-4 letter
-/// word with its meaning bundled.
-DailyPuzzle dailyPuzzleFor(DateTime date, [WordLevel level = WordLevel.wordsmith]) {
+/// word with its meaning bundled. The hidden word is the same on every step;
+/// the letters around it are not. [rules] replaces the step's own numbers
+/// (the test page).
+DailyPuzzle dailyPuzzleFor(
+  DateTime date, [
+  WordLevel level = WordLevel.wordsmith,
+  DailyStep step = DailyStep.medium,
+  DailyRules? rules,
+]) {
+  final round = rules ?? dailyRulesFor(level, step);
   final day = dayNumber(date);
   // Themes go round in order; each theme walks through its own words in
   // order, so a secret word doesn't repeat until every word has been used.
@@ -70,13 +85,17 @@ DailyPuzzle dailyPuzzleFor(DateTime date, [WordLevel level = WordLevel.wordsmith
       secretWord = theme.words[turn % theme.words.length];
   }
   // Wordsmith keeps the seed it always had; the other levels get their own.
-  final seed = dailySeedForDate(date) + (level == WordLevel.wordsmith ? 0 : level.index + 1);
+  final seed = dailySeedForDate(date) + (level == WordLevel.wordsmith ? 0 : level.index + 1) +
+      // Medium keeps the letters it had before there were steps.
+      (step == DailyStep.medium ? 0 : 7919 * (step.index + 1));
   return DailyPuzzle(
     theme: theme,
     level: level,
+    step: step,
+    rules: round,
     secretWord: secretWord,
     meaning: meaning,
-    letters: dailyLettersFor(secretWord, seed, count: level.info.letters),
+    letters: dailyLettersFor(secretWord, seed, count: round.letters),
   );
 }
 

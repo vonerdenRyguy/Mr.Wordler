@@ -9,6 +9,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:namer_app/daily/daily_steps.dart';
+import 'package:namer_app/daily/daily_challenge_controller.dart';
 import 'package:namer_app/daily/daily_puzzle.dart';
 import 'package:namer_app/dictionary/definition_service.dart';
 import 'package:namer_app/game/grid_providers.dart';
@@ -52,18 +54,18 @@ Future<void> _pumpFor(WidgetTester tester, [int times = 4]) async {
   }
 }
 
-Future<void> _openDaily(WidgetTester tester, {String? meaning}) async {
+Future<void> _openDaily(WidgetTester tester, {String? meaning, bool Function(String)? realWord}) async {
   await tester.pumpWidget(ProviderScope(
     overrides: [
       definitionServiceProvider.overrideWithValue(_FakeDefinitions(meaning)),
-      wordCheckProvider.overrideWithValue((word) async => true),
+      wordCheckProvider.overrideWithValue((word) async => realWord?.call(word) ?? true),
     ],
     child: MaterialApp(
       home: Scaffold(
         body: Builder(
           builder: (context) => ElevatedButton(
             onPressed: () =>
-                Navigator.push(context, MaterialPageRoute(builder: (_) => DailyChallengeScreen(today: _today))),
+                Navigator.push(context, MaterialPageRoute(builder: (_) => DailyChallengeScreen(today: _today, step: DailyStep.medium))),
             child: const Text('open daily'),
           ),
         ),
@@ -94,8 +96,13 @@ void main() {
     expect(find.text('Clue'), findsOneWidget);
     expect(find.text('3 left'), findsOneWidget);
     expect(find.text('Swap'), findsNothing);
-    expect(find.byType(SwapDropTarget), findsNothing);
-    expect(find.text('Find the secret word for a bonus.'), findsOneWidget);
+    // It checks itself: no button for it, and no count of letters left.
+    expect(find.text('Check words'), findsNothing);
+    expect(find.text('Left'), findsNothing);
+    // The clue sits in the top bar, left of the clock.
+    expect(tester.getCenter(find.text('Clue')).dy, lessThan(100));
+    expect(tester.getCenter(find.text('Clue')).dx, lessThan(tester.getCenter(find.text('Give up')).dx));
+    expect(find.text('Use every letter in words that join up.'), findsOneWidget);
     for (int i = 0; i < _puzzle.secretWord.length; i++) {
       expect(_slot(i), findsOneWidget);
     }
@@ -224,6 +231,58 @@ void main() {
       final box = tester.getRect(find.byWidget(element.widget));
       expect(screen.contains(box.topLeft) && screen.contains(box.bottomRight), isTrue);
     }
-    expect(find.text('Check words'), findsOneWidget);
+    expect(find.text('Clue'), findsOneWidget);
+  });
+
+  // Puts every rack letter on the board: a full row of 10 and a column of 6
+  // hanging from its first letter, less the last [keep].
+  Future<void> placeAll(WidgetTester tester, {int keep = 0}) async {
+    final container = ProviderScope.containerOf(tester.element(find.byType(GameLayout)));
+    final controller = container.read(gridGameControllerProvider.notifier);
+    final spots = [for (int i = 0; i < 10; i++) i, for (int r = 1; r <= 6; r++) r * 10];
+    for (int i = 0; i < 16 - keep; i++) {
+      controller.moveTile(TileLocation(TileZone.rack, i), TileLocation(TileZone.board, spots[i]));
+      await tester.pump();
+    }
+  }
+
+  testWidgets('it wins by itself once every letter is in real joined-up words', (tester) async {
+    _phone(tester);
+    await _openDaily(tester);
+    await placeAll(tester, keep: 1);
+    await _pumpFor(tester, 12);
+    expect(find.text('Done'), findsNothing);
+
+    final container = ProviderScope.containerOf(tester.element(find.byType(GameLayout)));
+    container
+        .read(gridGameControllerProvider.notifier)
+        .moveTile(const TileLocation(TileZone.rack, 15), const TileLocation(TileZone.board, 60));
+    await _pumpFor(tester, 14);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Done'), findsOneWidget);
+    expect(container.read(dailyChallengeProvider.notifier).hasPlayedToday(_today), isTrue);
+  });
+
+  testWidgets('a move during the last glow keeps the round going', (tester) async {
+    _phone(tester);
+    await _openDaily(tester);
+    await placeAll(tester);
+    await _pumpFor(tester, 2);
+    final container = ProviderScope.containerOf(tester.element(find.byType(GameLayout)));
+    container
+        .read(gridGameControllerProvider.notifier)
+        .moveTile(const TileLocation(TileZone.board, 60), const TileLocation(TileZone.rack, 0));
+    await _pumpFor(tester, 14);
+    expect(find.text('Done'), findsNothing);
+    expect(container.read(dailyChallengeProvider.notifier).hasPlayedToday(_today), isFalse);
+  });
+
+  testWidgets('a full board with a word that is not real says which one', (tester) async {
+    _phone(tester);
+    await _openDaily(tester, realWord: (w) => w.length != 10);
+    await placeAll(tester);
+    await _pumpFor(tester, 14);
+    expect(find.text('Done'), findsNothing);
+    expect(find.textContaining("isn't a word yet."), findsOneWidget);
   });
 }
