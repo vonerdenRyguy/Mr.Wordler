@@ -118,16 +118,16 @@ void main() {
     await tester.tap(find.textContaining('try!'));
     await tester.pumpAndSettle();
 
-    // The Villager Album (spec-35): a green, a card for each met villager,
-    // and a silhouette with a hint for every one still hiding.
+    // The shelves (spec-35): everyone met, and a shape with a hint for every
+    // one still hiding.
     await tester.tap(find.text('1/20'));
     await tester.pumpAndSettle();
-    expect(find.text('Villagers'), findsOneWidget);
-    expect(find.byKey(const ValueKey('album-green')), findsOneWidget);
+    expect(find.text('Your villagers'), findsOneWidget);
     expect(find.text('Captain Zed'), findsWidgets);
-    expect(find.text('1 of 20'), findsOneWidget);
+    expect(find.textContaining('1 of 20 found'), findsOneWidget);
+    expect(find.text('I have a wish!'), findsOneWidget);
     expect(find.byKey(ValueKey('album-${_map.villagers.first.id}')), findsOneWidget);
-    expect(find.textContaining('Somewhere'), findsWidgets);
+    expect(find.text('Not met yet'), findsWidgets);
   });
 
   testWidgets('a 2-letter word on their square does not bring them home yet', (tester) async {

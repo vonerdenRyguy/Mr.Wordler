@@ -16,6 +16,7 @@ class WordlerScaffold extends StatelessWidget {
     this.actions = const [],
     this.showBack = true,
     this.plain = false,
+    this.behind,
   });
 
   final String title;
@@ -25,6 +26,9 @@ class WordlerScaffold extends StatelessWidget {
 
   /// Plain paper, no wallpaper (the Tug of Words screens, spec-25).
   final bool plain;
+
+  /// A picture behind the page, in place of the wallpaper.
+  final Widget? behind;
 
   @override
   Widget build(BuildContext context) {
@@ -76,5 +80,8 @@ class WordlerScaffold extends StatelessWidget {
     );
   }
 
-  Widget _paper(Widget child) => plain ? child : Wallpaper(kind: WallpaperKind.pattern, child: child);
+  Widget _paper(Widget child) {
+    if (behind case final picture?) return Stack(fit: StackFit.expand, children: [picture, child]);
+    return plain ? child : Wallpaper(kind: WallpaperKind.pattern, child: child);
+  }
 }

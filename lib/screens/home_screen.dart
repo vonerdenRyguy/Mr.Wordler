@@ -8,16 +8,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../game/word_runs.dart' show WordRun;
-import '../ui/home_rows.dart';
 import '../ui/loading_screen.dart';
 import '../daily/daily_challenge_controller.dart';
 import '../daily/daily_seed.dart' show dailyDateKey, isConsecutiveDay;
 import '../daily/today_list.dart';
 import '../daily/word_of_the_day.dart';
 import '../daily/word_of_the_day_controller.dart';
-import '../learn/learn_controller.dart';
-import 'learn_screen.dart';
-import 'word_book_screen.dart';
 import '../game/word_landing.dart' show wordCheckProvider;
 import '../online/family_online_controller.dart';
 import '../online/family_planet.dart';
@@ -46,7 +42,7 @@ import '../village/village_save.dart';
 import '../village/village_save_migration.dart';
 import '../letterra/globe_painter.dart';
 import '../letterra/globe_view.dart';
-import '../letterra/planet.dart' show harborCell, harborTurn, kLanternCell;
+import '../letterra/planet.dart' show Band, harborCell, harborTurn, kLanternCell;
 import '../letterra/planet_data.dart';
 import '../letterra/something_to_find.dart';
 import 'daily_challenge_screen.dart';
@@ -71,7 +67,7 @@ import 'today_view.dart';
 import '../shop/shop_controller.dart';
 import 'word_level_screen.dart';
 import '../ui/reward_moment.dart';
-import 'journey_screen.dart';
+import 'me_climb.dart';
 import '../reminders/reminder_controller.dart';
 import '../reminders/reminder_screens.dart' show askAboutReminders;
 import '../reminders/reminders.dart';
@@ -85,8 +81,7 @@ import '../ui/xp_pop.dart';
 import '../shop/shop_items.dart' show kClassicTile;
 import '../story/opening_story.dart';
 
-import '../villagers/villager_look.dart' show ownVillagerHarbor, VillagerFace;
-import '../letterra/town_layer.dart' show BuildingPicture;
+import '../villagers/villager_look.dart' show ownVillagerHarbor;
 import '../tips/first_tips.dart';
 
 typedef _Village = ({
@@ -407,6 +402,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     super.dispose();
   }
 
+  /// The village as it was last read, for Me's climb.
+  VillageSaveData? _saved;
+
   Future<void> _loadVillage() async {
     final generation = ++_loadGeneration;
     final raw = await VillageSaveController().load();
@@ -424,6 +422,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     unawaited(ref.read(reminderProvider.notifier).plan());
     unawaited(_openTappedNote());
     _find = _findIn(saved);
+    _saved = saved;
     if (saved == null || saved.boardCells.every((c) => c == null)) {
       setState(() => _village = (
             hasSave: saved != null,
@@ -818,10 +817,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     }
   }
 
-  void _openJourney() {
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const JourneyScreen()));
+  // From an island's list: the village, at your letters in that region (or
+  // where it always opens, when there are none).
+  void _buildIn(Band band) {
+    final saved = _saved;
+    int? cell;
+    if (saved != null) {
+      final map = IslandMap.letterra(seed: saved.mapSeed, slot: saved.planetSlot ?? 0);
+      final mine = [
+        for (var i = 0; i < saved.boardCells.length; i++)
+          if (saved.boardCells[i] != null && map.bandAtIndex(i) == band) i,
+      ];
+      if (mine.isNotEmpty) cell = mine[mine.length ~/ 2];
+    }
+    _open(InfiniteEstateScreen(focusCell: cell, planet: _planet));
   }
-
 
   void _openWordOfDay(WordOfDay word, bool claimed) {
     showVillageSheet<void>(
@@ -890,7 +900,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       bonusWord: wordOfDay?.word,
       bonusDone: wordClaimed,
     );
-    final learn = ref.watch(learnProvider);
     final players = ref.watch(playersProvider);
     ref.listen(tappedReminderProvider, (_, __) => _openTappedNote());
     // This week's goal done (spec-19): coins and a card.
@@ -940,23 +949,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     }
 
     final pages = <Widget>[
-      Wallpaper(
-        kind: WallpaperKind.hills,
+      MeClimb(
+        save: _saved,
         clock: _clock,
-        child: _MePage(
-        reduceMotion: settings.reduceMotion,
-        level: level,
-        player: players.current,
+        playerName: players.current.name,
         lanternLighter: _village?.lanternSeen ?? false,
+        waiting: _saved == null
+            ? 0
+            : ref.watch(openAsksProvider).keys.where((id) => _saved!.villagers.byId(id) != null).length,
         onRename: _renameMe,
-        onJourney: _openJourney,
         onVillagers: _openVillagers,
-        learnDone: learn.doneToday(now),
-        learnStreak: learn.liveStreak(now),
-        bookCount: learn.book.length,
-        onLearn: () => _open(LearnScreen(now: now)),
-        onBook: () => _open(const WordBookScreen()),
-      ),
+        onBuild: _buildIn,
       ),
       _PlayPage(
         planet: _planet,
@@ -1178,9 +1181,9 @@ class _PageBody extends StatelessWidget {
   }
 }
 
-/// The page's wallpaper behind the floating bars on Me and Family (the
+/// The page's wallpaper behind the floating bars on Family (the
 /// same picture, lined up with the screen), so a page that scrolls at big
-/// text never shows through; clear over Play's village. Fades with the
+/// text never shows through; clear over Me's islands and Play's planet. Fades with the
 /// swipe.
 class _ChromeBackdrop extends StatelessWidget {
   const _ChromeBackdrop(
@@ -1203,8 +1206,8 @@ class _ChromeBackdrop extends StatelessWidget {
       animation: pages,
       builder: (context, child) {
         final at = pages.hasClients && pages.positions.length == 1 ? (pages.page ?? page.toDouble()) : page.toDouble();
-        final cover = (at - HomePage.play.index).abs().clamp(0.0, 1.0);
-        final kind = at < HomePage.play.index ? WallpaperKind.hills : WallpaperKind.pattern;
+        final cover = (at - HomePage.play.index).clamp(0.0, 1.0);
+        const kind = WallpaperKind.pattern;
         return Stack(children: [
           if (cover > 0)
             Positioned.fill(
@@ -1591,264 +1594,6 @@ class _FloatingHeart extends StatelessWidget {
         child: Transform.translate(
           offset: Offset(math.sin(t * 6) * 6, -110 * t),
           child: Transform.scale(scale: 0.8 + 0.5 * t, child: const Icon(Icons.favorite, color: WColors.brick, size: 34)),
-        ),
-      ),
-    );
-  }
-}
-
-// ---- Me -----------------------------------------------------------------------
-
-/// spec-19: the Lantern lighter badge on your picture.
-class _LanternBadge extends StatelessWidget {
-  const _LanternBadge();
-
-  @override
-  Widget build(BuildContext context) => Tooltip(
-        message: 'Lantern lighter',
-        child: Container(
-          key: const ValueKey('lantern-badge'),
-          width: 46,
-          height: 46,
-          decoration: BoxDecoration(
-            color: WColors.sun,
-            shape: BoxShape.circle,
-            border: Border.all(color: WColors.ink, width: WSize.outline),
-            boxShadow: wLip(WSize.lipSmall),
-          ),
-          child: const Icon(Icons.wb_incandescent, color: WColors.ink, size: 26),
-        ),
-      );
-}
-
-class _MePage extends StatelessWidget {
-  const _MePage({
-    required this.reduceMotion,
-    required this.level,
-    required this.player,
-    required this.onRename,
-    required this.onJourney,
-    required this.onVillagers,
-    required this.learnDone,
-    required this.learnStreak,
-    required this.bookCount,
-    required this.onLearn,
-    required this.onBook,
-    this.lanternLighter = false,
-  });
-
-  final bool learnDone;
-  final int learnStreak;
-  final int bookCount;
-  final VoidCallback onLearn;
-  final VoidCallback onBook;
-  final bool reduceMotion;
-
-  /// spec-19: you have lit the Great Lantern.
-  final bool lanternLighter;
-  final LevelInfo level;
-  final Player player;
-  final VoidCallback onRename;
-  final VoidCallback onJourney;
-  final VoidCallback onVillagers;
-
-  @override
-  Widget build(BuildContext context) {
-    final toNext = (level.xpForNextLevel - level.xpIntoLevel).clamp(0, 1 << 30);
-    // Three groups, each a heading over one card (2026-12-10): you, a word to
-    // learn, and where to explore. Today's things are on Play (2026-12-24).
-    return _PageBody(children: [
-      _ProfileCard(
-        reduceMotion: reduceMotion,
-        level: level,
-        player: player,
-        toNext: toNext,
-        lanternLighter: lanternLighter,
-        onRename: onRename,
-      ),
-      const SizedBox(height: kHomeGroupGap),
-      const SectionHeading('LEARN'),
-      GroupCard(children: [
-        HomeRow(
-          key: const ValueKey('me-learn'),
-          semanticsLabel: learnDone
-              ? 'Word to learn. Done today${learnStreak >= 2 ? ', $learnStreak-day streak' : ''}. Open the Word Book'
-              : "Word to learn. Learn today's word for $kLearnCoins coins",
-          leading: RowIcon(icon: learnDone ? Icons.menu_book : Icons.school, color: WColors.skyTint),
-          title: learnDone ? 'Word Book${bookCount > 0 ? ' · $bookCount' : ''}' : 'Word to learn',
-          subtitle: learnDone
-              ? (learnStreak >= 2 ? 'Learned today · $learnStreak days in a row' : 'Learned today')
-              : 'Learn a new word',
-          trailing: learnDone ? const RowDone() : const RowChip(text: '+$kLearnCoins', icon: Icons.monetization_on),
-          onTap: learnDone ? onBook : onLearn,
-        ),
-      ]),
-      const SizedBox(height: kHomeGroupGap),
-      const SectionHeading('EXPLORE'),
-      Row(children: [
-        Expanded(
-            child: _ExploreTile(
-                icon: Icons.landscape_rounded,
-                picture: const BuildingPicture('TOWER', fallback: Icon(Icons.landscape_rounded, size: 24, color: WColors.ink)),
-                label: 'Journey',
-                onTap: onJourney)),
-        const SizedBox(width: WSize.gap3),
-        Expanded(
-            child: _ExploreTile(
-                icon: Icons.people,
-                picture: const VillagerFace(id: 'v0', name: '', size: 36),
-                label: 'Villagers',
-                onTap: onVillagers)),
-      ]),
-      const Spacer(),
-    ]);
-  }
-}
-
-/// You: picture in a level ring, name, level and how far to the next one.
-class _ProfileCard extends StatelessWidget {
-  const _ProfileCard({
-    required this.reduceMotion,
-    required this.level,
-    required this.player,
-    required this.toNext,
-    required this.lanternLighter,
-    required this.onRename,
-  });
-
-  final bool reduceMotion;
-  final LevelInfo level;
-  final Player player;
-  final int toNext;
-  final bool lanternLighter;
-  final VoidCallback onRename;
-
-  @override
-  Widget build(BuildContext context) {
-    return GroupCard(
-      padding: const EdgeInsets.fromLTRB(14, 14, 6, 14),
-      children: [
-        Row(children: [
-          Semantics(
-            label: '${player.name}. Level ${level.level}. $toNext points to Level ${level.level + 1}.'
-                '${lanternLighter ? ' Lantern lighter.' : ''}',
-            excludeSemantics: true,
-            child: SizedBox(
-              width: 84,
-              height: 84,
-              child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-                SizedBox.expand(
-                  // The ring fills to where you are each time Me opens.
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween<double>(begin: 0, end: level.progress),
-                    duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 900),
-                    curve: Curves.easeOutCubic,
-                    builder: (_, v, __) => CircularProgressIndicator(
-                      value: v,
-                      strokeWidth: 8,
-                      color: WColors.grass,
-                      backgroundColor: WColors.boardCell,
-                    ),
-                  ),
-                ),
-                PlayerAvatar(player: player, size: 62),
-                if (lanternLighter)
-                  const Positioned(right: -10, top: -10, child: _LanternBadge()),
-              ]),
-            ),
-          ),
-          const SizedBox(width: WSize.gap4),
-          Expanded(
-            child: ExcludeSemantics(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(player.name,
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: WText.heading.copyWith(fontSize: 28)),
-                Text('Level ${level.level}', style: WText.button.copyWith(color: WColors.ink)),
-                Text('$toNext points to Level ${level.level + 1}', style: WText.label),
-              ]),
-            ),
-          ),
-          // spec-37b: your name, in your own words (the family sees it too).
-          Semantics(
-            button: true,
-            label: 'Change your name',
-            excludeSemantics: true,
-            child: IconButton(
-              key: const ValueKey('me-rename'),
-              onPressed: onRename,
-              tooltip: 'Change name',
-              icon: const Icon(Icons.edit, size: 22, color: WColors.muted),
-            ),
-          ),
-        ]),
-      ],
-    );
-  }
-}
-
-/// One of Me's two big buttons: Journey, Villagers.
-class _ExploreTile extends StatefulWidget {
-  const _ExploreTile({required this.icon, this.picture, required this.label, required this.onTap});
-
-  final IconData icon;
-
-  /// Drawn in the circle instead of [icon] (spec-44 a: painted, like the game).
-  final Widget? picture;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  State<_ExploreTile> createState() => _ExploreTileState();
-}
-
-class _ExploreTileState extends State<_ExploreTile> {
-  bool _pressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    return Semantics(
-      button: true,
-      label: widget.label,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => setState(() => _pressed = true),
-        onTapUp: (_) => setState(() => _pressed = false),
-        onTapCancel: () => setState(() => _pressed = false),
-        onTap: () {
-          playSfx(context, Sfx.tap);
-          widget.onTap();
-        },
-        child: AnimatedScale(
-          scale: _pressed && !reduce ? 0.95 : 1,
-          duration: const Duration(milliseconds: 90),
-          child: Container(
-            margin: const EdgeInsets.only(bottom: WSize.lip),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-            decoration: BoxDecoration(
-              color: WColors.card,
-              borderRadius: BorderRadius.circular(WSize.radiusCard),
-              border: Border.all(color: WColors.ink, width: WSize.outline),
-              boxShadow: wLip(WSize.lip),
-            ),
-            child: Row(children: [
-              RowIcon(
-                  icon: widget.icon,
-                  color: widget.picture == null ? WColors.sunTint : WColors.skyTint,
-                  child: widget.picture == null
-                      ? null
-                      : ClipOval(child: Padding(padding: const EdgeInsets.all(3), child: widget.picture))),
-              const SizedBox(width: WSize.gap2),
-              Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(widget.label, maxLines: 1, style: HomeRow.titleStyle),
-                ),
-              ),
-            ]),
-          ),
         ),
       ),
     );

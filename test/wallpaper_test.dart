@@ -46,7 +46,7 @@ void main() {
     }
   });
 
-  testWidgets('Me shows the hills, Settings the pattern', (tester) async {
+  testWidgets('Me has its own sky, Settings the pattern', (tester) async {
     tester.view.physicalSize = const Size(411, 891);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -64,7 +64,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(
       find.byWidgetPredicate((w) => w is Wallpaper && w.kind == WallpaperKind.hills),
-      findsOneWidget,
+      findsNothing,
     );
     await shot(tester, 'wall_me');
 

@@ -449,6 +449,14 @@ void _person(_Thing thing, List<_Quad> over, TownWalker w, Offset foot, double p
   if (w.bubble case final b? when !quiet) over.add(_Quad(b, neck.translate(0, -px * 0.5), px * 0.5 * w.pop / 160));
 }
 
+/// Draws [w] by themselves, their feet at [foot] and a unit [px] big (they are
+/// about 0.9 units tall); [time] in seconds makes them breathe.
+void paintTownPerson(Canvas canvas, ui.Image sheet, TownWalker w, Offset foot, double px, double time) {
+  final thing = _Thing(0), over = <_Quad>[];
+  _person(thing, over, w, foot, px, time);
+  _draw(canvas, sheet, [...thing.quads, ...over]);
+}
+
 void _draw(Canvas canvas, ui.Image sheet, List<_Quad> quads) {
   if (quads.isEmpty) return;
   final n = quads.length;

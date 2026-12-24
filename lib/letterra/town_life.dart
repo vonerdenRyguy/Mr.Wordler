@@ -118,6 +118,14 @@ double bridgeHeight(double x) => 0.62 * (1 - (x / 1.4) * (x / 1.4)) + 0.06;
 class TownWalker {
   TownWalker._(this.folk, this.look, this._home, this._lane, this._rnd);
 
+  /// Someone standing in a picture outside the town (Me's islands, the
+  /// Villagers page).
+  TownWalker.standing(this.folk, {this.pose = 'idle_f', this.hop = 0})
+      : look = VillagerLook.of(folk.id, harbor: folk.harbor),
+        _home = -1,
+        _lane = 0,
+        _rnd = math.Random(0);
+
   final TownFolk folk;
   final VillagerLook look;
 

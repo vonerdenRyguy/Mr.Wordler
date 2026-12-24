@@ -15,6 +15,8 @@ import 'package:namer_app/daily/daily_seed.dart';
 import 'package:namer_app/daily/word_of_the_day.dart';
 import 'package:namer_app/main.dart';
 import 'package:namer_app/screens/home_tips.dart';
+import 'package:namer_app/screens/infinite_estate_screen.dart';
+import 'package:namer_app/screens/me_climb.dart';
 import 'package:namer_app/settings/settings_controller.dart';
 import 'package:namer_app/ui/home_nav.dart';
 import 'package:namer_app/util/theme_notifier.dart';
@@ -89,7 +91,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     await goToHomePage(tester, 'Me');
-    expect(find.text('Journey'), findsOneWidget);
+    expect(find.byType(MeClimb), findsOneWidget);
     expect(find.text('Shop'), findsNothing);
   });
 
@@ -104,7 +106,7 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('me-name-field')), 'Ryan');
     await tester.tap(find.byKey(const ValueKey('me-name-save')));
     await tester.pumpAndSettle();
-    expect(find.text('Ryan'), findsOneWidget);
+    expect(find.bySemanticsLabel('You, Ryan. Change your name'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -117,7 +119,7 @@ void main() {
     expect(find.byKey(const ValueKey('home-my-village')), findsOneWidget);
   });
 
-  testWidgets('Me > Villagers goes straight to the Villager Album, not into the village', (tester) async {
+  testWidgets('Me > Villagers goes straight to the shelves, not into the village', (tester) async {
     final save = VillageSaveData(
       boardCells: List<String?>.filled(250000, null),
       rackCells: const [],
@@ -136,7 +138,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Villagers'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('album-green')), findsOneWidget);
+    expect(find.text('Your villagers'), findsOneWidget);
     expect(find.text('Pip'), findsWidgets);
     expect(find.byKey(const ValueKey('album-v0')), findsOneWidget);
   });
@@ -149,7 +151,7 @@ void main() {
     // Swipe right: Me.
     await tester.fling(find.byType(PageView), const Offset(300, 0), 1000);
     await tester.pumpAndSettle();
-    expect(find.text('Journey'), findsOneWidget);
+    expect(find.byType(MeClimb), findsOneWidget);
     expect(find.byKey(const ValueKey('home-my-village')), findsNothing);
 
     // Swipe left twice: Play, then Family.
@@ -229,9 +231,10 @@ void main() {
     // Today's things are on Play.
     expect(find.text('Daily puzzle'), findsNothing);
     expect(find.text('Word of the day'), findsNothing);
-    expect(find.text('Word to learn'), findsOneWidget);
+    // Put away for now (2026-12-24).
+    expect(find.text('Word to learn'), findsNothing);
     expect(find.byType(TipBar), findsNothing);
-    for (final label in ['Journey', 'Villagers']) {
+    for (final label in ['Next: your first building', 'Villagers']) {
       final box = tester.getRect(find.text(label));
       expect(box.bottom, lessThan(tester.getRect(find.byType(HomeTabBar)).top), reason: label);
     }
@@ -253,14 +256,17 @@ void main() {
     }
   });
 
-  testWidgets('Me (spec-12b): one hero, one strip, a row of round buttons that open their pages', (tester) async {
+  testWidgets("Me: the bar opens your island's list, and Build goes to the village", (tester) async {
     SharedPreferences.setMockInitialValues({SettingsController.homeIntroSeenKey: true, 'wordLevel': 'sprout'});
     await pumpHome(tester);
     await goToHomePage(tester, 'Me');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Journey'));
+    await tester.tap(find.byKey(const ValueKey('climb-next')));
     await tester.pumpAndSettle();
-    expect(find.text('The Journey'), findsOneWidget);
+    expect(find.byKey(const ValueKey('stop-sunnyShore')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('build-HUT')));
+    await tester.pumpAndSettle();
+    expect(find.byType(InfiniteEstateScreen), findsOneWidget);
   });
 
   group('Play page (spec-12)', () {

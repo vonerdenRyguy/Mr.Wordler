@@ -53,6 +53,8 @@ class _SheetFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
+      // A long one scrolls, clear of the clock at the top.
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .88),
       decoration: const BoxDecoration(
         color: WColors.card,
         border: Border(top: BorderSide(color: WColors.ink, width: WSize.outline)),

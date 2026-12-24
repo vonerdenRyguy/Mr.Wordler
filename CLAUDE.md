@@ -1222,6 +1222,24 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     read it; first-building coins and region-complete still go by `discoveredWords`, so nothing pays twice.
   - **Roads keep their size** (2026-12-21, merged; S24 build 4079): a town road's width comes from how big a square looks where it is (`squareLookAt`, `globe_painter.dart`), like the houses, not one width for the zoom.
 
+- **Me tab climb** (2026-12-24, branch `me-climb`; boards MJ1-MJ5). Me is
+  your climb: one floating island per region up to the Lantern
+  (`lib/screens/me_climb.dart`, `MeClimb`), opening on the one you stand on
+  (`climbHere`), letter-tile steps between them, clouds over what is ahead.
+  - Pictures `assets/islands/` and `lib/screens/island_spots.dart` (where each
+    building goes) are made by `python tool/me_climb_art/make_islands.py`:
+    bare islands plus each building by itself, so unbuilt ones show as ghosts.
+  - Tap an island: `island_sheet.dart` (buildings with clues and Build,
+    villager and treasure counts, Lore Book). The bar (`climbNextLine`) never
+    names a hidden word. Two fingers together show the whole climb. Tap your
+    gold piece to change your name (the name card is gone).
+  - The village's Journey (`JourneyScreen`) is the same `MeClimb`.
+  - Villagers page (`villager_album.dart`) is wooden shelves;
+    `villager_figure.dart` draws one villager with the planet's 3D parts.
+  - **Word to learn is put away** (Ryan: "for now"): `LearnScreen` and
+    `WordBookScreen` and their saves are kept, but nothing opens them.
+  - `flutter test tool/me_climb_shots_test.dart` renders `build/shots/me-*.png`.
+
 ## Product direction (set by Ryan, 2026-11-14)
 
 Mr. Wordler is becoming a **cooperative word game for families**, aimed
