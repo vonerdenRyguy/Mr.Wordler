@@ -18,6 +18,7 @@ import '../ui/tokens.dart';
 import 'bottle_words.dart';
 import 'fair_controller.dart';
 import 'fair_homes.dart';
+import '../ui/loading_screen.dart';
 
 // Bottle Words (spec-26 LF11-LF12): Gulp brings a bottle with a secret word.
 // Tap letters to fill a row, Try it, and the marks say which letters are in
@@ -198,7 +199,7 @@ class _BottleScreenState extends ConsumerState<BottleScreen> with SingleTickerPr
         backgroundColor: WColors.skyTint,
         body: SafeArea(
           child: g == null
-              ? const Center(child: CircularProgressIndicator())
+              ? const WordlerLoading()
               : Column(
                   children: [
                     _picture(),

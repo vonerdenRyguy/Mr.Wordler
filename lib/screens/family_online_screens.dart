@@ -16,6 +16,7 @@ import '../ui/chunky_card.dart';
 import '../ui/tokens.dart';
 import '../ui/wordler_dialog.dart';
 import '../ui/wordler_scaffold.dart';
+import '../ui/loading_screen.dart';
 
 // Family online (spec-08): sign in, start or join a family with a code,
 // a grown-up's yes for every new member, and the account page. Reached from
@@ -73,7 +74,7 @@ class FamilyOnlineScreen extends ConsumerWidget {
     return switch (online.stage) {
       OnlineStage.loading => const WordlerScaffold(
           title: 'Family online',
-          body: Center(child: CircularProgressIndicator()),
+          body: WordlerLoading(),
         ),
       OnlineStage.unavailable => const WordlerScaffold(
           title: 'Family online',
@@ -488,7 +489,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
           ],
           if (_busy) ...[
             const SizedBox(height: WSize.gap4),
-            const Center(child: CircularProgressIndicator()),
+            const WordlerLoading(),
           ],
         ],
       ),
@@ -1013,7 +1014,7 @@ class _AccountViewState extends ConsumerState<AccountView> {
     final account = online.account;
     final today = dailyDateKey(widget.now ?? DateTime.now());
     if (family == null || me == null || account == null) {
-      return const WordlerScaffold(title: 'Account', body: Center(child: CircularProgressIndicator()));
+      return const WordlerScaffold(title: 'Account', body: WordlerLoading());
     }
     final signedInWith = switch (account.method) {
       SignInMethod.google => 'with Google',

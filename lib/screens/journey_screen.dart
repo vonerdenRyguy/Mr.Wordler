@@ -14,6 +14,7 @@ import '../tips/first_tips.dart';
 import 'home_screen.dart' show ambientMotionProvider;
 import 'me_climb.dart';
 import 'villager_figure.dart' show kFigureClock;
+import '../ui/loading_screen.dart';
 
 // spec-34: The Journey, from inside the village: the same climb as on Me
 // (me_climb.dart). Home works out its stops and goals here too.
@@ -104,7 +105,7 @@ class _JourneyScreenState extends ConsumerState<JourneyScreen> with SingleTicker
       child: WordlerScaffold(
         title: 'The Journey',
         body: !_loaded
-            ? const Center(child: CircularProgressIndicator())
+            ? const WordlerLoading()
             // Back to the village it was opened from, to build.
             : MeClimb(save: _save, clock: _clock, onBuild: (_) => Navigator.of(context).pop()),
       ),

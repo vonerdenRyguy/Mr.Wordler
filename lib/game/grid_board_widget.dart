@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vector_math/vector_math_64.dart' show Quad, Vector3;
 
@@ -208,6 +209,8 @@ class GridTileWidget extends ConsumerWidget {
         if (letter != null) {
           content = Draggable<TileLocation>(
             data: location,
+            // A tiny tick under the finger: you have it.
+            onDragStarted: HapticFeedback.selectionClick,
             // A fixed, big tile under the finger, so it stays readable
             // even when the board is zoomed far out.
             dragAnchorStrategy: (draggable, context, position) => const Offset(28, 28),

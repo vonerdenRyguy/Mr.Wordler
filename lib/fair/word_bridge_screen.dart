@@ -22,6 +22,7 @@ import 'fair_homes.dart';
 import '../ui/wordler_scaffold.dart';
 import 'fair_controller.dart';
 import 'word_bridge.dart';
+import '../ui/loading_screen.dart';
 
 // Word Bridge (spec-21 K334, K337): one plank per letter across the river,
 // your letters below, your partner's hidden. Tap letters to set planks in
@@ -289,7 +290,7 @@ class _WordBridgeScreenState extends ConsumerState<WordBridgeScreen> {
     return WordlerScaffold(
       title: 'Word Bridge',
       body: rules == null || g == null || (_kind != BridgeWith.mrW && (_seat < 0 || _partner == null))
-          ? const Center(child: CircularProgressIndicator())
+          ? const WordlerLoading()
           : _body(rules, g, me),
     );
   }

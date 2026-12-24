@@ -20,6 +20,7 @@ import '../ui/wordler_scaffold.dart';
 import '../tips/first_tips.dart';
 import 'helping_screens.dart' show CheerScreen, GiveLetterScreen;
 import 'square_art.dart';
+import '../ui/loading_screen.dart';
 
 // spec-19: the family's side of one planet: the week's goal and its vote
 // (Z195), and the Lantern itself (Y263 and Y265): who has lit their pane, how
@@ -287,7 +288,7 @@ class GoalVoteScreen extends ConsumerWidget {
     final me = online.account?.uid;
     final week = online.week;
     if (family == null || me == null || week == null) {
-      return const WordlerScaffold(title: "This week's goal", body: Center(child: CircularProgressIndicator()));
+      return const WordlerScaffold(title: "This week's goal", body: WordlerLoading());
     }
     final n = family.members.length;
     final decided = week.goal;

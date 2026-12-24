@@ -1,15 +1,15 @@
+import 'dart:async' show unawaited;
 import 'dart:io' show Platform;
 
 import 'package:app_links/app_links.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/foundation.dart' show LicenseEntryWithLineBreaks, LicenseRegistry;
+import 'package:flutter/foundation.dart' show LicenseEntryWithLineBreaks, LicenseRegistry, kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 // ChangeNotifierProvider is defined by both riverpod and provider; this
 // app uses provider's version for ThemeNotifier, so hide riverpod's.
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide ChangeNotifierProvider;
 import 'package:namer_app/letterra/globe_art.dart';
-import 'package:namer_app/letterra/planet.dart' show kAllHarbors;
 import 'package:namer_app/online/family_online_controller.dart';
 import 'package:namer_app/online/firebase_family_backend.dart';
 import 'package:namer_app/players/family_widgets.dart';
@@ -19,6 +19,7 @@ import 'package:namer_app/screens/home_screen.dart';
 import 'package:namer_app/screens/players_screens.dart';
 import 'package:namer_app/settings/settings_controller.dart';
 import 'package:namer_app/sound/sound_service.dart';
+import 'package:namer_app/ui/friendly_error.dart';
 import 'package:namer_app/ui/loading_screen.dart';
 import 'package:namer_app/ui/tokens.dart';
 import 'package:namer_app/updates/update_banner.dart';
@@ -34,6 +35,11 @@ void main() async {
   });
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(wordlerOverlayStyle);
+  // The game is drawn for a phone held upright; sideways, the board is a
+  // sliver above the letters.
+  unawaited(SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp]));
+  // A page that breaks says so kindly instead of turning grey.
+  if (kReleaseMode) ErrorWidget.builder = (_) => const FriendlyError();
   final themeNotifier = ThemeNotifier();
   await themeNotifier.loadFromPrefs();
   // Family online (spec-08). A build made without google-services.json
@@ -141,9 +147,7 @@ class _AppRootState extends ConsumerState<AppRoot> {
   void initState() {
     super.initState();
     if (!_ready) {
-      GlobeArt.load().then((art) {
-        art.mapFor(kAllHarbors); // build the map once, before anyone looks
-      }).catchError((_) {}).whenComplete(() {
+      GlobeArt.load().then((_) {}).catchError((_) {}).whenComplete(() {
         if (mounted) setState(() => _ready = true);
       });
     }

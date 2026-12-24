@@ -30,7 +30,14 @@ void main() {
     await tester.runAsync(GlobeArt.load);
     final art = GlobeArt.loaded!;
     addTearDown(() => GlobeArt.loaded = null);
+    // Land everywhere is the painted map itself; one harbor gets its own.
+    final all = art.mapFor(kAllHarbors);
+    expect(art.hasMapFor(const {0}), isFalse);
+    await tester.runAsync(() => art.prepareMapFor(const {0}));
+    expect(art.hasMapFor(const {0}), isTrue);
     final map = art.mapFor(const {0});
+    expect(identical(map, all), isFalse);
+    expect(identical(art.mapFor(kAllHarbors), all), isTrue);
     expect(map.width, map.height);
     for (final zoom in [1.0, 2.5, 7.0]) {
       final recorder = ui.PictureRecorder();

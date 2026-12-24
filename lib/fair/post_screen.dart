@@ -19,6 +19,7 @@ import 'fair_controller.dart';
 import 'fair_homes.dart';
 import 'picture_post.dart';
 import 'skelter_screen.dart' show SkelterTile;
+import '../ui/loading_screen.dart';
 
 // Picture Post (spec-30 LF7-LF8): pick one or two pictures as a clue for a word
 // and send them; the other player taps letters to spell it. No timer, nothing
@@ -309,7 +310,7 @@ class _PostScreenState extends ConsumerState<PostScreen> {
             _header(),
             Expanded(
               child: post == null || _data == null
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const WordlerLoading()
                   : SingleChildScrollView(
                       key: const ValueKey('post-scroll'),
                       padding: const EdgeInsets.fromLTRB(WSize.gap3, 0, WSize.gap3, WSize.gap3),
@@ -435,7 +436,7 @@ class _PostScreenState extends ConsumerState<PostScreen> {
       ]),
       const SizedBox(height: WSize.gap3),
       if (post.to == kPostMrW)
-        const Center(child: CircularProgressIndicator())
+        const WordlerLoading()
       else ...[
         if (_canAskMrW(table, post)) ...[
           Text('${table.nameOf(post.to)} has been quiet for a while.', textAlign: TextAlign.center, style: WText.body),
