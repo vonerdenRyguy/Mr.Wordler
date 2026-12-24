@@ -811,7 +811,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
       final b = await _backend!.startBridge(
         state.familyId!,
         partner: partnerUid,
-        from: numbers.isEmpty ? 0 : numbers.reduce(max) + 1,
+        from: nextGameNumber(numbers, DateTime.now()),
         make: (id) => OnlineBridge.start(id: id, a: me, b: partnerUid, game: game),
       );
       _putBridge(b);
@@ -943,7 +943,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
       final t = await _backend!.startTug(
         state.familyId!,
         partner: partnerUid,
-        from: between.isEmpty ? 0 : between.map((t) => onlineBridgeNumber(t.id)).reduce(max) + 1,
+        from: nextGameNumber(between.map((t) => onlineBridgeNumber(t.id)), DateTime.now()),
         make: (id) => OnlineTug(make(id)),
       );
       _putTug(t);

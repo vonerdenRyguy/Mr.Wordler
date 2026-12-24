@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../daily/daily_easy_words.dart';
 import '../dictionary/local_meanings.dart';
 import '../dictionary/word_list.dart' show kWordListAsset, loadNotForKids, loadWordList;
+import '../online/bridges_online.dart' show nextGameNumber;
 import '../online/family_online_controller.dart';
 import '../online/posts_online.dart';
 import '../players/players.dart';
@@ -22,6 +23,7 @@ import 'helter_skelter.dart';
 import 'picture_post.dart';
 import 'tug_of_words.dart';
 import 'word_bridge.dart';
+import '../util/keep_unreadable.dart';
 
 // The Letter Fair's own save (spec-21), per player: bridges and Tug of Words
 // matches (spec-25) with Mr. W, which finished games have paid, today's coin
@@ -300,6 +302,7 @@ class FairController extends StateNotifier<FairData> {
       state = FairData.fromJson(jsonDecode(raw) as Map<String, dynamic>);
     } catch (_) {
       // Unreadable: start empty, as if new.
+      await keepUnreadable(await SharedPreferences.getInstance(), _key, raw);
     }
   }
 
@@ -1399,12 +1402,11 @@ class _OnlineSkelterActions implements SkelterActions {
 
   @override
   String newId() {
-    var top = 0;
-    for (final s in _ref.read(familyOnlineProvider).slides) {
-      final n = int.tryParse(s.id.startsWith('s') ? s.id.substring(1) : s.id) ?? 0;
-      if (n > top) top = n;
-    }
-    return 's${top + 1}';
+    final there = [
+      for (final s in _ref.read(familyOnlineProvider).slides)
+        int.tryParse(s.id.startsWith('s') ? s.id.substring(1) : s.id) ?? 0,
+    ];
+    return 's${nextGameNumber(there, DateTime.now())}';
   }
 
   @override
@@ -1595,14 +1597,15 @@ Balloon? refreshedBalloon(
   required Random rng,
   required bool afterLiftOff,
   required int nextNumber,
+  String idStart = 'b',
 }) {
   final week = weekKeyOf(now);
   if (b == null) {
-    return newBalloon(number: nextNumber, weekKey: week, people: people, rng: rng, words: data.words);
+    return newBalloon(idStart: idStart, number: nextNumber, weekKey: week, people: people, rng: rng, words: data.words);
   }
   if (b.done) {
     if (afterLiftOff || b.weekKey != week) {
-      return newBalloon(number: nextNumber, weekKey: week, people: people, rng: rng, words: data.words, prev: b);
+      return newBalloon(idStart: idStart, number: nextNumber, weekKey: week, people: people, rng: rng, words: data.words, prev: b);
     }
     return null;
   }
@@ -1624,7 +1627,7 @@ class _MrWBalloonActions implements BalloonActions {
     await _fair.ready;
     final b = _fair.mrWBalloon;
     final next = refreshedBalloon(b,
-        now: now, data: data, people: people, rng: rng, afterLiftOff: afterLiftOff, nextNumber: (b?.number ?? 0) + 1);
+        now: now, data: data, people: people, rng: rng, afterLiftOff: afterLiftOff, idStart: 'w', nextNumber: (b?.number ?? 0) + 1);
     if (next != null) await _fair.saveMrWBalloon(next);
   }
 
@@ -1651,7 +1654,7 @@ class _PhoneBalloonActions implements BalloonActions {
     final b = _phone.balloon;
     // A phone family waits for Monday after a lift-off, so everyone sees it go.
     final next = refreshedBalloon(b,
-        now: now, data: data, people: people, rng: rng, afterLiftOff: false, nextNumber: (b?.number ?? 0) + 1);
+        now: now, data: data, people: people, rng: rng, afterLiftOff: false, idStart: 'p', nextNumber: (b?.number ?? 0) + 1);
     if (next != null) await _phone.save(next);
   }
 
@@ -2053,14 +2056,11 @@ class _OnlinePostActions implements PostActions {
   @override
   String newId(String from, String to) {
     final online = _ref.read(familyOnlineProvider);
-    var top = 0;
-    for (final p in [...online.posts.map((x) => x.post), ..._ref.read(onlinePostDraftsProvider)]) {
-      if ((p.from == from && p.to == to) || (p.from == to && p.to == from)) {
-        final n = onlinePostNumber(p.id);
-        if (n > top) top = n;
-      }
-    }
-    return onlinePostId(from, to, top + 1);
+    final there = [
+      for (final p in [...online.posts.map((x) => x.post), ..._ref.read(onlinePostDraftsProvider)])
+        if ((p.from == from && p.to == to) || (p.from == to && p.to == from)) onlinePostNumber(p.id),
+    ];
+    return onlinePostId(from, to, nextGameNumber(there, DateTime.now()));
   }
 
   void _setDraft(Post post, {required bool keep}) {

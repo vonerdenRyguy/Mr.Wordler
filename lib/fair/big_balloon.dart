@@ -305,7 +305,8 @@ BalloonAdd addLink(Balloon b, String word, String who, String day,
 }
 
 /// A new balloon for the week: the game's first word from the theme list
-/// (never one that ends on a hard letter), no sandbags yet.
+/// (never one that ends on a hard letter), no sandbags yet. [idStart] tells
+/// balloons apart that you fly alone, on this phone and online, so each pays.
 Balloon newBalloon({
   required int number,
   required String weekKey,
@@ -314,6 +315,7 @@ Balloon newBalloon({
   required BalloonWords words,
   String day = '',
   Balloon? prev,
+  String idStart = 'b',
 }) {
   final theme = themeFor(weekKey);
   final pool = [
@@ -333,7 +335,7 @@ Balloon newBalloon({
     ..sort();
   final first = all[rng.nextInt(all.length)];
   return Balloon(
-    id: 'b$number',
+    id: '$idStart$number',
     number: number,
     weekKey: weekKey,
     theme: theme.id,

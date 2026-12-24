@@ -3414,7 +3414,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 
     // Leaving never needs a confirm: the village saves after every change.
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: wordlerOverlayStyle,
+      value: wordlerOverlayOnSoil,
       child: Scaffold(
         resizeToAvoidBottomInset: false,
         backgroundColor: WColors.paper,

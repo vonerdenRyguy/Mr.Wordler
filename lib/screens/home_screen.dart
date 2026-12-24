@@ -1006,7 +1006,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     // Wait for the planet's data, so Home never shows a bare sky and zeroes.
     if (_planet.value == null && !_waited && !Platform.environment.containsKey('FLUTTER_TEST')) return const LoadingScreen();
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: wordlerOverlayStyle,
+      value: wordlerOverlayOnSoil,
       child: Scaffold(
         backgroundColor: WColors.paper,
         // The pages fill the screen and the top bar, tip, dots and tabs

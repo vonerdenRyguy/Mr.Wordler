@@ -96,7 +96,8 @@ class GameLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context);
-    final short = screen.height < screen.width * 2;
+    // What's left between the phone's own bars.
+    final short = screen.height - MediaQuery.paddingOf(context).vertical < screen.width * 2;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: wordlerOverlayStyle,
       child: Scaffold(

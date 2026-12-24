@@ -34,6 +34,7 @@ void main() async {
         ['Microsoft Fluent Emoji (3D)'], await rootBundle.loadString('assets/fair/pictures/LICENSE.txt'));
   });
   WidgetsFlutterBinding.ensureInitialized();
+  unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
   SystemChrome.setSystemUIOverlayStyle(wordlerOverlayStyle);
   // The game is drawn for a phone held upright; sideways, the board is a
   // sliver above the letters.
