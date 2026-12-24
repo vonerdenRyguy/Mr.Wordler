@@ -38,6 +38,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/words/words.txt
+    - assets/words/not_for_kids.txt
     - assets/words/word_of_the_day.json
     - assets/words/bridge_words.json
     - assets/words/bottle_words.json

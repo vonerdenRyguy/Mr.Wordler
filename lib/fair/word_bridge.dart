@@ -146,12 +146,15 @@ bool _canLay(String rest, List<Map<String, int>> hands, int turn) {
 
 /// The rules: which words still work, whether a turn is allowed, Mr. W, hints.
 class BridgeRules {
-  BridgeRules(this.words, {this.bundled = const []});
+  BridgeRules(this.words, {this.bundled = const [], this.hidden = const {}});
 
   final BridgeWords words;
 
   /// Everyday words with meanings: seeds for dealing, and hints.
   final List<BridgeWord> bundled;
+
+  /// Real words Mr. W never finishes a bridge with (not for kids), uppercase.
+  final Set<String> hidden;
 
   /// Every word the bridge can still become.
   List<String> answers(BridgeGame g) {
@@ -257,7 +260,11 @@ class BridgeRules {
     if (moves.isEmpty) return const [];
     // Finishing the bridge is always best.
     final finish = moves.where((m) => g.planks.length + m.letters.length == g.length).toList();
-    if (finish.isNotEmpty) return finish.first.letters;
+    if (finish.isNotEmpty) {
+      return finish
+          .firstWhere((m) => !hidden.contains(g.word + m.letters.join()), orElse: () => finish.first)
+          .letters;
+    }
     final best = moves.map((m) => m.left).reduce(max);
     final top = moves.where((m) => m.left == best).toList();
     return top[(random ?? Random(g.word.hashCode)).nextInt(top.length)].letters;

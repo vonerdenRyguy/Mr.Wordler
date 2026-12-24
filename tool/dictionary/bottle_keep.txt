@@ -166,7 +166,7 @@ full
 fund
 gain
 game
-gang
+crab
 gate
 gave
 gear
@@ -196,7 +196,7 @@ hand
 hang
 hard
 harm
-hate
+plum
 head
 heal
 hear
@@ -399,7 +399,7 @@ self
 sell
 send
 shop
-shot
+fern
 show
 shut
 side
@@ -488,11 +488,11 @@ weak
 wear
 week
 well
-whip
+moss
 wide
 wife
 wild
-wine
+toad
 wipe
 wire
 wise
@@ -673,7 +673,7 @@ fluid
 focus
 force
 frame
-freak
+otter
 fresh
 front
 fruit
@@ -828,7 +828,7 @@ scare
 scary
 scene
 score
-screw
+puppy
 serve
 seven
 shade
@@ -899,7 +899,7 @@ stone
 store
 storm
 story
-strip
+tulip
 study
 stuff
 style

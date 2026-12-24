@@ -2551,11 +2551,9 @@ arrowroot
 arrows
 arroyo
 arroyos
-arse
 arsenal
 arsenals
 arsenic
-arses
 arson
 arsonist
 arsonists
@@ -4621,7 +4619,6 @@ billows
 billowy
 bills
 billy
-bimbo
 bimonthly
 bin
 binaries
@@ -8786,7 +8783,6 @@ clips
 clique
 cliques
 cliquish
-clitoral
 cloak
 cloaked
 cloaking
@@ -9160,7 +9156,6 @@ coined
 coining
 coins
 coital
-coitus
 coke
 coked
 cokes
@@ -10724,8 +10719,6 @@ cooled
 cooler
 coolers
 coolest
-coolie
-coolies
 cooling
 coolly
 coolness
@@ -12226,7 +12219,6 @@ damnable
 damnably
 damnation
 damned
-damnedest
 damning
 damns
 damp
@@ -16138,9 +16130,6 @@ eightieth
 eights
 eighty
 either
-ejaculate
-ejaculated
-ejaculates
 ejaculating
 eject
 ejected
@@ -19561,8 +19550,6 @@ floorboards
 floored
 flooring
 floors
-floozies
-floozy
 flop
 flophouse
 flophouses
@@ -20101,9 +20088,6 @@ formulates
 formulating
 formulation
 formulations
-fornicate
-fornicated
-fornicates
 fornicating
 fornication
 forsake
@@ -21696,8 +21680,6 @@ gobs
 god
 godchild
 godchildren
-goddamn
-goddamned
 goddaughter
 goddess
 goddesses
@@ -21784,8 +21766,6 @@ google
 googled
 googles
 googling
-gook
-gooks
 goon
 goons
 goop
@@ -24073,7 +24053,6 @@ hooray
 hoot
 hooted
 hooter
-hooters
 hooting
 hoots
 hooves
@@ -24110,8 +24089,6 @@ horn
 horned
 hornet
 hornets
-hornier
-horniest
 hornless
 hornpipe
 hornpipes
@@ -27971,7 +27948,6 @@ knobs
 knock
 knocked
 knocker
-knockers
 knocking
 knockout
 knockouts
@@ -28813,7 +28789,6 @@ levy
 levying
 lewd
 lewdly
-lewdness
 lexical
 lexicographer
 lexicographers
@@ -34515,9 +34490,7 @@ organizers
 organizes
 organizing
 organs
-orgasmic
 orgiastic
-orgies
 orient
 oriental
 orientals
@@ -36163,9 +36136,6 @@ peddler
 peddlers
 peddles
 peddling
-pederast
-pederasts
-pederasty
 pedestal
 pedestals
 pedestrian
@@ -40524,10 +40494,7 @@ rattrap
 ratty
 raucous
 raucously
-raunchier
-raunchiest
 raunchiness
-raunchy
 ravage
 ravaged
 ravages
@@ -41199,8 +41166,6 @@ redresses
 redressing
 redrew
 reds
-redskin
-redskins
 reduce
 reduced
 reduces
@@ -42511,13 +42476,9 @@ retaliating
 retaliation
 retaliations
 retaliatory
-retard
 retardant
 retardants
 retardation
-retarded
-retarding
-retards
 retch
 retched
 retches
@@ -44572,8 +44533,6 @@ sculptured
 sculptures
 sculpturing
 scum
-scumbag
-scumbags
 scummiest
 scumming
 scummy
@@ -47095,8 +47054,6 @@ sodded
 sodden
 sodding
 sodium
-sodomite
-sodomites
 sods
 sofa
 sofas
@@ -48082,12 +48039,10 @@ squatted
 squatter
 squatters
 squatting
-squaw
 squawk
 squawked
 squawking
 squawks
-squaws
 squeak
 squeaked
 squeaking
@@ -49102,8 +49057,6 @@ struggling
 strum
 strummed
 strumming
-strumpet
-strumpets
 strums
 strung
 strut
@@ -52790,8 +52743,6 @@ trolled
 trolley
 trolleys
 trolling
-trollop
-trollops
 trolls
 trombone
 trombones
@@ -53048,8 +52999,6 @@ turbot
 turbulence
 turbulent
 turbulently
-turd
-turds
 turducken
 tureen
 tureens

@@ -38,7 +38,7 @@ void main() {
     final save = VillageSaveData(
       boardCells: board,
       rackCells: 'ABCDEFGHIL'.split(''),
-      pool: const [],
+      pool: List.filled(200, 'A'),
       dealtLetters: const [],
       lastCashedOutScore: 0,
       discoveredWords: const {'HUT'},
@@ -62,10 +62,10 @@ void main() {
     await tester.pumpAndSettle();
     final prefs = await SharedPreferences.getInstance();
     final before = prefs.getString(_key);
-    await tester.tap(find.byIcon(Icons.shuffle));
+    await tester.tap(find.byKey(const ValueKey('swap-letters')));
     await tester.pumpAndSettle();
     final after = prefs.getString(_key)!;
-    expect(after, isNot(before), reason: 'shuffling the rack saves');
+    expect(after, isNot(before), reason: 'a swap saves');
     expect((jsonDecode(after) as Map)['standing'], ['HUT']);
   });
 }
