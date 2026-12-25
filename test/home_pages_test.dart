@@ -136,7 +136,7 @@ void main() {
     await pumpHome(tester);
     await goToHomePage(tester, 'Me');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Villagers'));
+    await tester.tap(find.byKey(const ValueKey('me-villagers')));
     await tester.pumpAndSettle();
     expect(find.text('Your villagers'), findsOneWidget);
     expect(find.text('Pip'), findsWidgets);

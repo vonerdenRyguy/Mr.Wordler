@@ -12,7 +12,6 @@ import '../online/planet_state.dart' show kCloudsTestOpen;
 import '../settings/settings_controller.dart';
 import '../sound/sound_service.dart';
 import '../ui/tokens.dart';
-import '../village/village_cards.dart' show showVillageSheet;
 import '../village/village_save.dart';
 import '../villagers/village_book.dart';
 import 'island_sheet.dart';
@@ -116,6 +115,40 @@ class _Layout {
   }
 }
 
+/// Every swipe comes to rest on an island: a flick goes to the next one, a hard
+/// one further.
+class _IslandPhysics extends ScrollPhysics {
+  const _IslandPhysics(this.stops, {super.parent});
+
+  /// Where the islands are, top to bottom.
+  final List<double> Function() stops;
+
+  @override
+  _IslandPhysics applyTo(ScrollPhysics? ancestor) => _IslandPhysics(stops, parent: buildParent(ancestor));
+
+  @override
+  SpringDescription get spring => SpringDescription.withDampingRatio(mass: 1, stiffness: 130, ratio: 1.05);
+
+  @override
+  Simulation? createBallisticSimulation(ScrollMetrics position, double velocity) {
+    if (position.outOfRange) return super.createBallisticSimulation(position, velocity);
+    final tolerance = toleranceFor(position), at = position.pixels;
+    final all = stops();
+    double nearest(double p) => all.reduce((a, b) => (a - p).abs() <= (b - p).abs() ? a : b);
+    var to = nearest(at + velocity * .16);
+    if (velocity.abs() > 250) {
+      // Never back to where the flick came from.
+      final onward = [for (final s in all) if (velocity > 0 ? s > at + 1 : s < at - 1) s];
+      if (onward.isNotEmpty && (velocity > 0 ? to <= at : to >= at)) to = velocity > 0 ? onward.first : onward.last;
+    }
+    if ((to - at).abs() < tolerance.distance) return null;
+    return ScrollSpringSimulation(spring, at, to, velocity, tolerance: tolerance);
+  }
+
+  @override
+  bool get allowImplicitScrolling => false;
+}
+
 class MeClimb extends ConsumerStatefulWidget {
   const MeClimb({
     super.key,
@@ -166,6 +199,10 @@ class _MeClimbState extends ConsumerState<MeClimb> {
   final _near = ValueNotifier<(int, int)>((0, _peak));
 
   List<RegionStop> _stops = const [];
+
+  // Whose land each villager lives on. Making the island map takes a fifth of
+  // a second, so it is made once, never while you scroll.
+  final _folk = <Band, List<Villager>>{};
   Object? _stopsFor;
   int _here = 0;
 
@@ -179,6 +216,20 @@ class _MeClimbState extends ConsumerState<MeClimb> {
     GlobeArt.whenLoaded(() {
       if (mounted) setState(() {});
     });
+  }
+
+  // Every picture is ready before its island comes into view.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    for (final p in [
+      for (final p in _pictures) ...[p, for (final b in kIslandBuildings[p] ?? const []) (b.$1 as String).toLowerCase()],
+      for (final l in {for (final w in _steps) ...w.split('')}) 'step_${l.toLowerCase()}',
+      'puff',
+      'you',
+    ]) {
+      precacheImage(AssetImage('assets/islands/$p.webp'), context, onError: (_, __) {});
+    }
   }
 
   @override
@@ -197,6 +248,13 @@ class _MeClimbState extends ConsumerState<MeClimb> {
     final now = (save, level, clouds);
     if (now == _stopsFor) return;
     _stopsFor = now;
+    _folk.clear();
+    if (save != null && save.villagers.villagers.isNotEmpty) {
+      final map = IslandMap.letterra(seed: save.mapSeed, slot: save.planetSlot ?? 0);
+      for (final v in save.villagers.villagers) {
+        (_folk[map.bandAtIndex(v.cell)] ??= []).add(v);
+      }
+    }
     _stops = save != null
         ? stopsFromSave(save, cloudsOpen: clouds, level: level)
         : journeyStops(
@@ -286,7 +344,8 @@ class _MeClimbState extends ConsumerState<MeClimb> {
       _setWhole(false, i);
       return;
     }
-    showVillageSheet<void>(
+    _goTo(i);
+    showIslandCard(
       context,
       i == _peak
           ? const LanternSheet()
@@ -309,7 +368,7 @@ class _MeClimbState extends ConsumerState<MeClimb> {
     return LayoutBuilder(builder: (context, box) {
       final size = box.biggest;
       final probe = _Layout(size.width, 1, 0, 0);
-      final lay = _Layout(size.width, 1, pad.top + probe.island * .62, pad.bottom + 205 + probe.island * .36);
+      final lay = _Layout(size.width, 1, pad.top + probe.island * .62, pad.bottom + 118 + probe.island * .36);
       _view = size.height;
       _lay = lay;
       _scroll ??= ScrollController(initialScrollOffset: _offsetOf(_here))..addListener(_moved);
@@ -343,6 +402,7 @@ class _MeClimbState extends ConsumerState<MeClimb> {
                 : SingleChildScrollView(
                     key: const ValueKey('climb'),
                     controller: _scroll,
+                    physics: _IslandPhysics(() => [for (var i = _peak; i >= 0; i--) _offsetOf(i)]),
                     child: SizedBox(
                       height: lay.height,
                       child: ValueListenableBuilder(
@@ -357,22 +417,20 @@ class _MeClimbState extends ConsumerState<MeClimb> {
               left: WSize.screenPadding,
               right: WSize.screenPadding,
               bottom: pad.bottom + 10,
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                if (widget.onVillagers case final open?)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: _VillagersBadge(
-                        waiting: widget.waiting,
-                        id: widget.save?.villagers.villagers.firstOrNull?.id ?? 'v0',
-                        onTap: open),
+              // One row: your villagers, and what comes next (or the way back).
+              child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                if (widget.onVillagers case final open?) ...[
+                  _VillagersButton(
+                      waiting: widget.waiting, id: widget.save?.villagers.villagers.firstOrNull?.id ?? 'v0', onTap: open),
+                  const SizedBox(width: WSize.gap2),
+                ],
+                Expanded(
+                  child: ValueListenableBuilder(
+                    valueListenable: _away,
+                    builder: (_, away, __) => away
+                        ? _BackBar(onTap: () => _goTo(_here))
+                        : _NextBar(text: climbNextLine(_stops), onTap: () => _tapped(_here)),
                   ),
-                const SizedBox(height: WSize.gap2),
-                ValueListenableBuilder(
-                  valueListenable: _away,
-                  builder: (_, away, __) => away
-                      ? Center(child: _BackPill(onTap: () => _goTo(_here)))
-                      : _NextBar(
-                          text: climbNextLine(_stops), picture: _pictures[_here], onTap: () => _tapped(_here)),
                 ),
               ]),
             ),
@@ -383,10 +441,6 @@ class _MeClimbState extends ConsumerState<MeClimb> {
 
   // From the top down, so the steps of one island lie over the island above.
   List<Widget> _everything(_Layout lay, int from, int to, {bool small = false}) {
-    final book = widget.save?.villagers.villagers ?? const <Villager>[];
-    final map = widget.save == null
-        ? null
-        : IslandMap.letterra(seed: widget.save!.mapSeed, slot: widget.save!.planetSlot ?? 0);
     final tapsAt = <Widget>[], names = <Widget>[];
     Widget? you;
     final out = <Widget>[];
@@ -404,11 +458,7 @@ class _MeClimbState extends ConsumerState<MeClimb> {
               decoration: BoxDecoration(gradient: RadialGradient(colors: [Color(0x99FFE08A), Color(0x00FFE08A)]))),
         ));
       }
-      final folk = [
-        if (!small && !ahead && map != null)
-          for (final v in book)
-            if (map.bandAtIndex(v.cell) == stop?.band) v,
-      ];
+      final folk = small || ahead ? const <Villager>[] : _folk[stop?.band] ?? const <Villager>[];
       final spots = [for (final f in _feet[i]) Offset(f.dx * pic.width, f.dy * pic.height)];
       if (i != _here && folk.length > 2) spots.setRange(0, 3, [spots[1], spots[2], spots[0]]);
       out.add(Positioned.fromRect(
@@ -671,9 +721,9 @@ class _Label extends StatelessWidget {
 
 /// The cream bar: what comes next. A tap opens your island's list.
 class _NextBar extends StatelessWidget {
-  const _NextBar({required this.text, required this.picture, required this.onTap});
+  const _NextBar({required this.text, required this.onTap});
 
-  final String text, picture;
+  final String text;
   final VoidCallback onTap;
 
   @override
@@ -685,7 +735,7 @@ class _NextBar extends StatelessWidget {
           key: const ValueKey('climb-next'),
           onTap: onTap,
           child: Container(
-            constraints: const BoxConstraints(minHeight: 54),
+            constraints: const BoxConstraints(minHeight: 60),
             margin: const EdgeInsets.only(bottom: WSize.lip),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             decoration: BoxDecoration(
@@ -695,8 +745,6 @@ class _NextBar extends StatelessWidget {
               boxShadow: wLip(WSize.lip),
             ),
             child: Row(children: [
-              Image.asset('assets/islands/$picture.webp', width: 42, height: 42, fit: BoxFit.contain),
-              const SizedBox(width: 10),
               Expanded(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
@@ -711,8 +759,8 @@ class _NextBar extends StatelessWidget {
       );
 }
 
-class _BackPill extends StatelessWidget {
-  const _BackPill({required this.onTap});
+class _BackBar extends StatelessWidget {
+  const _BackBar({required this.onTap});
 
   final VoidCallback onTap;
 
@@ -728,28 +776,28 @@ class _BackPill extends StatelessWidget {
             onTap();
           },
           child: Container(
-            constraints: const BoxConstraints(minHeight: 52),
+            constraints: const BoxConstraints(minHeight: 60),
             margin: const EdgeInsets.only(bottom: WSize.lip),
-            padding: const EdgeInsets.fromLTRB(8, 0, 18, 0),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
             decoration: BoxDecoration(
               color: WColors.card,
               border: Border.all(color: WColors.ink, width: WSize.outline),
-              borderRadius: BorderRadius.circular(27),
+              borderRadius: BorderRadius.circular(WSize.radiusCard),
               boxShadow: wLip(WSize.lip),
             ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               Image.asset('assets/islands/you.webp', width: 42, height: 42),
               const SizedBox(width: 6),
-              Text('Back to me', style: WText.button.copyWith(color: WColors.ink)),
+              Flexible(child: Text('Back to me', maxLines: 1, style: WText.button.copyWith(fontSize: 20, color: WColors.ink))),
             ]),
           ),
         ),
       );
 }
 
-/// The round green Villagers badge, like Games on Play.
-class _VillagersBadge extends StatelessWidget {
-  const _VillagersBadge({required this.waiting, required this.id, required this.onTap});
+/// Your villagers: a face in a square as tall as the bar beside it.
+class _VillagersButton extends StatelessWidget {
+  const _VillagersButton({required this.waiting, required this.id, required this.onTap});
 
   final int waiting;
   final String id;
@@ -766,53 +814,63 @@ class _VillagersBadge extends StatelessWidget {
             playSfx(context, Sfx.tap);
             onTap();
           },
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Stack(clipBehavior: Clip.none, children: [
-              Container(
-                width: 62,
-                height: 62,
-                margin: const EdgeInsets.only(bottom: 4),
-                decoration: BoxDecoration(color: WColors.grass, shape: BoxShape.circle, boxShadow: wLip(4)),
-                foregroundDecoration: BoxDecoration(
-                    shape: BoxShape.circle, border: Border.all(color: WColors.ink, width: WSize.outline)),
-                clipBehavior: Clip.antiAlias,
-                child: OverflowBox(
-                  maxWidth: 120,
-                  maxHeight: 120,
-                  alignment: const Alignment(0, .1),
-                  child: VillagerFigure(id: id, height: 76),
-                ),
+          child: Stack(clipBehavior: Clip.none, children: [
+            Container(
+              width: 80,
+              height: 70,
+              margin: const EdgeInsets.only(bottom: WSize.lip),
+              decoration: BoxDecoration(
+                color: WColors.grass,
+                borderRadius: BorderRadius.circular(WSize.radiusCard),
+                boxShadow: wLip(WSize.lip),
               ),
-              if (waiting > 0)
-                Positioned(
-                  right: -4,
-                  top: -4,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: WColors.brick,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: WColors.white, width: 2),
+              foregroundDecoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(WSize.radiusCard),
+                border: Border.all(color: WColors.ink, width: WSize.outline),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(children: [
+                Expanded(
+                  child: ClipRect(
+                    child: OverflowBox(
+                      maxWidth: 120,
+                      maxHeight: 120,
+                      alignment: const Alignment(0, .1),
+                      child: VillagerFigure(id: id, height: 62),
                     ),
-                    child: Text('$waiting',
-                        textScaler: TextScaler.noScaling,
-                        style: WText.buttonSmall.copyWith(fontSize: 14, color: WColors.white)),
                   ),
                 ),
-            ]),
-            const SizedBox(height: 2),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                color: WColors.card,
-                border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text('Villagers',
-                  textScaler: TextScaler.noScaling, style: WText.buttonSmall.copyWith(fontSize: 15, color: WColors.ink)),
+                Container(
+                  color: WColors.card,
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(5, 1, 5, 4),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('Villagers',
+                        textScaler: TextScaler.noScaling,
+                        style: WText.buttonSmall.copyWith(fontSize: 15, height: 1.1, color: WColors.ink)),
+                  ),
+                ),
+              ]),
             ),
+            if (waiting > 0)
+              Positioned(
+                right: -6,
+                top: -8,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: WColors.brick,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: WColors.white, width: 2),
+                  ),
+                  child: Text('$waiting',
+                      textScaler: TextScaler.noScaling,
+                      style: WText.buttonSmall.copyWith(fontSize: 14, color: WColors.white)),
+                ),
+              ),
           ]),
         ),
       );

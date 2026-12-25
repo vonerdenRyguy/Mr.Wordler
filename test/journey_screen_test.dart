@@ -38,6 +38,52 @@ void main() {
     expect(find.byKey(const ValueKey('build-HUT')), findsOneWidget);
     expect(find.text('0 of 4'), findsOneWidget);
     expect(find.text('HUT'), findsNothing);
+
+    // Another building's picture tells about that one instead.
+    await tester.tap(find.byKey(const ValueKey('b-DOCK')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('build-HUT')), findsNothing);
+    expect(find.byKey(const ValueKey('build-DOCK')), findsOneWidget);
+  });
+
+  testWidgets('an island card fits without scrolling, and closes with its X, a swipe or a tap outside', (tester) async {
+    await _open(tester, _save({'HUT', 'WELL'}), size: const Size(384, 854));
+    tester.platformDispatcher.textScaleFactorTestValue = 1.15;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    final card = find.byKey(const ValueKey('stop-meadow'));
+    for (final close in [
+      () => tester.tap(find.byKey(const ValueKey('island-close'))),
+      () => tester.fling(card, const Offset(0, 300), 1200),
+      () => tester.tapAt(const Offset(190, 120)),
+    ]) {
+      await tester.tap(find.byKey(const ValueKey('climb-next')));
+      await tester.pumpAndSettle();
+      expect(card, findsOneWidget);
+      expect(tester.getSize(card).height, lessThan(480));
+      await close();
+      await tester.pumpAndSettle();
+      expect(card, findsNothing);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a swipe always comes to rest on an island', (tester) async {
+    await _open(tester, _save({'HUT', 'WELL'}), size: const Size(384, 854));
+    final list = find.byKey(const ValueKey('climb'));
+    double at() => tester.state<ScrollableState>(find.descendant(of: list, matching: find.byType(Scrollable)).first).position.pixels;
+    final home = at();
+    // A little pull springs back; a flick goes one island up.
+    await tester.drag(list, const Offset(0, 40));
+    await tester.pumpAndSettle();
+    expect(at(), closeTo(home, 1));
+    await tester.fling(list, const Offset(0, 60), 700);
+    await tester.pumpAndSettle();
+    final step = home - at();
+    expect(step, closeTo(292 * 384 / 390, 2));
+    await tester.fling(list, const Offset(0, -60), 700);
+    await tester.pumpAndSettle();
+    expect(at(), closeTo(home, 1));
   });
 
   testWidgets('the next island teases its buildings as shapes; the Lantern is on top', (tester) async {
