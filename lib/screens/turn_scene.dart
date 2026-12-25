@@ -226,7 +226,7 @@ class _TurnSceneState extends State<TurnScene> with TickerProviderStateMixin {
     final turn = lonDelta(slotAngle(d.mySlot), slotAngle(widget.theirSlot));
     final apart = turn.abs();
     final cam = _t(300, 1700, Curves.easeInOutCubic) * (1 - _o(450, 1500, Curves.easeInOutCubic));
-    final home = GlobeView.homeLon(d.mySlot, d.takenSlots, turning: widget.turning && !widget.reduceMotion);
+    final home = GlobeView.homeLon(d.mySlot, turning: widget.turning && !widget.reduceMotion);
     final mid = slotAngle(d.mySlot) + turn / 2;
     // Neighbours are seen from close by, far ends of the planet from further.
     final near = apart < 1 ? 1.45 : apart < 2 ? 1.12 : 1.0;

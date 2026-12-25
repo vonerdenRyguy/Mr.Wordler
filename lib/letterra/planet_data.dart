@@ -205,38 +205,16 @@ class _Slice {
   final int reach;
 }
 
-/// How Home's planet turns by itself: it rests on each village in turn (yours
-/// first), and alone it makes one slow full turn back to you.
+/// How Home's planet turns by itself: round and round at one steady speed,
+/// starting from your village. It never rests or slows (Ryan, 2026-12-25).
 class HomeTurn {
-  HomeTurn(int mySlot, Iterable<int> slots) {
-    final order = slots.toSet().toList()
-      ..sort((a, b) => ((a - mySlot) % kHarborSlots).compareTo((b - mySlot) % kHarborSlots));
-    var at = slotAngle(mySlot);
-    for (var i = 0; i < order.length; i++) {
-      final gap = (order[(i + 1) % order.length] - order[i]) % kHarborSlots;
-      final delta = (gap == 0 ? kHarborSlots : gap) * math.pi / 4;
-      _legs.add((from: at, delta: delta, seconds: math.max(5, delta / (2 * math.pi) * 40)));
-      at += delta;
-    }
-  }
+  const HomeTurn(this.mySlot);
 
-  static const restSeconds = 5.0;
-  final _legs = <({double from, double delta, double seconds})>[];
+  final int mySlot;
 
-  double get totalSeconds => _legs.fold(0, (t, l) => t + restSeconds + l.seconds);
+  /// One whole turn.
+  static const seconds = 40.0;
 
-  /// The longitude facing you [seconds] into the round.
-  double lonAt(double seconds) {
-    var t = seconds;
-    for (final l in _legs) {
-      if (t <= restSeconds) return wrapLon(l.from);
-      t -= restSeconds;
-      if (t <= l.seconds) {
-        final k = t / l.seconds;
-        return wrapLon(l.from + l.delta * k * k * (3 - 2 * k));
-      }
-      t -= l.seconds;
-    }
-    return wrapLon(_legs.first.from);
-  }
+  /// The longitude facing you [t] seconds into the turn.
+  double lonAt(double t) => wrapLon(slotAngle(mySlot) + t / seconds * 2 * math.pi);
 }
