@@ -14,6 +14,8 @@ import 'close_up.dart';
 import 'footbridge.dart';
 import 'globe_art.dart';
 import 'planet.dart';
+import 'road_stones.dart';
+import 'yards.dart';
 import 'tiny_town.dart';
 import 'town_layer.dart' show paintTowns;
 import 'port.dart';
@@ -928,115 +930,120 @@ class GlobePainter extends CustomPainter {
     for (final v in villages) {
       final town = TinyTown.of(v), k = town.spread(proj);
       // A quarter of a square where it is, and never too thin to see. A square
-      // looks bigger near you and smaller toward the horizon; the houses go by
-      // that too, so roads keep their size beside them as the planet turns
-      // (Ryan, 2026-12-21: they grew and shrank while dragging).
-      // The same width as ever where the camera looks; nearer or further than
-      // that, as much wider or thinner as a square looks there.
+      // looks bigger near you and smaller toward the horizon, and the ground's
+      // squares are bigger further up the planet; the houses go by both too, so
+      // roads keep their size beside them wherever you look.
       double wideAt(Offset at) => math.max(proj.cellPixels * squareLookAt(proj, town.place(at, k)) * k * 0.25, 0.9);
-      final wide = wideAt(town.middle);
       final f = town.far(proj);
       if (f > 0 && town.cells.isNotEmpty) _paintClearing(canvas, proj, town, k, f);
       if (f >= 1) continue;
       if (f > 0) canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, 1 - f));
-      final pieces = <(Path, double)>[];
-      final light = <Offset>[], dark = <Offset>[], edge = <Offset>[];
+      final view = (Offset.zero & proj.size).inflate(proj.cellPixels * k * 6 + 40);
+      // Every bit of road is as wide as the ground there, and made of what its
+      // region is made of (a long one used to be one width all along).
+      final pieces = <(Path, double, Band)>[];
       void road(List<Offset> line) {
-        if (line.isEmpty) return;
-        final path = Path();
-        pieces.add((path, wideAt(line[line.length ~/ 2])));
-        var drawing = false;
+        Path? path;
+        var w = 0.0;
+        Band? band;
+        Offset? last;
         for (final at in line) {
           final spot = town.place(at, k), p = boardPoint(proj, spot.dy, spot.dx, 0);
           if (!p.front) {
-            drawing = false;
+            path = last = null;
             continue;
           }
-          drawing ? path.lineTo(p.p.dx, p.p.dy) : path.moveTo(p.p.dx, p.p.dy);
-          drawing = true;
+          final now = wideAt(at), here = bandAt(at.dy.floor(), at.dx.floor());
+          if (path == null || (now - w).abs() > w * .05 || here != band) {
+            path = Path();
+            final from = last ?? p.p;
+            path.moveTo(from.dx, from.dy);
+            w = now;
+            band = here;
+            pieces.add((path, w, here));
+          }
+          path.lineTo(p.p.dx, p.p.dy);
+          last = p.p;
         }
       }
 
       for (final way in town.ways) {
         road([for (final c in way) TinyTown.spot(c)]);
       }
-      // A home's whole block is its yard.
-      for (final t in town.things) {
-        final b = t.block;
-        if (b == null) continue;
-        for (var r = 0; r < b.rows - 1; r++) {
-          for (final d in const [0.8, 1.0, 1.2]) {
-            road([for (var c = 0; c < b.cols; c++) Offset(b.col + c + 0.5, b.row + r + d)]);
-          }
-        }
-      }
-      if (wide >= 4) {
-        // A few pebbles.
-        for (final c in town.cells) {
-          for (var j = 0; j < 3; j++) {
-            final hash = (c * 7919 + j * 104729) & 0x7fffffff;
-            final spot = town.place(TinyTown.spot(c) + Offset((hash % 13) / 20 - 0.3, ((hash ~/ 13) % 11) / 20 - 0.25), k);
-            final p = boardPoint(proj, spot.dy, spot.dx, 0);
-            if (p.front) (hash % 3 == 0 ? dark : light).add(p.p);
-          }
-        }
-      }
-      if (wide >= 8) {
-        // Up close the edge is worn, not ruled: bumps of dirt along it.
-        for (final c in town.cells) {
-          for (var j = 0; j < 12; j++) {
-            final hash = math.Random(c * 12 + j).nextInt(0x7fffffff);
-            final along = (hash % 97) / 97 - 0.5, off = 0.2 + (hash ~/ 97 % 31) / 31 * 0.1;
-            final across = (hash ~/ 3007) % 2 == 0;
-            final step = across ? 1 : kPlanetBoard;
-            // Only beside road that goes that way.
-            if (!town.cells.contains(c + (along < 0 ? -step : step))) continue;
-            final side = (hash ~/ 6014) % 2 == 0 ? off : -off;
-            final spot = town.place(TinyTown.spot(c) + (across ? Offset(along, side) : Offset(side, along)), k);
-            final p = boardPoint(proj, spot.dy, spot.dx, 0);
-            if (p.front) edge.add(p.p);
-          }
-        }
-      }
-      // Soft trodden grass, then a darker edge, then the dirt.
-      for (final (wider, color) in const [
-        (5.0, Color(0x2EE8D68A)),
-        (3.4, Color(0xFFBFA563)),
-        (2.9, Color(0xFFDCB57A)),
-        (1.8, Color(0xFFE9CB96)),
-      ]) {
+      // One clean edge, then the road, just wider than its tiles.
+      pieces.removeWhere((p) => !p.$1.getBounds().inflate(p.$2 * 5).overlaps(view));
+      for (final (edge, wider) in const [(true, 2.95), (false, 2.6)]) {
         final paint = Paint()
           ..style = PaintingStyle.stroke
           ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round
-          ..color = color;
-        for (final (path, w) in pieces) {
-          canvas.drawPath(path, paint..strokeWidth = w * wider);
-        }
-        if (edge.isNotEmpty && wider < 4 && wider > 2) {
-          canvas.drawPoints(
-            ui.PointMode.points,
-            edge,
-            Paint()
-              ..strokeWidth = wide * (wider - 2.9 + 1.15)
-              ..strokeCap = StrokeCap.round
-              ..color = color,
-          );
+          ..strokeJoin = StrokeJoin.round;
+        for (final (path, w, band) in pieces) {
+          canvas.drawPath(
+              path,
+              paint
+                ..strokeWidth = w * wider
+                ..color = edge ? roadColors(band).edge : roadColors(band).road);
         }
       }
+      final cell = proj.cellPixels * k * groundScale(town.middle);
+      paintYards(canvas, proj, town, k, cell, view);
+      _paintStones(canvas, proj, v, town, k, view);
       if (f > 0) canvas.restore();
-      if (light.isEmpty) continue;
-      for (final (dots, color) in [(light, const Color(0xFFF4DFB4)), (dark, const Color(0xFFC79F68))]) {
-        canvas.drawPoints(
-          ui.PointMode.points,
-          dots,
-          Paint()
-            ..strokeWidth = wide * 0.32
-            ..strokeCap = StrokeCap.round
-            ..color = color,
-        );
+    }
+  }
+
+  /// The stones of a town's roads, each with the letter that made it once it is
+  /// big enough to read. Never by a house or a building (Ryan, 2026-12-25: that
+  /// was too much): a house has its yard, a building its plain stones.
+  void _paintStones(Canvas canvas, GlobeProjection proj, GlobeVillage v, TinyTown town, double k, Rect view) {
+    final stones = <Offset>[], from = <Offset>[], letters = <Offset>[], letterFrom = <Offset>[];
+    void quad(List<Offset> to, List<Offset> tex, List<Offset> at, Rect r) {
+      to.addAll([at[0], at[1], at[2], at[0], at[2], at[3]]);
+      tex.addAll([r.topLeft, r.topRight, r.bottomRight, r.topLeft, r.bottomRight, r.bottomLeft]);
+    }
+
+    void lay(Offset mid, int c, {String? letter, double half = 0.5}) {
+      // The right way up for whoever lives here.
+      final x = town.right * half, y = town.front * half;
+      final at = <Offset>[];
+      for (final d in [-x - y, x - y, x + y, y - x]) {
+        final spot = town.place(mid + d, k), p = boardPoint(proj, spot.dy, spot.dx, 0);
+        if (!p.front) break;
+        at.add(p.p);
+      }
+      if (at.length < 4 || !view.contains(at[0])) return;
+      final band = bandAt(c ~/ kPlanetBoard, c % kPlanetBoard);
+      quad(stones, from, at, stoneRect(band));
+      if (letter != null) quad(letters, letterFrom, at, stoneRect(band, letter: letter));
+    }
+
+    for (final c in town.cells) {
+      if (!town.yards.contains(c)) lay(TinyTown.spot(c), c, letter: town.spelled.contains(c) ? v.letters[c] : null);
+    }
+    for (final t in town.things) {
+      if (t.block == null) continue;
+      // The path to the front door.
+      for (final d in const [-0.05, 0.3]) {
+        lay(t.door + town.front * d, t.block!.cell, half: 0.18);
       }
     }
+    if (stones.isEmpty) return;
+    final shader = ImageShader(roadSheet(), TileMode.clamp, TileMode.clamp, Matrix4.identity().storage,
+        filterQuality: FilterQuality.medium);
+    final size = proj.cellPixels * k * groundScale(town.middle);
+    void draw(List<Offset> to, List<Offset> tex, double seen) {
+      if (to.isEmpty || seen <= 0) return;
+      canvas.drawVertices(
+        ui.Vertices(ui.VertexMode.triangles, to, textureCoordinates: tex),
+        BlendMode.srcOver,
+        Paint()
+          ..shader = shader
+          ..color = Color.fromRGBO(0, 0, 0, seen),
+      );
+    }
+
+    draw(stones, from, ((size - 6) / 6).clamp(0.0, 1.0).toDouble());
+    draw(letters, letterFrom, ((size - 13) / 6).clamp(0.0, 1.0).toDouble());
   }
 
   // Which tuft or flower grows on a square (-1: none), and where on the ball.
@@ -1671,12 +1678,21 @@ final _walls = Expando<Map<int, int>>();
   final v = p - proj._eye, z = v.dot(proj._f);
   if (z <= 0.004) return null;
   final spot = Offset(proj.cx + proj.focal * v.dot(proj._r) / z, proj.cy - proj.focal * v.dot(proj._u) / z);
-  final cell = proj.focal * kShoreCellRad / z * over, room = cell * 16;
+  final cell = proj.focal * kShoreCellRad * groundScale(at) / z * over, room = cell * 16;
   if (spot.dx < -room || spot.dy < -room || spot.dx > size.width + room || spot.dy > size.height + room) return null;
   return (at: spot, cell: cell, lean: math.atan2(p.dot(proj._r), p.dot(proj._u) + 1.1), z: z);
 }
 
-/// How big a square at [at] looks beside one where the camera looks (1): more
+/// How much bigger a square of ground is at [at] (column, row) than one at the
+/// harbors: twice as big at the Lantern (see [latOfDistance]). What stands on it
+/// grows with it; roads and houses used to stay shore-sized, so a town further
+/// up looked thin and strewn about (Ryan, 2026-12-25).
+double groundScale(Offset at) {
+  final far = (at - const Offset(kLanternCol + 0.5, kLanternRow + 0.5)).distance / kHarborDistance;
+  return 2 / (1 + far * far);
+}
+
+/// How big a square at [at] looks beside a harbor's where the camera looks (1): more
 /// near you, less further off, and 0 over the edge of the planet. Unlike
 /// [standSpot] it never gives up off the screen, so a road whose middle is out
 /// of sight doesn't change width.
@@ -1684,7 +1700,7 @@ double squareLookAt(GlobeProjection proj, Offset at) {
   final p = GlobePainter._point(at.dy, at.dx);
   final over = ((p.dot(proj._eye) - 1) / (0.13 * (proj._eyeLen - 1))).clamp(0.0, 1.0).toDouble();
   final z = (p - proj._eye).dot(proj._f);
-  return over * (proj._alt / math.max(z, proj._alt * 0.3));
+  return over * groundScale(at) * (proj._alt / math.max(z, proj._alt * 0.3));
 }
 
 /// A spot on the screen, [height] squares above the ground at ([row], [col]),

@@ -28,6 +28,24 @@ class TinyTown {
   /// Every square that is road (or has a house on it).
   final Set<int> cells;
 
+  /// The squares that are somebody's yard.
+  late final Set<int> yards = {
+    for (final t in things)
+      if (t.block != null) ...t.cells,
+  };
+
+  /// The squares whose letter shows on the road: those of every word that is
+  /// neither a building nor all inside a yard.
+  late final Set<int> spelled = () {
+    final buildings = [for (final t in things) if (t.run != null) t.cells.toSet()];
+    return {
+      for (final way in ways)
+        if (!buildings.any((b) => b.length == way.length && b.containsAll(way)))
+          for (final c in way)
+            if (!yards.contains(c)) c,
+    };
+  }();
+
   /// DOCK, BOAT and CANOE words put a pier or a boat on the water: how many
   /// ([boats] counts the canoes too).
   final int piers, boats, canoes;
@@ -327,8 +345,13 @@ class TinyTown {
       final step = way[1] - way[0];
       final side = step.abs() == 1 ? const Offset(0, 1) : const Offset(1, 0);
       for (final s in const [-0.72, 0.72]) {
+        // Never in front of a word, where it would hide the letters.
+        final to = side * s;
+        if (to.dx * front.dx + to.dy * front.dy > 0.1) continue;
         final p = end + side * s;
         if (cells.contains(_cellAt(end + side * s.sign)) || blocked.contains(_cellAt(p)) || !clear(p, 2.5)) continue;
+        // Nor before the word behind it, which its post would cross.
+        if ([1.0, 2.0].any((d) => cells.contains(_cellAt(p - front * d)))) continue;
         decor.add((pic: 'lamp', at: p, size: 1));
         break;
       }
