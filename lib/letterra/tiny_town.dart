@@ -350,6 +350,8 @@ class TinyTown {
         if (to.dx * front.dx + to.dy * front.dy > 0.1) continue;
         final p = end + side * s;
         if (cells.contains(_cellAt(end + side * s.sign)) || blocked.contains(_cellAt(p)) || !clear(p, 2.5)) continue;
+        // Nor before the word behind it, which its post would cross.
+        if ([1.0, 2.0].any((d) => cells.contains(_cellAt(p - front * d)))) continue;
         decor.add((pic: 'lamp', at: p, size: 1));
         break;
       }

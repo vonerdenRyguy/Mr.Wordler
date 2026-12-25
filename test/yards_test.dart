@@ -39,4 +39,20 @@ void main() {
     expect(town.spelled, isNot(contains(at(0, 6))));
     expect(town.spelled, containsAll([at(0, 7), at(1, 7), at(2, 7)]));
   });
+
+  test('no lamp stands in front of a letter', () {
+    // MAIN sits two rows under NIECE: a lamp behind MAIN would cross NIECE.
+    const words = ['NIECE', '     ', ' MAIN', '     ', 'HORSE'];
+    final town = TinyTown.of(GlobeVillage(slot: 0, name: 'Me', buildings: const [], letters: {
+      for (var r = 0; r < words.length; r++)
+        for (var c = 0; c < words[r].length; c++)
+          if (words[r][c] != ' ') at(r, c): words[r][c],
+    }));
+    for (final d in town.decor.where((d) => d.pic == 'lamp')) {
+      for (final up in const [0.0, 1.0, 2.0]) {
+        final p = d.at - town.front * up;
+        expect(town.cells, isNot(contains(p.dy.floor() * kPlanetBoard + p.dx.floor())));
+      }
+    }
+  });
 }
