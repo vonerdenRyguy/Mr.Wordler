@@ -51,6 +51,27 @@ void main() {
     return (c, fake);
   }
 
+  test('nothing starts while the app is out of sight; the right song is back after', () async {
+    final (c, fake) = await setUp({});
+    final sound = c.read(soundProvider);
+    // The app is left before its first song has even been asked for.
+    sound.pause();
+    sound.enterMusic(MusicTrack.village);
+    sound.play(Sfx.tap);
+    expect(fake.playing, isNull);
+    expect(fake.sfx, isEmpty);
+
+    // A setting that changes meanwhile starts nothing either.
+    await c.read(settingsProvider.notifier).setMusicVolume(0.7);
+    expect(fake.playing, isNull);
+
+    sound.enterMusic(MusicTrack.daily);
+    sound.resume();
+    expect(fake.playing, MusicTrack.daily);
+    expect(fake.paused, isFalse);
+    expect(fake.musicVolume, 0.7);
+  });
+
   test('music and sounds start on, fairly quiet', () async {
     final (c, _) = await setUp({});
     final s = c.read(settingsProvider);

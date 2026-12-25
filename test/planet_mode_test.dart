@@ -38,23 +38,19 @@ void main() {
   setUpAll(loadAppFonts);
 
   group('HomeTurn', () {
-    test('alone: rests on you, then one full turn back to you', () {
-      final t = HomeTurn(2, [2]);
+    test('starts from you and comes back round', () {
+      const t = HomeTurn(2);
       expect(t.lonAt(0), closeTo(slotAngle(2), 1e-9));
-      expect(t.lonAt(HomeTurn.restSeconds), closeTo(slotAngle(2), 1e-9));
-      expect(lonDelta(t.lonAt(HomeTurn.restSeconds + 20), slotAngle(6)).abs(), lessThan(1e-9));
-      expect(lonDelta(t.lonAt(t.totalSeconds), slotAngle(2)).abs(), lessThan(1e-6));
+      expect(lonDelta(t.lonAt(HomeTurn.seconds / 2), slotAngle(6)).abs(), lessThan(1e-9));
+      expect(lonDelta(t.lonAt(HomeTurn.seconds), slotAngle(2)).abs(), lessThan(1e-9));
     });
 
-    test('with others: rests on each in turn, yours first, and ends at yours', () {
-      final t = HomeTurn(0, [0, 4, 2]);
-      final rests = <int>{};
-      for (var s = 0.0; s < t.totalSeconds; s += 0.25) {
-        final a = t.lonAt(s), b = t.lonAt(s + 0.25);
-        if (a == b) rests.add((a / (math.pi / 4)).round() % kHarborSlots);
+    test('never stops or slows, all the way round and into the next turn', () {
+      const t = HomeTurn(0);
+      const step = 2 * math.pi / HomeTurn.seconds * 0.25;
+      for (var s = 0.0; s < HomeTurn.seconds * 2; s += 0.25) {
+        expect(lonDelta(t.lonAt(s), t.lonAt(s + 0.25)), closeTo(step, 1e-9));
       }
-      expect(rests.toList(), [0, 2, 4]);
-      expect(lonDelta(t.lonAt(t.totalSeconds), 0).abs(), lessThan(1e-6));
     });
   });
 
@@ -139,13 +135,17 @@ void main() {
     expect(find.text('Play with your family'), findsOneWidget);
   });
 
-  testWidgets("Home's planet rests, then turns", (tester) async {
+  testWidgets("Home's planet turns at one steady speed", (tester) async {
     await start(tester, turns: true);
-    final before = lonOf(tester);
-    await tester.pump(const Duration(seconds: 2));
-    expect(lonOf(tester), before);
-    await tester.pump(const Duration(seconds: 12));
-    expect(lonOf(tester), isNot(before));
+    const step = 2 * math.pi / HomeTurn.seconds;
+    var before = lonOf(tester);
+    // More than one whole turn, second by second.
+    for (var i = 0; i < 45; i++) {
+      await tester.pump(const Duration(seconds: 1));
+      final now = lonOf(tester);
+      expect(lonDelta(before, now), closeTo(step, 1e-3));
+      before = now;
+    }
     await tester.pumpWidget(const SizedBox());
   });
 

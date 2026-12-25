@@ -81,7 +81,15 @@ class AudioSoundBackend implements SoundBackend {
   final _sfx = <Sfx, List<AudioPlayer>>{};
   final _next = <Sfx, int>{};
   AudioPlayer? _music;
-  MusicTrack? _track;
+
+  // What should be heard, and which song is in the player. Every change goes
+  // through [_settle], one at a time, and the last word wins: a song still
+  // loading when the app is left never starts (it used to play on, out of
+  // sight).
+  MusicTrack? _track, _loaded;
+  double _volume = 0;
+  bool _on = false;
+  Future<void> _busy = Future.value();
 
   static void _quietly(Future<void> Function() f) {
     try {
@@ -106,45 +114,65 @@ class AudioSoundBackend implements SoundBackend {
     });
   }
 
-  @override
-  void playMusic(MusicTrack track, double volume) {
-    final player = _music ??= AudioPlayer();
-    if (_track == track) {
-      _quietly(() => player.setVolume(volume));
-      if (player.state != PlayerState.playing) _quietly(player.resume);
+  void _sync() => _busy = _busy.then((_) async {
+        try {
+          await _settle();
+        } catch (_) {
+          _loaded = null; // No music this time.
+        }
+      });
+
+  Future<void> _settle() async {
+    final track = _track;
+    if (track == null || !_on) {
+      await _music?.pause();
       return;
     }
-    _track = track;
-    _quietly(() async {
+    final player = _music ??= AudioPlayer();
+    if (_loaded != track) {
+      _loaded = null;
       await player.stop();
       await player.setReleaseMode(ReleaseMode.loop);
-      await player.play(AssetSource('sounds/${track.file}.wav'), volume: volume);
-    });
+      await player.setSource(AssetSource('sounds/${track.file}.wav'));
+      _loaded = track;
+      // Left, or another song, while it loaded: the next [_settle] sees to it.
+      if (!_on || _track != track) return;
+    }
+    await player.setVolume(_volume);
+    if (!_on || _track != track) return;
+    if (player.state != PlayerState.playing) await player.resume();
+  }
+
+  @override
+  void playMusic(MusicTrack track, double volume) {
+    _track = track;
+    _volume = volume;
+    _on = true;
+    _sync();
   }
 
   @override
   void setMusicVolume(double volume) {
-    final player = _music;
-    if (player != null) _quietly(() => player.setVolume(volume));
+    _volume = volume;
+    _sync();
   }
 
   @override
   void stopMusic() {
     _track = null;
-    final player = _music;
-    if (player != null) _quietly(player.stop);
+    _sync();
   }
 
   @override
   void pauseMusic() {
-    final player = _music;
-    if (player != null && _track != null) _quietly(player.pause);
+    _on = false;
+    _sync();
   }
 
   @override
   void resumeMusic() {
-    final player = _music;
-    if (player != null && _track != null) _quietly(player.resume);
+    _on = true;
+    _sync();
   }
 }
 
@@ -171,7 +199,7 @@ class SoundController {
 
   void play(Sfx sfx) {
     final s = _settings;
-    if (!s.soundsOn || s.soundsVolume <= 0) return;
+    if (_away || !s.soundsOn || s.soundsVolume <= 0) return;
     _backend.playSfx(sfx, s.soundsVolume);
   }
 
@@ -194,13 +222,24 @@ class SoundController {
     final track = currentTrack;
     if (track == null || !s.musicOn || s.musicVolume <= 0) {
       _backend.stopMusic();
-    } else {
+    } else if (!_away) {
       _backend.playMusic(track, s.musicVolume);
     }
   }
 
-  void pause() => _backend.pauseMusic();
-  void resume() => _backend.resumeMusic();
+  // The app is out of sight: silent, whatever asks for a song or a sound.
+  bool _away = false;
+
+  void pause() {
+    _away = true;
+    _backend.pauseMusic();
+  }
+
+  void resume() {
+    if (!_away) return;
+    _away = false;
+    _applyMusic();
+  }
 }
 
 final soundProvider = Provider<SoundController>((ref) => SoundController(ref));
@@ -262,6 +301,9 @@ class _SoundLifecycleState extends ConsumerState<SoundLifecycle> with WidgetsBin
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // The app can start up behind a locked screen.
+    final now = WidgetsBinding.instance.lifecycleState;
+    if (now != null) didChangeAppLifecycleState(now);
   }
 
   @override
@@ -275,7 +317,9 @@ class _SoundLifecycleState extends ConsumerState<SoundLifecycle> with WidgetsBin
     final sound = ref.read(soundProvider);
     if (state == AppLifecycleState.resumed) {
       sound.resume();
-    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+    } else {
+      // Already at the first sign of leaving: Android can take many seconds to
+      // say the app is really gone.
       sound.pause();
     }
   }

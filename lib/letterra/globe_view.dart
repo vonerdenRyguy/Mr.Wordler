@@ -110,7 +110,7 @@ class GlobeView extends StatefulWidget {
   /// pinch, zoom or village taps, just one tap for the whole planet.
   final VoidCallback? onTap;
 
-  /// Turns by itself, resting on each village (see [HomeTurn]). Still with
+  /// Turns by itself at one steady speed (see [HomeTurn]). Still with
   /// Reduce motion.
   final bool turning;
 
@@ -134,10 +134,9 @@ class GlobeView extends StatefulWidget {
   final bool showZoomButtons;
 
   /// Where Home's planet faces just now, for a scene that starts and ends on it.
-  static double homeLon(int mySlot, Iterable<int> slots, {required bool turning}) {
+  static double homeLon(int mySlot, {required bool turning}) {
     if (!turning) return slotAngle(mySlot);
-    final plan = HomeTurn(mySlot, slots);
-    return plan.lonAt((_homeTurnClock.elapsedMicroseconds / 1e6) % plan.totalSeconds);
+    return HomeTurn(mySlot).lonAt(_homeTurnClock.elapsedMicroseconds / 1e6);
   }
 
   @override
@@ -262,21 +261,20 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
       _turn = null;
       return;
     }
-    _turnPlan = HomeTurn(widget.focusSlot, widget.villages.map((v) => v.slot));
-    final duration = Duration(milliseconds: (_turnPlan.totalSeconds * 1000).round());
-    if (_turn?.duration == duration) return;
-    _turn?.dispose();
+    _turnPlan = HomeTurn(widget.focusSlot);
+    if (_turn != null) return;
     // The turn follows one app-wide clock, so a planet rebuilt after you
     // swipe to another tab carries on from where it would have been instead
     // of starting again from its resting pose.
-    final phase = ((_homeTurnClock.elapsedMicroseconds / 1e6) % _turnPlan.totalSeconds) / _turnPlan.totalSeconds;
-    _turn = AnimationController(vsync: this, duration: duration, value: phase)
+    const whole = Duration(seconds: 40);
+    final phase = (_homeTurnClock.elapsedMicroseconds / 1e6 / HomeTurn.seconds) % 1;
+    _turn = AnimationController(vsync: this, duration: whole, value: phase)
       ..addListener(() {
-        final lon = _turnPlan.lonAt(_turn!.value * _turnPlan.totalSeconds);
+        final lon = _turnPlan.lonAt(_turn!.value * HomeTurn.seconds);
         if (lon != _lon) setState(() => _lon = lon);
       })
       ..repeat();
-    _lon = _turnPlan.lonAt(phase * _turnPlan.totalSeconds);
+    _lon = _turnPlan.lonAt(phase * HomeTurn.seconds);
   }
 
   /// Flies down to the village at [slot]; done when the camera is there.
