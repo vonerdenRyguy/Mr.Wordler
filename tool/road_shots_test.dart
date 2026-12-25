@@ -7,11 +7,23 @@ import 'package:namer_app/letterra/close_up.dart';
 import 'package:namer_app/letterra/globe_art.dart';
 import 'package:namer_app/letterra/globe_painter.dart';
 import 'package:namer_app/letterra/planet.dart';
-import 'package:namer_app/letterra/road_stones.dart';
 
 import '../test/widget_test.dart' show loadAppFonts;
 
 // The roads in every region, in every look: build/shots/road-*.png
+const _crowd = [
+  '   GREET   ',
+  '   A  KILL ',
+  'LURE  N    ',
+  ' A GLOB    ',
+  ' M LATE    ',
+  '   EREROCK ',
+  '   W  R    ',
+  ' NIECE     ',
+  '   A       ',
+  '   MAIN    ',
+  'HORSE      ',
+];
 const _village = [
   '          W           ',
   '  F    S  E           ',
@@ -74,15 +86,16 @@ void main() {
         return GlobeVillage(slot: slot, name: name, letters: letters, buildingRuns: runs, buildings: [for (final r in runs) r.word]);
       }
 
-      for (final look in const [RoadLook.regionLetters]) {
-        roadLook = look;
+      {
         for (final (n, row) in const [('shore', 440), ('meadow', 425), ('woods', 390), ('river', 356), ('hills', 345), ('mtn', 310), ('cloud', 275)]) {
           final up = village(0, n, row, 239, _village);
-          await shot('${look.name}-$n-far', [up], row + 6, 250, kCloseUpMaxZoom * .2);
-          await shot('${look.name}-$n', [up], row + 6, 250, kCloseUpMaxZoom * .75);
+          await shot('$n-far', [up], row + 6, 250, kCloseUpMaxZoom * .2);
+          await shot(n, [up], row + 6, 250, kCloseUpMaxZoom * .75);
         }
       }
-      roadLook = RoadLook.regionLetters;
+      for (final (n, row) in const [('shore', 452), ('meadow', 430), ('woods', 390)]) {
+        await shot('crowd-$n', [village(0, n, row, 245, _crowd)], row + 6, 250, kCloseUpMaxZoom * .55);
+      }
     });
   });
 }

@@ -345,6 +345,9 @@ class TinyTown {
       final step = way[1] - way[0];
       final side = step.abs() == 1 ? const Offset(0, 1) : const Offset(1, 0);
       for (final s in const [-0.72, 0.72]) {
+        // Never in front of a word, where it would hide the letters.
+        final to = side * s;
+        if (to.dx * front.dx + to.dy * front.dy > 0.1) continue;
         final p = end + side * s;
         if (cells.contains(_cellAt(end + side * s.sign)) || blocked.contains(_cellAt(p)) || !clear(p, 2.5)) continue;
         decor.add((pic: 'lamp', at: p, size: 1));

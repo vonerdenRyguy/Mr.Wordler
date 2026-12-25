@@ -941,11 +941,11 @@ class GlobePainter extends CustomPainter {
       final view = (Offset.zero & proj.size).inflate(proj.cellPixels * k * 6 + 40);
       // Every bit of road is as wide as the ground there, and made of what its
       // region is made of (a long one used to be one width all along).
-      final pieces = <(Path, double, List<Color>)>[];
+      final pieces = <(Path, double, Band)>[];
       void road(List<Offset> line) {
         Path? path;
         var w = 0.0;
-        List<Color>? colors;
+        Band? band;
         Offset? last;
         for (final at in line) {
           final spot = town.place(at, k), p = boardPoint(proj, spot.dy, spot.dx, 0);
@@ -953,14 +953,14 @@ class GlobePainter extends CustomPainter {
             path = last = null;
             continue;
           }
-          final now = wideAt(at), tint = roadColors(bandAt(at.dy.floor(), at.dx.floor()));
-          if (path == null || (now - w).abs() > w * .05 || !identical(tint, colors)) {
+          final now = wideAt(at), here = bandAt(at.dy.floor(), at.dx.floor());
+          if (path == null || (now - w).abs() > w * .05 || here != band) {
             path = Path();
             final from = last ?? p.p;
             path.moveTo(from.dx, from.dy);
             w = now;
-            colors = tint;
-            pieces.add((path, w, tint));
+            band = here;
+            pieces.add((path, w, here));
           }
           path.lineTo(p.p.dx, p.p.dy);
           last = p.p;
@@ -970,25 +970,24 @@ class GlobePainter extends CustomPainter {
       for (final way in town.ways) {
         road([for (final c in way) TinyTown.spot(c)]);
       }
-      // Soft trodden grass, then a darker edge, then the ground of the road.
+      // One clean edge, then the road, just wider than its tiles.
       pieces.removeWhere((p) => !p.$1.getBounds().inflate(p.$2 * 5).overlaps(view));
-      for (final (i, wider) in const [5.0, 3.4, 2.9, 2.3].indexed) {
+      for (final (edge, wider) in const [(true, 2.95), (false, 2.6)]) {
         final paint = Paint()
           ..style = PaintingStyle.stroke
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round;
-        for (final (path, w, colors) in pieces) {
+        for (final (path, w, band) in pieces) {
           canvas.drawPath(
               path,
               paint
                 ..strokeWidth = w * wider
-                ..color = colors[i]);
+                ..color = edge ? roadColors(band).edge : roadColors(band).road);
         }
       }
       final cell = proj.cellPixels * k * groundScale(town.middle);
-      paintYards(canvas, proj, town, k, cell, view, under: true);
-      if (roadLook != RoadLook.dirt) _paintStones(canvas, proj, v, town, k, view);
-      paintYards(canvas, proj, town, k, cell, view, under: false);
+      paintYards(canvas, proj, town, k, cell, view);
+      _paintStones(canvas, proj, v, town, k, view);
       if (f > 0) canvas.restore();
     }
   }
@@ -1003,12 +1002,9 @@ class GlobePainter extends CustomPainter {
       tex.addAll([r.topLeft, r.topRight, r.bottomRight, r.topLeft, r.bottomRight, r.bottomLeft]);
     }
 
-    void lay(Offset mid, int c, {String? letter, double half = 0.44}) {
-      // How they lie: the right way up for whoever lives here.
-      final n = (c * 7919) & 0x7fffffff;
-      final a = ((n % 13) / 12 - 0.5) * 0.16;
-      final x = (town.right * math.cos(a) + town.front * math.sin(a)) * half;
-      final y = (town.front * math.cos(a) - town.right * math.sin(a)) * half;
+    void lay(Offset mid, int c, {String? letter, double half = 0.5}) {
+      // The right way up for whoever lives here.
+      final x = town.right * half, y = town.front * half;
       final at = <Offset>[];
       for (final d in [-x - y, x - y, x + y, y - x]) {
         final spot = town.place(mid + d, k), p = boardPoint(proj, spot.dy, spot.dx, 0);
@@ -1017,8 +1013,8 @@ class GlobePainter extends CustomPainter {
       }
       if (at.length < 4 || !view.contains(at[0])) return;
       final band = bandAt(c ~/ kPlanetBoard, c % kPlanetBoard);
-      quad(stones, from, at, stoneRect(band, n: n ~/ 13));
-      if (letter != null && roadLook != RoadLook.regionPlain) quad(letters, letterFrom, at, stoneRect(band, letter: letter));
+      quad(stones, from, at, stoneRect(band));
+      if (letter != null) quad(letters, letterFrom, at, stoneRect(band, letter: letter));
     }
 
     for (final c in town.cells) {
@@ -1027,8 +1023,8 @@ class GlobePainter extends CustomPainter {
     for (final t in town.things) {
       if (t.block == null) continue;
       // The path to the front door.
-      for (final d in const [0.05, 0.5]) {
-        lay(t.door + town.front * d, t.block!.cell + (d * 20).round(), half: 0.27);
+      for (final d in const [-0.05, 0.3]) {
+        lay(t.door + town.front * d, t.block!.cell, half: 0.18);
       }
     }
     if (stones.isEmpty) return;
