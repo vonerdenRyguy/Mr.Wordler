@@ -294,13 +294,15 @@ class _MeClimbState extends ConsumerState<MeClimb> {
     _near.value = ((c - reach).floor().clamp(0, _peak), (c + reach).ceil().clamp(0, _peak));
   }
 
-  void _goTo(int i) {
+  // [up]: a little higher, clear of its card.
+  void _goTo(int i, {bool up = false}) {
     final scroll = _scroll!;
     if (!scroll.hasClients) return;
+    final to = math.min(_offsetOf(i) + (up ? _view * .13 : 0), scroll.position.maxScrollExtent);
     if (ref.read(settingsProvider).reduceMotion) {
-      scroll.jumpTo(_offsetOf(i));
+      scroll.jumpTo(to);
     } else {
-      scroll.animateTo(_offsetOf(i), duration: const Duration(milliseconds: 600), curve: Curves.easeInOutCubic);
+      scroll.animateTo(to, duration: Duration(milliseconds: up ? 350 : 600), curve: Curves.easeInOutCubic);
     }
   }
 
@@ -338,14 +340,14 @@ class _MeClimbState extends ConsumerState<MeClimb> {
     }
   }
 
-  void _tapped(int i) {
+  Future<void> _tapped(int i) async {
     playSfx(context, Sfx.tap);
     if (_whole) {
       _setWhole(false, i);
       return;
     }
-    _goTo(i);
-    showIslandCard(
+    _goTo(i, up: true);
+    await showIslandCard(
       context,
       i == _peak
           ? const LanternSheet()
@@ -359,6 +361,7 @@ class _MeClimbState extends ConsumerState<MeClimb> {
               },
             ),
     );
+    if (mounted && !_whole) _goTo(i);
   }
 
   @override
