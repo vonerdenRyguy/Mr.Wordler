@@ -21,6 +21,8 @@ if (-not (git branch -r --contains HEAD)) { throw 'This commit is not on GitHub 
 
 # The GitHub sign-in git already has (never printed).
 $env:GCM_INTERACTIVE = 'never'
+# Plain text to git: a UTF-8 mark at the start would hide the first field.
+$OutputEncoding = [Text.Encoding]::ASCII
 $cred = "protocol=https`nhost=github.com`n`n" | git credential fill
 $token = ($cred | Where-Object { $_ -like 'password=*' }) -replace '^password=', ''
 if (-not $token) { throw 'No saved GitHub sign-in on this computer: push once with git, then try again.' }
