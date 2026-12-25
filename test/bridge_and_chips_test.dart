@@ -11,7 +11,8 @@ import 'package:namer_app/explore/island_map.dart';
 import 'package:namer_app/game/word_landing.dart';
 import 'package:namer_app/main.dart';
 import 'package:namer_app/screens/infinite_estate_screen.dart';
-import 'package:namer_app/ui/pill_chip.dart';
+import 'package:namer_app/game/grid_board_widget.dart';
+import 'package:namer_app/game/letter_tile.dart';
 import 'package:namer_app/util/theme_notifier.dart';
 import 'package:namer_app/village/village_save.dart';
 import 'package:provider/provider.dart';
@@ -26,7 +27,7 @@ const _mid = _size ~/ 2;
 void main() {
   setUpAll(loadAppFonts);
 
-  testWidgets('Bridge lists found shrines and landmarks; chips fit two rows at 1.15', (tester) async {
+  testWidgets('Bridge lists found shrines and landmarks; the top bar is one row at 1.15', (tester) async {
     final map = IslandMap(seed: VillageSaveData.kDefaultMapSeed, homes: const [InfiniteEstateScreen.homeIndex]);
     final shrine = map.specials.firstWhere((s) => s.kind == SpecialKind.shrine);
     final oak = map.specials.firstWhere((s) => s.landmark == LandmarkKind.giantOak);
@@ -73,15 +74,22 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    // Chip row: at most two rows, no overflow, villagers chip there.
-    final chips = find.byType(PillChip);
-    final tops = {for (final e in chips.evaluate()) tester.getTopLeft(find.byWidget(e.widget)).dy.round()};
-    expect(tops.length, lessThanOrEqualTo(2), reason: 'chip rows at $tops');
-    expect(find.text('1/20'), findsOneWidget);
+    // One row of buttons (Ryan, 2026-12-25), and the board right under it.
+    final row = [
+      find.byTooltip('Leave village (it saves automatically)'),
+      for (final k in ['words-planet', 'swap-letters', 'letter-bag']) find.byKey(ValueKey(k)),
+    ];
+    for (final b in row) {
+      expect(tester.getCenter(b).dy, closeTo(tester.getCenter(row.last).dy, 6));
+    }
+    expect(tester.getTopLeft(find.byType(GridBoardView)).dy, lessThan(tester.getBottomLeft(row.last).dy + 16));
+    expect(find.text('1/20'), findsNothing);
     expect(tester.takeException(), isNull);
 
-    // Bridge chip -> found places.
-    await tester.tap(find.text('Jump'));
+    // The Bridge's own card -> found places.
+    await tester.tap(find.byWidgetPredicate((w) => w is LetterTile && w.isBoard && w.letter == 'G'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jump to a place'));
     await tester.pumpAndSettle();
     expect(find.text('Bridge: jump to...'), findsOneWidget);
     expect(find.text(shrine.shrine!.displayName), findsOneWidget);

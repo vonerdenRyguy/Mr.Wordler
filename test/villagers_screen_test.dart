@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide ChangeNotifierProvider;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:namer_app/screens/villagers_screens.dart';
 import 'package:namer_app/daily/word_of_the_day.dart';
 import 'package:namer_app/explore/island_map.dart';
 import 'package:namer_app/game/word_landing.dart';
@@ -88,8 +89,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('What\'s their name?'), findsNothing);
-    // The chip appears, and the save holds the villager with a first wish.
-    expect(find.text('1/20'), findsOneWidget);
+    // The save holds the villager with a first wish.
     final prefs = await SharedPreferences.getInstance();
     final saved = jsonDecode(prefs.getString('infiniteEstateVillageSave')!) as Map<String, dynamic>;
     expect(saved['saveVersion'], VillageSaveData.currentVersion);
@@ -122,13 +122,9 @@ void main() {
     expect(find.text('See the others'), findsNothing);
     await tester.tap(find.textContaining('try!'));
     await tester.pumpAndSettle();
-    await tester.pageBack();
-    await tester.pumpAndSettle();
 
     // The shelves (spec-35): everyone met, and a shape with a hint for every
     // one still hiding.
-    await tester.tap(find.text('1/20'));
-    await tester.pumpAndSettle();
     expect(find.text('Your villagers'), findsOneWidget);
     expect(find.text('Captain Zed'), findsWidgets);
     expect(find.textContaining('1 of 20 found'), findsOneWidget);
@@ -143,7 +139,6 @@ void main() {
     _across(board, tile.cell, 'SI');
     await openVillage(tester, _save(board), {'SI'});
     expect(find.text('Someone moved in!'), findsNothing);
-    expect(find.text('1/20'), findsNothing);
   });
 
   testWidgets('a wish already answered by a word on the board comes true once: heart, coins, XP', (tester) async {
@@ -182,9 +177,8 @@ void main() {
     expect(v['nextWishOn'], isNotNull);
 
     // The card says a new wish comes tomorrow.
-    await tester.tap(find.text('1/20'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Pip'));
+    final village = tester.state(find.byWidgetPredicate((w) => '${w.runtimeType}' == '_InfiniteEstateBody'));
+    (village as VillagerHost).openVillagerCard(tile.id);
     await tester.pumpAndSettle();
     expect(find.text('A new wish comes tomorrow.'), findsWidgets);
     expect(tester.takeException(), isNull);

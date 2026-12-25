@@ -110,7 +110,7 @@ extension FirstTipText on FirstTip {
             icon: Icons.chat_bubble_rounded),
         FirstTip.letterBag => const FirstTipInfo(
             title: 'Your letter bag',
-            text: 'Letters that don\'t fit in your rack wait in the bag. Tap the bag to swap one in.',
+            text: 'Gifts and extra letters wait in your bag. Tap Bag, then put them straight on the board.',
             icon: Icons.shopping_bag_rounded),
         FirstTip.lantern => const FirstTipInfo(
             title: 'The Great Lantern',

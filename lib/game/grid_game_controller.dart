@@ -62,6 +62,7 @@ class GridGameController extends StateNotifier<GridGameState> {
   // Moves a tile from one slot to another (board<->board, rack<->rack, or
   // board<->rack). No-ops if `from` is empty or `to` is already occupied.
   void moveTile(TileLocation from, TileLocation to) {
+    if (from.zone == TileZone.bag || to.zone == TileZone.bag) return _moveWithBag(from, to);
     final fromCells = List<String?>.from(_cellsFor(from.zone));
     final letter = fromCells[from.index];
     if (letter == null) return;
@@ -91,8 +92,9 @@ class GridGameController extends StateNotifier<GridGameState> {
         from.index < state.config.rackSize &&
         rack.whereType<String>().length < state.config.rackSize &&
         (state.bag.isNotEmpty || state.pool.isNotEmpty)) {
-      // The bag empties first; nothing is dealt from the pool until it is.
-      if (state.bag.isNotEmpty) {
+      // The bag keeps its letters for the player to use; only with nothing
+      // left to deal does the rack fill up from it.
+      if (state.pool.isEmpty) {
         final newBag = List<String>.from(state.bag);
         rack = List<String?>.from(rack);
         rack[from.index] = newBag.removeAt(0);
@@ -115,6 +117,23 @@ class GridGameController extends StateNotifier<GridGameState> {
     }
 
     state = state.copyWith(boardCells: board, rackCells: _trimEmptyBonusSlots(rack));
+  }
+
+  // A bag letter goes onto an empty board square or into the rack; a rack
+  // letter and a bag letter dropped on each other trade places. Nothing is
+  // dealt for it: the bag just gets smaller.
+  void _moveWithBag(TileLocation from, TileLocation to) {
+    if (from.zone == TileZone.board || to.zone == from.zone) return;
+    if (to.zone != TileZone.board) {
+      final (bagAt, rackAt) = from.zone == TileZone.bag ? (from.index, to.index) : (to.index, from.index);
+      swapBagWithRack(bagAt, rackAt);
+      return;
+    }
+    if (from.index >= state.bag.length || state.boardCells[to.index] != null) return;
+    final bag = List<String>.from(state.bag);
+    final board = List<String?>.from(state.boardCells);
+    board[to.index] = bag.removeAt(from.index);
+    state = state.copyWith(boardCells: board, bag: bag);
   }
 
   // Drops empty bonus slots (index >= rackSize) off the end of the rack,
@@ -224,12 +243,12 @@ class GridGameController extends StateNotifier<GridGameState> {
     var changed = false;
     for (int i = 0; i < base && i < rack.length; i++) {
       if (rack[i] != null) continue;
-      if (bag.isNotEmpty) {
+      if (pool.isEmpty) {
+        if (bag.isEmpty) break;
         rack[i] = bag.removeAt(0);
         changed = true;
         continue;
       }
-      if (pool.isEmpty) break;
       final drawn = _drawRefill(pool, rack);
       rack[i] = drawn;
       drawnLetters.add(drawn);

@@ -69,6 +69,9 @@ void main() {
     expect(after, isNot(before), reason: 'a swap saves');
     expect((jsonDecode(after) as Map)['standing'], ['HUT']);
 
+    // Saved, so leaving and coming back doesn't bring it back early.
+    expect((jsonDecode(after) as Map)['swapUses'], hasLength(1));
+
     // The free Swap is used: the next one costs coins, with no question first.
     List<dynamic> rack() => (jsonDecode(prefs.getString(_key)!) as Map)['rackCells'] as List;
     final app = ProviderScope.containerOf(tester.element(find.byType(MyApp)));

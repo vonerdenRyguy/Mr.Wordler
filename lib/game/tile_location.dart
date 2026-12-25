@@ -1,8 +1,8 @@
-// Identifies one tile slot in a grid game: either a cell on the board or
-// a slot in the player's rack. Used as Draggable/DragTarget payload instead
+// Identifies one tile slot in a grid game: a cell on the board, a slot in the
+// player's rack, or a letter in the village's letter bag. Used as Draggable/DragTarget payload instead
 // of the old GlobalKey-per-slot approach, which was needlessly heavy for
 // what is really just "which index did this tile come from."
-enum TileZone { board, rack }
+enum TileZone { board, rack, bag }
 
 class TileLocation {
   final TileZone zone;

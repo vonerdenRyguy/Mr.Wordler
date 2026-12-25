@@ -24,13 +24,22 @@ Set<String> newDiscoveries(List<BoardStructure> structures, Set<String> discover
 /// Coins for building [words] for the first time.
 int coinsForDiscoveries(Set<String> words) => words.length * firstBuildingCoins;
 
-/// Free Swaps each visit: 1 for everyone, one more with a Farm and one more
+/// The most free Swaps you can hold: 1 for everyone, one more with a Farm and one more
 /// with the Shrine of Wind.
-int freeSwapsPerVisit({required bool hasFarm, bool hasWind = false}) => 1 + (hasFarm ? 1 : 0) + (hasWind ? 1 : 0);
+int maxFreeSwaps({required bool hasFarm, bool hasWind = false}) => 1 + (hasFarm ? 1 : 0) + (hasWind ? 1 : 0);
 
-/// How many free Swaps are left this visit.
+/// How long a used free Swap takes to come back (Ryan, 2026-12-25; they used
+/// to start again every visit).
+const kSwapRest = Duration(hours: 1);
+
+/// The free Swaps of [uses] that aren't back yet at [now]. A phone clock set
+/// back never makes anyone wait longer.
+List<DateTime> swapsResting(Iterable<DateTime> uses, DateTime now) =>
+    [for (final at in uses) if (!now.isBefore(at) && now.difference(at) < kSwapRest) at];
+
+/// How many free Swaps are left with [used] of them not back yet.
 int freeSwapsLeft({required int used, required bool hasFarm, bool hasWind = false}) {
-  final left = freeSwapsPerVisit(hasFarm: hasFarm, hasWind: hasWind) - used;
+  final left = maxFreeSwaps(hasFarm: hasFarm, hasWind: hasWind) - used;
   return left < 0 ? 0 : left;
 }
 
