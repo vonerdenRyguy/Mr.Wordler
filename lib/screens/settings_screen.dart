@@ -436,7 +436,7 @@ class _ThreeWayToggle extends StatelessWidget {
 /// The "How to play" sheet.
 Future<void> showHowToPlay(BuildContext context) {
   const steps = [
-    ('CAT', 'Drag letters from your rack onto the board.'),
+    ('CAT', 'Tap a letter, then tap a square. You can drag it too.'),
     ('WORD', 'Make real words across or down. Every word must touch another.'),
     ('HUT', 'Magic words like HUT and BOAT become buildings. Each builds in its own region; the Sunny Shore is where you start.'),
     ('TAP', 'Tap any word on the planet, up close, to learn what it means.'),

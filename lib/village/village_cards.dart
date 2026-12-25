@@ -527,8 +527,11 @@ class RoomForFamilyCard extends StatelessWidget {
 
 class NotAWordCard extends StatelessWidget {
   /// The misspelled run this letter is in ("AQ"), if any.
-  const NotAWordCard({super.key, this.run, this.offStar = false, this.apart});
+  const NotAWordCard({super.key, this.run, this.offStar = false, this.apart, this.canMove = false});
   final String? run;
+
+  /// Offers "Move this letter", which closes the card with true.
+  final bool canMove;
 
   /// A real word that doesn't touch the rest of the village ("MAIM").
   final String? apart;
@@ -538,7 +541,7 @@ class NotAWordCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    final words = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
@@ -566,6 +569,16 @@ class NotAWordCard extends StatelessWidget {
           ),
         ),
         const _CloseButton(),
+      ],
+    );
+    if (!canMove) return words;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        words,
+        const SizedBox(height: WSize.gap3),
+        ChunkyButton(label: 'Move this letter', expand: true, onPressed: () => Navigator.of(context).pop(true)),
       ],
     );
   }

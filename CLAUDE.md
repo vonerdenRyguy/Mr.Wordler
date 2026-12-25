@@ -1271,6 +1271,14 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   (`nextGameNumber`) so a game is never one already paid. `DayWatch` /
   `todayKeyProvider` notice a new day: watch it wherever "today" matters.
 
+- **Tap to place** (branch `tap-to-place`, 2026-12-24; not merged until Ryan's
+  OK). Tap a letter, then a square, on every board (`lib/game/held_tile.dart`,
+  `heldTileProvider`; dragging still works). `GridBoardView._placeHeld` follows
+  the same rules as a drop; a refused square keeps the letter in hand. In the
+  village a tap on a placed letter still opens its card (a loose letter's card
+  has "Move this letter"), and zoomed far out the first tap comes closer. Swap
+  asks before it spends coins (`_onSwap`), not for free Swaps or Shop packs.
+
 ## Product direction (set by Ryan, 2026-11-14)
 
 Mr. Wordler is becoming a **cooperative word game for families**, aimed
