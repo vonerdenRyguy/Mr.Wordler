@@ -9,10 +9,12 @@ import 'board_scene.dart';
 import 'board_turn.dart';
 import 'grid_config.dart';
 import 'grid_providers.dart';
+import 'held_tile.dart';
 import 'letter_tile.dart';
 import 'tile_location.dart';
 import 'word_landing.dart';
 import 'word_landing_banner.dart';
+import '../village/bridge_transform.dart';
 import '../ui/tokens.dart';
 import '../ui/wordler_dialog.dart';
 
@@ -166,6 +168,9 @@ class GridTileWidget extends ConsumerWidget {
     // Only the tiles a landing actually involves rebuild (see fxFor).
     final fx = isBoard ? ref.watch(tileLandingProvider.select((l) => fxFor(l, location.index))) : null;
     final showPin = !isBoard && isPinned && letter != null;
+    final held = letter != null && ref.watch(heldTileProvider.select((h) => h == location));
+    // Holding a letter, a tap on a faded letter or a marker means the square.
+    final holding = (guest != null || marker != null) && ref.watch(heldTileProvider.select((h) => h != null));
 
     // The cell is just the slot; the letter is drawn by LetterTile inside.
     // Only asked while a letter is held over the square (it can be costly).
@@ -210,7 +215,10 @@ class GridTileWidget extends ConsumerWidget {
           content = Draggable<TileLocation>(
             data: location,
             // A tiny tick under the finger: you have it.
-            onDragStarted: HapticFeedback.selectionClick,
+            onDragStarted: () {
+              HapticFeedback.selectionClick();
+              ref.read(heldTileProvider.notifier).letGo();
+            },
             // A fixed, big tile under the finger, so it stays readable
             // even when the board is zoomed far out.
             dragAnchorStrategy: (draggable, context, position) => const Offset(28, 28),
@@ -232,26 +240,32 @@ class GridTileWidget extends ConsumerWidget {
             // A faint face shows where the tile came from.
             childWhenDragging: placed(LetterTile.ghost()),
             child: GestureDetector(
-              onTap: !isBoard
-                  ? null
-                  : loose && onLooseTap != null
-                      ? () => onLooseTap!(location.index)
-                      : onLetterTap != null
-                          ? () => onLetterTap!(location.index)
-                          : null,
+              // Tap a letter, then a square. In the village a letter on the
+              // board opens its card instead.
+              onTap: isBoard && loose && onLooseTap != null
+                  ? () => onLooseTap!(location.index)
+                  : isBoard && onLetterTap != null
+                      ? () => onLetterTap!(location.index)
+                      : () {
+                          HapticFeedback.selectionClick();
+                          ref.read(heldTileProvider.notifier).toggle(location);
+                        },
               // Board tiles can be part of a placed word (long-press for a
               // definition); rack tiles can be pinned instead, if enabled.
               onLongPress: isBoard
                   ? () => _showDefinitionIfAny(context, ref, location.index)
                   : (onTogglePin != null ? () => onTogglePin!(location.index) : null),
-              child: placed(LetterTile(
-                  letter: letter,
-                  isBoard: isBoard,
-                  isPinned: showPin,
-                  fx: fx,
-                  stripe: stripe,
-                  loose: isBoard && loose,
-                  soft: scene != null)),
+              child: _HeldLook(
+                held: held,
+                child: placed(LetterTile(
+                    letter: letter,
+                    isBoard: isBoard,
+                    isPinned: showPin,
+                    fx: fx,
+                    stripe: stripe,
+                    loose: isBoard && loose,
+                    soft: scene != null)),
+              ),
             ),
           );
         } else if (guest case final guest?) {
@@ -261,12 +275,23 @@ class GridTileWidget extends ConsumerWidget {
             excludeSemantics: true,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: onGuestTap == null ? null : () => onGuestTap!(location.index),
+              onTap: onGuestTap == null || (holding && guest.faded) ? null : () => onGuestTap!(location.index),
               child: Opacity(
                 opacity: guest.faded ? 0.5 : 1,
                 child: placed(LetterTile(letter: guest.letter, isBoard: isBoard, faceColor: guest.color, soft: scene != null)),
               ),
             ),
+          );
+        } else if (!isBoard) {
+          // An empty rack slot takes the held letter back.
+          content = GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onTap: () {
+              final from = ref.read(heldTileProvider);
+              if (from != null) controller.moveTile(from, location);
+            },
+            child: const SizedBox.expand(),
           );
         } else {
           content = const SizedBox.expand();
@@ -294,12 +319,12 @@ class GridTileWidget extends ConsumerWidget {
         }
         controller.moveTile(details.data, location);
       },
-    ));
+    ), holding: holding);
   }
 
   // Wraps [child] with an optional semi-transparent fog overlay. Called
   // by build() when cellOverlay is set.
-  Widget _withOverlay(Widget child) {
+  Widget _withOverlay(Widget child, {required bool holding}) {
     if (cellOverlay == null && marker == null) return child;
     return Stack(
       fit: StackFit.expand,
@@ -309,10 +334,35 @@ class GridTileWidget extends ConsumerWidget {
           IgnorePointer(
             child: ColoredBox(color: cellOverlay!),
           ),
-        if (marker != null) marker!,
+        if (marker != null) IgnorePointer(ignoring: holding, child: marker!),
       ],
     );
   }
+}
+
+/// The letter picked up with a tap: a little bigger, with a blue ring.
+class _HeldLook extends StatelessWidget {
+  const _HeldLook({required this.held, required this.child});
+
+  final bool held;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        selected: held ? true : null,
+        child: Transform.scale(
+          scale: held ? 1.12 : 1,
+          child: Container(
+            foregroundDecoration: held
+                ? BoxDecoration(
+                    border: Border.all(color: Colors.blue.shade700, width: 4),
+                    borderRadius: BorderRadius.circular(10),
+                  )
+                : null,
+            child: child,
+          ),
+        ),
+      );
 }
 
 // Renders the board as a `boardWidth`-column square grid, pannable/
@@ -418,6 +468,19 @@ class GridBoardView extends ConsumerWidget {
   final Set<int> looseCells;
   final ValueChanged<int>? onLooseTap;
 
+  // Puts the letter picked up with a tap on square [index], under the same
+  // rules as a drop. A refused square says why and keeps the letter in hand.
+  void _placeHeld(WidgetRef ref, int index) {
+    final from = ref.read(heldTileProvider);
+    if (from == null || ref.read(gridGameControllerProvider).boardCells[index] != null) return;
+    if (guests[index] case final g? when !g.faded) return;
+    if (canDropAt != null && !canDropAt!(index)) {
+      onRefusedDrop?.call(index);
+      return;
+    }
+    ref.read(gridGameControllerProvider.notifier).moveTile(from, TileLocation(TileZone.board, index));
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final config = ref.watch(gridGameControllerProvider.select((s) => s.config));
@@ -442,30 +505,35 @@ class GridBoardView extends ConsumerWidget {
         child: Center(
           child: AspectRatio(
             aspectRatio: config.boardWidth / config.boardHeight,
-            child: GridView.count(
-              crossAxisCount: config.boardWidth,
-              physics: const NeverScrollableScrollPhysics(),
-              children: List.generate(config.boardCellCount, (index) {
-                return Padding(
-                  padding: EdgeInsets.all(cellGap / 2),
-                  child: AspectRatio(
-                    aspectRatio: 1.0,
-                    child: GridTileWidget(
-                      location: TileLocation(TileZone.board, index),
-                      isBoardStyle: true,
-                      theme: theme,
-                      stripe: stripes[index],
-                      cellOverlay: cellOverlay?.call(index),
-                      canDropAt: canDropAt,
-                      marker: cellMarker?.call(index),
-                      loose: looseCells.contains(index),
-                      onLooseTap: onLooseTap,
-                      guest: guests[index],
-                      onGuestTap: onGuestTap,
+            child: _SquareTaps(
+              columns: config.boardWidth,
+              rows: config.boardHeight,
+              onSquare: (row, col) => _placeHeld(ref, row * config.boardWidth + col),
+              child: GridView.count(
+                crossAxisCount: config.boardWidth,
+                physics: const NeverScrollableScrollPhysics(),
+                children: List.generate(config.boardCellCount, (index) {
+                  return Padding(
+                    padding: EdgeInsets.all(cellGap / 2),
+                    child: AspectRatio(
+                      aspectRatio: 1.0,
+                      child: GridTileWidget(
+                        location: TileLocation(TileZone.board, index),
+                        isBoardStyle: true,
+                        theme: theme,
+                        stripe: stripes[index],
+                        cellOverlay: cellOverlay?.call(index),
+                        canDropAt: canDropAt,
+                        marker: cellMarker?.call(index),
+                        loose: looseCells.contains(index),
+                        onLooseTap: onLooseTap,
+                        guest: guests[index],
+                        onGuestTap: onGuestTap,
+                      ),
                     ),
-                  ),
-                );
-              }),
+                  );
+                }),
+              ),
             ),
           ),
         ),
@@ -499,8 +567,28 @@ class GridBoardView extends ConsumerWidget {
                 grid: gridStyle ?? BoardGridStyle.off,
                 far: far,
               );
+        void onSquare(int row, int col) {
+          final index = boardIndexAtScreen(row, col, turn, config.boardWidth);
+          final view = transformController;
+          if (!far || view == null) return _placeHeld(ref, index);
+          // Squares this small are too easy to miss: come closer first, the
+          // letter still in hand.
+          if (ref.read(heldTileProvider) == null) return;
+          view.value = computeCenterTransform(
+            viewportSize: outer.biggest,
+            boardIndex: index,
+            boardWidth: config.boardWidth,
+            cellSize: size,
+            scale: 1,
+            turn: turn,
+          );
+        }
+
+        Widget tappable(Widget board) =>
+            _SquareTaps(columns: config.boardWidth, rows: config.boardHeight, onSquare: onSquare, child: board);
+
         if (far) {
-          return _FarBoard(
+          return tappable(_FarBoard(
             config: config,
             size: size,
             theme: theme,
@@ -519,13 +607,13 @@ class GridBoardView extends ConsumerWidget {
             onRefusedDrop: onRefusedDrop,
             scene: scene,
             window: window,
-          );
+          ));
         }
 
         final grid = gridStyle;
         final region = regionOf;
 
-        return SizedBox(
+        return tappable(SizedBox(
           width: config.boardWidth * size,
           height: config.boardHeight * size,
           child: Stack(
@@ -600,10 +688,36 @@ class GridBoardView extends ConsumerWidget {
               if (scene != null) _over(scene, window!),
             ],
           ),
-        );
+        ));
       },
     )));
   }
+}
+
+/// Says which square of the board was tapped. Letters, villagers and other
+/// things on it take their own taps first.
+class _SquareTaps extends StatelessWidget {
+  const _SquareTaps({required this.columns, required this.rows, required this.onSquare, required this.child});
+
+  final int columns;
+  final int rows;
+  final void Function(int row, int col) onSquare;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTapUp: (d) {
+          final size = context.size;
+          if (size == null || size.isEmpty) return;
+          final col = (d.localPosition.dx / size.width * columns).floor();
+          final row = (d.localPosition.dy / size.height * rows).floor();
+          if (col < 0 || row < 0 || col >= columns || row >= rows) return;
+          onSquare(row, col);
+        },
+        child: child,
+      );
 }
 
 // The scene's land and mats, each kept as its own picture while the board is

@@ -40,6 +40,8 @@ import '../game/grid_board_widget.dart';
 import '../game/grid_config.dart';
 import '../game/grid_game_state.dart';
 import '../game/grid_providers.dart';
+import '../game/held_tile.dart';
+import '../game/tile_location.dart';
 import '../game/word_landing_banner.dart' show showLandingHint, showLandingXp;
 import '../game/word_landing.dart' show fixedLettersProvider, readingTurnProvider, startCellProvider, wordCheckProvider;
 import '../game/word_runs.dart';
@@ -2489,7 +2491,26 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 
   // Swap letters: pinned letters stay, the rest are traded for balanced
   // draws. The Farm's free swap is used first if available; otherwise it
-  // costs swapCost coins, spent only once the swap actually happened.
+  // costs swapCost coins, spent only once the swap actually happened. Coins
+  // are never spent without asking.
+  void _onSwap() {
+    if (_freeSwapsLeft > 0 || ref.read(shopProvider).heldOf(kSwapPack) > 0) return _swapRack();
+    const cost = InfiniteEstateScreen.swapCost;
+    final coins = ref.read(portfolioProvider).currency;
+    if (coins < cost) return;
+    showWordlerDialog<void>(
+      context,
+      title: 'Swap for $cost coins?',
+      bodyText: 'You get new letters and have ${coins - cost} coins left. Letters you pinned stay.',
+      actions: [
+        WordlerDialogAction('Swap letters', () {
+          if (mounted) _swapRack();
+        }),
+        WordlerDialogAction('Keep my letters', () {}, kind: ChunkyKind.secondary),
+      ],
+    );
+  }
+
   void _swapRack() {
     final free = _freeSwapsLeft > 0;
     final packs = ref.read(shopProvider).heldOf(kSwapPack);
@@ -3270,11 +3291,15 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     if (runs.isEmpty || _looseCells.contains(index)) {
       final bad = _badRuns.where((r) => r.positions.contains(index)).toList();
       final apart = _apartRuns.where((r) => r.positions.contains(index)).toList();
-      await showVillageSheet<void>(context, NotAWordCard(
+      final move = await showVillageSheet<bool>(context, NotAWordCard(
             run: bad.isEmpty ? null : bad.first.word,
             offStar: _offStarCells.contains(index),
             apart: apart.isEmpty ? null : apart.first.word,
+            canMove: true,
           ));
+      if (move == true && mounted) {
+        ref.read(heldTileProvider.notifier).hold(TileLocation(TileZone.board, index));
+      }
       return;
     }
     setState(() => _highlight = runs.first.positions.toSet());
@@ -3456,7 +3481,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                       packs: ref.watch(shopProvider.select((s) => s.heldOf(kSwapPack))),
                       canAfford:
                           ref.watch(portfolioProvider.select((p) => p.currency)) >= InfiniteEstateScreen.swapCost,
-                      onSwap: _swapRack,
+                      onSwap: _onSwap,
                     ),
                     const SizedBox(width: WSize.gap2),
                     ChunkyIconButton(

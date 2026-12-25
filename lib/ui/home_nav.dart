@@ -263,7 +263,7 @@ const _welcomePages = [
   _WelcomePage('Welcome to Mr. Wordler!', 'WORDLER',
       'Spell words, build a village and explore a whole planet. Play on your own or with your family.'),
   _WelcomePage('Make words', 'CAT',
-      'Drag letters from your rack onto the board. Words go across or down, every word must be real, and each one must touch another.'),
+      'Tap a letter, then tap a square, or drag it there. Words go across or down, every word must be real, and each one must touch another.'),
 ];
 
 class _HomeIntroCardState extends State<HomeIntroCard> {

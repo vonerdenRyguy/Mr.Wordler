@@ -18,6 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'home_test_helpers.dart';
 import 'widget_test.dart' show loadAppFonts;
+import 'package:namer_app/portfolio/portfolio_controller.dart';
 
 const _key = 'infiniteEstateVillageSave';
 
@@ -67,5 +68,25 @@ void main() {
     final after = prefs.getString(_key)!;
     expect(after, isNot(before), reason: 'a swap saves');
     expect((jsonDecode(after) as Map)['standing'], ['HUT']);
+
+    // The free Swap is used: the next one costs coins, so it asks first.
+    List<dynamic> rack() => (jsonDecode(prefs.getString(_key)!) as Map)['rackCells'] as List;
+    final app = ProviderScope.containerOf(tester.element(find.byType(MyApp)));
+    app.read(portfolioProvider.notifier).addCurrency(20);
+    await tester.pumpAndSettle();
+    final coins = app.read(portfolioProvider).currency;
+    final letters = rack();
+    await tester.tap(find.byKey(const ValueKey('swap-letters')));
+    await tester.pumpAndSettle();
+    expect(find.text('Swap for 5 coins?'), findsOneWidget);
+    await tester.tap(find.text('Keep my letters'));
+    await tester.pumpAndSettle();
+    expect(app.read(portfolioProvider).currency, coins);
+    expect(rack(), letters);
+    await tester.tap(find.byKey(const ValueKey('swap-letters')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Swap letters'));
+    await tester.pumpAndSettle();
+    expect(app.read(portfolioProvider).currency, coins - 5);
   });
 }
