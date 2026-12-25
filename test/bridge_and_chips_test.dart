@@ -51,7 +51,7 @@ void main() {
         ],
       }),
     });
-    tester.view.physicalSize = const Size(411, 891);
+    tester.view.physicalSize = const Size(384, 854);
     tester.view.devicePixelRatio = 1.0;
     tester.platformDispatcher.textScaleFactorTestValue = 1.15;
     addTearDown(tester.view.resetPhysicalSize);

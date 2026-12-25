@@ -3509,16 +3509,15 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                     ),
                     const SizedBox(width: WSize.gap2),
                     Expanded(
-                      child: ChunkyButton(
-                        key: const ValueKey('words-planet'),
+                      child: _TwoLineButton(
+                        buttonKey: const ValueKey('words-planet'),
+                        semantics: 'Planet',
+                        icon: Icons.public,
                         label: 'Planet',
-                        // A narrow phone has room for the word only.
-                        icon: MediaQuery.sizeOf(context).width < 430 ? null : Icons.public,
-                        kind: ChunkyKind.mode,
-                        modeColor: WColors.sun,
-                        size: ChunkySize.small,
-                        expand: true,
-                        onPressed: _openPlanet,
+                        ink: WColors.ink,
+                        color: WColors.sun,
+                        raised: true,
+                        onTap: _openPlanet,
                       ),
                     ),
                     const SizedBox(width: WSize.gap2),
@@ -3765,16 +3764,17 @@ class _BagButton extends StatelessWidget {
       );
 }
 
-/// A top-row button with a small chip under its word.
+/// A top-row button, with a small chip under its word when it has one. What is
+/// in it shrinks to fit, so the row stays one line on every phone.
 class _TwoLineButton extends StatelessWidget {
   const _TwoLineButton({
     required this.buttonKey,
     required this.semantics,
-    required this.width,
+    this.width,
     required this.icon,
     required this.label,
-    required this.chip,
-    required this.chipColor,
+    this.chip,
+    this.chipColor,
     required this.ink,
     required this.color,
     required this.raised,
@@ -3782,10 +3782,14 @@ class _TwoLineButton extends StatelessWidget {
   });
 
   final Key buttonKey;
-  final String semantics, label, chip;
-  final double width;
+  final String semantics, label;
+  final String? chip;
+
+  /// Null fills the room there is.
+  final double? width;
   final IconData icon;
-  final Color chipColor, ink, color;
+  final Color? chipColor;
+  final Color ink, color;
   final bool raised;
   final VoidCallback? onTap;
 
@@ -3821,7 +3825,7 @@ class _TwoLineButton extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(label, style: WText.buttonSmall.copyWith(color: ink, height: 1.1)),
-                    Container(
+                    if (chip case final chip?) Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6),
                       decoration: BoxDecoration(
                         color: chipColor,
