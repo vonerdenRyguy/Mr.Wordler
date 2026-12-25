@@ -1279,6 +1279,22 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   has "Move this letter"), and zoomed far out the first tap comes closer. Swap
   asks before it spends coins (`_onSwap`), not for free Swaps or Shop packs.
 
+- **Village fixes** (branch `villager-bag-fixes`, merged to master 2026-12-25 on
+  Ryan's OK after an A53 look; the hour wait, the Farm's Swap and the Well were
+  checked by tests only). Ryan's rules, which replace older notes above:
+  - Build view's top bar is one row: Back, Planet, Swap, Bag. The Island map
+    page and the built / friends / Well / Jump chips are gone.
+  - **Bag** (`TileZone.bag`, `LetterBagTray` in `lib/ui/letter_bag.dart`): its
+    letters go straight onto the board; the rack refills from the pool, never
+    from the bag (unless the pool is empty). At most `kBagSize` (20); extras go
+    back to the pool, and a gift pushes out the oldest letter.
+  - **Free Swaps** come back an hour after use (`swapsResting`, save
+    `swapUses`), 1 for everyone, +1 Farm, +1 Shrine of Wind. A Swap that costs
+    coins never asks first; it only says when you are short.
+  - **Well:** only your own, one letter every 4 hours (`wellWait`, save
+    `wellAt`), a drop beside it on the planet. Roads share only the Farm.
+  - Villager card: no Another idea / Different wish; See the others.
+
 ## Product direction (set by Ryan, 2026-11-14)
 
 Mr. Wordler is becoming a **cooperative word game for families**, aimed
