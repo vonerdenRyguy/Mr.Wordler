@@ -117,15 +117,14 @@ bool everyoneJoined(List<String> members, Iterable<Road> roads, Set<String> acti
 }
 
 /// Building bonuses shared along [uid]'s roads: whether anyone joined to them
-/// has a Farm or a Well. They never stack.
-({bool farm, bool well}) sharedBonuses(String uid, Iterable<Road> roads, Map<String, FamilyLand> lands) {
-  var farm = false, well = false;
+/// has a Farm. They never stack. (A Well only gives letters to its own village.)
+({bool farm}) sharedBonuses(String uid, Iterable<Road> roads, Map<String, FamilyLand> lands) {
+  var farm = false;
   for (final road in roads) {
     if (!road.has(uid)) continue;
     final land = lands[road.partnerOf(uid)];
     if (land == null) continue;
     farm = farm || land.farm;
-    well = well || land.well;
   }
-  return (farm: farm, well: well);
+  return (farm: farm);
 }

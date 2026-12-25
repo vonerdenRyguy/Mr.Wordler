@@ -88,7 +88,7 @@ void main() {
     expect(pruneKept(kept, ['C', 'B', 'T', null, null, null]), isEmpty);
   });
 
-  test('33 returned letters make a normal rack plus a bag of the rest, and the bag feeds the rack', () async {
+  test('33 returned letters make a normal rack plus a bag of the rest, which waits to be used', () async {
     final big = GridConfig(boardWidth: 40, boardHeight: 1, rackSize: 10, refillRackOnPlace: true);
     final c = ProviderContainer(overrides: [gridConfigProvider.overrideWithValue(big)]);
     addTearDown(c.dispose);
@@ -111,8 +111,8 @@ void main() {
     expect(s.bag, hasLength(10));
     ctl.moveTile(const TileLocation(TileZone.rack, 0), const TileLocation(TileZone.board, 1));
     s = c.read(gridGameControllerProvider);
-    expect(s.bag, hasLength(9));
-    expect(s.pool, ['A', 'B'], reason: 'nothing is dealt while the bag has letters');
+    expect(s.bag, hasLength(10));
+    expect(s.pool, hasLength(1));
     expect(s.rackCells.whereType<String>(), hasLength(10));
   });
 
@@ -122,7 +122,7 @@ void main() {
     expect(c.read(gridGameControllerProvider).boardCells[0], 'C');
   });
 
-  test('with letters in the bag a refill comes from the bag first', () {
+  test('a refill comes from the pool, never out of the bag', () {
     final (c, ctl) = build([null, null, null, null, null, null], ['A', 'B'], ['X', 'Y']);
     ctl.restoreState(
       boardCells: List<String?>.filled(6, null),
@@ -133,7 +133,8 @@ void main() {
     );
     ctl.moveTile(const TileLocation(TileZone.rack, 0), const TileLocation(TileZone.board, 0));
     final s = c.read(gridGameControllerProvider);
-    expect(s.rackCells[0], 'G');
-    expect(s.pool.length, 2);
+    expect(s.rackCells[0], isIn(['X', 'Y']));
+    expect(s.pool.length, 1);
+    expect(s.bag, ['G']);
   });
 }

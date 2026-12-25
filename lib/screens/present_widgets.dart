@@ -286,3 +286,23 @@ Future<void> showPresentOpening(BuildContext context, Present p,
     buttonLabel: 'Yay!',
   );
 }
+
+/// The Well's free letter, waiting on the planet: a water drop to tap.
+class FreeLetterDrop extends StatelessWidget {
+  const FreeLetterDrop({super.key, required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: WColors.skyTint,
+          shape: BoxShape.circle,
+          border: Border.all(color: WColors.ink, width: WSize.outline),
+          boxShadow: wLip(WSize.lipSmall),
+        ),
+        child: Icon(Icons.water_drop, size: size * 0.6, color: WColors.sky),
+      );
+}

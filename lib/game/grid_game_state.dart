@@ -1,4 +1,5 @@
 import 'grid_config.dart';
+import 'tile_location.dart';
 
 // Immutable snapshot of one grid game's board/rack/pool. Board and rack are
 // kept as separate lists (rather than one combined list with a hardcoded
@@ -6,6 +7,10 @@ import 'grid_config.dart';
 // size can vary freely per mode (10x10 for most modes, a larger pannable
 // grid for Infinite Estate) without any index-arithmetic assumptions
 // leaking into the game logic.
+/// The most letters the letter bag holds (Ryan, 2026-12-25). An older, fuller
+/// bag keeps what it has; nothing more goes in until it is below this.
+const kBagSize = 20;
+
 class GridGameState {
   final GridConfig config;
   final List<String?> boardCells;
@@ -19,9 +24,9 @@ class GridGameState {
   // dealt letter is on the board).
   final List<String> dealtLetters;
 
-  // Spec-17 letter bag: letters that are the player's but don't fit the rack
-  // (put back from the board, gifts, golden letters). Each rack letter used
-  // pulls the next one from here before anything is dealt from the pool.
+  // The letter bag: letters that are the player's but don't fit the rack (put
+  // back from the board, gifts, the Well). They stay until the player uses
+  // them, straight from the bag onto the board.
   final List<String> bag;
 
   const GridGameState({
@@ -32,6 +37,16 @@ class GridGameState {
     required this.dealtLetters,
     this.bag = const [],
   });
+
+  /// The letter at [at], or null when nothing is there (any more).
+  String? letterAt(TileLocation at) {
+    final cells = switch (at.zone) {
+      TileZone.board => boardCells,
+      TileZone.rack => rackCells,
+      TileZone.bag => bag,
+    };
+    return at.index < cells.length ? cells[at.index] : null;
+  }
 
   int get filledBoardCount => boardCells.where((c) => c != null).length;
 

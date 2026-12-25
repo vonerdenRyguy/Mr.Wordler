@@ -62,6 +62,7 @@ class GridGameController extends StateNotifier<GridGameState> {
   // Moves a tile from one slot to another (board<->board, rack<->rack, or
   // board<->rack). No-ops if `from` is empty or `to` is already occupied.
   void moveTile(TileLocation from, TileLocation to) {
+    if (from.zone == TileZone.bag || to.zone == TileZone.bag) return _moveWithBag(from, to);
     final fromCells = List<String?>.from(_cellsFor(from.zone));
     final letter = fromCells[from.index];
     if (letter == null) return;
@@ -91,8 +92,9 @@ class GridGameController extends StateNotifier<GridGameState> {
         from.index < state.config.rackSize &&
         rack.whereType<String>().length < state.config.rackSize &&
         (state.bag.isNotEmpty || state.pool.isNotEmpty)) {
-      // The bag empties first; nothing is dealt from the pool until it is.
-      if (state.bag.isNotEmpty) {
+      // The bag keeps its letters for the player to use; only with nothing
+      // left to deal does the rack fill up from it.
+      if (state.pool.isEmpty) {
         final newBag = List<String>.from(state.bag);
         rack = List<String?>.from(rack);
         rack[from.index] = newBag.removeAt(0);
@@ -115,6 +117,23 @@ class GridGameController extends StateNotifier<GridGameState> {
     }
 
     state = state.copyWith(boardCells: board, rackCells: _trimEmptyBonusSlots(rack));
+  }
+
+  // A bag letter goes onto an empty board square or into the rack; a rack
+  // letter and a bag letter dropped on each other trade places. Nothing is
+  // dealt for it: the bag just gets smaller.
+  void _moveWithBag(TileLocation from, TileLocation to) {
+    if (from.zone == TileZone.board || to.zone == from.zone) return;
+    if (to.zone != TileZone.board) {
+      final (bagAt, rackAt) = from.zone == TileZone.bag ? (from.index, to.index) : (to.index, from.index);
+      swapBagWithRack(bagAt, rackAt);
+      return;
+    }
+    if (from.index >= state.bag.length || state.boardCells[to.index] != null) return;
+    final bag = List<String>.from(state.bag);
+    final board = List<String?>.from(state.boardCells);
+    board[to.index] = bag.removeAt(from.index);
+    state = state.copyWith(boardCells: board, bag: bag);
   }
 
   // Drops empty bonus slots (index >= rackSize) off the end of the rack,
@@ -224,12 +243,12 @@ class GridGameController extends StateNotifier<GridGameState> {
     var changed = false;
     for (int i = 0; i < base && i < rack.length; i++) {
       if (rack[i] != null) continue;
-      if (bag.isNotEmpty) {
+      if (pool.isEmpty) {
+        if (bag.isEmpty) break;
         rack[i] = bag.removeAt(0);
         changed = true;
         continue;
       }
-      if (pool.isEmpty) break;
       final drawn = _drawRefill(pool, rack);
       rack[i] = drawn;
       drawnLetters.add(drawn);
@@ -285,16 +304,18 @@ class GridGameController extends StateNotifier<GridGameState> {
   // short) a new bonus slot is added to the end of the rack, so the reward
   // actually arrives instead of silently doing nothing. Returns whether a
   // letter was drawn: false only if the pool is empty, so callers can
-  // avoid using up a one-time reward that gave the player nothing.
+  // avoid using up a one-time reward that gave the player nothing. Also
+  // false when the letter would have to wait in a full bag.
   // Generic, not landmark-specific: any mode/event that wants to hand the
   // player a free letter can use this.
   bool drawBonusLetter() {
     if (state.pool.isEmpty) return false;
+    final rack = List<String?>.from(state.rackCells);
+    final emptyIndex = _firstEmptyBaseSlot(rack);
+    if (emptyIndex == -1 && state.bag.length >= kBagSize) return false;
 
     final pool = List<String>.from(state.pool)..shuffle();
     final drawn = pool.removeLast();
-    final rack = List<String?>.from(state.rackCells);
-    final emptyIndex = _firstEmptyBaseSlot(rack);
     var bag = state.bag;
     if (emptyIndex == -1) {
       bag = [...bag, drawn];
@@ -321,12 +342,20 @@ class GridGameController extends StateNotifier<GridGameState> {
   // Adds a given letter (a gift from the family, spec-10). It doesn't come
   // from the pool. It takes an empty rack slot if there is one; otherwise
   // it waits in the letter bag (spec-17), so the rack never grows. Returns
-  // the rack index it went to, or -1 when it went to the bag.
+  // the rack index it went to, or -1 when it went to the bag. A gift always
+  // arrives: a full bag's oldest letter goes back to the pool to make room.
   int addGiftLetter(String letter) {
     final rack = List<String?>.from(state.rackCells);
     final slot = _firstEmptyBaseSlot(rack);
     if (slot == -1) {
-      state = state.copyWith(bag: [...state.bag, letter], dealtLetters: [...state.dealtLetters, letter]);
+      final bag = [...state.bag, letter], dealt = [...state.dealtLetters, letter];
+      if (state.bag.length >= kBagSize) {
+        final oldest = bag.removeAt(0);
+        dealt.remove(oldest);
+        state = state.copyWith(bag: bag, pool: [...state.pool, oldest], dealtLetters: dealt);
+      } else {
+        state = state.copyWith(bag: bag, dealtLetters: dealt);
+      }
       return -1;
     }
     rack[slot] = letter;
@@ -445,15 +474,28 @@ class GridGameController extends StateNotifier<GridGameState> {
     final stray = {...(await settledBoard(isValid: isValid)).strayCells}..removeAll(keep);
     if (stray.isEmpty) return 0;
     final moved = returnLoose(state.boardCells, state.rackCells, state.bag, stray, rackSize: state.config.rackSize);
-    state = state.copyWith(boardCells: moved.board, rackCells: moved.rack, bag: moved.bag);
+    _takeBack(moved);
     return moved.count;
+  }
+
+  // Letters a full bag had no room for go back to the pool.
+  void _takeBack(({List<String?> board, List<String?> rack, List<String> bag, List<String> back, int count}) moved) {
+    final dealt = List<String>.from(state.dealtLetters);
+    moved.back.forEach(dealt.remove);
+    state = state.copyWith(
+      boardCells: moved.board,
+      rackCells: moved.rack,
+      bag: moved.bag,
+      pool: [...state.pool, ...moved.back],
+      dealtLetters: dealt,
+    );
   }
 
   /// Takes the letters on [cells] off the board into the rack, then the bag.
   int returnCellsToBag(Set<int> cells) {
     if (cells.isEmpty) return 0;
     final moved = returnLoose(state.boardCells, state.rackCells, state.bag, cells, rackSize: state.config.rackSize);
-    state = state.copyWith(boardCells: moved.board, rackCells: moved.rack, bag: moved.bag);
+    _takeBack(moved);
     return moved.count;
   }
 

@@ -10,14 +10,14 @@ import 'package:namer_app/game/tile_location.dart';
 // - a dumped letter is in no real word, so it earns nothing (no fog, XP,
 //   buildings: only settled runs count);
 // - leaving the village tidies it into the bag (spec-17);
-// - the bag deals before the pool, so the dumped letters come straight back.
-// So dumping only shuffles letters for one visit; it never gets rid of them.
+// - they stay in the bag, taking up its room, until the player uses them
+//   (Ryan, 2026-12-25; the bag used to deal before the pool).
 Future<bool> _isWord(String w) async => const {'CAT'}.contains(w);
 
 void main() {
   const config = GridConfig(boardWidth: 6, boardHeight: 3, rackSize: 3, refillRackOnPlace: true);
 
-  test('dumped letters earn nothing, go to the bag, and come back before anything new', () async {
+  test('dumped letters earn nothing, go to the bag, and stay there', () async {
     final c = ProviderContainer(overrides: [gridConfigProvider.overrideWithValue(config)]);
     addTearDown(c.dispose);
     final ctl = c.read(gridGameControllerProvider.notifier);
@@ -46,12 +46,12 @@ void main() {
     expect(s.boardCells.whereType<String>().join(), 'CAT');
     expect(s.bag, ['Q', 'Z', 'X']);
 
-    // Next visit: each letter used pulls the dumped ones back first.
+    // Next visit: using rack letters leaves them where they are.
     for (var i = 0; i < 3; i++) {
       ctl.moveTile(TileLocation(TileZone.rack, i), TileLocation(TileZone.board, 13 + 2 * i));
     }
     s = c.read(gridGameControllerProvider);
-    expect(s.rackCells.toSet(), {'Q', 'Z', 'X'});
-    expect(s.bag, isEmpty);
+    expect(s.rackCells.whereType<String>().toSet().intersection({'Q', 'Z', 'X'}), isEmpty);
+    expect(s.bag, ['Q', 'Z', 'X']);
   });
 }

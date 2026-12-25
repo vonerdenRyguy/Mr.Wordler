@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide ChangeNotifierProvider;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:namer_app/game/letter_tile.dart';
 import 'package:namer_app/village/village_save.dart' show VillageSaveData;
 import 'package:namer_app/letterra/planet.dart' show kHarborDistance;
 import 'package:namer_app/game/grid_providers.dart';
@@ -95,7 +96,7 @@ void main() {
     expect(find.byTooltip('0 buildings'), findsNothing); // the house chip is gone
   });
 
-  testWidgets('a big bag shows as a +N chip, the rack stays at 10, and a bag letter swaps in', (tester) async {
+  testWidgets('a big bag opens above the rack, and its letters go straight onto the board', (tester) async {
     final bag = List<String>.generate(23, (i) => 'ABCD'[i % 4]);
     SharedPreferences.setMockInitialValues({
       _key: jsonEncode(_save(version: 5, tidied: true, bag: bag)),
@@ -106,19 +107,35 @@ void main() {
     var state = container.read(gridGameControllerProvider);
     expect(state.rackCells, hasLength(10));
     expect(state.bag, hasLength(23));
-    expect(find.text('+23'), findsOneWidget);
+    expect(find.text('23/20'), findsOneWidget);
+    expect(find.byKey(const ValueKey('bag-tray')), findsNothing);
 
-    await tester.tap(find.byKey(const ValueKey('letter-bag-chip')));
+    await tester.tap(find.byKey(const ValueKey('letter-bag')));
     await tester.pumpAndSettle();
-    expect(find.text('Your letter bag'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    // Tap a bag letter, then an empty square, exactly as with the rack.
+    final letters = state.boardCells.whereType<String>().length;
     await tester.tap(find.byKey(const ValueKey('bag-letter-0')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('bag-rack-0')));
+    await tester.pump();
+    Offset at(String l) => tester.getCenter(find.byWidgetPredicate((w) => w is LetterTile && w.isBoard && w.letter == l));
+    // The squares under and over the W of WELL (the Q stands under its E).
+    final step = Offset(0, at('Q').dy - at('W').dy);
+    await tester.tapAt(at('W') + step);
     await tester.pumpAndSettle();
     state = container.read(gridGameControllerProvider);
-    expect(state.rackCells[0], 'A');
-    expect(state.bag, hasLength(23)); // the rack's E went into the bag in its place
-    expect(state.bag.last, 'E');
+    expect(state.boardCells.whereType<String>(), hasLength(letters + 1));
+    expect(state.bag, hasLength(22));
+    expect(state.rackCells, everyElement('E'), reason: 'the rack is untouched');
+
+    // Or drag it there.
+    await tester.dragFrom(tester.getCenter(find.byKey(const ValueKey('bag-letter-0'))),
+        at('W') - step - tester.getCenter(find.byKey(const ValueKey('bag-letter-0'))));
+    await tester.pumpAndSettle();
+    expect(container.read(gridGameControllerProvider).bag, hasLength(21));
+
+    await tester.tap(find.byKey(const ValueKey('letter-bag')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('bag-tray')), findsNothing);
   });
 
   testWidgets('the bag survives a save and load', (tester) async {

@@ -160,9 +160,7 @@ class GridTileWidget extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final letter = ref.watch(gridGameControllerProvider.select(
-      (s) => (location.zone == TileZone.board ? s.boardCells : s.rackCells)[location.index],
-    ));
+    final letter = ref.watch(gridGameControllerProvider.select((s) => s.letterAt(location)));
     final controller = ref.read(gridGameControllerProvider.notifier);
     final isBoard = location.zone == TileZone.board;
     // Only the tiles a landing actually involves rebuild (see fxFor).
@@ -302,10 +300,11 @@ class GridTileWidget extends ConsumerWidget {
         );
       },
       onWillAcceptWithDetails: (details) {
-        final currentLetter = (isBoard
-            ? ref.read(gridGameControllerProvider).boardCells
-            : ref.read(gridGameControllerProvider).rackCells)[location.index];
-        if (currentLetter != null) return false;
+        // A bag letter and a rack letter trade places.
+        final from = details.data.zone;
+        if (location.zone == TileZone.bag) return from == TileZone.rack;
+        if (location.zone == TileZone.rack && from == TileZone.bag) return true;
+        if (ref.read(gridGameControllerProvider).letterAt(location) != null) return false;
         if (guest != null && !guest!.faded) return false;
         // spec-15: board cells behind solid fog refuse drops (taken, then
         // handed back with a word of why, when the screen can say it).

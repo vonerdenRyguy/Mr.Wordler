@@ -20,13 +20,10 @@ class HeldTileNotifier extends StateNotifier<TileLocation?> {
   void onStateChanged(GridGameState? before, GridGameState now) {
     final at = state;
     if (at == null) return;
-    String? letterIn(GridGameState s) {
-      final cells = at.zone == TileZone.board ? s.boardCells : s.rackCells;
-      return at.index < cells.length ? cells[at.index] : null;
-    }
-
-    final letter = letterIn(now);
-    if (letter == null || (before != null && letterIn(before) != letter)) state = null;
+    final letter = now.letterAt(at);
+    // A used bag letter leaves a gap the next one slides into: let go then too.
+    final bagMoved = at.zone == TileZone.bag && before != null && before.bag.length != now.bag.length;
+    if (letter == null || bagMoved || (before != null && before.letterAt(at) != letter)) state = null;
   }
 }
 

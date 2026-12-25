@@ -47,11 +47,11 @@ void main() {
       'nana': FamilyLand(uid: 'nana', slot: 0, farm: true),
       'sam': FamilyLand(uid: 'sam', slot: 1, well: true),
     };
-    expect(sharedBonuses('me', roads, lands), (farm: true, well: false), reason: "Sam isn't my neighbour");
-    expect(sharedBonuses('nana', roads, lands), (farm: false, well: true));
-    expect(sharedBonuses('other', roads, lands), (farm: false, well: false));
+    expect(sharedBonuses('me', roads, lands), (farm: true));
+    expect(sharedBonuses('nana', roads, lands), (farm: false), reason: "Sam's Well is Sam's own");
+    expect(sharedBonuses('other', roads, lands), (farm: false));
     // Two Farms are still one extra Swap.
-    expect(freeSwapsPerVisit(hasFarm: true), 2);
+    expect(maxFreeSwaps(hasFarm: true), 2);
     final road = Road.made(by: 'b', other: 'a', word: 'X');
     expect((road.id, road.a, road.b, road.by, road.partnerOf('b')), ('a_b', 'a', 'b', 'b', 'a'));
     expect(Road.fromData(road.toData())!.id, 'a_b');

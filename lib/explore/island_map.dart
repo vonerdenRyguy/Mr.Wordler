@@ -44,7 +44,7 @@ enum ShrineKind {
   /// Forest shrine — three things glow in planet mode instead of one (spec-22).
   sight,
 
-  /// Hills shrine — +1 free Swap per visit.
+  /// Hills shrine — one more free Swap, back every hour.
   wind,
 
   /// Hills shrine — a new song in the village.
@@ -64,7 +64,7 @@ enum ShrineKind {
   /// What it does, told when it is found.
   String get gift => switch (this) {
         ShrineKind.sight => 'From now on, three places glow on your planet instead of one.',
-        ShrineKind.wind => 'From now on, you get one more free Swap every visit.',
+        ShrineKind.wind => 'From now on, you can hold one more free Swap. It comes back an hour after you use it.',
         ShrineKind.songs => 'Listen! Your village has a new song.',
         ShrineKind.plenty => 'From now on, an extra letter waits in your bag when you visit.',
       };

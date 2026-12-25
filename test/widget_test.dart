@@ -1,6 +1,7 @@
 // Basic smoke tests: the app boots, and navigating into each built mode
 // renders without error.
 
+import 'dart:async' show unawaited;
 import 'dart:convert';
 import 'dart:io';
 
@@ -11,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:namer_app/screens/journey_screen.dart';
 import 'package:namer_app/daily/daily_steps.dart';
 import 'package:namer_app/daily/word_of_the_day.dart';
 import 'package:namer_app/game/word_landing.dart' show wordCheckProvider;
@@ -240,8 +242,8 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byType(ErrorWidget), findsNothing);
-    // The village bar is one row: bag, Journey, villagers (no level chip).
-    expect(find.byIcon(Icons.landscape_rounded), findsOneWidget);
+    // The village bar is one row: Back, Planet, Swap, Bag.
+    expect(find.byKey(const ValueKey('letter-bag')), findsOneWidget);
     expect(find.text('End'), findsNothing);
     expect(oneLetterTileFinder(), findsNWidgets(10));
 
@@ -276,7 +278,8 @@ void main() {
 
     // The Journey opens on the Shore's buildings, as clues (spec-22 E):
     // nothing is built yet.
-    await tester.tap(find.byTooltip('Buildings you have built. Tap for the Journey.'));
+    unawaited(Navigator.of(tester.element(find.byKey(const ValueKey('letter-bag'))))
+        .push(MaterialPageRoute<void>(builder: (_) => const JourneyScreen())));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.byType(ErrorWidget), findsNothing);
@@ -310,7 +313,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byType(ErrorWidget), findsNothing);
-    expect(find.byIcon(Icons.landscape_rounded), findsOneWidget);
+    expect(find.byKey(const ValueKey('letter-bag')), findsOneWidget);
     expect(find.text('End'), findsNothing);
   });
 

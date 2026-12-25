@@ -199,7 +199,7 @@ void main() {
     expect(container.read(gridGameControllerProvider).rackCells, ['B', 'C', 'D']);
   });
 
-  test('using a rack letter pulls the next one from the bag, not the pool', () {
+  test('the rack refills from the pool; the bag feeds it only once the pool is empty', () {
     final container = buildContainer();
     final controller = container.read(gridGameControllerProvider.notifier);
     controller.restoreState(
@@ -213,17 +213,47 @@ void main() {
     controller.moveTile(const TileLocation(TileZone.rack, 0), const TileLocation(TileZone.board, 0));
 
     var state = container.read(gridGameControllerProvider);
-    expect(state.rackCells, ['E', 'C', 'D']);
-    expect(state.bag, ['F']);
-    expect(state.pool, ['X', 'Y']);
+    expect(state.rackCells[0], isIn(['X', 'Y']));
+    expect(state.bag, ['E', 'F']);
+    expect(state.pool, hasLength(1));
 
     controller.moveTile(const TileLocation(TileZone.rack, 1), const TileLocation(TileZone.board, 1));
     controller.moveTile(const TileLocation(TileZone.rack, 2), const TileLocation(TileZone.board, 2));
     state = container.read(gridGameControllerProvider);
-    // The bag is empty now: only then does the pool deal.
-    expect(state.bag, isEmpty);
-    expect(state.rackCells[1], 'F');
-    expect(state.pool.length, 1);
+    expect(state.pool, isEmpty);
+    expect(state.rackCells[2], 'E');
+    expect(state.bag, ['F']);
+  });
+
+  test('a bag letter goes straight onto the board, and trades places with a rack letter', () {
+    final container = buildContainer();
+    final controller = container.read(gridGameControllerProvider.notifier);
+    controller.restoreState(
+      boardCells: [null, 'Z', null],
+      rackCells: ['B', 'C', 'D'],
+      pool: ['X'],
+      dealtLetters: ['B', 'C', 'D', 'E', 'F', 'G'],
+      bag: ['E', 'F', 'G'],
+    );
+    controller.moveTile(const TileLocation(TileZone.bag, 1), const TileLocation(TileZone.board, 0));
+    var state = container.read(gridGameControllerProvider);
+    expect(state.boardCells, ['F', 'Z', null]);
+    expect(state.bag, ['E', 'G']);
+    expect(state.rackCells, ['B', 'C', 'D']);
+    expect(state.pool, ['X'], reason: 'nothing is dealt for it');
+
+    // A taken square refuses it.
+    controller.moveTile(const TileLocation(TileZone.bag, 0), const TileLocation(TileZone.board, 1));
+    expect(container.read(gridGameControllerProvider).bag, ['E', 'G']);
+
+    controller.moveTile(const TileLocation(TileZone.bag, 0), const TileLocation(TileZone.rack, 2));
+    state = container.read(gridGameControllerProvider);
+    expect(state.rackCells, ['B', 'C', 'E']);
+    expect(state.bag, ['G', 'D']);
+    controller.moveTile(const TileLocation(TileZone.rack, 0), const TileLocation(TileZone.bag, 0));
+    state = container.read(gridGameControllerProvider);
+    expect(state.rackCells, ['G', 'C', 'E']);
+    expect(state.bag, ['D', 'B']);
   });
 
   test('placing a base rack letter refills its slot once the rack is under its size', () {
@@ -274,6 +304,39 @@ void main() {
     var state = container.read(gridGameControllerProvider);
     expect(state.rackCells.length, 3);
     expect(state.bag, ['Q']);
+  });
+
+  test('the bag stops at 20: the Well waits, a gift swaps out the oldest, board letters go back to the pool', () {
+    final container = buildContainer();
+    final controller = container.read(gridGameControllerProvider.notifier);
+    GridGameState now() => container.read(gridGameControllerProvider);
+    final full = ['A', ...List.filled(kBagSize - 1, 'E')];
+    void fill(List<String?> board, List<String> bag) => controller.restoreState(
+          boardCells: board,
+          rackCells: ['B', 'C', 'D'],
+          pool: ['P'],
+          dealtLetters: ['B', 'C', 'D', ...bag],
+          bag: bag,
+        );
+
+    fill([null, null, null], full);
+    expect(controller.drawBonusLetter(), isFalse);
+    expect(now().bag, full);
+    expect(now().pool, ['P']);
+
+    expect(controller.addGiftLetter('Q'), -1);
+    expect(now().bag, [...List.filled(kBagSize - 1, 'E'), 'Q']);
+    expect(now().pool, ['P', 'A']);
+
+    fill(['X', 'Y', null], full.sublist(1));
+    expect(controller.returnCellsToBag({0, 1}), 2);
+    expect(now().bag, hasLength(kBagSize));
+    expect(now().bag.last, 'X');
+    expect(now().pool, ['P', 'Y']);
+
+    // An older, fuller bag loses nothing.
+    fill([null, null, null], List.filled(23, 'E'));
+    expect(now().bag, hasLength(23));
   });
 
   test('swapBagWithRack trades a bag letter for a rack letter', () {

@@ -628,8 +628,8 @@ Future<void> showGiftsArrived(BuildContext context, WidgetRef ref, List<FamilyNo
     title: title,
     icon: const Text('\u{1F381}', style: TextStyle(fontSize: 34), textScaler: TextScaler.noScaling),
     bodyText: one
-        ? "It's waiting in your letter bag, ready for your rack."
-        : "${lines}They're waiting in your letter bag, ready for your rack.",
+        ? "It's waiting in your letter bag, ready to use."
+        : "${lines}They're waiting in your letter bag, ready to use.",
     actions: [
       WordlerDialogAction('Say thank you', () async {
         final c = ref.read(familyOnlineProvider.notifier);

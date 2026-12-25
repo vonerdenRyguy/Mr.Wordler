@@ -69,7 +69,7 @@ final List<MagicWordDef> kMagicWords = [
   _w('WELL', 'Well', Icons.water_drop, 0xFF4FC3F7, Band.meadow, 'Lower a bucket to get water',
       'Grants an extra letter draw.', ability: true),
   _w('FARM', 'Farm', Icons.grass, 0xFFDCE775, Band.meadow, 'Where crops grow and animals live',
-      'Two free Swaps each visit.', ability: true),
+      'One more free Swap, back every hour.', ability: true),
   _w('BARN', 'Barn', Icons.warehouse, 0xFFE57373, Band.meadow, 'A big red home for cows and hay',
       'A word job each day: sort the words. Which ones are animals, fruit, tools...?', ability: true),
   _w('HOUSE', 'House', Icons.house, 0xFFFFB74D, Band.meadow, 'A home with a door, windows and a roof',
