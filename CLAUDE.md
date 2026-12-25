@@ -13,8 +13,8 @@ Flutter-generated output (already gitignored), not source.
 - The user designs features in the Claude app's design tool, which writes
   a numbered spec (`Desktop\MrWordlerScreenshots\specs\spec-NN-*.md`).
   A fresh Claude Code session builds one spec at a time on its own branch,
-  in the spec's commit order, running `flutter analyze` + `flutter test`
-  before every commit; puts it on the phone; walks the user through the
+  in the spec's commit order, running `flutter analyze` + the tests that
+  touch the change before every commit (see Testing); puts it on the phone; walks the user through the
   spec's manual check list; and merges to master only on the user's OK.
   Before installing a build that touches saves, back up the phone's
   `shared_prefs/FlutterSharedPreferences.xml` (`adb exec-out run-as
@@ -1271,7 +1271,7 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   (`nextGameNumber`) so a game is never one already paid. `DayWatch` /
   `todayKeyProvider` notice a new day: watch it wherever "today" matters.
 
-- **Tap to place** (branch `tap-to-place`, 2026-12-24; not merged until Ryan's
+- **Tap to place** (branch `tap-to-place`, merged to master 2026-12-24 on Ryan's
   OK). Tap a letter, then a square, on every board (`lib/game/held_tile.dart`,
   `heldTileProvider`; dragging still works). `GridBoardView._placeHeld` follows
   the same rules as a drop; a refused square keeps the letter in hand. In the
@@ -1437,7 +1437,7 @@ concept, each spec's proposal, and dated real-phone screenshots.
   default none): the Daily overrides it so the secret word lands as
   `HORSE · Secret word!`.
 - **Verification policy:** risky changes go on a feature branch with
-  analyze + test before every commit and an on-device check before merge.
+  analyze + related tests before every commit and an on-device check before merge.
 
 ## Design system (spec-03)
 
@@ -1528,7 +1528,13 @@ as it was before it moved harbor).
 
 - `flutter analyze` — clean except the pre-existing `bananagramsTiles.dart`
   filename-casing lint.
-- `flutter test` — 1048 tests as of spec-42, 1037 tests as of the living town (the old street walkers' tests went), 1041 as of the one Build view (2026-12-15), 1028 as of the letter town (2026-12-15), 1022 as of villager homes and reminders (2026-12-15), 993 as of the visit fix (2026-12-15), 990 as of the opening story, 982 as of the Sprint 1 grid fix, 958 tests as of 2026-12-10 (spec-41 and the family tile colour), 940 as of villager looks, 936 as of family villagers, 931 as of the straight letters, 899 tests as of spec-36/37, 889+ as of spec-34/35 (889 before the Journal removal), 873 as of the XP pop, 869 as of the Daily countdown, 864 as of spec-33, 806 as of the UI cut list, 806 as of spec-29, 774 as of spec-28, 740 as of spec-27, 703 as of spec-26, 665 as of spec-25, 623 as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). The full run takes about 5-6 minutes; run it in the background.
+- **Don't run the whole suite for each change** (Ryan, 2026-12-24: it takes
+  too much of his computer). Run only the test files that touch what changed
+  (`grep -l` the changed file or widget name in `test/`). Run everything only
+  before a version goes to friends or a store, or after a change to something
+  every page uses (saves, the board engine); ask Ryan first, and use one
+  copy with `-j 2`, never several copies at once.
+- `flutter test` — 1048 tests as of spec-42, 1037 tests as of the living town (the old street walkers' tests went), 1041 as of the one Build view (2026-12-15), 1028 as of the letter town (2026-12-15), 1022 as of villager homes and reminders (2026-12-15), 993 as of the visit fix (2026-12-15), 990 as of the opening story, 982 as of the Sprint 1 grid fix, 958 tests as of 2026-12-10 (spec-41 and the family tile colour), 940 as of villager looks, 936 as of family villagers, 931 as of the straight letters, 899 tests as of spec-36/37, 889+ as of spec-34/35 (889 before the Journal removal), 873 as of the XP pop, 869 as of the Daily countdown, 864 as of spec-33, 806 as of the UI cut list, 806 as of spec-29, 774 as of spec-28, 740 as of spec-27, 703 as of spec-26, 665 as of spec-25, 623 as of spec-24, 566 as of spec-19, 514 as of spec-23, 500 as of spec-22 E, 486 as of spec-22 D, 474 as of spec-21, 447 as of spec-22bc (the old Village view's tests went with it), 443 as of spec-22a (442 as of spec-18b, 413 as of spec-18, 336 as of spec-16, 300 as of spec-15). 1208 as of tap to place.
   `test/family_word_online_test.dart` and `test/helping_test.dart` play
   out the family word, map and helping on the fake server.
   `test/family_online_test.dart` plays out families on the fake server. `widget_test.dart` loads the
