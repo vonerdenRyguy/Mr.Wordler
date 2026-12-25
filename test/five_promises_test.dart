@@ -184,6 +184,11 @@ void main() {
     expect(_game(tester).read(gridGameControllerProvider.notifier).addPlentyLetter(), isFalse, reason: 'never piles up');
     expect(find.text('Free x2'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    // The letter is saved with the village: the same one next time.
+    final prefs = await SharedPreferences.getInstance();
+    final saved = jsonDecode(prefs.getString('infiniteEstateVillageSave')!) as Map<String, dynamic>;
+    expect(saved['bag'], game.bag);
+    expect(saved['pool'], hasLength(49));
   });
 
   testWidgets('a short word in the Woods says why the fog stayed', (tester) async {

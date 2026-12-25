@@ -105,7 +105,6 @@ Future<void> showRoadMoment(
     road.by == me ? 'Your word ${road.word} reached $name.' : "$name's word ${road.word} reached you.",
     '+$kRoadCoins coins for you and for $name.',
     if (land?.farm ?? false) "$name's Farm gives you a free Swap too.",
-    if (land?.well ?? false) "$name's Well is yours to use too.",
   ];
   return showRewardMoment(
     context,

@@ -184,6 +184,9 @@ class VillageSaveData {
   /// their first load, building words standing apart are kept as buildings.
   final bool joinRule;
 
+  /// When the Well last gave its free letter (see `wellWait`).
+  final DateTime? wellAt;
+
   /// spec-41: quarter turns this village was turned by to stand its harbor's
   /// way up (0 on harbors 0, 1 and 7: nothing is written for them; a turned
   /// harbor's save is version 11 and records it).
@@ -237,6 +240,7 @@ class VillageSaveData {
     this.familyCleared,
     this.held = const [],
     this.joinRule = false,
+    this.wellAt,
     this.turn = 0,
     this.homesPaid,
   });
@@ -299,6 +303,7 @@ class VillageSaveData {
         familyCleared: familyCleared ?? this.familyCleared,
         held: held ?? this.held,
         joinRule: joinRule,
+        wellAt: wellAt,
         turn: turn ?? this.turn,
         homesPaid: homesPaid,
       );
@@ -356,6 +361,7 @@ class VillageSaveData {
         if (familyCleared != null) 'familyCleared': familyCleared,
         if (held.isNotEmpty) 'held': [for (final h in held) h.toJson()],
         if (joinRule) 'joinRule': true,
+        if (wellAt case final at?) 'wellAt': at.millisecondsSinceEpoch,
         // spec-41
         if (turn != 0) 'turn': turn,
         if (homesPaid != null) 'homesPaid': homesPaid,
@@ -412,6 +418,10 @@ class VillageSaveData {
         familyCleared: json['familyCleared'] as String?,
         held: [for (final h in (json['held'] as List?) ?? const []) HeldRun.fromJson(h as Map)],
         joinRule: json['joinRule'] as bool? ?? false,
+        wellAt: switch (json['wellAt']) {
+          final int at => DateTime.fromMillisecondsSinceEpoch(at),
+          _ => null,
+        },
         turn: json['turn'] as int? ?? 0,
         homesPaid: (json['homesPaid'] as List?)?.cast<int>(),
       );

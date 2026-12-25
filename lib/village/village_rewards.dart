@@ -72,3 +72,23 @@ Set<int> newlyDoneRegions(Set<String> discovered, Set<int> done) => {
   }
   return null;
 }
+
+/// How long your Well needs to fill up again after a free letter (Ryan,
+/// 2026-12-25: a few hours; it used to be once a visit).
+const kWellRest = Duration(hours: 4);
+
+/// How long until the Well gives a letter again: zero when it is ready. A
+/// phone clock set back never makes the wait longer than [kWellRest].
+Duration wellWait(DateTime? last, DateTime now) {
+  if (last == null || now.isBefore(last)) return Duration.zero;
+  final left = kWellRest - now.difference(last);
+  return left.isNegative ? Duration.zero : left;
+}
+
+/// "Next letter in 3 hours", for the Well's card.
+String wellWaitLabel(Duration left) {
+  final minutes = (left.inSeconds / 60).ceil();
+  if (minutes < 60) return 'Next letter in $minutes ${minutes == 1 ? 'minute' : 'minutes'}';
+  final hours = (minutes / 60).ceil();
+  return 'Next letter in $hours ${hours == 1 ? 'hour' : 'hours'}';
+}

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../game/grid_game_state.dart';
 import '../game/grid_providers.dart';
 import '../game/letter_tile.dart';
 import 'pill_chip.dart';
@@ -112,6 +113,7 @@ class _LetterBagSheetState extends ConsumerState<_LetterBagSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text('Your letter bag', style: WText.heading, textAlign: TextAlign.center),
+                Text('${bag.length} of $kBagSize letters', style: WText.label, textAlign: TextAlign.center),
                 const SizedBox(height: 4),
                 Text(
                   bag.isEmpty

@@ -108,14 +108,21 @@ void main() {
     await tester.tap(standing);
     await tester.pumpAndSettle();
     expect(find.text('Captain Zed wishes for'), findsOneWidget);
-    expect(find.text('Another idea'), findsOneWidget);
-    await tester.tap(find.text('Another idea'));
-    await tester.pump();
-    expect(find.text('Idea:'), findsOneWidget);
-    await tester.tap(find.text('Different wish'));
-    await tester.pump();
+    expect(find.text('Another idea'), findsNothing);
+    expect(find.text('Different wish'), findsNothing);
+    // The card leads to everyone else, and closes on the way.
+    await tester.tap(find.text('See the others'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your villagers'), findsOneWidget);
+    expect(find.text('Captain Zed wishes for'), findsNothing);
+    // From that page the card has no way to the page it is on.
+    await tester.tap(find.text('Captain Zed'));
+    await tester.pumpAndSettle();
     expect(find.text('Captain Zed wishes for'), findsOneWidget);
+    expect(find.text('See the others'), findsNothing);
     await tester.tap(find.textContaining('try!'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
     await tester.pumpAndSettle();
 
     // The shelves (spec-35): everyone met, and a shape with a hint for every
@@ -174,7 +181,7 @@ void main() {
     expect(v.containsKey('wish'), isFalse);
     expect(v['nextWishOn'], isNotNull);
 
-    // The card says a new wish comes tomorrow, and Different wish is off.
+    // The card says a new wish comes tomorrow.
     await tester.tap(find.text('1/20'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pip'));

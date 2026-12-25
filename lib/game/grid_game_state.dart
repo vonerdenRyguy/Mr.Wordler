@@ -6,6 +6,10 @@ import 'grid_config.dart';
 // size can vary freely per mode (10x10 for most modes, a larger pannable
 // grid for Infinite Estate) without any index-arithmetic assumptions
 // leaking into the game logic.
+/// The most letters the letter bag holds (Ryan, 2026-12-25). An older, fuller
+/// bag keeps what it has; nothing more goes in until it is below this.
+const kBagSize = 20;
+
 class GridGameState {
   final GridConfig config;
   final List<String?> boardCells;

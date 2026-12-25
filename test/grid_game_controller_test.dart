@@ -276,6 +276,39 @@ void main() {
     expect(state.bag, ['Q']);
   });
 
+  test('the bag stops at 20: the Well waits, a gift swaps out the oldest, board letters go back to the pool', () {
+    final container = buildContainer();
+    final controller = container.read(gridGameControllerProvider.notifier);
+    GridGameState now() => container.read(gridGameControllerProvider);
+    final full = ['A', ...List.filled(kBagSize - 1, 'E')];
+    void fill(List<String?> board, List<String> bag) => controller.restoreState(
+          boardCells: board,
+          rackCells: ['B', 'C', 'D'],
+          pool: ['P'],
+          dealtLetters: ['B', 'C', 'D', ...bag],
+          bag: bag,
+        );
+
+    fill([null, null, null], full);
+    expect(controller.drawBonusLetter(), isFalse);
+    expect(now().bag, full);
+    expect(now().pool, ['P']);
+
+    expect(controller.addGiftLetter('Q'), -1);
+    expect(now().bag, [...List.filled(kBagSize - 1, 'E'), 'Q']);
+    expect(now().pool, ['P', 'A']);
+
+    fill(['X', 'Y', null], full.sublist(1));
+    expect(controller.returnCellsToBag({0, 1}), 2);
+    expect(now().bag, hasLength(kBagSize));
+    expect(now().bag.last, 'X');
+    expect(now().pool, ['P', 'Y']);
+
+    // An older, fuller bag loses nothing.
+    fill([null, null, null], List.filled(23, 'E'));
+    expect(now().bag, hasLength(23));
+  });
+
   test('swapBagWithRack trades a bag letter for a rack letter', () {
     final container = buildContainer();
     final controller = container.read(gridGameControllerProvider.notifier);

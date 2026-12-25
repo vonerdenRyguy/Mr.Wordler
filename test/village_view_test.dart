@@ -7,7 +7,9 @@ import 'package:namer_app/letterra/tiny_town.dart';
 import 'package:namer_app/letterra/street.dart';
 import 'package:namer_app/dictionary/definition_service.dart';
 import 'package:namer_app/game/grid_board_widget.dart';
+import 'package:namer_app/game/grid_providers.dart';
 import 'package:namer_app/game/word_landing.dart';
+import 'package:namer_app/screens/present_widgets.dart';
 import 'package:namer_app/letterra/globe_painter.dart';
 import 'package:namer_app/letterra/globe_view.dart';
 import 'package:namer_app/main.dart';
@@ -15,6 +17,8 @@ import 'package:namer_app/portfolio/portfolio_controller.dart';
 import 'package:namer_app/reminders/reminder_controller.dart';
 import 'package:namer_app/reminders/reminders.dart';
 import 'package:namer_app/util/theme_notifier.dart';
+import 'package:namer_app/village/village_rewards.dart';
+import 'package:namer_app/village/village_save.dart';
 import 'package:namer_app/village/words_camera.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -127,6 +131,35 @@ void main() {
     // Words opens on the word itself.
     expect(run.cells, contains(wordsCenter(tester)));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the Well\'s free letter waits by the Well, not in the top bar', (tester) async {
+    await openVillage(tester);
+    expect(find.byIcon(Icons.water_drop), findsNothing);
+    final game = ProviderScope.containerOf(tester.element(find.byType(GridBoardView)));
+    final before = game.read(gridGameControllerProvider).bag.length;
+    await tester.tap(find.byKey(const ValueKey('words-planet')));
+    await tester.pumpAndSettle();
+    globe(tester).walkToSpot(TinyTown.of(painter(tester).villages.first).things.firstWhere((t) => t.pic == 'well').far, kHouseZoom);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(FreeLetterDrop));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('You got the letter'), findsOneWidget);
+    expect(find.byType(FreeLetterDrop), findsNothing, reason: 'it needs a few hours');
+    expect(game.read(gridGameControllerProvider).bag, hasLength(before + 1));
+    // Saved, so leaving and coming back doesn't fill it again.
+    final prefs = await SharedPreferences.getInstance();
+    final saved = VillageSaveData.fromJson(jsonDecode(prefs.getString('infiniteEstateVillageSave')!) as Map<String, dynamic>);
+    expect(wellWait(saved.wellAt, DateTime.now()), greaterThan(const Duration(hours: 3)));
+  });
+
+  test('the Well fills up again after four hours', () {
+    final at = DateTime(2026, 12, 25, 9);
+    expect(wellWait(null, at), Duration.zero);
+    expect(wellWaitLabel(wellWait(at, at)), 'Next letter in 4 hours');
+    expect(wellWaitLabel(wellWait(at, at.add(const Duration(hours: 3, minutes: 1)))), 'Next letter in 59 minutes');
+    expect(wellWait(at, at.add(kWellRest)), Duration.zero);
+    expect(wellWait(at, at.subtract(const Duration(days: 1))), Duration.zero);
   });
 
   testWidgets('a tapped Word of the day note opens the village from Home', (tester) async {

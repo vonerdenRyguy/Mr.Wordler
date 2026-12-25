@@ -331,13 +331,12 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   // shown with a gold stripe. Like pins, not saved.
   Set<int> _giftRackIndices = {};
 
-  // Well structure ability: one free bonus letter draw per visit to the
-  // village (not per session-open -- reopening the app doesn't reset it,
-  // since that would just be a way to farm free letters). Session-only,
-  // not persisted.
-  bool _wellUsedThisVisit = false;
+  // Your own Well gives a free letter, then needs a few hours (kWellRest).
+  // Saved with the village.
+  DateTime? _wellAt;
+  Duration get _wellWait => wellWait(_wellAt, DateTime.now());
   // Free Swaps used this visit (1 each visit, 2 with a Farm). Works like
-  // the Well's limit: session-only, reset when the screen is reopened.
+  // ones start again when the screen is reopened.
   int _freeSwapsUsed = 0;
 
   // Bridge structure ability: drives GridBoardView's InteractiveViewer to
@@ -1202,7 +1201,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
           ],
           onResident: (id) {
             Navigator.of(sheetContext).pop();
-            openVillagerCard(id);
+            _meetVillager(id);
           },
           onAllHomes: () {
             Navigator.of(sheetContext).pop();
@@ -1297,9 +1296,10 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     await ref.read(familyOnlineProvider.notifier).makeRoads(reached);
   }
 
-  // A joined neighbour's Farm and Well count as yours (they don't stack).
+  // A joined neighbour's Farm counts as yours (they don't stack). A Well
+  // only works for the village it stands in (Ryan, 2026-12-25).
   bool get _hasFarm => _hasStructure('FARM') || ref.read(familyOnlineProvider).bonuses.farm;
-  bool get _hasWell => _hasStructure('WELL') || ref.read(familyOnlineProvider).bonuses.well;
+  bool get _hasWell => _hasStructure('WELL');
 
   // The rings the player can already see (fog cleared somewhere), for wishes
   // about places. Looks at the area around home, where all the rings are.
@@ -1407,14 +1407,10 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   void renameVillager(String id, String name) => _setBook(_book.rename(id, name));
 
   @override
-  void differentWish(String id) {
-    final v = _book.byId(id);
-    if (v == null || v.wish == null) return;
-    _setBook(_book.swapWish(id, _newWishFor(v.cell, _wordRuns, previous: v.wish)));
-  }
-
-  @override
   void openVillagerCard(String id) => showVillagerCard(context, this, id);
+
+  // A villager tapped in the village: their card also leads to the others.
+  void _meetVillager(String id) => showVillagerCard(context, this, id, onSeeOthers: _openVillagersPage);
 
   @override
   void findVillager(String id) {
@@ -1547,7 +1543,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       final v = _book.byId(id)!;
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => openVillagerCard(id),
+        onTap: () => _meetVillager(id),
         child: Semantics(
           button: true,
           label: '${v.name}, villager. Tap for their wish.',
@@ -1617,7 +1613,9 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         bag: migrated.bag,
       );
       // A migrated rack that held fewer than 10 letters is topped up.
+      final rackBefore = ref.read(gridGameControllerProvider);
       controller.fillEmptyBaseRackSlots();
+      final toppedUp = !identical(ref.read(gridGameControllerProvider), rackBefore);
       _lastCashedOutScore = migrated.lastCashedOutScore;
       _reachedLandmarks = migrated.reachedLandmarks;
       _discoveredWords = migrated.discoveredWords;
@@ -1658,11 +1656,13 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
           ? FogMap.fromBase64(clearedB64)
           : FogMap.empty();
       _starStart = migrated.starStart;
+      _wellAt = migrated.wellAt;
       _starDone = migrated.starDone;
       _bandsReached = migrated.bandsReached;
       _bandsQuiet = migrated.bandsReached == null;
       needsSave = saved.saveVersion != migrated.saveVersion ||
           migrated.starStart != saved.starStart ||
+          toppedUp ||
           !identical(migrated.boardCells, saved.boardCells);
     }
     // spec-17: the first time an old village loads, any letters that aren't
@@ -1715,7 +1715,11 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       // The first word is never luck: the letters of a building are there.
       ref.read(gridGameControllerProvider.notifier).dealFirst(kFirstWord);
     }
+    // Letters dealt while the village opens are saved with it: unsaved, the
+    // shrine's letter was a different one on every visit.
+    final bagBefore = ref.read(gridGameControllerProvider).bag.length;
     _useShrines();
+    if (ref.read(gridGameControllerProvider).bag.length != bagBefore) needsSave = true;
     // The shore and the meadow are where everyone starts: never celebrated.
     _bandsReached ??= {0, 1, ...regionsCleared(_fog)};
     _placeStar();
@@ -1847,7 +1851,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     if (g == null) return;
     final moved = returnLoose(g.boardCells, g.rackCells, g.bag, stray, rackSize: InfiniteEstateScreen.rackSize);
     if (moved.count == 0) return;
-    _saveController.save(_snapshot(g, board: moved.board, rack: moved.rack, bag: moved.bag, note: _looseNote + moved.count));
+    _saveController.save(_snapshot(g, board: moved.board, rack: moved.rack, bag: moved.bag, back: moved.back, note: _looseNote + moved.count));
   }
 
   // Squares the tidy-up never touches: found specials, the squares villagers
@@ -1871,12 +1875,12 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   }
 
   VillageSaveData _snapshot(GridGameState gridState,
-      {List<String?>? board, List<String?>? rack, List<String>? bag, int? note}) {
+      {List<String?>? board, List<String?>? rack, List<String>? bag, List<String> back = const [], int? note}) {
     _lastGrid = gridState;
     return (VillageSaveData(
       boardCells: board ?? gridState.boardCells,
       rackCells: rack ?? gridState.rackCells,
-      pool: gridState.pool,
+      pool: [...gridState.pool, ...back],
       dealtLetters: gridState.dealtLetters,
       lastCashedOutScore: _lastCashedOutScore,
       reachedLandmarks: _reachedLandmarks,
@@ -1896,6 +1900,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       villagers: _book,
       tidiedLoose: _tidiedLoose,
       joinRule: _joinRule,
+      wellAt: _wellAt,
       looseNote: note ?? _looseNote,
       bag: bag ?? gridState.bag,
       keptRuns: _keptRuns,
@@ -2494,21 +2499,16 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   // costs swapCost coins, spent only once the swap actually happened. Coins
   // are never spent without asking.
   void _onSwap() {
-    if (_freeSwapsLeft > 0 || ref.read(shopProvider).heldOf(kSwapPack) > 0) return _swapRack();
     const cost = InfiniteEstateScreen.swapCost;
     final coins = ref.read(portfolioProvider).currency;
-    if (coins < cost) return;
-    showWordlerDialog<void>(
-      context,
-      title: 'Swap for $cost coins?',
-      bodyText: 'You get new letters and have ${coins - cost} coins left. Letters you pinned stay.',
-      actions: [
-        WordlerDialogAction('Swap letters', () {
-          if (mounted) _swapRack();
-        }),
-        WordlerDialogAction('Keep my letters', () {}, kind: ChunkyKind.secondary),
-      ],
-    );
+    if (_freeSwapsLeft > 0 || ref.read(shopProvider).heldOf(kSwapPack) > 0 || coins >= cost) return _swapRack();
+    // Never a warning first (Ryan, 2026-12-25), only why it can't be done.
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        duration: const Duration(seconds: 3),
+        content: Text('You can\'t swap yet. It costs $cost coins and you have $coins.'),
+      ));
   }
 
   void _swapRack() {
@@ -2581,12 +2581,30 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   }
 
   void _drawFromWell() {
-    if (_wellUsedThisVisit) return;
-    // Only spend the once-per-visit draw if a letter actually arrived
-    // (it can't when the pool is empty).
+    if (_wellWait > Duration.zero) return;
+    // Only start the wait if a letter actually arrived
+    // (it can't when the pool is empty or the bag is full).
+    final before = _wellAt;
+    // Set first, so the save the new letter makes carries it.
+    _wellAt = DateTime.now();
     final gotLetter = ref.read(gridGameControllerProvider.notifier).drawBonusLetter();
-    if (gotLetter) setState(() => _wellUsedThisVisit = true);
+    setState(() => gotLetter ? null : _wellAt = before);
+    if (gotLetter) HapticFeedback.lightImpact();
+    final String said;
+    if (gotLetter) {
+      said = 'You got the letter ${ref.read(gridGameControllerProvider).dealtLetters.last}! It\'s in your bag.';
+    } else if (_bagFull) {
+      said = _bagFullNote;
+    } else {
+      return;
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(duration: const Duration(seconds: 3), content: Text(said)));
   }
+
+  bool get _bagFull => ref.read(gridGameControllerProvider).bag.length >= kBagSize;
+  static const _bagFullNote = 'Your bag is full ($kBagSize letters). Use a few, then come back.';
 
   // Runs once, the first time the board area's real size is known, to
   // start the player looking at the village's origin instead of the
@@ -2729,7 +2747,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       case StreetVillager(:final id):
         // Whoever waits by a building is there for that.
         final ask = _openAsks().where((a) => a.who?.id == id).firstOrNull;
-        ask == null ? openVillagerCard(id) : _openAsk(ask.word);
+        ask == null ? _meetVillager(id) : _openAsk(ask.word);
       case StreetBuilding(:final run):
         if (run < _structures.length) _openBuildingCard(_structures[run]);
       case StreetHome(:final home):
@@ -2954,8 +2972,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     switch (def.word) {
       case 'WELL':
         return BuildingAbility(
-          _wellUsedThisVisit ? 'Well used' : 'Draw a free letter',
-          _wellUsedThisVisit
+          _wellWait > Duration.zero ? wellWaitLabel(_wellWait) : (_bagFull ? 'Your bag is full' : 'Draw a free letter'),
+          _wellWait > Duration.zero || _bagFull
               ? null
               : () {
                   _drawFromWell();
@@ -3025,9 +3043,24 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   /// Ready presents (wiggling, tap to open) and keepsakes by their buildings.
   List<TownGift> _townGifts(bool reduce) {
     final data = ref.read(presentsProvider);
-    if (data == null) return const [];
-    final now = DateTime.now(), spots = <String, int>{}, out = <TownGift>[];
+    final spots = <String, int>{}, out = <TownGift>[];
     int runOf(String word) => _structures.indexWhere((b) => b.def.word == word);
+    void addFreeLetter() {
+      if (!_hasWell || _wellWait > Duration.zero) return;
+      out.add((
+        run: runOf('WELL'),
+        spot: (spots['WELL'] ?? -1) + 1,
+        label: 'A free letter. Tap to take it',
+        build: (size) => FreeLetterDrop(size: size),
+        onTap: _drawFromWell,
+      ));
+    }
+
+    if (data == null) {
+      addFreeLetter();
+      return out;
+    }
+    final now = DateTime.now();
     for (final k in data.kept) {
       final run = runOf(k.word);
       if (run < 0) continue;
@@ -3054,6 +3087,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         onTap: () => _openPresent(p),
       ));
     }
+    addFreeLetter();
     return out;
   }
 
@@ -3505,9 +3539,6 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                   villagersMet: _book.count,
                   villagersTotal: _islandMap.villagers.length,
                   onVillagers: _openVillagersPage,
-                  showWell: ref.watch(familyOnlineProvider.select((s) => s.bonuses.well)) || _hasWell,
-                  wellUsed: _wellUsedThisVisit,
-                  onWell: _drawFromWell,
                   showBridge: _hasStructure('BRIDGE') && _foundPlaces().isNotEmpty,
                   onBridge: _openBridgeJumpMenu,
                 ),
@@ -3650,9 +3681,6 @@ class _VillageActionBar extends StatelessWidget {
     required this.villagersMet,
     required this.villagersTotal,
     required this.onVillagers,
-    required this.showWell,
-    required this.wellUsed,
-    required this.onWell,
     required this.showBridge,
     required this.onBridge,
   });
@@ -3669,9 +3697,6 @@ class _VillageActionBar extends StatelessWidget {
   final int villagersMet;
   final int villagersTotal;
   final VoidCallback onVillagers;
-  final bool showWell;
-  final bool wellUsed;
-  final VoidCallback onWell;
   final bool showBridge;
   final VoidCallback onBridge;
   // Until there's a building: the one you are nearest to.
@@ -3679,7 +3704,7 @@ class _VillageActionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // One row only (it never grows taller): bag, journey, villagers, and the
-    // Well / Jump chips when you have them. Shrinks to fit rather than wrapping.
+    // Jump chip when you have it (the Well's letter waits on the planet). Shrinks to fit rather than wrapping.
     final chips = <Widget>[
         // The letter bag lives up here (not under the rack), so the rack and
         // Swap stay put however full the bag is.
@@ -3699,17 +3724,6 @@ class _VillageActionBar extends StatelessWidget {
             badgeColor: const Color(0xFFF2A0B8),
             tooltip: 'Villagers you have found. Tap to see them.',
             onTap: onVillagers,
-          ),
-        if (showWell)
-          PillChip(
-            icon: Icons.water_drop,
-            // Short, so the chips stay on two rows with "3/25" (spec-22 E).
-            value: wellUsed ? 'Used' : 'Free',
-            tooltip: wellUsed ? 'Well used' : 'Well: draw a free letter',
-            badgeColor: WColors.sky,
-            color: WColors.skyTint,
-            enabled: !wellUsed,
-            onTap: onWell,
           ),
         if (showBridge)
           PillChip(
@@ -3784,6 +3798,8 @@ class _SwapButton extends StatelessWidget {
     const cost = InfiniteEstateScreen.swapCost;
     final free = freeLeft > 0;
     final enabled = !allPinned && (free || packs > 0 || canAfford);
+    // Short of coins it still takes the tap, to say so.
+    final tappable = !allPinned;
     final String chip = allPinned
         ? 'All letters pinned'
         : (free
@@ -3793,13 +3809,13 @@ class _SwapButton extends StatelessWidget {
     final ink = enabled ? WColors.ink : WColors.muted;
     return Semantics(
       button: true,
-      enabled: enabled,
+      enabled: tappable,
       label: 'Swap letters, $chip',
       excludeSemantics: true,
       child: GestureDetector(
         key: const ValueKey('swap-letters'),
         behavior: HitTestBehavior.opaque,
-        onTap: enabled ? onSwap : null,
+        onTap: tappable ? onSwap : null,
         child: Container(
           width: 112,
           height: WSize.tapTarget,

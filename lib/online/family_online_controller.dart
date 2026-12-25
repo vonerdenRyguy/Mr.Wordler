@@ -159,7 +159,7 @@ class FamilyOnlineState {
   }
 
   /// Building bonuses shared with this player along their roads.
-  ({bool farm, bool well}) get bonuses => sharedBonuses(account?.uid ?? '', roads, lands);
+  ({bool farm}) get bonuses => sharedBonuses(account?.uid ?? '', roads, lands);
 
   /// The others' villages: current members only.
   List<FamilyLand> get familyLands {

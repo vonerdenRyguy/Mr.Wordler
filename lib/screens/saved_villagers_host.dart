@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -9,14 +8,13 @@ import '../settings/word_level.dart';
 import '../village/village_save.dart';
 import '../village/village_save_migration.dart';
 import '../villagers/village_book.dart';
-import '../villagers/wish.dart';
 import 'villagers_screens.dart';
 
 import '../villagers/villager_look.dart' show ownVillagerHarbor;
 
 /// Lets the Villager Album open straight from Home, without opening the
 /// village first: the villagers are read from the saved village and a rename
-/// or a different wish is written back to it.
+/// is written back to it.
 class SavedVillagersHost implements VillagerHost, VillagerHomes {
   SavedVillagersHost({
     required VillageSaveData save,
@@ -67,13 +65,6 @@ class SavedVillagersHost implements VillagerHost, VillagerHomes {
 
   @override
   void renameVillager(String id, String name) => _set(_book.value.rename(id, name));
-
-  @override
-  void differentWish(String id) {
-    final v = _book.value.byId(id);
-    if (v == null || v.wish == null) return;
-    _set(_book.value.swapWish(id, chooseWish(level, math.Random(), previous: v.wish)));
-  }
 
   @override
   void findVillager(String id) {

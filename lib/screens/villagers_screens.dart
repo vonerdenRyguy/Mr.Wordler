@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,9 +28,6 @@ abstract class VillagerHost {
   IslandMap get islandMap;
 
   void renameVillager(String id, String name);
-
-  /// Swaps the villager's open wish for a new one (free, any time).
-  void differentWish(String id);
 
   /// Jumps the village to this villager; the caller closes its own page first.
   void findVillager(String id);
@@ -253,61 +248,28 @@ Future<void> showWishGranted(BuildContext context, WishGranted g) {
 
 // ── The card (N164) ──────────────────────────────────────────────────────────
 
-Future<void> showVillagerCard(BuildContext context, VillagerHost host, String id) =>
-    showVillageSheet<void>(context, VillagerCard(host: host, id: id));
+/// [onSeeOthers] opens the page of everyone; null when that page is already
+/// open underneath.
+Future<void> showVillagerCard(BuildContext context, VillagerHost host, String id, {VoidCallback? onSeeOthers}) =>
+    showVillageSheet<void>(context, VillagerCard(host: host, id: id, onSeeOthers: onSeeOthers));
 
-class VillagerCard extends ConsumerStatefulWidget {
-  const VillagerCard({super.key, required this.host, required this.id});
+class VillagerCard extends ConsumerWidget {
+  const VillagerCard({super.key, required this.host, required this.id, this.onSeeOthers});
 
   final VillagerHost host;
   final String id;
+  final VoidCallback? onSeeOthers;
 
   @override
-  ConsumerState<VillagerCard> createState() => _VillagerCardState();
-}
-
-class _VillagerCardState extends ConsumerState<VillagerCard> {
-  // Another idea: 0 = none yet, 1 = first letters, 2 = the whole word,
-  // and every press after that is a different word, whole.
-  int _ideas = 0;
-  int _ideaRound = 0;
-  Wish? _ideaFor;
-  final _rng = math.Random();
-
-  String? _idea(Villager v) {
-    final wish = v.wish;
-    if (wish == null) return null;
-    final minLetters = wish.kind == WishKind.place ? 4 : 3;
-    return exampleWord(wish, widget.host.wordLevel, math.Random(Object.hash(v.id, wish, _ideaRound)), minLetters: minLetters);
-  }
-
-  void _anotherIdea(Villager v) {
-    setState(() {
-      if (_ideaFor != v.wish) {
-        _ideaFor = v.wish;
-        _ideas = 0;
-        _ideaRound = _rng.nextInt(1 << 20);
-      }
-      if (_ideas >= 2) _ideaRound = _rng.nextInt(1 << 20);
-      _ideas++;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return ValueListenableBuilder<VillagerBook>(
-      valueListenable: widget.host.villagerBook,
+      valueListenable: host.villagerBook,
       builder: (context, book, _) {
-        final v = book.byId(widget.id);
+        final v = book.byId(id);
         if (v == null) return const SizedBox.shrink();
-        if (_ideaFor != v.wish) {
-          _ideas = 0;
-          _ideaFor = v.wish;
-        }
         // One request at a time: their wish waits until you have helped them.
         final ask = ref.watch(openAsksProvider)[v.id];
         final wish = ask == null ? v.wish : null;
-        final idea = _ideas > 0 ? _idea(v) : null;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -334,7 +296,7 @@ class _VillagerCardState extends ConsumerState<VillagerCard> {
                             kind: ChunkyKind.secondary,
                             onPressed: () async {
                               final name = await showRenameVillager(context, v);
-                              if (name != null) widget.host.renameVillager(v.id, name);
+                              if (name != null) host.renameVillager(v.id, name);
                             },
                           ),
                         ],
@@ -353,7 +315,7 @@ class _VillagerCardState extends ConsumerState<VillagerCard> {
                         ].join(' · '),
                         style: WText.label,
                       ),
-                      if (widget.host case final VillagerHomes homes)
+                      if (host case final VillagerHomes homes)
                         if (homes.homeLine(v.id) case final line?)
                           Row(key: const ValueKey('villager-home'), children: [
                             const Icon(Icons.cottage_rounded, size: 18, color: Color(0xFFB86A0C)),
@@ -392,39 +354,25 @@ class _VillagerCardState extends ConsumerState<VillagerCard> {
                           : 'Spell it anywhere in your village. It doesn\'t need to touch ${v.name}.',
                       style: WText.label,
                     ),
-                    if (idea != null) ...[
-                      const SizedBox(height: WSize.gap2),
-                      _IdeaTiles(word: idea, showAll: _ideas >= 2),
-                    ],
                   ] else
                     Text('A new wish comes tomorrow.', style: WText.heading.copyWith(fontSize: 22)),
                 ],
               ),
             ),
             const SizedBox(height: WSize.gap3),
-            if (ask == null) Row(
-              children: [
-                Expanded(
-                  child: ChunkyButton(
-                    label: 'Another idea',
-                    kind: ChunkyKind.mode,
-                    modeColor: WColors.sun,
-                    expand: true,
-                    onPressed: wish == null ? null : () => _anotherIdea(v),
-                  ),
-                ),
-                const SizedBox(width: WSize.gap2),
-                Expanded(
-                  child: ChunkyButton(
-                    label: 'Different wish',
-                    kind: ChunkyKind.secondary,
-                    expand: true,
-                    onPressed: wish == null ? null : () => widget.host.differentWish(v.id),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: WSize.gap2),
+            if (onSeeOthers case final see?) ...[
+              ChunkyButton(
+                label: 'See the others',
+                icon: Icons.people,
+                kind: ChunkyKind.secondary,
+                expand: true,
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  see();
+                },
+              ),
+              const SizedBox(height: WSize.gap2),
+            ],
             ChunkyButton(
               label: wish == null ? 'OK' : 'OK, I\'ll try!',
               expand: true,
@@ -433,46 +381,6 @@ class _VillagerCardState extends ConsumerState<VillagerCard> {
           ],
         );
       },
-    );
-  }
-}
-
-class _IdeaTiles extends StatelessWidget {
-  const _IdeaTiles({required this.word, required this.showAll});
-
-  final String word;
-  final bool showAll;
-
-  @override
-  Widget build(BuildContext context) {
-    final letters = word.split('');
-    return Semantics(
-      label: showAll ? 'Idea: $word' : 'An idea starting with ${letters.first}',
-      excludeSemantics: true,
-      child: Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text('Idea:', style: WText.label),
-          for (var i = 0; i < letters.length; i++)
-            Container(
-              width: 32,
-              height: 36,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: showAll || i == 0 ? WColors.tile : WColors.boardCell,
-                border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
-                borderRadius: BorderRadius.circular(7),
-              ),
-              child: Text(
-                showAll || i == 0 ? letters[i] : '?',
-                textScaler: TextScaler.noScaling,
-                style: WText.button.copyWith(color: showAll || i == 0 ? WColors.ink : WColors.muted),
-              ),
-            ),
-        ],
-      ),
     );
   }
 }

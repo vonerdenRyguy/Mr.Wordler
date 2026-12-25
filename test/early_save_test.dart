@@ -69,7 +69,7 @@ void main() {
     expect(after, isNot(before), reason: 'a swap saves');
     expect((jsonDecode(after) as Map)['standing'], ['HUT']);
 
-    // The free Swap is used: the next one costs coins, so it asks first.
+    // The free Swap is used: the next one costs coins, with no question first.
     List<dynamic> rack() => (jsonDecode(prefs.getString(_key)!) as Map)['rackCells'] as List;
     final app = ProviderScope.containerOf(tester.element(find.byType(MyApp)));
     app.read(portfolioProvider.notifier).addCurrency(20);
@@ -78,15 +78,17 @@ void main() {
     final letters = rack();
     await tester.tap(find.byKey(const ValueKey('swap-letters')));
     await tester.pumpAndSettle();
-    expect(find.text('Swap for 5 coins?'), findsOneWidget);
-    await tester.tap(find.text('Keep my letters'));
+    expect(app.read(portfolioProvider).currency, coins - 5);
+    expect(rack(), isNot(letters));
+
+    // Short of coins: nothing changes, and it says why.
+    app.read(portfolioProvider.notifier).spendCurrency(coins - 5 - 3);
     await tester.pumpAndSettle();
-    expect(app.read(portfolioProvider).currency, coins);
-    expect(rack(), letters);
+    final kept = rack();
     await tester.tap(find.byKey(const ValueKey('swap-letters')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Swap letters'));
-    await tester.pumpAndSettle();
-    expect(app.read(portfolioProvider).currency, coins - 5);
+    expect(find.text("You can't swap yet. It costs 5 coins and you have 3."), findsOneWidget);
+    expect(app.read(portfolioProvider).currency, 3);
+    expect(rack(), kept);
   });
 }
