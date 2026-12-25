@@ -15,6 +15,7 @@ import 'footbridge.dart';
 import 'globe_art.dart';
 import 'planet.dart';
 import 'road_stones.dart';
+import 'yards.dart';
 import 'tiny_town.dart';
 import 'town_layer.dart' show paintTowns;
 import 'port.dart';
@@ -969,16 +970,6 @@ class GlobePainter extends CustomPainter {
       for (final way in town.ways) {
         road([for (final c in way) TinyTown.spot(c)]);
       }
-      // A home's whole block is its yard.
-      for (final t in town.things) {
-        final b = t.block;
-        if (b == null) continue;
-        for (var r = 0; r < b.rows - 1; r++) {
-          for (final d in const [0.8, 1.0, 1.2]) {
-            road([for (var c = 0; c < b.cols; c++) Offset(b.col + c + 0.5, b.row + r + d)]);
-          }
-        }
-      }
       // Soft trodden grass, then a darker edge, then the ground of the road.
       pieces.removeWhere((p) => !p.$1.getBounds().inflate(p.$2 * 5).overlaps(view));
       for (final (i, wider) in const [5.0, 3.4, 2.9, 2.3].indexed) {
@@ -994,13 +985,17 @@ class GlobePainter extends CustomPainter {
                 ..color = colors[i]);
         }
       }
+      final cell = proj.cellPixels * k * groundScale(town.middle);
+      paintYards(canvas, proj, town, k, cell, view, under: true);
       if (roadLook != RoadLook.dirt) _paintStones(canvas, proj, v, town, k, view);
+      paintYards(canvas, proj, town, k, cell, view, under: false);
       if (f > 0) canvas.restore();
     }
   }
 
   /// The stones of a town's roads, each with the letter that made it once it is
-  /// big enough to read.
+  /// big enough to read. Never by a house or a building (Ryan, 2026-12-25: that
+  /// was too much): a house has its yard, a building its plain stones.
   void _paintStones(Canvas canvas, GlobeProjection proj, GlobeVillage v, TinyTown town, double k, Rect view) {
     final stones = <Offset>[], from = <Offset>[], letters = <Offset>[], letterFrom = <Offset>[];
     void quad(List<Offset> to, List<Offset> tex, List<Offset> at, Rect r) {
@@ -1008,10 +1003,9 @@ class GlobePainter extends CustomPainter {
       tex.addAll([r.topLeft, r.topRight, r.bottomRight, r.topLeft, r.bottomRight, r.bottomLeft]);
     }
 
-    for (final c in town.cells) {
-      final mid = TinyTown.spot(c);
+    void lay(Offset mid, int c, {String? letter, double half = 0.44}) {
       // How they lie: the right way up for whoever lives here.
-      final n = (c * 7919) & 0x7fffffff, half = 0.44;
+      final n = (c * 7919) & 0x7fffffff;
       final a = ((n % 13) / 12 - 0.5) * 0.16;
       final x = (town.right * math.cos(a) + town.front * math.sin(a)) * half;
       final y = (town.front * math.cos(a) - town.right * math.sin(a)) * half;
@@ -1021,11 +1015,21 @@ class GlobePainter extends CustomPainter {
         if (!p.front) break;
         at.add(p.p);
       }
-      if (at.length < 4 || !view.contains(at[0])) continue;
+      if (at.length < 4 || !view.contains(at[0])) return;
       final band = bandAt(c ~/ kPlanetBoard, c % kPlanetBoard);
       quad(stones, from, at, stoneRect(band, n: n ~/ 13));
-      final letter = v.letters[c];
       if (letter != null && roadLook != RoadLook.regionPlain) quad(letters, letterFrom, at, stoneRect(band, letter: letter));
+    }
+
+    for (final c in town.cells) {
+      if (!town.yards.contains(c)) lay(TinyTown.spot(c), c, letter: town.spelled.contains(c) ? v.letters[c] : null);
+    }
+    for (final t in town.things) {
+      if (t.block == null) continue;
+      // The path to the front door.
+      for (final d in const [0.05, 0.5]) {
+        lay(t.door + town.front * d, t.block!.cell + (d * 20).round(), half: 0.27);
+      }
     }
     if (stones.isEmpty) return;
     final shader = ImageShader(roadSheet(), TileMode.clamp, TileMode.clamp, Matrix4.identity().storage,

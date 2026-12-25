@@ -74,12 +74,12 @@ void main() {
         return GlobeVillage(slot: slot, name: name, letters: letters, buildingRuns: runs, buildings: [for (final r in runs) r.word]);
       }
 
-      for (final look in RoadLook.values) {
+      for (final look in const [RoadLook.regionLetters]) {
         roadLook = look;
-        for (final (n, row) in const [('shore', 440), ('woods', 390), ('hills', 345), ('mtn', 310), ('cloud', 275)]) {
+        for (final (n, row) in const [('shore', 440), ('meadow', 425), ('woods', 390), ('river', 356), ('hills', 345), ('mtn', 310), ('cloud', 275)]) {
           final up = village(0, n, row, 239, _village);
           await shot('${look.name}-$n-far', [up], row + 6, 250, kCloseUpMaxZoom * .2);
-          await shot('${look.name}-$n', [up], row + 6, 250, kCloseUpMaxZoom * .6);
+          await shot('${look.name}-$n', [up], row + 6, 250, kCloseUpMaxZoom * .75);
         }
       }
       roadLook = RoadLook.regionLetters;

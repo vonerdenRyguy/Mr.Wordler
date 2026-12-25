@@ -28,6 +28,24 @@ class TinyTown {
   /// Every square that is road (or has a house on it).
   final Set<int> cells;
 
+  /// The squares that are somebody's yard.
+  late final Set<int> yards = {
+    for (final t in things)
+      if (t.block != null) ...t.cells,
+  };
+
+  /// The squares whose letter shows on the road: those of every word that is
+  /// neither a building nor all inside a yard.
+  late final Set<int> spelled = () {
+    final buildings = [for (final t in things) if (t.run != null) t.cells.toSet()];
+    return {
+      for (final way in ways)
+        if (!buildings.any((b) => b.length == way.length && b.containsAll(way)))
+          for (final c in way)
+            if (!yards.contains(c)) c,
+    };
+  }();
+
   /// DOCK, BOAT and CANOE words put a pier or a boat on the water: how many
   /// ([boats] counts the canoes too).
   final int piers, boats, canoes;
