@@ -22,6 +22,7 @@ import '../ui/wordler_dialog.dart';
 import '../ui/wordler_scaffold.dart';
 import 'fair_controller.dart';
 import 'fair_widgets.dart';
+import 'play_scenes.dart';
 import 'tug_of_words.dart';
 import '../ui/loading_screen.dart';
 
@@ -433,6 +434,20 @@ class _TugScreenState extends ConsumerState<TugScreen> with WidgetsBindingObserv
         .pushReplacement(MaterialPageRoute<void>(builder: (_) => TugScreen(tugId: id, kind: _kind)));
   }
 
+  Player get _me => ref.read(playersProvider).current;
+
+  /// Your partner, in a colour that isn't yours.
+  Player _them(TugGame g, String name) {
+    final id = g.seats[1 - _seat].id;
+    final wanted = switch (_kind) {
+      TugWith.mrW => WColors.sun,
+      TugWith.phone => ref.read(playersProvider).byId(id)?.color ?? WColors.sun,
+      TugWith.online =>
+        Player(id: id, name: name, colorIndex: ref.read(familyOnlineProvider).family?.member(id)?.colorIndex ?? 1).color,
+    };
+    return Player(id: id, name: name, colorIndex: kPlayerColors.indexOf(otherColor(wanted, _me.color)));
+  }
+
   String _partnerName(TugGame g) {
     final seat = g.seats[1 - _seat];
     return switch (_kind) {
@@ -475,7 +490,7 @@ class _TugScreenState extends ConsumerState<TugScreen> with WidgetsBindingObserv
       },
       child: WordlerScaffold(
         title: 'Tug of Words',
-        plain: true,
+        fair: true,
         body: rules == null || g == null
             ? const WordlerLoading()
             : SafeArea(
@@ -593,6 +608,8 @@ class _TugScreenState extends ConsumerState<TugScreen> with WidgetsBindingObserv
       ]),
       _RopeCard(
         partner: partner,
+        them: _them(g, partner),
+        me: _me,
         mine: mine,
         theirs: theirs,
         flash: _flash,
@@ -762,6 +779,8 @@ class _TugScreenState extends ConsumerState<TugScreen> with WidgetsBindingObserv
     return [
       _RopeCard(
         partner: partner,
+        them: _them(g, partner),
+        me: _me,
         mine: g.totalOf(seat),
         theirs: g.totalOf(1 - seat),
         showTheirs: true,
@@ -836,6 +855,8 @@ class _PlainCard extends StatelessWidget {
 class _RopeCard extends StatelessWidget {
   const _RopeCard({
     required this.partner,
+    required this.them,
+    required this.me,
     required this.mine,
     required this.theirs,
     required this.showTheirs,
@@ -844,6 +865,7 @@ class _RopeCard extends StatelessWidget {
   });
 
   final String partner;
+  final Player them, me;
   final int mine;
   final int theirs;
   final bool showTheirs;
@@ -875,38 +897,7 @@ class _RopeCard extends StatelessWidget {
       const SizedBox(height: 6),
       Semantics(
         label: where,
-        child: Row(children: [
-          for (var i = 0; i < 2 * kTugGoal + 1; i++) ...[
-            if (i > 0) const SizedBox(width: 4),
-            Expanded(
-              child: Container(
-                height: 34,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: i == 0
-                      ? WColors.lilacTint
-                      : i == 2 * kTugGoal
-                          ? WColors.sunTint
-                          : WColors.boardCell,
-                  border: Border.all(color: WColors.ink, width: i == kTugGoal ? WSize.outline : WSize.outlineSmall),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: i - kTugGoal != position
-                    ? null
-                    : Container(
-                        key: ValueKey('tug-marker-$position'),
-                        width: 20,
-                        height: 20,
-                        decoration: BoxDecoration(
-                          color: WColors.brick,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: WColors.ink, width: WSize.outline),
-                        ),
-                      ),
-              ),
-            ),
-          ],
-        ]),
+        child: TugRopeScene(position: position, goal: kTugGoal, them: them, me: me, fromMiddle: headline != null),
       ),
       const SizedBox(height: 6),
       // The arrows are icons: the game's font has none.

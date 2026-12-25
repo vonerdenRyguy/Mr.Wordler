@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../letterra/globe_art.dart';
 import '../letterra/planet.dart' show Band;
 import '../letterra/sprite_picture.dart';
+import '../online/family_online_controller.dart';
+import '../online/family_villages.dart' show familyPlayer;
 import '../screens/homes_screens.dart' show HomePicture;
 import '../story/story_art.dart' show paintMrW;
 import '../ui/chunky_button.dart';
@@ -124,6 +126,41 @@ Future<void> askAboutReminders(BuildContext context, WidgetRef ref) async {
           : 'Your phone said no to notes. You can switch them on in Settings.')));
 }
 
+/// Asked once, after your first game with someone in the family: shall the
+/// phone say when they answer?
+Future<void> askAboutGames(BuildContext context, WidgetRef ref) async {
+  final controller = ref.read(reminderProvider.notifier);
+  await controller.ready;
+  if (!context.mounted) return;
+  final choices = ref.read(reminderProvider), online = ref.read(familyOnlineProvider);
+  final uid = online.account?.uid;
+  if (choices.games != null || choices.gamesOn || uid == null) return;
+  final partner = [
+    for (final t in online.tugs) if (t.has(uid)) t.partnerOf(uid),
+    for (final b in online.bridges) if (b.has(uid)) b.partnerOf(uid),
+    for (final p in online.posts) if (p.has(uid)) p.partnerOf(uid),
+  ].firstWhere((id) => online.family?.member(id) != null, orElse: () => '');
+  if (partner.isEmpty) return;
+  final who = familyPlayer(online, partner);
+  var yes = false;
+  await showWordlerDialog<void>(
+    context,
+    title: 'Hear when ${who.name} plays?',
+    icon: const FacePicture(ReminderFace.mrw, size: 72),
+    barrierDismissible: false,
+    bodyText: 'Your phone can tell you when someone in your family starts a game with you or answers your turn.\n\n'
+        'You can change it in Settings.',
+    actions: [
+      WordlerDialogAction('Yes, tell me', () => yes = true),
+      WordlerDialogAction('No, thank you', () {}, kind: ChunkyKind.secondary),
+    ],
+  );
+  final ok = await controller.setGames(yes);
+  if (!context.mounted || !yes || ok) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Your phone said no to notes. You can switch them on in Settings.')));
+}
+
 Future<String> _firstNote(WidgetRef ref) async {
   final week = await ref.read(reminderProvider.notifier).notes();
   return week.isEmpty ? 'soon' : whenLine(week.first.at, DateTime.now());
@@ -142,6 +179,11 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
 
   Future<void> _setOn(bool value) async {
     final ok = await ref.read(reminderProvider.notifier).setOn(value);
+    if (mounted) setState(() => _refused = !ok);
+  }
+
+  Future<void> _setGames(bool value) async {
+    final ok = await ref.read(reminderProvider.notifier).setGames(value);
     if (mounted) setState(() => _refused = !ok);
   }
 
@@ -188,6 +230,23 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
               Switch(key: const ValueKey('reminders-on'), value: on, onChanged: _setOn),
             ]),
           ),
+          // Only a family on different phones has anyone to hear from.
+          if (ref.watch(familyOnlineProvider.select((s) => s.family != null))) ...[
+            const SizedBox(height: WSize.gap2),
+            ChunkyCard(
+              child: Row(children: [
+                const Icon(Icons.sports_esports_rounded, size: 44, color: WColors.grass),
+                const SizedBox(width: WSize.gap2),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Family games', style: title),
+                    Text('When someone starts a game with you or answers your turn.', style: muted),
+                  ]),
+                ),
+                Switch(key: const ValueKey('reminders-games'), value: choices.gamesOn, onChanged: _setGames),
+              ]),
+            ),
+          ],
           if (on) ...[
             const SizedBox(height: WSize.gap3),
             _NextNote(choices: choices),

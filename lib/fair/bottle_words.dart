@@ -77,11 +77,14 @@ enum BottleSend { sent, full, failed }
 
 /// Three words to choose from when sending a bottle to someone whose bottle
 /// is [letters] long: the same three on the same day for the same [seed]
-/// (the receiver's id), never [avoid] (today's word).
+/// (the receiver's id), never [avoid] (today's word) nor tomorrow's, which
+/// would give away the sender's own next bottle.
 List<BottleEntry> bottleChoices(BottleWords list, int letters, DateTime day, String seed, {String? avoid}) {
+  final words = list.answers[letters] ?? const <BottleEntry>[];
+  final next = words.length > 4 ? words[(bottleDayNumber(day) + 1) % words.length].word : null;
   final all = [
-    for (final e in list.answers[letters] ?? const <BottleEntry>[])
-      if (e.word != avoid) e
+    for (final e in words)
+      if (e.word != avoid && e.word != next) e
   ];
   if (all.length <= 3) return all;
   final n = seed.codeUnits.fold<int>(bottleDayNumber(day) * 7919, (a, c) => (a * 31 + c) & 0x7fffffff);

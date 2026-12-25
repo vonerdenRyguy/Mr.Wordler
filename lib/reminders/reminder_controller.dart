@@ -10,6 +10,7 @@ import '../daily/daily_seed.dart';
 import '../daily/word_of_the_day.dart';
 import '../daily/word_of_the_day_controller.dart';
 import '../players/players.dart';
+import 'game_notes.dart' show kGameNotesOnKey;
 import 'reminder_backend.dart';
 import 'reminders.dart';
 
@@ -20,6 +21,7 @@ class ReminderChoices {
     this.time = ReminderTime.evening,
     this.kinds = const {...ReminderKind.values},
     this.loaded = false,
+    this.games,
   });
 
   /// Null until Mr. W has asked.
@@ -28,10 +30,14 @@ class ReminderChoices {
   final Set<ReminderKind> kinds;
   final bool loaded;
 
+  /// News of the family's games. Null until asked: the same as [on].
+  final bool? games;
+  bool get gamesOn => games ?? on ?? false;
+
   bool get asked => on != null;
 
-  ReminderChoices copyWith({bool? on, ReminderTime? time, Set<ReminderKind>? kinds}) => ReminderChoices(
-      on: on ?? this.on, time: time ?? this.time, kinds: kinds ?? this.kinds, loaded: loaded);
+  ReminderChoices copyWith({bool? on, ReminderTime? time, Set<ReminderKind>? kinds, bool? games}) => ReminderChoices(
+      on: on ?? this.on, time: time ?? this.time, kinds: kinds ?? this.kinds, loaded: loaded, games: games ?? this.games);
 }
 
 /// Your villagers, as Home last read them, for the notes they write.
@@ -64,6 +70,7 @@ class ReminderController extends StateNotifier<ReminderChoices> {
       time: ReminderTime.values.where((t) => t.name == prefs.getString(timeKey)).firstOrNull ?? ReminderTime.evening,
       kinds: {for (final k in ReminderKind.values) if (!off.contains(k.name)) k},
       loaded: true,
+      games: state.games ?? prefs.getBool(kGameNotesOnKey),
     );
   }
 
@@ -75,7 +82,22 @@ class ReminderController extends StateNotifier<ReminderChoices> {
     state = state.copyWith(on: value && ok);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(onKey, value && ok);
+    // The games follow until they are switched on their own.
+    await _ref.read(reminderBackendProvider).watchGames(state.gamesOn);
     await plan();
+    return ok;
+  }
+
+  /// News of the family's games, on or off (the other notes stay as they are).
+  /// False when the phone won't let notes through.
+  Future<bool> setGames(bool value) async {
+    final phone = _ref.read(reminderBackendProvider);
+    final ok = !value || await phone.askPermission();
+    if (!mounted) return ok;
+    state = state.copyWith(games: value && ok);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(kGameNotesOnKey, value && ok);
+    await phone.watchGames(value && ok);
     return ok;
   }
 

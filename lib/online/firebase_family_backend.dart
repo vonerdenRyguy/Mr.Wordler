@@ -11,6 +11,7 @@ import '../fair/big_balloon.dart' show Balloon, kBalloonGame, kBalloonMrW;
 import '../fair/helter_skelter.dart' show Slide, SlideStep;
 import '../players/players.dart';
 import '../settings/word_level.dart';
+import '../reminders/game_notes.dart' show GamesNow;
 import 'family_online_models.dart';
 
 // The real family server: Firebase Authentication and Cloud Firestore,
@@ -558,7 +559,9 @@ class FirebaseFamilyBackend implements FamilyBackend {
       };
 
   @override
-  Stream<List<Slide>> watchSlides(String familyId) => _slides(familyId).snapshots().map((snap) {
+  Stream<List<Slide>> watchSlides(String familyId) => _slides(familyId).snapshots().map(_toSlides);
+
+  static List<Slide> _toSlides(QuerySnapshot<Map<String, dynamic>> snap) {
         final out = <Slide>[];
         for (final d in snap.docs) {
           try {
@@ -569,7 +572,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
         }
         out.sort((a, b) => _slideNumber(a.id).compareTo(_slideNumber(b.id)));
         return out;
-      });
+      }
 
   @override
   Future<void> startSlide(String familyId, Slide fresh) async {
@@ -876,6 +879,29 @@ class FirebaseFamilyBackend implements FamilyBackend {
 
   @override
   Future<void> deletePost(String familyId, String id) => _posts(familyId).doc(id).delete();
+
+  // ---- Notes about games, while the app is closed ----
+
+  /// The games as the server has them this moment (never the phone's own copy).
+  Future<GamesNow> gamesNow(String fid) async {
+    final me = _uid;
+    Future<QuerySnapshot<Map<String, dynamic>>> get(Query<Map<String, dynamic>> q) =>
+        q.get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 30));
+    final (tugs, bridges, posts, bottles, slides) = await (
+      get(_tugs(fid).where('owners', arrayContains: me)),
+      get(_bridges(fid).where('owners', arrayContains: me)),
+      get(_posts(fid).where('owners', arrayContains: me)),
+      get(_notes(fid).where('kind', isEqualTo: 'bottle')),
+      get(_slides(fid)),
+    ).wait;
+    return GamesNow(
+      tugs: [for (final d in tugs.docs) if (_toTug(d) case final t?) t],
+      bridges: [for (final d in bridges.docs) if (_toBridge(d) case final b?) b],
+      posts: [for (final d in posts.docs) if (_toPost(d) case final p?) p],
+      bottles: [for (final d in bottles.docs) if (FamilyNote.fromData(d.id, d.data()) case final n?) n],
+      slides: _toSlides(slides),
+    );
+  }
 
   // ---- Tug of Words (spec-25) ----
 

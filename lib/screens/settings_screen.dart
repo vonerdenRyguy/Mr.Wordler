@@ -134,7 +134,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       Text(
                           (ref.watch(reminderProvider).on ?? false)
                               ? 'On. Notes about the Daily puzzle and more.'
-                              : 'Off. Short notes when something is waiting.',
+                              : ref.watch(reminderProvider).gamesOn
+                                  ? 'On for family games only.'
+                                  : 'Off. Short notes when something is waiting.',
                           style: WText.body.copyWith(color: WColors.muted)),
                     ],
                   ),

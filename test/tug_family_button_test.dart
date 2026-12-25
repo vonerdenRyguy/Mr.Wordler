@@ -42,7 +42,7 @@ void main() {
 
   test('the line under the button', () {
     expect(playTogetherLine(const []), '7 games at the Letter Fair');
-    expect(playTogetherLine(const [(partner: 'Sam', finished: false)]), 'Sam has played, your turn to race');
+    expect(playTogetherLine(const [(partner: 'Sam', finished: false)]), 'Sam has played, your turn');
     expect(playTogetherLine(const [(partner: 'Sam', finished: true)]), '1 game is waiting for you');
     expect(playTogetherLine(const [(partner: null, finished: false)]), '1 game is waiting for you');
     expect(playTogetherLine(const [(partner: 'Sam', finished: false), (partner: 'Mr. W', finished: true)]),
@@ -75,7 +75,7 @@ void main() {
         }, size);
         final card = find.byKey(const ValueKey('play-together'));
         expect(find.text('Play a game together'), findsOneWidget);
-        expect(find.text('Sam has played, your turn to race'), findsOneWidget);
+        expect(find.text('Sam has played, your turn'), findsOneWidget);
         expect(tester.getRect(card).top,
             greaterThanOrEqualTo(tester.getRect(find.byKey(const ValueKey('family-word-card'))).bottom));
         expect(tester.getRect(card).height, greaterThanOrEqualTo(48));

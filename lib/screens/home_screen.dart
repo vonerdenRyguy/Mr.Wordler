@@ -69,7 +69,8 @@ import 'word_level_screen.dart';
 import '../ui/reward_moment.dart';
 import 'me_climb.dart';
 import '../reminders/reminder_controller.dart';
-import '../reminders/reminder_screens.dart' show askAboutReminders;
+import '../reminders/game_notes_watch.dart' show FairOpen;
+import '../reminders/reminder_screens.dart' show askAboutGames, askAboutReminders;
 import '../reminders/reminders.dart';
 import '../villagers/word_asks.dart';
 import '../villagers/village_book.dart' show Villager;
@@ -271,7 +272,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   }
 
   Future<void> _pullNow(TurnNews news) async {
-    final route = MaterialPageRoute<void>(builder: (_) => news.screen());
+    final route = MaterialPageRoute<void>(builder: (_) => FairOpen(child: news.screen()));
     final done = Navigator.of(context).push(route);
     // Home is as it was again once the round covers it.
     route.animation?.addStatusListener((s) {
@@ -611,7 +612,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
     if (!mounted) return;
     // Turns seen in the Fair need no scene.
-    if (screen is FairScreen) await takeTurnNews(ref);
+    if (screen is FairScreen) {
+      await takeTurnNews(ref);
+      if (mounted && _onTop && ref.read(reminderQuestionProvider)) await askAboutGames(context, ref);
+    }
     if (!mounted) return;
     // The village (buildings, Journal) may have changed.
     _loadVillage();

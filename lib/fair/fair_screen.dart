@@ -10,6 +10,7 @@ import '../portfolio/portfolio_controller.dart';
 import '../screens/players_screens.dart';
 import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
+import '../reminders/game_notes_watch.dart' show FairOpen;
 import '../ui/reward_moment.dart';
 import '../ui/tokens.dart';
 import 'bottle_screen.dart';
@@ -49,8 +50,15 @@ class _FairScreenState extends ConsumerState<FairScreen> {
   bool _collecting = false;
 
   @override
+  void dispose() {
+    FairOpen.leave();
+    super.dispose();
+  }
+
+  @override
   void initState() {
     super.initState();
+    FairOpen.enter();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       // spec-44 B: the village may have new buildings since last time; read
       // them now so the games and sheets have them.

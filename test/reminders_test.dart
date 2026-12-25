@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/daily/daily_seed.dart';
 import 'package:namer_app/daily/word_of_the_day.dart';
+import 'package:namer_app/reminders/game_notes.dart';
 import 'package:namer_app/reminders/reminder_backend.dart';
 import 'package:namer_app/reminders/reminder_controller.dart';
 import 'package:namer_app/reminders/reminder_screens.dart';
@@ -33,6 +34,14 @@ class FakeReminders implements ReminderBackend {
   Future<void> replaceAll(List<Reminder> notes) async => planned = notes;
   @override
   Future<void> showNow(Reminder note) async => shown.add(note);
+  final games = <GameNote>[];
+  bool? watching;
+  @override
+  Future<void> showGame(GameNote note, {String? forWhom}) async => games.add(note);
+  @override
+  Future<void> clearGames() async => games.clear();
+  @override
+  Future<void> watchGames(bool on) async => watching = on;
 }
 
 const _words = [

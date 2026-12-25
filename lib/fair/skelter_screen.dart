@@ -34,7 +34,10 @@ const String _kAZ = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 const List<Color> _kPins = [WColors.sky, WColors.coral, WColors.leaf, WColors.lilac, WColors.sun];
 
-Color _pinColor(String who) => who == kMrWSeat ? WColors.lilac : _kPins[who.hashCode.abs() % _kPins.length];
+/// Everyone's own colour where the family is known, so a pin matches their
+/// pawn and their village.
+Color _pinColor(String who, Map<String, Color> colors) =>
+    who == kMrWSeat ? WColors.lilac : colors[who] ?? _kPins[who.hashCode.abs() % _kPins.length];
 
 String _ordinal(int n) => switch (n) { 1 => '1st', 2 => '2nd', 3 => '3rd', _ => '${n}th' };
 
@@ -375,10 +378,29 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
 
   // --- build ---
 
+  // Someone else's step arrived while this page was open: say so, and start
+  // your own afresh from their word.
+  void _theyStepped(Slide? before, SkelterTable now) {
+    final slide = now.slide;
+    if (now.withMrW || slide == null || slide.done || before?.id != slide.id) return;
+    if (slide.steps.length <= before!.steps.length || slide.steps.last.by == now.me) return;
+    playSfx(context, Sfx.word);
+    setState(() {
+      _pos = null;
+      _letter = null;
+      _hintStage = 0;
+      _hint = null;
+      _hintFor = null;
+      _good = true;
+      _message = '${now.nameOf(slide.steps.last.by)} slid down to ${slide.lastWord}. Your turn!';
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final table = ref.watch(skelterTableProvider);
     final slide = table.slide;
+    ref.listen(skelterTableProvider, (before, now) => _theyStepped(before?.slide, now));
     // Someone else finished it while this page was open: collect now.
     if (slide != null && slide.done && !_paid && _data != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -445,7 +467,7 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
             width: 18,
             height: 18,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: _pinColor(by), shape: BoxShape.circle, border: Border.all(color: WColors.ink)),
+            decoration: BoxDecoration(color: _pinColor(by, ref.watch(pinColorsProvider)), shape: BoxShape.circle, border: Border.all(color: WColors.ink)),
             child: Text((name ?? '?').characters.first.toUpperCase(),
                 style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: WColors.ink)),
           ),
@@ -749,7 +771,7 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
               Container(
                 width: 14,
                 height: 14,
-                decoration: BoxDecoration(color: _pinColor(by), shape: BoxShape.circle, border: Border.all(color: WColors.ink)),
+                decoration: BoxDecoration(color: _pinColor(by, ref.watch(pinColorsProvider)), shape: BoxShape.circle, border: Border.all(color: WColors.ink)),
               ),
               const SizedBox(width: 6),
             ],
@@ -799,14 +821,16 @@ class SkelterTile extends StatelessWidget {
         border: Border.all(color: lifted ? WColors.sun : WColors.ink, width: lifted ? 3 : WSize.outlineSmall),
         boxShadow: lifted ? const [BoxShadow(color: WColors.sun, blurRadius: 8, spreadRadius: 1)] : null,
       ),
-      child: Stack(alignment: Alignment.center, children: [
+      // The tick sits in the tile's corner, not on its letter.
+      child: Stack(alignment: Alignment.center, fit: StackFit.expand, children: [
         // Tiles never grow with text size.
-        MediaQuery(
+        Center(
+            child: MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
           child: Text(letter, style: TextStyle(fontFamily: WFonts.display, fontSize: size * 0.56, color: ink)),
-        ),
+        )),
         if (matches)
-          Positioned(top: 2, right: 2, child: Icon(Icons.check, size: size * 0.26, color: WColors.white)),
+          Positioned(top: 1, right: 1, child: Icon(Icons.check, size: size * 0.24, color: WColors.white)),
       ]),
     );
   }
