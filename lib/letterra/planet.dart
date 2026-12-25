@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 /// Working name of the planet (spec-18, decision 11). Rename here only.
 const String kPlanetName = 'Letterra';
@@ -103,6 +104,17 @@ Band bandAt(int row, int col) {
   if (row < 0 || col < 0 || row >= kPlanetBoard || col >= kPlanetBoard) {
     return Band.deep;
   }
+  return Band.values[_bandTable[row * kPlanetBoard + col]];
+}
+
+// The bands never change, and maps and pictures ask for them by the hundred
+// thousand: worked out once for every square.
+final Uint8List _bandTable = Uint8List.fromList([
+  for (var r = 0; r < kPlanetBoard; r++)
+    for (var c = 0; c < kPlanetBoard; c++) _workOutBand(r, c).index,
+]);
+
+Band _workOutBand(int row, int col) {
   final dr = row - kLanternRow, dc = col - kLanternCol;
   final d2 = dr * dr + dc * dc;
   for (final b in Band.values) {
@@ -193,16 +205,29 @@ bool _inWedge(int row, int col, int slot, [double halfDegrees = kBayHalfAngleDeg
   return diff.abs() <= halfDegrees * math.pi / 180;
 }
 
+// Which harbors' shore wedges a Shore or Meadow square lies in, one bit for
+// each. Worked out the first time a square is asked for (bit 15: known).
+final Uint16List _wedges = Uint16List(kPlanetBoard * kPlanetBoard);
+
+int _wedgesAt(int row, int col) {
+  final i = row * kPlanetBoard + col;
+  var bits = _wedges[i];
+  if (bits == 0) {
+    bits = 0x8000;
+    for (var s = 0; s < kHarborSlots; s++) {
+      if (_inWedge(row, col, s)) bits |= 1 << s;
+    }
+    _wedges[i] = bits;
+  }
+  return bits & 0x7fff;
+}
+
 bool _shoreOrMeadow(Band b) => b == Band.sunnyShore || b == Band.meadow;
 
 /// Whether ([row], [col]) lies in the Shore/Meadow wedge of *any* of the 8
 /// harbor spots (taken or not). Specials are never placed there.
 bool inAnyWedge(int row, int col) {
-  if (!_shoreOrMeadow(bandAt(row, col))) return false;
-  for (var s = 0; s < kHarborSlots; s++) {
-    if (_inWedge(row, col, s)) return true;
-  }
-  return false;
+  return _shoreOrMeadow(bandAt(row, col)) && _wedgesAt(row, col) != 0;
 }
 
 bool _inland(Band b) =>
@@ -226,9 +251,10 @@ bool isReserved(int row, int col, Set<int> takenSlots) {
 /// that nobody holds. Tiles can't go there.
 bool isBay(int row, int col, Set<int> takenSlots) {
   if (!_shoreOrMeadow(bandAt(row, col))) return false;
+  final wedges = _wedgesAt(row, col);
+  if (wedges == 0) return false;
   for (var s = 0; s < kHarborSlots; s++) {
-    if (takenSlots.contains(s)) continue;
-    if (_inWedge(row, col, s)) return true;
+    if (wedges & (1 << s) != 0 && !takenSlots.contains(s)) return true;
   }
   return false;
 }

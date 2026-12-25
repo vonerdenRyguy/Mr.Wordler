@@ -13,6 +13,7 @@ import 'package:namer_app/main.dart';
 import 'package:namer_app/screens/infinite_estate_screen.dart';
 import 'package:namer_app/game/grid_board_widget.dart';
 import 'package:namer_app/game/letter_tile.dart';
+import 'package:namer_app/ui/letter_bag.dart';
 import 'package:namer_app/util/theme_notifier.dart';
 import 'package:namer_app/village/village_save.dart';
 import 'package:provider/provider.dart';
@@ -41,7 +42,8 @@ void main() {
         'rackCells': List<String>.filled(10, 'E'),
         'pool': List<String>.filled(50, 'E'),
         'dealtLetters': List<String>.filled(30, 'E'),
-        'lastCashedOutScore': 0,
+        // Well under what these three words score: there is growth to pay for.
+        'lastCashedOutScore': -100,
         'discoveredWords': ['BRIDGE', 'WELL', 'TOWER'],
         'saveVersion': 4,
         'cleared': '',
@@ -98,5 +100,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Bridge: jump to...'), findsNothing);
     expect(tester.takeException(), isNull);
+
+    // The phone's own Back closes an open bag first and stays here.
+    await tester.tap(find.byKey(const ValueKey('letter-bag')));
+    await tester.pumpAndSettle();
+    expect(find.byType(LetterBagTray), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(LetterBagTray), findsNothing);
+    expect(find.byKey(const ValueKey('letter-bag')), findsOneWidget);
+
+    // The next one leaves, and pays for growth just like the arrow does.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('letter-bag')), findsNothing);
+    expect(find.byKey(const ValueKey('home-my-village')), findsOneWidget);
+    final saved = jsonDecode((await SharedPreferences.getInstance()).getString('infiniteEstateVillageSave')!) as Map;
+    expect(saved['lastCashedOutScore'], greaterThan(-100));
+    expect(saved['lastCashedOutScore'] % 20, 0, reason: 'points short of a whole coin count next time');
   });
 }

@@ -2888,13 +2888,11 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                 starQuiet: _starDone,
                 drop: _drop,
                 showZoomButtons: !_planetBusy,
-                zoomButtonsBottomFor: (zoom) =>
-                    low +
-                    (zoom >= kBuildZoom
-                        ? (helper ? 110 + 110 * text : 84)
-                        : _restoring
-                            ? 84
-                            : 162 + 62 * text),
+                // In one place at every zoom, clear of the tallest box below:
+                // they used to jump up as you zoomed out, and the next tap on
+                // the minus opened the Journey.
+                zoomButtonsBottomFor: (_) =>
+                    low + (_restoring ? 84 : math.max(162 + 62 * text, helper ? 110 + 110 * text : 0.0)),
                 glowCells: _planetBusy ? const [] : _glowCellsFor(data),
                 onGlowTap: (cell) => _showFind(data, cell),
                 onVillageTap: (slot) => _dive(data, slot),
@@ -2940,7 +2938,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                 ChunkyIconButton(
                   icon: Icons.arrow_back,
                   tooltip: 'Back',
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: _leaveVillage,
                 ),
                 Expanded(
                   child: near && !_restoring
@@ -3420,20 +3418,21 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 
   bool _cashingOut = false;
 
+  /// Every way out (the arrows and the phone's own Back) comes through here.
   /// Leaving pays out what the village grew since the last visit, with no
   /// questions (the red End button and its dialog are gone, 2026-12-07).
   Future<void> _leaveVillage() async {
     if (_cashingOut) return;
     _cashingOut = true;
-    final earned = (_score - _lastCashedOutScore).clamp(0, 1 << 30);
+    final coins = _restoring ? 0 : (_score - _lastCashedOutScore).clamp(0, 1 << 30) ~/ 20;
     ref.read(modeStatsProvider.notifier).reportInfiniteEstateScore(_score);
-    if (earned > 0) {
-      ref.read(portfolioProvider.notifier).addCurrency(earned ~/ 20);
-      _lastCashedOutScore = _score;
+    if (coins > 0) {
+      ref.read(portfolioProvider.notifier).addCurrency(coins);
+      // What doesn't make a whole coin yet counts next time.
+      _lastCashedOutScore += coins * 20;
       await _saveVillage();
     }
     if (!mounted) return;
-    final coins = earned ~/ 20;
     if (coins > 0) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -3444,7 +3443,21 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (gone, _) {
+          if (gone) return;
+          // The phone's Back closes an open bag first.
+          if (_bagOpen && _viewMode == _ViewMode.words) {
+            setState(() => _bagOpen = false);
+          } else {
+            _leaveVillage();
+          }
+        },
+        child: _page(context),
+      );
+
+  Widget _page(BuildContext context) {
     // Recompute which magic words are currently built, and re-save, any
     // time the board/rack/pool changes -- keeps the planet in sync and
     // keeps the persisted village current without the player needing to

@@ -512,7 +512,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
         expand: true,
         onPressed: () => _open(const BottleScreen()),
       ),
-      foot: [if (fair.bottlesOpened > 0) 'Bottles opened: ${fair.bottlesOpened}', 'More tents are opening later.'].join(' · '),
+      foot: fair.bottlesOpened > 0 ? 'Bottles opened: ${fair.bottlesOpened}' : null,
     );
   }
 

@@ -451,7 +451,7 @@ class _DuckPondScreenState extends ConsumerState<DuckPondScreen>
                 height: 20,
                 child: Text(
                   _message ??
-                      'About ${_hiding(pond)} words are hiding. Find your best three!',
+                      '${_hiding(pond)} words or so to find. Keep three!',
                   key: const ValueKey('pond-message'),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,

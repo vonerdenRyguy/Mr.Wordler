@@ -402,6 +402,7 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
                         child: slide.done ? _end(table, slide) : _playing(table, slide),
                       ),
                     ),
+                    if (!slide.done && _myStep(table, slide)) _buttons(table, slide),
                   ],
                 ),
         ),
@@ -477,12 +478,42 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
 
   // --- playing ---
 
+  bool _canStep(SkelterTable table, Slide slide) => slide.canStep(table.me, DateTime.now()) && !_thinking;
+
+  bool _myStep(SkelterTable table, Slide slide) => table.withMrW || _canStep(table, slide);
+
+  // Always in reach under the slide, however long it gets.
+  Widget _buttons(SkelterTable table, Slide slide) {
+    final e = _eval(slide, _data!.graph(slide.letters));
+    final canStep = _canStep(table, slide);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(WSize.gap2, WSize.gap1, WSize.gap2, WSize.gap2),
+      child: Row(children: [
+        ChunkyButton(
+          key: const ValueKey('skelter-hint'),
+          label: 'Hint',
+          kind: ChunkyKind.secondary,
+          onPressed: _thinking ? null : () => _giveHint(slide),
+        ),
+        const SizedBox(width: WSize.gap1),
+        Expanded(
+          child: ChunkyButton(
+            key: const ValueKey('skelter-slide'),
+            label: e.ok && e.text != null && canStep ? 'Slide down with ${_working(slide)}' : 'Slide down',
+            expand: true,
+            onPressed: e.ok && canStep ? _slideDown : null,
+          ),
+        ),
+      ]),
+    );
+  }
+
   Widget _playing(SkelterTable table, Slide slide) {
     final g = _data!.graph(slide.letters);
     final working = _working(slide);
     final e = _eval(slide, g);
-    final canStep = slide.canStep(table.me, DateTime.now()) && !_thinking;
-    if (!table.withMrW && !canStep) return _waiting(table, slide);
+    final canStep = _canStep(table, slide);
+    if (!_myStep(table, slide)) return _waiting(table, slide);
     final tile = slide.letters == 3 ? 62.0 : 56.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -551,24 +582,6 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
                 ),
               ),
               _keys(slide),
-              const SizedBox(height: 6),
-              Row(children: [
-                ChunkyButton(
-                  key: const ValueKey('skelter-hint'),
-                  label: 'Hint',
-                  kind: ChunkyKind.secondary,
-                  onPressed: _thinking ? null : () => _giveHint(slide),
-                ),
-                const SizedBox(width: WSize.gap1),
-                Expanded(
-                  child: ChunkyButton(
-                    key: const ValueKey('skelter-slide'),
-                    label: e.ok && e.text != null && canStep ? 'Slide down with $working' : 'Slide down',
-                    expand: true,
-                    onPressed: e.ok && canStep ? _slideDown : null,
-                  ),
-                ),
-              ]),
             ],
           ),
         ),
