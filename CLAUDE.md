@@ -1319,6 +1319,14 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     Villager homes don't shrink, and packed spots can still hide a letter.
   - The region label in Words fades after 3 s. Hint buttons share one look.
     Settings is grouped into short cards.
+- **Two fair games** (branch `two-fair-games`, merged to master 2026-12-25 on
+  Ryan's OK). Ryan's direction from now on: **add nothing new; simplify, look
+  better, feel smoother.** The Letter Fair offers only Tug of Words and Helter
+  Skelter, as two `FairCard`s (the flags are gone). `kOpenFairGames`
+  (`lib/fair/fair_homes.dart`) is the switch; the other five are kept to unlock
+  later. A hidden game can't be started, but one already going shows until it is
+  finished (`fairLeftoversProvider`). Today's extra alternates between the two;
+  any fair game played wins it. Hidden games' tests call `openAllFairGames()`.
 
 ## Product direction (set by Ryan, 2026-11-14)
 
