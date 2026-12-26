@@ -1203,7 +1203,8 @@ final fairLeftoversProvider = Provider<Set<FairGame>>((ref) {
     if (!FairGame.bottle.isOpen && bottle != null && !bottle.done && bottle.guesses.isNotEmpty) FairGame.bottle,
     if (!FairGame.balloon.isOpen &&
         b != null &&
-        ((!b.done && b.links.isNotEmpty) || unseenLiftOff(b, balloons.me, fair.balloonSeen) != null))
+        // A new balloon opens with the last one's word on it, worth nothing.
+        ((!b.done && b.bags > 0) || unseenLiftOff(b, balloons.me, fair.balloonSeen) != null))
       FairGame.balloon,
     // A post from Mr. W nobody asked for doesn't count.
     if (!FairGame.post.isOpen &&

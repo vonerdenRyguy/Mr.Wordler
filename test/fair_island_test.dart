@@ -101,6 +101,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a new balloon nobody has added to stays hidden', (tester) async {
+    await pump(tester, {
+      'fairData': jsonEncode({
+        'mrWBalloon': {
+          'id': 'b2',
+          'number': 2,
+          'weekKey': weekKeyOf(DateTime.now()),
+          'theme': 'animals',
+          'goal': 8,
+          'links': [
+            {'word': 'CAT', 'by': 'p1', 'bags': 0, 'day': '2026-01-01'},
+          ],
+        },
+      }),
+    });
+    expect(find.byKey(const ValueKey('left-balloon')), findsNothing);
+  });
+
   testWidgets('a bridge already going can be finished', (tester) async {
     const game = BridgeGame(length: 4, hands: [
       ['C', 'A', 'X', 'Q', 'Z'],
