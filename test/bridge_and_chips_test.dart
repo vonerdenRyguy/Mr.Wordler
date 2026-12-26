@@ -78,13 +78,17 @@ void main() {
 
     // One row of buttons (Ryan, 2026-12-25), and the board right under it.
     final row = [
-      find.byTooltip('Leave village (it saves automatically)'),
       for (final k in ['words-planet', 'swap-letters', 'letter-bag']) find.byKey(ValueKey(k)),
     ];
     for (final b in row) {
       expect(tester.getCenter(b).dy, closeTo(tester.getCenter(row.last).dy, 6));
     }
     expect(tester.getTopLeft(find.byType(GridBoardView)).dy, lessThan(tester.getBottomLeft(row.last).dy + 16));
+    // No back arrow; the buttons share the row evenly (Ryan, 2026-12-26).
+    expect(find.byIcon(Icons.arrow_back), findsNothing);
+    for (final b in row) {
+      expect(tester.getSize(b).width, closeTo(tester.getSize(row.last).width, 1));
+    }
     expect(find.text('1/20'), findsNothing);
     expect(tester.takeException(), isNull);
 

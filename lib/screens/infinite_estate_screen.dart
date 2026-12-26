@@ -3683,12 +3683,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ChunkyIconButton(
-                      icon: Icons.arrow_back,
-                      tooltip: 'Leave village (it saves automatically)',
-                      onPressed: _leaveVillage,
-                    ),
-                    const SizedBox(width: WSize.gap2),
+                    // No back arrow: the phone's own Back leaves, and so does
+                    // the planet's arrow.
                     Expanded(
                       child: _TwoLineButton(
                         buttonKey: const ValueKey('words-planet'),
@@ -3702,20 +3698,24 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                       ),
                     ),
                     const SizedBox(width: WSize.gap2),
-                    _SwapButton(
-                      allPinned: _allBaseSlotsPinned(
-                          ref.watch(gridGameControllerProvider.select((s) => s.rackCells))),
-                      freeLeft: _freeSwapsLeft,
-                      packs: ref.watch(shopProvider.select((s) => s.heldOf(kSwapPack))),
-                      canAfford:
-                          ref.watch(portfolioProvider.select((p) => p.currency)) >= InfiniteEstateScreen.swapCost,
-                      onSwap: _onSwap,
+                    Expanded(
+                      child: _SwapButton(
+                        allPinned: _allBaseSlotsPinned(
+                            ref.watch(gridGameControllerProvider.select((s) => s.rackCells))),
+                        freeLeft: _freeSwapsLeft,
+                        packs: ref.watch(shopProvider.select((s) => s.heldOf(kSwapPack))),
+                        canAfford:
+                            ref.watch(portfolioProvider.select((p) => p.currency)) >= InfiniteEstateScreen.swapCost,
+                        onSwap: _onSwap,
+                      ),
                     ),
                     const SizedBox(width: WSize.gap2),
-                    _BagButton(
-                      count: ref.watch(gridGameControllerProvider.select((s) => s.bag.length)),
-                      open: _bagOpen,
-                      onTap: () => setState(() => _bagOpen = !_bagOpen),
+                    Expanded(
+                      child: _BagButton(
+                        count: ref.watch(gridGameControllerProvider.select((s) => s.bag.length)),
+                        open: _bagOpen,
+                        onTap: () => setState(() => _bagOpen = !_bagOpen),
+                      ),
                     ),
                   ],
                 ),
@@ -3960,7 +3960,6 @@ class _SwapButton extends StatelessWidget {
     return _TwoLineButton(
       buttonKey: const ValueKey('swap-letters'),
       semantics: 'Swap letters, $chip',
-      width: 104,
       icon: allPinned ? Icons.push_pin : Icons.swap_horiz,
       label: 'Swap',
       chip: chip,
@@ -3986,7 +3985,6 @@ class _BagButton extends StatelessWidget {
   Widget build(BuildContext context) => _TwoLineButton(
         buttonKey: const ValueKey('letter-bag'),
         semantics: '${open ? 'Close' : 'Open'} your letter bag, $count of $kBagSize letters',
-        width: 96,
         icon: open ? Icons.keyboard_arrow_down_rounded : Icons.shopping_bag,
         label: 'Bag',
         chip: '$count/$kBagSize',
@@ -4004,7 +4002,6 @@ class _TwoLineButton extends StatelessWidget {
   const _TwoLineButton({
     required this.buttonKey,
     required this.semantics,
-    this.width,
     required this.icon,
     required this.label,
     this.chip,
@@ -4019,8 +4016,6 @@ class _TwoLineButton extends StatelessWidget {
   final String semantics, label;
   final String? chip;
 
-  /// Null fills the room there is.
-  final double? width;
   final IconData icon;
   final Color? chipColor;
   final Color ink, color;
@@ -4039,8 +4034,7 @@ class _TwoLineButton extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Container(
-          width: width,
-          height: WSize.tapTarget,
+          height: WSize.tapTarget + 8,
           margin: const EdgeInsets.only(bottom: WSize.lip),
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
           decoration: BoxDecoration(
@@ -4053,12 +4047,12 @@ class _TwoLineButton extends StatelessWidget {
             fit: BoxFit.scaleDown,
             child: Row(
               children: [
-                Icon(icon, color: ink, size: 26),
+                Icon(icon, color: ink, size: 32),
                 const SizedBox(width: 4),
                 Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(label, style: WText.buttonSmall.copyWith(color: ink, height: 1.1)),
+                    Text(label, style: WText.buttonSmall.copyWith(color: ink, height: 1.1, fontSize: 21)),
                     if (chip case final chip?) Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6),
                       decoration: BoxDecoration(
