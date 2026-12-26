@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../ui/tokens.dart';
 import '../shop/shop_items.dart';
+import 'globe_art.dart';
 import 'planet.dart';
 
 // Pictures for the close-up (spec-22 C's phone test): letter blocks and the
@@ -271,7 +272,10 @@ void _plain(Canvas canvas, Rect cell, double shade, {Color? base}) {
   canvas.restore();
 }
 
-const double kBitCell = 64;
+const double _bitCell = 64;
+
+/// How big one picture on [groundBits] is.
+double get bitCell => GlobeArt.loaded == null ? _bitCell : GlobeArt.loaded!.bits.height.toDouble();
 
 /// Which small thing grows on a square of [band] ([n] is 0-99); -1: nothing.
 int groundBitFor(Band band, int n) => switch (band) {
@@ -284,7 +288,7 @@ int groundBitFor(Band band, int n) => switch (band) {
 ui.Image? _bits;
 
 /// Grass, pink, gold and white flowers, a pebble, a shell.
-ui.Image groundBits() => _bits ??= _drawBits();
+ui.Image groundBits() => GlobeArt.loaded?.bits ?? (_bits ??= _drawBits());
 
 ui.Image _drawBits() {
   final recorder = ui.PictureRecorder();
@@ -310,7 +314,7 @@ ui.Image _drawBits() {
   }
 
   for (var i = 0; i < 6; i++) {
-    final x = i * kBitCell + kBitCell / 2;
+    final x = i * _bitCell + _bitCell / 2;
     if (i == 0) {
       shadow(x, 34);
       grass(x);
@@ -344,5 +348,5 @@ ui.Image _drawBits() {
       }
     }
   }
-  return recorder.endRecording().toImageSync((6 * kBitCell).round(), kBitCell.round());
+  return recorder.endRecording().toImageSync((6 * _bitCell).round(), _bitCell.round());
 }

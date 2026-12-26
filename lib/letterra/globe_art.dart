@@ -15,7 +15,7 @@ import 'planet.dart';
 const double kMapFrom = 5;
 const double kMapSpan = 490;
 
-/// The pictures on assets/globe/sprites.png, left to right, top to bottom.
+/// The pictures on assets/globe/sprites.webp, left to right, top to bottom.
 enum GlobeSprite {
   oak,
   oakSmall,
@@ -89,7 +89,7 @@ enum GlobeSprite {
 }
 
 class GlobeArt {
-  GlobeArt._(this._land, this.sprites, this.town, this.life);
+  GlobeArt._(this._land, this.sprites, this.town, this.life, this.grass, this.bits, this.sand, this.rock, this.water);
 
   final ui.Image _land;
   final ui.Image sprites;
@@ -100,6 +100,16 @@ class GlobeArt {
   /// The towns on the planet: houses, trees and the parts of their people
   /// (life_sheet.dart).
   final ui.Image life;
+
+  /// The meadow close to: a patch of grass that repeats every [grassCells]
+  /// squares, and what grows on it (as [groundBits]).
+  final ui.Image grass, bits;
+  static const double grassCells = 6;
+
+  /// The other ground (make_ground.py), which repeats as the grass does: sand,
+  /// also the snow; rock; and threads of light on water. Pale, so the painter
+  /// gives each its colour.
+  final ui.Image sand, rock, water;
 
   /// The art once it is loaded (null until then, and always in tests).
   static GlobeArt? loaded;
@@ -119,8 +129,13 @@ class GlobeArt {
     // All at once: the phone unpacks them side by side, so the game opens
     // sooner.
     final all = await Future.wait(
-        [for (final n in const ['map_land.jpg', 'sprites.png', 'town.webp', 'life.webp']) _picture(n)]);
-    return loaded = GlobeArt._(all[0], all[1], all[2], all[3]);
+        [
+          for (final n in const [
+            'map_land.jpg', 'sprites.webp', 'town.webp', 'life.webp', 'grass.webp', 'bits.webp', 'sand.webp', 'rock.webp', 'water.webp' //
+          ])
+            _picture(n)
+        ]);
+    return loaded = GlobeArt._(all[0], all[1], all[2], all[3], all[4], all[5], all[6], all[7], all[8]);
   }
 
   static Future<ui.Image> _picture(String name) async {

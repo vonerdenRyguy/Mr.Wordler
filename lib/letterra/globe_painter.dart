@@ -13,6 +13,7 @@ import '../ui/tokens.dart';
 import 'close_up.dart';
 import 'footbridge.dart';
 import 'globe_art.dart';
+import 'ground_look.dart';
 import 'planet.dart';
 import 'road_stones.dart';
 import 'yards.dart';
@@ -349,7 +350,7 @@ final _spots = <int, _MapSpot>{};
 /// degrees south, round the planet.
 class _MapSpot {
   _MapSpot(int la, int lo) {
-    final lat = la * step - 36 * _deg;
+    lat = la * step - 36 * _deg;
     lon = lo * step;
     final cl = math.cos(lat);
     x = cl * math.sin(lon);
@@ -364,7 +365,10 @@ class _MapSpot {
   static const int root = 256;
   static const double step = 18 * _deg / root;
 
-  late final double lon, x, y, z, row, col;
+  late final double lat, lon, x, y, z, row, col;
+
+  /// What the ground is here, on land and where a harbor is an open bay.
+  late final land = groundAt(row, col, sea: false), bay = groundAt(row, col, sea: true);
 
   // As seen in drawing number [frame]: where it lands on the screen, how far
   // off it is, and whether it is on this side of the planet (over 1).
@@ -417,7 +421,7 @@ const _mistPuffs = [
   (4.0, 8.0, 0.5),
 ];
 
-const _puffTints = [Color(0xFFFFFFFF), Color(0xFFEFF1FF), Color(0xFFF7F4FF), Color(0xFFE3E9FB)];
+const _puffTints = [Color(0xFFFFFFFF), Color(0xFFF8FAFF), Color(0xFFFFFBF4), Color(0xFFF2F6FF)];
 
 // Worked out again only when the villages change, not every frame.
 List<GlobeVillage>? _nearFor;
@@ -701,6 +705,19 @@ class GlobePainter extends CustomPainter {
           stops: [0, 0.45, 0.82, 1],
         ).createShader(box),
     );
+    final eve = eveningAt(proj);
+    final horizon = disc.top.clamp(0.0, size.height * 0.5).toDouble();
+    if (eve > 0) {
+      canvas.drawRect(
+        box,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [for (final c in const [Color(0xFF8E8FD6), Color(0xFFD9A9C9), Color(0xFFFFCB94)]) c.withOpacity(eve)],
+          ).createShader(Rect.fromLTRB(0, 0, size.width, horizon + 30)),
+      );
+    }
     // Clouds in the sky, and a soft glow round the planet.
     final sky = <_Stand>[
       for (final (x, y, w) in const [(0.08, 0.17, 0.30), (0.86, 0.10, 0.34), (0.90, 0.93, 0.28), (0.14, 0.90, 0.24)])
@@ -716,7 +733,7 @@ class GlobePainter extends CustomPainter {
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = w
-            ..color = const Color(0x33FFFFFF),
+            ..color = Color.lerp(const Color(0x33FFFFFF), const Color(0x33FFE3B8), eve)!,
         );
       }
     } else {
@@ -856,7 +873,29 @@ class GlobePainter extends CustomPainter {
               .createShader(Rect.fromCircle(center: c, radius: r)),
       );
     }
-    _drawStands(canvas, look, stands);
+    _drawStands(canvas, look, stands, light: Color.lerp(const Color(0xFFFFFFFF), _eveLight, eve)!);
+    if (eve > 0) {
+      // Warm haze over what is far off, and the low sun behind it.
+      final haze = Rect.fromLTRB(0, horizon - 40, size.width, horizon + size.height * 0.42);
+      canvas.drawRect(
+        haze,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [for (final a in const [0.0, 0.55, 0.2, 0.0]) const Color(0xFFFFD9A8).withOpacity(a * eve)],
+            stops: const [0, 0.12, 0.45, 1],
+          ).createShader(haze),
+      );
+      final sun = Offset(size.width * 0.04, horizon), far = size.width * 1.05;
+      canvas.drawCircle(
+        sun,
+        far,
+        Paint()
+          ..shader = RadialGradient(colors: [for (final a in const [0.55, 0.16, 0.0]) const Color(0xFFFFE6A8).withOpacity(a * eve)], stops: const [0, 0.4, 1])
+              .createShader(Rect.fromCircle(center: sun, radius: far)),
+      );
+    }
     if (!liveTowns) paintTowns(canvas, size, proj, look.life, villages, highlight: highlight, drop: drop);
     if (closeUp && zoomedIn) _paintMarks(canvas, proj);
     // In the town itself the name would only float over the beach.
@@ -871,6 +910,13 @@ class GlobePainter extends CustomPainter {
   }
 
   static const _cellRad = kShoreCellRad;
+
+  // What the low sun does to colours painted for the day.
+  static const _eveLight = Color(0xFFFFE9CC);
+
+  /// How much it is evening: not at all from space, wholly in the streets.
+  double eveningAt(GlobeProjection proj) =>
+      closeUp ? ((proj.cellPixels - 7) / 9).clamp(0.0, 1.0).toDouble() : 0;
 
   static _V _point(double row, double col) {
     final s = boardToSphere(row, col);
@@ -1082,9 +1128,9 @@ class GlobePainter extends CustomPainter {
     final band = bandAt(row, col);
     // (Not on the sand.)
     final sand = math.sqrt(math.pow(row - kLanternRow, 2) + math.pow(col - kLanternCol, 2)) > kShoreEdge - 10;
-    if (band == Band.deep || sand || band == Band.cloudCap || isBay(row, col, takenSlots)) return const [];
+    if (band == Band.deep || sand || band == Band.ribbonRiver || band == Band.echoMountains || band == Band.cloudCap || isBay(row, col, takenSlots)) return const [];
     final r = math.Random(row * 7919 + col * 104729);
-    return [for (var i = 0; i < 7; i++) _point(row + r.nextDouble(), col + r.nextDouble())];
+    return [for (var i = 0; i < 2; i++) _point(row + r.nextDouble(), col + r.nextDouble())];
   }
 
   (int, _V) _bitAt(int row, int col, int hash) {
@@ -1123,13 +1169,13 @@ class GlobePainter extends CustomPainter {
         if (width < 6) continue;
         transforms.add(RSTransform.fromComponents(
           rotation: 0,
-          scale: width / kBitCell,
-          anchorX: kBitCell / 2,
-          anchorY: kBitCell * 0.9,
+          scale: width / bitCell,
+          anchorX: bitCell / 2,
+          anchorY: bitCell * 0.9,
           translateX: p.p.dx,
           translateY: p.p.dy,
         ));
-        rects.add(Rect.fromLTWH(kind * kBitCell, 0, kBitCell, kBitCell));
+        rects.add(Rect.fromLTWH(kind * bitCell, 0, bitCell, bitCell));
       }
     }
     // Right down in it, the grass is thick.
@@ -1149,12 +1195,12 @@ class GlobePainter extends CustomPainter {
             if (i >= tufts.length * thick) break;
             final p = proj._projectPoint(at);
             if (!screen.contains(p.p)) continue;
-            final width = proj.focal * _cellRad / (at - proj._eye).dot(proj._f) * (0.24 + 0.05 * (i % 3));
+            final width = proj.focal * _cellRad / (at - proj._eye).dot(proj._f) * (0.34 + 0.12 * (cell % 3));
             low.add(RSTransform.fromComponents(
               rotation: 0,
-              scale: width / kBitCell,
-              anchorX: kBitCell / 2,
-              anchorY: kBitCell * 0.9,
+              scale: width / bitCell,
+              anchorX: bitCell / 2,
+              anchorY: bitCell * 0.9,
               translateX: p.p.dx,
               translateY: p.p.dy,
             ));
@@ -1164,7 +1210,7 @@ class GlobePainter extends CustomPainter {
       }
       // Under the flowers, so it never grows over a face.
       transforms.insertAll(0, low);
-      rects.insertAll(0, List.filled(low.length, const Rect.fromLTWH(0, 0, kBitCell, kBitCell)));
+      rects.insertAll(0, List.filled(low.length, Rect.fromLTWH(0, 0, bitCell, bitCell)));
       if (_tufts.length > 20000) _tufts.clear();
     }
     if (transforms.isNotEmpty) {
@@ -1237,7 +1283,7 @@ class GlobePainter extends CustomPainter {
     return _Stand(z, s, at, width, lean, tint, fade);
   }
 
-  void _drawStands(Canvas canvas, GlobeArt look, List<_Stand> stands) {
+  void _drawStands(Canvas canvas, GlobeArt look, List<_Stand> stands, {Color light = const Color(0xFFFFFFFF)}) {
     const c = GlobeSprite.cell;
     canvas.drawAtlas(
       look.sprites,
@@ -1258,7 +1304,7 @@ class GlobePainter extends CustomPainter {
         for (final s in stands)
           (s.sprite == GlobeSprite.puff || s.sprite == GlobeSprite.puffWide
                   ? _puffTints[s.tint % _puffTints.length]
-                  : const Color(0xFFFFFFFF))
+                  : light)
               .withOpacity(s.fade),
       ],
       BlendMode.modulate,
@@ -1279,6 +1325,9 @@ class GlobePainter extends CustomPainter {
     var misty = false;
     final eye = proj._eye, f = proj._f, r = proj._r, u = proj._u;
     final frame = ++_mapFrame;
+    // Near the ground, real grass, sand, rock and water over the painted map.
+    final eve = eveningAt(proj), blades = ((proj.cellPixels - 7) / 8).clamp(0.0, 1.0).toDouble();
+    final ground = GroundMesh();
     if (_spots.length > 60000) _spots.clear();
 
     // The corner of the ground's grid at ([la], [lo]), seen from here. Where it
@@ -1321,6 +1370,11 @@ class GlobePainter extends CustomPainter {
         }
       }
       colors.add(color);
+      if (blades > 0) {
+        final i = row * kPlanetBoard + col;
+        final onBoard = row >= 0 && col >= 0 && row < kPlanetBoard && col < kPlanetBoard;
+        ground.corner(s.lon * kShoreEdge, -s.lat / _cellRad, onBoard && kinds[i] == -1 ? s.bay : s.land, blades);
+      }
       return s.at;
     }
 
@@ -1354,6 +1408,11 @@ class GlobePainter extends CustomPainter {
         ..add(a)
         ..add(c2)
         ..add(d);
+      if (blades > 0) {
+        ground
+          ..triangle(a, b, c2)
+          ..triangle(a, c2, d);
+      }
     }
 
     canvas.drawColor(const Color(0xFF2383CF), BlendMode.srcOver);
@@ -1370,8 +1429,10 @@ class GlobePainter extends CustomPainter {
       BlendMode.srcOver,
       Paint()
         ..shader = ui.ImageShader(map, TileMode.clamp, TileMode.clamp, Matrix4.identity().storage,
-            filterQuality: FilterQuality.medium),
+            filterQuality: FilterQuality.medium)
+        ..colorFilter = eve > 0 ? ColorFilter.mode(Color.lerp(const Color(0xFFFFFFFF), _eveLight, eve)!, BlendMode.modulate) : null,
     );
+    if (blades > 0) ground.paint(canvas, look, positions);
     if (misty) {
       canvas.drawVertices(
         ui.Vertices.raw(ui.VertexMode.triangles, positions, colors: Int32List.fromList(colors), indices: indices),

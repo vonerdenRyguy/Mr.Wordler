@@ -4,18 +4,22 @@ in lib/letterra/life_sheet.dart. Needs Edge, Pillow and the internet (three.js).
 
     python tool/globe_art/make_town_life.py
     python tool/globe_art/make_town_life.py --heads   (only the heads; the rest is kept)
+    python tool/globe_art/make_town_life.py --try house,cherry (only a look, in build/shots/try.png)
     python tool/globe_art/make_town_life.py --shrines (only the shrines; the rest is kept)
+    python tool/globe_art/make_town_life.py --land    (peaks, rocks and clouds, for leafy_sprites.py)
 """
 import http.server, io, json, os, re, subprocess, sys, tempfile, threading
 
-from PIL import Image
+from PIL import Image, ImageChops, ImageEnhance
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 FONT = '/assets/fonts/LilitaOne-Regular.ttf'
-UNIT = 220
+UNIT = 178
 HEADS = '--heads' in sys.argv
 SHRINES = '--shrines' in sys.argv
+LAND = '--land' in sys.argv
+TRY = sys.argv[sys.argv.index('--try') + 1].split(',') if '--try' in sys.argv else []
 
 
 def read(name):
@@ -45,7 +49,7 @@ garden = block(show, '{const g=new T.Group(),w=3.5,d=2.7;put(g,...GA);').replace
 models.append('function gardenG()' + garden[:-1] + ';return g}')
 well = block(show, '{const g=new T.Group();add(g,cyl(.46,.5,.5,26)').replace('put(g,-1.85,.35,0,.95)', '')
 models.append('function wellG()' + well[:-1] + ';return g}')
-page = sprites[:sprites.index('const cam=new T.Perspective')] + town + '\n'.join(models) + '\n' + read('town_buildings_part.js') + '\n' + read('shrines_part.js') + f'\nconst HEADS={str(HEADS).lower()},SHRINES={str(SHRINES).lower()};\n' + read('town_life_part.js')
+page = sprites[:sprites.index('const cam=new T.Perspective')] + town + block(sprites, 'function ruin(') + '\n' + '\n'.join(models) + '\n' + read('town_buildings_part.js') + '\n' + read('shrines_part.js') + f'\nconst HEADS={str(HEADS).lower()},SHRINES={str(SHRINES).lower()},LANDS={str(LAND).lower()},TRY={json.dumps(TRY)};\n' + read('town_life_part.js').replace('__UNIT__', str(UNIT))
 page = (page + '\n</script></body></html>').replace('../../assets/', '/assets/')
 pics, info, done = {}, [], threading.Event()
 
@@ -84,17 +88,44 @@ edge = subprocess.Popen(['C:/Program Files (x86)/Microsoft/Edge/Application/msed
                          '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--hide-scrollbars', '--window-size=800,800',
                          '--disable-background-timer-throttling', '--user-data-dir=' + tempfile.mkdtemp(),
                          f'http://127.0.0.1:{srv.server_port}/'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-done.wait(100 if HEADS or SHRINES else 900)
+done.wait(100 if HEADS or SHRINES or TRY else 900)
 edge.terminate()
 if not info:
     sys.exit('nothing came back')
+if LAND:
+    os.makedirs(ROOT + '/build/land', exist_ok=True)
+    for name, im in pics.items():
+        im.save(f'{ROOT}/build/land/{name[5:]}.png')
+    print(len(pics), 'pictures')
+    sys.exit()
+if TRY:
+    os.makedirs(ROOT + '/build/shots', exist_ok=True)
+    wide, high = max(i.width for i in pics.values()), max(i.height for i in pics.values())
+    look = Image.new('RGBA', (wide * 4, high * ((len(TRY) + 3) // 4)), '#8dbb4c')
+    for n, name in enumerate(TRY):
+        if name in pics:
+            look.alpha_composite(pics[name], (n % 4 * wide, n // 4 * high))
+    look.convert('RGB').save(ROOT + '/build/shots/try.png')
+    sys.exit()
 
+if 'tile_grass' in pics:  # the meadow: a patch that repeats, and what grows on it
+    ImageEnhance.Brightness(pics['tile_grass'].convert('RGB').resize((1024, 1024), Image.LANCZOS)).enhance(1.16).save(ROOT + '/assets/globe/grass.webp', quality=86, method=6)
+    bits = Image.new('RGBA', (6 * 128, 128))
+    for n in range(6):
+        one = pics[f'bit_{n}'].resize((128, 128), Image.LANCZOS)
+        fade = Image.new('L', (128, 1), 255)  # (so its shadow ends before the edge)
+        for x in range(92, 128):
+            fade.putpixel((x, 0), int(255 * (127 - x) / 36))
+        one.putalpha(ImageChops.multiply(one.getchannel('A'), fade.resize((128, 128))))
+        bits.paste(one, (n * 128, 0))
+    bits.save(ROOT + '/assets/globe/bits.webp', quality=92, method=6)
+    info = [i for i in info if not i['name'].startswith(('tile_', 'bit_'))]
 parts, heads, hands = [], {}, {}
 for i in info:
     im, name = pics[i['name']], i['name']
     if 'head' in i:
         heads[name], hands[name] = i['head'], i['hand']
-    box = im.getchannel('A').point(lambda a: 255 if a > 3 else 0).getbbox()
+    box = im.getchannel('A').point(lambda a: 255 if a > 12 else 0).getbbox()
     if box:  # (a style with nothing on this layer has no picture)
         parts.append((name, im.crop(box), i['ax'] - box[0], i['ay'] - box[1]))
 if HEADS or SHRINES:  # everything else as it is on the sheet now
