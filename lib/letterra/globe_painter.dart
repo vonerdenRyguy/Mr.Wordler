@@ -235,6 +235,25 @@ class GlobeProjection {
   /// planet is in view; the horizon with everything below it when you are
   /// close).
   Path silhouette() {
+    final (:pts, :closed) = horizon();
+    if (closed) return Path()..addPolygon(pts, true);
+    if (pts.length < 2) return Path()..addRect(Offset.zero & size);
+    // Only the part of the horizon in front of the camera: everything below it
+    // is planet.
+    final path = Path()..moveTo(pts.first.dx - 2000, size.height + 4000);
+    path.lineTo(pts.first.dx - 2000, pts.first.dy);
+    for (final p in pts) {
+      path.lineTo(p.dx, p.dy);
+    }
+    path.lineTo(pts.last.dx + 2000, pts.last.dy);
+    path.lineTo(pts.last.dx + 2000, size.height + 4000);
+    path.close();
+    return path;
+  }
+
+  /// The planet's edge on the screen: all the way round ([closed]), or the
+  /// part of it in front of the camera, from left to right.
+  ({List<Offset> pts, bool closed}) horizon() {
     final e = _eyeLen;
     final centre = _eye * (1 / (e * e));
     final rho = math.sqrt(math.max(0.0, 1 - 1 / (e * e)));
@@ -256,20 +275,8 @@ class GlobeProjection {
       }
       pts.add(r.p);
     }
-    if (all) return Path()..addPolygon(pts, true);
-    if (pts.length < 2) return Path()..addRect(Offset.zero & size);
-    // Only the part of the horizon in front of the camera: everything below it
-    // is planet.
-    pts.sort((p, q) => p.dx.compareTo(q.dx));
-    final path = Path()..moveTo(pts.first.dx - 2000, size.height + 4000);
-    path.lineTo(pts.first.dx - 2000, pts.first.dy);
-    for (final p in pts) {
-      path.lineTo(p.dx, p.dy);
-    }
-    path.lineTo(pts.last.dx + 2000, pts.last.dy);
-    path.lineTo(pts.last.dx + 2000, size.height + 4000);
-    path.close();
-    return path;
+    if (!all) pts.sort((p, q) => p.dx.compareTo(q.dx));
+    return (pts: pts, closed: all);
   }
 
   /// Where harbor [slot] sits on screen (null when it faces away).
@@ -747,18 +754,7 @@ class GlobePainter extends CustomPainter {
     ];
     _drawStands(canvas, look, sky);
     final zoomedIn = proj.cellPixels >= 5;
-    if (zoomedIn) {
-      // A soft edge to the hill tops; a blur this wide is slow so near.
-      for (final w in const [10.0, 22.0, 36.0]) {
-        canvas.drawPath(
-          outline,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = w
-            ..color = Color.lerp(const Color(0x33FFFFFF), const Color(0x33FFE3B8), eve)!,
-        );
-      }
-    } else {
+    if (!zoomedIn) {
       canvas.drawPath(
         outline,
         Paint()
@@ -767,8 +763,19 @@ class GlobePainter extends CustomPainter {
       );
     }
     canvas.save();
-    canvas.clipPath(outline);
-    _paintMap(canvas, size, proj, look);
+    if (zoomedIn) {
+      // Near the ground nothing on the planet lands outside its edge, so it
+      // needs no clip (a slow thing): only the sea is drawn to shape.
+      final all = [box.topLeft, box.topRight, box.bottomLeft, box.bottomRight].every(outline.contains);
+      final sea = Paint()..color = const Color(0xFF2383CF);
+      all ? canvas.drawRect(box, sea) : canvas.drawPath(outline, sea);
+      _paintMap(canvas, size, proj, look);
+      if (!all) _paintHorizon(canvas, proj, Color.lerp(const Color(0xFFFFFFFF), const Color(0xFFFFE3B8), eve)!);
+    } else {
+      canvas.clipPath(outline);
+      canvas.drawColor(const Color(0xFF2383CF), BlendMode.srcOver);
+      _paintMap(canvas, size, proj, look);
+    }
     _paintFootbridges(canvas, proj);
     if (zoomedIn) _paintGroundBits(canvas, size, proj);
     _paintTownGround(canvas, proj);
@@ -929,6 +936,34 @@ class GlobePainter extends CustomPainter {
         _tag(canvas, v.name, below, v.color);
       }
     }
+  }
+
+  /// A soft light along the hill tops, smoothing their edge.
+  void _paintHorizon(Canvas canvas, GlobeProjection proj, Color color) {
+    final (:pts, :closed) = proj.horizon();
+    if (pts.length < 3) return;
+    var mid = Offset.zero;
+    for (final p in pts) {
+      mid += p;
+    }
+    mid = mid / pts.length.toDouble();
+    final on = color.withOpacity(0.5).value, off = color.withOpacity(0).value;
+    final n = pts.length, pos = Float32List(n * 6), colors = Int32List(n * 3), order = <int>[];
+    for (var i = 0; i < n; i++) {
+      final d = pts[closed ? (i + 1) % n : math.min(i + 1, n - 1)] - pts[closed ? (i - 1 + n) % n : math.max(i - 1, 0)];
+      var out = d.distance == 0 ? const Offset(0, -1) : Offset(d.dy, -d.dx) / d.distance;
+      if (closed && out.dx * (pts[i].dx - mid.dx) + out.dy * (pts[i].dy - mid.dy) < 0) out = -out;
+      for (final (j, far) in const [-2.0, 0.0, 18.0].indexed) {
+        pos[(i * 3 + j) * 2] = pts[i].dx + out.dx * far;
+        pos[(i * 3 + j) * 2 + 1] = pts[i].dy + out.dy * far;
+        colors[i * 3 + j] = j == 1 ? on : off;
+      }
+      if (i == n - 1 && !closed) break;
+      final a = i * 3, b = (i + 1) % n * 3;
+      order.addAll([a, a + 1, b, a + 1, b, b + 1, a + 1, a + 2, b + 1, a + 2, b + 1, b + 2]);
+    }
+    canvas.drawVertices(ui.Vertices.raw(ui.VertexMode.triangles, pos, colors: colors, indices: Uint16List.fromList(order)),
+        BlendMode.dst, Paint());
   }
 
   static const _cellRad = kShoreCellRad;
@@ -1426,7 +1461,6 @@ class GlobePainter extends CustomPainter {
       }
     }
 
-    canvas.drawColor(const Color(0xFF2383CF), BlendMode.srcOver);
     for (var la = 0; la < 7 * _MapSpot.root; la += _MapSpot.root) {
       for (var lo = 0; lo < 20 * _MapSpot.root; lo += _MapSpot.root) {
         tile(la, lo, _MapSpot.root);
