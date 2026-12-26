@@ -232,7 +232,7 @@ void main() {
     expect(find.byType(GlobeView), findsNothing);
     expect(coins(), paid);
 
-    await tester.tap(find.byTooltip('Leave village (it saves automatically)'));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-my-village')));
     await tester.pumpAndSettle();

@@ -80,7 +80,7 @@ void main() {
   }
 
   Future<void> leave(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Leave village (it saves automatically)'));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
   }
 

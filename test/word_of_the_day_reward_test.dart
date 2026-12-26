@@ -91,7 +91,7 @@ void main() {
     expect(find.text('Word of the day!'), findsNothing);
 
     // Leaving and coming back refreshes the board again: no second reward.
-    await tester.tap(find.byTooltip('Leave village (it saves automatically)'));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('home-my-village')), findsOneWidget);
     // The bonus in Today's list now says Done.
@@ -117,7 +117,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('New building!'), findsNothing);
 
-    await tester.tap(find.byTooltip('Leave village (it saves automatically)'));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-my-village')));
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate,
@@ -156,7 +156,7 @@ void main() {
     // The next day the same letters are still there: nothing new.
     await container.read(todayListProvider.notifier).addWords(['CAT'], DateTime(2020));
     expect(container.read(todayListProvider).words, ['CAT']);
-    await tester.tap(find.byTooltip('Leave village (it saves automatically)'));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Next: Daily puzzle'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('home-my-village')));

@@ -138,7 +138,7 @@ Future<void> _openVillage(WidgetTester tester) async {
 }
 
 Future<void> _leaveVillage(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Leave village (it saves automatically)'));
+  await tester.binding.handlePopRoute();
   await tester.pumpAndSettle();
 }
 
