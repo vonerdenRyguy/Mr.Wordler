@@ -1058,7 +1058,10 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
             message: '${shrine.gift}\nTap it on the planet once a day.',
             buttonLabel: 'Hooray!',
             sound: Sfx.magic,
-            picture: BuildingPicture(shrine.pic, fallback: const Icon(Icons.auto_awesome, size: 96, color: WColors.sun)),
+            // The real one stands above the card, so no picture on it.
+            picture: cell == null
+                ? BuildingPicture(shrine.pic, fallback: const Icon(Icons.auto_awesome, size: 96, color: WColors.sun))
+                : null,
             lookThrough: true,
           );
       // It rises on the planet, where it will stand.
@@ -2911,7 +2914,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     switch (kind) {
       case ShrineKind.sight:
         used();
-        say('Here is ${hiddenName(hidden!.kind)}! Spell a word over it.');
+        say('Here is ${hiddenName(hidden!.kind)}! '
+            '${hidden.kind == SpecialKind.lore ? 'Tap it to read its riddle.' : 'Spell a word over it.'}');
         await _globe.currentState?.walkTo(hidden.cell, kStreetZoom);
       case ShrineKind.wind:
         await _globe.currentState?.walkTo(hidden!.cell, kStreetZoom);
