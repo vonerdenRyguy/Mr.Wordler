@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/dictionary/definition_service.dart';
+import 'package:namer_app/fair/fair_homes.dart';
 import 'package:namer_app/fair/fair_island.dart';
 import 'package:namer_app/fair/fair_screen.dart';
 import 'package:namer_app/fair/fair_controller.dart';
@@ -49,8 +50,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(FairGameSheet), findsOneWidget);
     expect(find.textContaining('1. You both get the same 7 letters.'), findsOneWidget);
-    expect(find.textContaining('3 prizes a day'), findsOneWidget);
+    expect(find.textContaining('10 coins, or 5 with Mr. W'), findsOneWidget);
     expect(find.byKey(const ValueKey('tug-start-mrw')), findsOneWidget);
+
+    // Once played, the steps wait behind the question mark.
+    await tester.tap(find.byKey(const ValueKey('fair-how-to')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1. You both'), findsNothing);
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pumpAndSettle();
+    await recordFairPlay(FairGame.tug);
+    await tester.tap(find.byKey(const ValueKey('flag-tug')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1. You both'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('fair-how-to')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1. You both'), findsOneWidget);
   });
 
   testWidgets('Quick bridge with Mr. W starts a 4-letter bridge from the sheet', (tester) async {

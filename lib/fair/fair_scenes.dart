@@ -9,6 +9,63 @@ import '../ui/tokens.dart';
 
 enum FairScene { pond, balloon, slide, bottle }
 
+/// A duck afloat, looking left (or right when [flip]), with room on its back
+/// for the letter it carries, whose middle is the middle of the box.
+class DuckPainter extends CustomPainter {
+  const DuckPainter({this.flip = false});
+  final bool flip;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2);
+    if (flip) canvas.scale(-1, 1);
+    final ink = Paint()
+      ..color = WColors.ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeJoin = StrokeJoin.round;
+    // The ring it makes on the water.
+    canvas.drawOval(Rect.fromCenter(center: const Offset(1, 27), width: 76, height: 16),
+        Paint()..color = const Color(0x55FFFFFF));
+    final body = Path()
+      ..moveTo(-29, 8)
+      ..cubicTo(-30, 27, -14, 29, 2, 29)
+      ..cubicTo(22, 29, 32, 20, 35, 1)
+      ..cubicTo(28, 6, 22, 5, 16, 4)
+      ..lineTo(-18, 4)
+      ..close();
+    // Head, beak and eye.
+    final beak = Path()
+      ..moveTo(-34, -12)
+      ..quadraticBezierTo(-45, -11, -44, -6)
+      ..quadraticBezierTo(-37, -3, -32, -6)
+      ..close();
+    canvas.drawPath(beak, Paint()..color = const Color(0xFFF58B3C));
+    canvas.drawPath(beak, ink);
+    final head = Path()..addOval(Rect.fromCircle(center: const Offset(-26, -10), radius: 11.5));
+    final neck = Path()
+      ..moveTo(-33, -2)
+      ..lineTo(-16, -5)
+      ..quadraticBezierTo(-17, 4, -8, 8)
+      ..lineTo(-29, 14)
+      ..close();
+    final duck = Path.combine(PathOperation.union, Path.combine(PathOperation.union, body, neck), head);
+    canvas.drawPath(duck, Paint()..color = const Color(0xFFFFD65C));
+    canvas.drawPath(duck, ink);
+    // The wing (under the letter until it is picked).
+    final wing = Path()
+      ..moveTo(-8, 10)
+      ..quadraticBezierTo(2, 24, 18, 11);
+    canvas.drawPath(wing, ink);
+    canvas.drawCircle(const Offset(-29, -13), 2.2, Paint()..color = WColors.ink);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(DuckPainter old) => old.flip != flip;
+}
+
 class FairSceneView extends StatelessWidget {
   const FairSceneView({super.key, required this.scene, this.fit = StackFit.expand});
   final FairScene scene;
@@ -63,7 +120,7 @@ class FairScenePainter extends CustomPainter {
     canvas.drawCircle(c + Offset(-r * 0.9, r * 0.25), r * 0.65, p);
   }
 
-  // ── Duck Pond: water, lily pads under every duck, reeds at the edges ────
+  // ── Duck Pond: water, two lily pads, reeds at the edges ─────────────────
   void _pond(Canvas canvas, Size s) {
     _sky(canvas, s, const Color(0xFF7FD1D6), const Color(0xFF3FA7B8));
     final ripple = _outline(Colors.white.withOpacity(0.35), 2);
@@ -76,14 +133,11 @@ class FairScenePainter extends CustomPainter {
       }
       canvas.drawPath(path, ripple);
     }
-    const pads = [
-      Offset(0.2233, 0.198), Offset(0.459, 0.164), Offset(0.7836, 0.204), Offset(0.1972, 0.521),
-      Offset(0.5473, 0.487), Offset(0.7999, 0.519), Offset(0.3339, 0.841), Offset(0.6793, 0.869),
-    ];
-    for (final o in pads) {
-      final c = Offset(o.dx * s.width, o.dy * s.height + 12);
-      canvas.drawOval(Rect.fromCenter(center: c, width: 58, height: 26), _p(const Color(0xFF5BAA5E)));
-      canvas.drawOval(Rect.fromCenter(center: c.translate(0, -2), width: 50, height: 20), _p(const Color(0xFF79C47A)));
+    // Two lily pads in the quiet corners (the ducks are drawn over the water).
+    for (final (x, y) in [(0.36, 0.33), (0.68, 0.68)]) {
+      final c = Offset(x * s.width, y * s.height);
+      canvas.drawOval(Rect.fromCenter(center: c, width: 34, height: 15), _p(const Color(0xFF5BAA5E)));
+      canvas.drawOval(Rect.fromCenter(center: c.translate(0, -2), width: 29, height: 11), _p(const Color(0xFF79C47A)));
     }
     for (final x in [0.03, 0.08, 0.93, 0.97]) {
       for (var k = 0; k < 3; k++) {

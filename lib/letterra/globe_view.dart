@@ -781,6 +781,9 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
                       },
                       isHushed: widget.isHushed,
                       showTags: widget.showTags,
+                      tagsAvoid: !widget.showZoomButtons || look
+                          ? null
+                          : Rect.fromLTWH(size.width - 56, size.height - 105 - (widget.zoomButtonsBottomFor?.call(_zoom) ?? widget.zoomButtonsBottom), 48, 105),
                       art: GlobeArt.loaded,
                       closeUp: widget.closeUp,
                       marks: widget.marks,

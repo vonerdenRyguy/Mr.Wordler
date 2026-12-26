@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 
 import 'tokens.dart';
@@ -33,7 +35,8 @@ class Wallpaper extends StatelessWidget {
     return CustomPaint(
       painter: WallpaperPainter(kind, clock: clock),
       isComplex: true,
-      child: child ?? const SizedBox.expand(),
+      // On its own layer: a drifting wallpaper never redraws the page on it.
+      child: child == null ? const SizedBox.expand() : RepaintBoundary(child: child),
     );
   }
 }
@@ -55,7 +58,7 @@ class WallpaperSlice extends StatelessWidget {
     return ClipRect(
       child: CustomPaint(
         painter: WallpaperPainter(kind, screen: screen, fromTop: top, clock: clock),
-        child: child,
+        child: RepaintBoundary(child: child),
       ),
     );
   }
@@ -102,8 +105,37 @@ class WallpaperPainter extends CustomPainter {
         )..layout(),
       );
 
+  static const _tile = 132.0;
+  static final _tiles = <double, ui.Image>{};
+
+  // One tile of the pattern, drawn once for this screen. (Drawing every
+  // letter, heart and leaf on every frame made the pages on it slow.)
+  static ui.Image _tileFor(double dpr) => _tiles.putIfAbsent(dpr, () {
+        final px = (_tile * dpr).ceil();
+        final recorder = ui.PictureRecorder();
+        _patternTile(Canvas(recorder)..scale(px / _tile));
+        final picture = recorder.endRecording();
+        final image = picture.toImageSync(px, px);
+        picture.dispose();
+        return image;
+      });
+
   void _pattern(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = WColors.paper);
+    final views = WidgetsBinding.instance.platformDispatcher.views;
+    final image = _tileFor(views.isEmpty ? 3 : views.first.devicePixelRatio);
+    final k = _tile / image.width;
+    // Slides up one tile per loop, so the join never shows.
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = ImageShader(image, TileMode.repeated, TileMode.repeated,
+            (Matrix4.translationValues(0, -_t * _tile, 0)..scale(k, k, 1.0)).storage,
+            filterQuality: FilterQuality.low),
+    );
+  }
+
+  static void _patternTile(Canvas canvas) {
     final stroke = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5
@@ -111,73 +143,66 @@ class WallpaperPainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round
       ..color = WColors.paperPattern;
     final fill = Paint()..color = WColors.paperPattern;
-    const tile = 132.0;
-    // Slides up one tile per loop, so the join never shows.
-    canvas.translate(0, -_t * tile);
-    for (double y = 0; y < size.height + tile; y += tile) {
-      for (double x = 0; x < size.width; x += tile) {
-        void at(double dx, double dy, double deg, void Function() draw) {
-          canvas.save();
-          canvas.translate(x + dx, y + dy);
-          canvas.rotate(deg * 3.14159265 / 180);
-          draw();
-          canvas.restore();
-        }
-
-        void letterTile(String l) {
-          canvas.drawRRect(
-              RRect.fromRectAndRadius(const Rect.fromLTWH(-11, -11, 22, 22), const Radius.circular(5)), stroke);
-          final tp = _letter(l);
-          tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2 + 1));
-        }
-
-        void heart() {
-          canvas.drawPath(
-              Path()
-                ..moveTo(0, 6)
-                ..cubicTo(-9, 0, -9, -7, -4, -8)
-                ..cubicTo(-2, -8.4, -0.6, -7.2, 0, -6)
-                ..cubicTo(0.6, -7.2, 2, -8.4, 4, -8)
-                ..cubicTo(9, -7, 9, 0, 0, 6)
-                ..close(),
-              fill);
-        }
-
-        void leaf() {
-          canvas.drawPath(
-              Path()
-                ..moveTo(-9, 0)
-                ..cubicTo(-5, -8, 5, -8, 9, 0)
-                ..cubicTo(5, 8, -5, 8, -9, 0)
-                ..close(),
-              stroke);
-          canvas.drawLine(const Offset(-9, 0), const Offset(9, 0), stroke);
-        }
-
-        void house() {
-          canvas.drawPath(
-              Path()
-                ..moveTo(-9, 9)
-                ..lineTo(-9, -1)
-                ..lineTo(0, -9)
-                ..lineTo(9, -1)
-                ..lineTo(9, 9)
-                ..close()
-                ..moveTo(-3, 9)
-                ..lineTo(-3, 3)
-                ..lineTo(3, 3)
-                ..lineTo(3, 9),
-              stroke);
-        }
-
-        at(22, 24, -8, () => letterTile('W'));
-        at(88, 22, 10, heart);
-        at(60, 66, -25, leaf);
-        at(112, 80, 6, house);
-        at(26, 102, 9, () => letterTile('A'));
-        at(84, 116, -12, heart);
-      }
+    void at(double dx, double dy, double deg, void Function() draw) {
+      canvas.save();
+      canvas.translate(dx, dy);
+      canvas.rotate(deg * 3.14159265 / 180);
+      draw();
+      canvas.restore();
     }
+
+    void letterTile(String l) {
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(const Rect.fromLTWH(-11, -11, 22, 22), const Radius.circular(5)), stroke);
+      final tp = _letter(l);
+      tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2 + 1));
+    }
+
+    void heart() {
+      canvas.drawPath(
+          Path()
+            ..moveTo(0, 6)
+            ..cubicTo(-9, 0, -9, -7, -4, -8)
+            ..cubicTo(-2, -8.4, -0.6, -7.2, 0, -6)
+            ..cubicTo(0.6, -7.2, 2, -8.4, 4, -8)
+            ..cubicTo(9, -7, 9, 0, 0, 6)
+            ..close(),
+          fill);
+    }
+
+    void leaf() {
+      canvas.drawPath(
+          Path()
+            ..moveTo(-9, 0)
+            ..cubicTo(-5, -8, 5, -8, 9, 0)
+            ..cubicTo(5, 8, -5, 8, -9, 0)
+            ..close(),
+          stroke);
+      canvas.drawLine(const Offset(-9, 0), const Offset(9, 0), stroke);
+    }
+
+    void house() {
+      canvas.drawPath(
+          Path()
+            ..moveTo(-9, 9)
+            ..lineTo(-9, -1)
+            ..lineTo(0, -9)
+            ..lineTo(9, -1)
+            ..lineTo(9, 9)
+            ..close()
+            ..moveTo(-3, 9)
+            ..lineTo(-3, 3)
+            ..lineTo(3, 3)
+            ..lineTo(3, 9),
+          stroke);
+    }
+
+    at(22, 24, -8, () => letterTile('W'));
+    at(88, 22, 10, heart);
+    at(60, 66, -25, leaf);
+    at(112, 80, 6, house);
+    at(26, 102, 9, () => letterTile('A'));
+    at(84, 116, -12, heart);
   }
 
   void _hills(Canvas canvas, Size size) {

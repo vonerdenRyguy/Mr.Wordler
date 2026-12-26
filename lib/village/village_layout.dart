@@ -25,6 +25,37 @@ import '../villagers/villager_look.dart';
   return (r: (rs / n).round(), c: (cs / n).round());
 }
 
+/// Where the village opens: the letter you last built ([last]) while it is
+/// still there, else the spot with the most letters round it, so you never
+/// start on empty grass between two parts of a village.
+int villageOpening(List<String?> boardCells, int boardWidth, {int? last, required int emptyCell}) {
+  if (last != null && last >= 0 && last < boardCells.length && boardCells[last] != null) return last;
+  final letters = [
+    for (var i = 0; i < boardCells.length; i++)
+      if (boardCells[i] != null) i,
+  ];
+  if (letters.isEmpty) return emptyCell;
+  final mid = lettersCenter(boardCells, boardWidth);
+  var best = letters.first, most = -1, near = 0;
+  for (final i in letters) {
+    final r = i ~/ boardWidth, c = i % boardWidth;
+    var n = 0;
+    for (var y = r - 4; y <= r + 4; y++) {
+      if (y < 0 || y * boardWidth >= boardCells.length) continue;
+      for (var x = c - 3; x <= c + 3; x++) {
+        if (x >= 0 && x < boardWidth && boardCells[y * boardWidth + x] != null) n++;
+      }
+    }
+    final d = (r - mid.r).abs() + (c - mid.c).abs();
+    if (n > most || (n == most && d < near)) {
+      best = i;
+      most = n;
+      near = d;
+    }
+  }
+  return best;
+}
+
 /// A special tile not found yet (and a villager not met yet), drawn as a
 /// faint outline through the fog.
 class SpecialMarker {

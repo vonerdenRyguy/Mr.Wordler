@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:namer_app/screens/journey_screen.dart';
+import 'package:namer_app/screens/journey_screen.dart' show stopsFromSave;
 import 'package:namer_app/screens/me_climb.dart';
 import 'package:namer_app/settings/word_level.dart';
 import 'package:namer_app/village/magic_word.dart';
@@ -24,8 +24,18 @@ Future<void> _open(WidgetTester tester, VillageSaveData save, {Size size = const
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(ProviderScope(child: MaterialApp(home: JourneyScreen(save: save))));
+  await tester.pumpWidget(ProviderScope(child: MaterialApp(home: _Climb(save))));
   await tester.pumpAndSettle();
+}
+
+/// Your climb on its own, as Me shows it.
+class _Climb extends StatelessWidget {
+  const _Climb(this.save);
+  final VillageSaveData save;
+
+  @override
+  Widget build(BuildContext context) =>
+      Scaffold(body: MeClimb(save: save, clock: const AlwaysStoppedAnimation(0), onBuild: (_) {}));
 }
 
 void main() {

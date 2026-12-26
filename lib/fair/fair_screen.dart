@@ -462,7 +462,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       final id = outgoing.id;
       open = () => _open(PostScreen(postId: id));
     } else {
-      line = 'Send a picture clue and see who spells the word.';
+      line = 'Send a picture clue to someone.';
       button = 'Send a post';
       final free = [
         for (final who in table.partners)
@@ -837,11 +837,14 @@ class _FairScreenState extends ConsumerState<FairScreen> {
   }
 
   Future<void> _showSheet(String id, _TentTile t) async {
+    final played = (await loadFairHomes()).played.containsKey(_homeOf[id]?.name);
+    if (!mounted || _sheetUp) return;
     _sheetUp = true;
     await showFairSheet(
       context,
       FairGameSheet(
         title: t.title,
+        howToOpen: !played,
         howTo: _howTo[id]!,
         prize: _prize[id]!,
         status: t.full ? 'Six games going. Finish one to start another.' : t.line,
@@ -869,23 +872,23 @@ const _homeOf = <String, FairGame>{
 };
 
 const _howTo = <String, List<String>>{
-  'bridge': ['You and a friend share a secret word.', 'Take turns laying 1 to 3 letters as planks.', 'Any real word that fits finishes the bridge.'],
-  'tug': ['You both get the same 7 letters.', 'Spell words before the clock runs out; each pulls the rope.', 'Most pulls wins.'],
-  'pond': ['Eight ducks each carry a letter.', 'Keep exactly three words of 3 or more letters.', 'A word nobody else picked is gold.'],
-  'skelter': ['Slide from the top word to the bottom word.', 'Change one letter each step.', 'Every step must be a real word.'],
-  'balloon': ['The family builds one word chain all week.', 'Each word starts with the last letter before it.', 'Enough sandbags and the balloon lifts off.'],
-  'post': ['One of you gets a secret word.', 'Send one or two pictures as the clue.', 'The other taps letters to spell it.'],
-  'bottle': ['Gulp brings one secret word a day.', 'Guess it in the number of tries shown.', 'Green is right, yellow is in the wrong place.'],
+  'bridge': ['You share one secret word.', 'Take turns laying 1 to 3 letters.', 'Any real word that fits wins.'],
+  'tug': ['You both get the same 7 letters.', 'Every word pulls the rope.', 'Most pulls wins.'],
+  'pond': ['Tap ducks to spell a word.', 'Keep three words.', 'A word only you found is gold.'],
+  'skelter': ['Get from the top word to the bottom one.', 'Change one letter at a time.', 'Every step is a real word.'],
+  'balloon': ['Add one word a day.', 'It starts with the last letter.', 'Enough words and it lifts off.'],
+  'post': ['Send pictures as a clue.', 'Your friend spells the word.'],
+  'bottle': ['Guess the secret word.', 'Green: right. Yellow: wrong place.'],
 };
 
 const _prize = <String, String>{
-  'bridge': 'Finish for 10 coins (5 with Mr. W). 3 prizes a day.',
-  'tug': 'Finish for 10 coins (5 with Mr. W). 3 prizes a day.',
-  'pond': '10 coins once a day for today\'s pond.',
-  'skelter': 'Finish for 10 coins (5 with Mr. W). 3 prizes a day.',
-  'balloon': '15 coins to everyone who added a link when it lifts off.',
-  'post': 'Spell together and earn stars.',
-  'bottle': '10 coins once a day.',
+  'bridge': '10 coins, or 5 with Mr. W',
+  'tug': '10 coins, or 5 with Mr. W',
+  'pond': '10 coins, once a day',
+  'skelter': '10 coins, or 5 with Mr. W',
+  'balloon': '15 coins each at lift-off',
+  'post': 'Up to 3 stars',
+  'bottle': '10 coins, once a day',
 };
 
 /// A game's name, where it stands and its buttons (shown in its sheet).

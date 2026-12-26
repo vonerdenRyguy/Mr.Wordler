@@ -80,6 +80,7 @@ import '../villagers/villager_look.dart';
 import '../villagers/family_walkers.dart';
 import '../letterra/town_life.dart';
 import 'homes_screens.dart';
+import 'island_sheet.dart';
 import 'journey_screen.dart';
 import 'villager_album.dart';
 import '../villagers/villager_names.dart';
@@ -107,6 +108,7 @@ import 'package:flutter/foundation.dart' show ValueListenable, listEquals, setEq
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../ui/loading_screen.dart';
 
 enum _ViewMode { words, planet }
@@ -1090,7 +1092,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
           ribbon: 'New region!',
           title: 'You reached ${reachName(furthest)}!',
           message: (shapes > 0
-                  ? 'New land, and $shapes new buildings to find here. See The Journey.'
+                  ? 'New land, and $shapes new buildings to find here. See them on Me.'
                   : '${keeper.name} is glad you came.') +
               (beacon == null
                   ? ''
@@ -1617,6 +1619,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     if (!mounted) return;
     _familyPlanet.holdSave();
     final saved = await _saveController.load();
+    _lastBuilt = (await SharedPreferences.getInstance()).getInt(_lastBuiltKey);
     if (!mounted) return;
     var needsSave = false;
     if (saved != null) {
@@ -2032,12 +2035,40 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     await showGiftsArrived(context, ref, gifts);
   }
 
-  // The Journey (spec-34, replaces the Journal): saved first so it shows the
-  // village as it is now.
-  Future<void> _openJournal() async {
-    await _saveVillage();
+  // The goal card on the planet: that region's own card, right here. (The
+  // whole climb is on Me; a second page of it here was the same thing twice.)
+  Future<void> _openGoal(int reach) async {
+    await showFirstTip(context, ref, FirstTip.journey);
     if (!mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const JourneyScreen()));
+    final save = _snapshot(ref.read(gridGameControllerProvider));
+    final wall = ref.read(familyOnlineProvider).planet?.wallOpen ?? false;
+    final stops = stopsFromSave(save,
+        cloudsOpen: save.wallSeen || kCloudsTestOpen || wall, level: ref.read(settingsProvider).wordLevel);
+    await showIslandCard(
+      context,
+      IslandSheet(
+        stop: stops.firstWhere((s) => s.band == kBuildingBands[reach]),
+        stops: stops,
+        found: _foundSpecials,
+        onBuild: (band) {
+          Navigator.of(context).pop();
+          _openWordsAt(_builtIn(band));
+        },
+      ),
+    );
+  }
+
+  // One of your letters in [band], in the middle of what stands there; else
+  // where the village opens.
+  int _builtIn(Band band) {
+    final board = ref.read(gridGameControllerProvider).boardCells;
+    final there = [
+      for (var i = 0; i < board.length; i++)
+        if (board[i] != null && _islandMap.bandAtIndex(i) == band) i,
+    ];
+    return there.isNotEmpty
+        ? there[there.length ~/ 2]
+        : villageOpening(board, InfiniteEstateScreen.boardSize, last: _lastBuilt, emptyCell: _harborIndex);
   }
 
   // Re-derives which magic words are currently built (see BoardStructure's
@@ -2422,7 +2453,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
             message: [
               if (first) ...[
                 'Your word became a real ${names.first.toLowerCase()}!',
-                'The Journey shows every word that builds.',
+                'Me shows every word that builds.',
               ] else ...[
                 if (what != null) what,
                 'Tap ${names.length == 1 ? 'it' : 'them'} to see more.',
@@ -2620,16 +2651,29 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   bool get _bagFull => ref.read(gridGameControllerProvider).bag.length >= kBagSize;
   static const _bagFullNote = 'Your bag is full ($kBagSize letters). Use a few, then come back.';
 
+  // The square of the letter you last put down: the village opens there.
+  int? _lastBuilt;
+  final _lastBuiltKey = PlayerKeys.of('lastBuilt');
+
+  Future<void> _noteBuilt(List<String?> before, List<String?> after) async {
+    if (before.length != after.length) return;
+    for (var i = 0; i < after.length; i++) {
+      if (after[i] == null || before[i] != null) continue;
+      _lastBuilt = i;
+      await (await SharedPreferences.getInstance()).setInt(_lastBuiltKey, i);
+      return;
+    }
+  }
+
   // Runs once, the first time the board area's real size is known, to
   // start the player looking at the village's origin instead of the
   // board's empty top-left corner (InteractiveViewer's default).
   void _centerViewIfNeeded(Size viewportSize) {
     if (_viewCentered) return;
     _viewCentered = true;
-    // The middle of all the letters (the board center if there are none).
-    final center = lettersCenter(ref.read(gridGameControllerProvider).boardCells, InfiniteEstateScreen.boardSize,
-        emptyCell: _harborIndex);
-    final centerIndex = widget.focusCell ?? center.r * InfiniteEstateScreen.boardSize + center.c;
+    final centerIndex = widget.focusCell ??
+        villageOpening(ref.read(gridGameControllerProvider).boardCells, InfiniteEstateScreen.boardSize,
+            last: _lastBuilt, emptyCell: _starActive ? _starCell : _harborIndex);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _transformController.value = computeCenterTransform(
@@ -2958,7 +3002,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                   goal: _restoring ? null : townGoalFor(_bandsReached ?? const {0, 1}, _discoveredWords),
                   made: _discoveredWords,
                   onMyVillage: () => _intoMyVillage(data),
-                  onGoal: _openJournal,
+                  onGoal: () => _openGoal(townGoalFor(_bandsReached ?? const {0, 1}, _discoveredWords)!.reach),
                 )
               else if (helper)
                 _firstBuildingHelper(cell)
@@ -3467,6 +3511,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       // While the save is loading, the load reads the words itself.
       if (previous?.boardCells != next.boardCells && !_restoring) {
         _refreshStructures();
+        if (previous != null) unawaited(_noteBuilt(previous.boardCells, next.boardCells));
       }
       if (previous != null && previous.rackCells != next.rackCells) {
         _updatePinsAfterRackChange(previous, next);

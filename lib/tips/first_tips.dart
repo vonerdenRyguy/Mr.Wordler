@@ -60,8 +60,8 @@ extension FirstTipText on FirstTip {
             text: 'Start your first word on the gold star. Every word after it must touch your village.',
             icon: Icons.star_rounded),
         FirstTip.journey => const FirstTipInfo(
-            title: 'The Journey',
-            text: 'Here are your regions, what you have built and what is left. The next region waits behind the fog.',
+            title: 'What to build next',
+            text: 'Every region has its own buildings. Your whole climb is on Me.',
             icon: Icons.map_rounded),
         FirstTip.villager => const FirstTipInfo(
             title: 'A villager moved in!',

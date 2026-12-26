@@ -20,7 +20,6 @@ import 'package:namer_app/letterra/port.dart';
 import 'package:namer_app/letterra/port_view.dart';
 import 'package:namer_app/letterra/something_to_find.dart';
 import 'package:namer_app/letterra/street.dart' show kHouseZoom;
-import 'package:namer_app/screens/journey_screen.dart';
 import 'package:namer_app/main.dart';
 import 'package:namer_app/settings/word_level.dart';
 import 'package:namer_app/util/theme_notifier.dart';
@@ -309,7 +308,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the goal card opens the Journal', (tester) async {
+  testWidgets('the goal card opens that region\'s card, right on the planet', (tester) async {
     await start(tester, save: _save(_word('WELL', _c(459, 248))));
     await tester.tap(find.byType(GlobeView));
     await tester.pumpAndSettle();
@@ -318,7 +317,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('planet-goal')));
     await tester.pumpAndSettle();
-    expect(find.byType(JourneyScreen), findsOneWidget);
+    expect(find.byKey(const ValueKey('stop-sunnyShore')), findsOneWidget);
+    expect(find.byType(GlobeView), findsOneWidget);
+    // Build here goes to Words, at your letters.
+    await tester.tap(find.byKey(const ValueKey('build-HUT')));
+    await tester.pumpAndSettle();
+    expect(find.byType(GridBoardView), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('with the Shrine of Sight three things glow', (tester) async {

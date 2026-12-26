@@ -535,13 +535,13 @@ class _PostScreenState extends ConsumerState<PostScreen> {
         Text('${numberWords[extras] ?? extras} of these are extra. The pictures tell you which word.',
             textAlign: TextAlign.center, style: WText.body),
       ],
-      SizedBox(
-        height: 48,
+      ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
         child: Center(
+          heightFactor: 1,
           child: Text(_message ?? '',
               key: const ValueKey('post-message'),
               textAlign: TextAlign.center,
-              maxLines: 2,
               style: WText.bodyBold.copyWith(color: _good ? WColors.grass : WColors.brick)),
         ),
       ),
