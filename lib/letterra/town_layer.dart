@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../ui/tokens.dart';
+import 'find_scene.dart';
 import 'globe_art.dart';
 import 'globe_painter.dart';
 import 'life_sheet.dart';
@@ -480,6 +481,119 @@ void paintTownPerson(Canvas canvas, ui.Image sheet, TownWalker w, Offset foot, d
   _draw(canvas, sheet, [...thing.quads, ...over]);
 }
 
+/// Draws [find] standing at [foot], a unit [px] big. Whoever is stuck waves both
+/// arms and wriggles as [time] goes by, with a "!" over their head. [seen] is
+/// less than 1 in the fog (people stay solid).
+void paintFind(Canvas canvas, ui.Image sheet, FindScene find, Offset foot, double px, double time, {double seen = 1}) {
+  final thing = _Thing(0), over = <_Quad>[], who = find.who;
+  _Quad quad(String pic) => _Quad(pic, foot, px / kLifeUnit, tint: Color.fromRGBO(255, 255, 255, seen).value);
+  if (who == null) return _draw(canvas, sheet, [quad(find.pic)]);
+  seen = 1;
+  final beat = time + who.id.hashCode % 5;
+  // A good struggle, then a breather.
+  final tries = (math.sin(beat * 1.3) * 1.6 + 0.6).clamp(0.0, 1.0);
+  final w = TownWalker.standing(who,
+      pose: math.sin(beat * 9) * tries > 0.1 ? 'cheer_f2' : 'cheer_f3', hop: 0.05 * tries * math.sin(beat * 9).abs())
+    ..seen = seen;
+  thing.quads.add(quad('${find.pic}_b'));
+  _person(thing, over, w, foot.translate(0, px * (switch (find.pic) { 'stuck_log' => 0.04, 'stuck_bramble' => 0.1, _ => 0.2 })), px, time, lean: 0.12 * tries * math.sin(beat * 6));
+  thing.quads.add(quad('${find.pic}_f'));
+  _draw(canvas, sheet, thing.quads);
+  // The "!": white with a dark edge, nodding.
+  final r = px * 0.2, at = foot.translate(px * 0.5, -px * (1.12 + 0.04 * math.sin(beat * 3)));
+  final bubble = Path.combine(
+      PathOperation.union,
+      Path()..addOval(Rect.fromCircle(center: at, radius: r)),
+      Path()
+        ..addPolygon([at + Offset(-r * 0.75, r * 0.4), at + Offset(-r * 1.15, r * 1.35), at + Offset(0, r * 0.9)], true));
+  final ink = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeJoin = StrokeJoin.round
+    ..strokeWidth = math.max(1.2, px * 0.035)
+    ..color = WColors.ink.withOpacity(seen);
+  canvas.drawPath(bubble, Paint()..color = WColors.card.withOpacity(seen));
+  canvas.drawPath(bubble, ink);
+  final mark = Paint()..color = const Color(0xFFE2573F).withOpacity(seen);
+  canvas.drawRRect(
+      RRect.fromRectAndRadius(
+          Rect.fromCenter(center: at.translate(0, -r * 0.2), width: r * 0.32, height: r * 0.85), Radius.circular(r * 0.16)),
+      mark);
+  canvas.drawCircle(at.translate(0, r * 0.52), r * 0.19, mark);
+}
+
+/// Something to find, big enough to see from any distance, in a soft light
+/// (GlobeView); it moves unless [still].
+class FindGlow extends StatefulWidget {
+  const FindGlow({super.key, required this.find, required this.px, this.still = false});
+  final FindScene? find;
+
+  /// Pixels to a unit of the picture.
+  final double px;
+  final bool still;
+
+  @override
+  State<FindGlow> createState() => _FindGlowState();
+}
+
+class _FindGlowState extends State<FindGlow> with SingleTickerProviderStateMixin {
+  final _time = ValueNotifier<double>(0);
+  late final Ticker _ticker = createTicker((now) => _time.value = now.inMicroseconds / 1e6);
+
+  void _update() {
+    final run = !widget.still && !Platform.environment.containsKey('FLUTTER_TEST');
+    if (run != _ticker.isActive) run ? _ticker.start() : _ticker.stop();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _update();
+  }
+
+  @override
+  void didUpdateWidget(FindGlow old) {
+    super.didUpdateWidget(old);
+    _update();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _time.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: _FindGlowPainter(widget.find, widget.px, _time)));
+}
+
+class _FindGlowPainter extends CustomPainter {
+  _FindGlowPainter(this.find, this.px, this.time) : super(repaint: time);
+  final FindScene? find;
+  final double px;
+  final ValueNotifier<double> time;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final foot = size.center(Offset.zero), sheet = GlobeArt.loaded?.life;
+    final light = Rect.fromCenter(
+        center: foot.translate(0, -px * 0.3), width: size.width, height: size.width * 0.86);
+    canvas.drawOval(
+        light,
+        Paint()
+          ..shader = RadialGradient(colors: [
+            const Color(0xFFFFF0B8).withOpacity(0.92 + 0.07 * math.sin(time.value * 2)),
+            const Color(0xC8FFDF85),
+            const Color(0x00FFDF85),
+          ], stops: const [0, 0.55, 1]).createShader(light));
+    if (find case final find? when sheet != null) paintFind(canvas, sheet, find, foot, px, time.value);
+  }
+
+  @override
+  bool shouldRepaint(_FindGlowPainter old) => old.px != px || !identical(old.find, find);
+}
+
 void _draw(Canvas canvas, ui.Image sheet, List<_Quad> quads) {
   if (quads.isEmpty) return;
   final n = quads.length;
@@ -638,9 +752,13 @@ class TownLayer extends StatefulWidget {
     this.still = false,
     this.highlight = const {},
     this.drop,
+    this.finds = const [],
   });
 
   final GlobeProjection proj;
+
+  /// What is still to be found, standing on its squares.
+  final List<GroundMark> finds;
   final List<GlobeVillage> villages;
   final Map<int, TownLife> lives;
   final ui.Image sheet;
@@ -708,6 +826,11 @@ class _TownPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.clipRect(Offset.zero & size);
     paintWaves(canvas, size, of.proj, of.villages, time.value);
+    for (final m in of.finds) {
+      final s = standSpot(of.proj, size, Offset(m.cell % kPlanetBoard + 0.5, m.cell ~/ kPlanetBoard + 0.5));
+      if (s == null || s.cell < kTownAlive) continue;
+      paintFind(canvas, of.sheet, m.find!, s.at, s.cell * _unit * m.find!.size, time.value, seen: m.seen ? 1 : 0.88);
+    }
     paintTowns(canvas, size, of.proj, of.sheet, of.villages,
         lives: of.lives, time: time.value, highlight: of.highlight, drop: of.drop);
   }

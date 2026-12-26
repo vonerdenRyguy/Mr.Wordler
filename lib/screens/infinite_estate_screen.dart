@@ -20,6 +20,7 @@ import '../explore/regions.dart';
 import '../fair/fair_homes.dart';
 import '../letterra/build_scene.dart';
 import '../letterra/close_up.dart' show myTileTint;
+import '../letterra/find_scene.dart';
 import '../letterra/globe_art.dart';
 import '../letterra/globe_painter.dart';
 import '../letterra/globe_view.dart';
@@ -81,7 +82,7 @@ import '../villagers/villager_look.dart';
 import '../villagers/family_walkers.dart';
 import '../letterra/town_life.dart';
 import 'homes_screens.dart';
-import '../letterra/town_layer.dart' show BuildingPicture;
+import '../letterra/town_layer.dart' show BuildingPicture, paintFind;
 import 'island_sheet.dart';
 import 'shrine_card.dart';
 import 'journey_screen.dart';
@@ -1461,7 +1462,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   List<GroundMark> _markers() => [
         for (final sp in _islandMap.specials)
           if (sp.kind == SpecialKind.villager ? !_book.isMet(sp.id) : !_foundSpecials.contains(sp.id))
-            GroundMark(sp.cell, specialMarkerColor(sp.kind), seen: _seenFog.canSee(sp.cell)),
+            GroundMark(sp.cell, specialMarkerColor(sp.kind),
+                seen: _seenFog.canSee(sp.cell), find: findScene(sp, _islandMap.bandAtIndex(sp.cell), _slot)),
       ];
 
   // Your own villagers, for the town.
@@ -1595,6 +1597,15 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     if (!unfound) return null;
     if (_family.containsKey(index)) return null;
     final seen = _seenFog.canSee(index);
+    if (_sceneOn) {
+      final find = findScene(sp, _islandMap.bandAtIndex(index), _slot);
+      return IgnorePointer(
+        child: Semantics(
+          label: 'Something to find: ${find.label}',
+          child: CustomPaint(painter: _FindOnSquare(find, seen), size: Size.infinite),
+        ),
+      );
+    }
     final color = specialMarkerColor(sp.kind);
     return IgnorePointer(
       child: Center(
@@ -4074,6 +4085,25 @@ class _TwoLineButton extends StatelessWidget {
 }
 
 /// A villager standing on their square, a little taller than it.
+// Something still to find, standing on its square in Build.
+class _FindOnSquare extends CustomPainter {
+  const _FindOnSquare(this.find, this.seen);
+  final FindScene find;
+  final bool seen;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sheet = GlobeArt.loaded?.life;
+    if (sheet == null) return;
+    // A little wider than its square, and a ruin wider still.
+    final px = size.width * (find.who != null ? 0.66 : (find.pic.startsWith('find_') ? 1.05 : 1.45) / find.wide);
+    paintFind(canvas, sheet, find, Offset(size.width / 2, size.height * 0.8), px, 0, seen: seen ? 1 : 0.88);
+  }
+
+  @override
+  bool shouldRepaint(_FindOnSquare old) => old.seen != seen || old.find.pic != find.pic;
+}
+
 class _StandingVillager extends CustomPainter {
   const _StandingVillager(this.id, this.best);
 

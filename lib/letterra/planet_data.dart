@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import '../explore/fog.dart';
 import '../players/players.dart';
@@ -191,6 +192,8 @@ class PlanetData {
     for (final s in _slices.values) {
       if (s.fog?.isCleared(i) ?? false) return false;
     }
+    final known = _rest[i];
+    if (known != 0) return known == 2;
     var slot = mySlot;
     if (_slices.length > 1) {
       final lon = math.atan2((col - kLanternCol).toDouble(), (row - kLanternRow).toDouble());
@@ -204,8 +207,13 @@ class PlanetData {
       }
     }
     final slice = _slices[slot]!;
-    return slice.fog != null || hushedByReach(row, col, slice.reach);
+    final hushed = slice.fog != null || hushedByReach(row, col, slice.reach);
+    _rest[i] = hushed ? 2 : 1;
+    return hushed;
   }
+
+  // What nobody cleared, once worked out (0: not yet, 1: open, 2: under Hush).
+  late final _rest = Uint8List(kPlanetBoard * kPlanetBoard);
 }
 
 class _Slice {

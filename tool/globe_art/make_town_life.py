@@ -6,6 +6,7 @@ in lib/letterra/life_sheet.dart. Needs Edge, Pillow and the internet (three.js).
     python tool/globe_art/make_town_life.py --heads   (only the heads; the rest is kept)
     python tool/globe_art/make_town_life.py --try house,cherry (only a look, in build/shots/try.png)
     python tool/globe_art/make_town_life.py --shrines (only the shrines; the rest is kept)
+    python tool/globe_art/make_town_life.py --finds   (only what waits to be found; the rest is kept)
     python tool/globe_art/make_town_life.py --land    (peaks, rocks and clouds, for leafy_sprites.py)
 """
 import http.server, io, json, os, re, subprocess, sys, tempfile, threading
@@ -19,6 +20,7 @@ UNIT = 178
 HEADS = '--heads' in sys.argv
 SHRINES = '--shrines' in sys.argv
 LAND = '--land' in sys.argv
+FINDS = '--finds' in sys.argv
 TRY = sys.argv[sys.argv.index('--try') + 1].split(',') if '--try' in sys.argv else []
 
 
@@ -49,7 +51,7 @@ garden = block(show, '{const g=new T.Group(),w=3.5,d=2.7;put(g,...GA);').replace
 models.append('function gardenG()' + garden[:-1] + ';return g}')
 well = block(show, '{const g=new T.Group();add(g,cyl(.46,.5,.5,26)').replace('put(g,-1.85,.35,0,.95)', '')
 models.append('function wellG()' + well[:-1] + ';return g}')
-page = sprites[:sprites.index('const cam=new T.Perspective')] + town + block(sprites, 'function ruin(') + '\n' + '\n'.join(models) + '\n' + read('town_buildings_part.js') + '\n' + read('shrines_part.js') + f'\nconst HEADS={str(HEADS).lower()},SHRINES={str(SHRINES).lower()},LANDS={str(LAND).lower()},TRY={json.dumps(TRY)};\n' + read('town_life_part.js').replace('__UNIT__', str(UNIT))
+page = sprites[:sprites.index('const cam=new T.Perspective')] + town + block(sprites, 'function ruin(') + '\n' + '\n'.join(models) + '\n' + read('town_buildings_part.js') + '\n' + read('shrines_part.js') + '\n' + read('finds_part.js') + f'\nconst HEADS={str(HEADS).lower()},SHRINES={str(SHRINES).lower()},LANDS={str(LAND).lower()},FINDS={str(FINDS).lower()},TRY={json.dumps(TRY)};\n' + read('town_life_part.js').replace('__UNIT__', str(UNIT))
 page = (page + '\n</script></body></html>').replace('../../assets/', '/assets/')
 pics, info, done = {}, [], threading.Event()
 
@@ -88,7 +90,7 @@ edge = subprocess.Popen(['C:/Program Files (x86)/Microsoft/Edge/Application/msed
                          '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--hide-scrollbars', '--window-size=800,800',
                          '--disable-background-timer-throttling', '--user-data-dir=' + tempfile.mkdtemp(),
                          f'http://127.0.0.1:{srv.server_port}/'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-done.wait(100 if HEADS or SHRINES or TRY else 900)
+done.wait(100 if HEADS or SHRINES or FINDS or TRY else 900)
 edge.terminate()
 if not info:
     sys.exit('nothing came back')
@@ -128,12 +130,13 @@ for i in info:
     box = im.getchannel('A').point(lambda a: 255 if a > 12 else 0).getbbox()
     if box:  # (a style with nothing on this layer has no picture)
         parts.append((name, im.crop(box), i['ax'] - box[0], i['ay'] - box[1]))
-if HEADS or SHRINES:  # everything else as it is on the sheet now
+KEPT_OUT = 'h_' if HEADS else ('shrine_', 'float_') if SHRINES else ('ruin_', 'find_', 'stuck_')
+if HEADS or SHRINES or FINDS:  # everything else as it is on the sheet now
     old, dart = Image.open(ROOT + '/assets/globe/life.webp').convert('RGBA'), read('../../lib/letterra/life_sheet.dart')
     sheet_part, joints = dart.split('kLifeJoints')
     for n, v in re.findall(r"'(\w+)': \(([^)]+)\)", sheet_part):
         x, y, w, h, ax, ay = map(float, v.split(','))
-        if not n.startswith('h_' if HEADS else ('shrine_', 'float_')):
+        if not n.startswith(KEPT_OUT):
             parts.append((n, old.crop((int(x), int(y), int(x + w), int(y + h))), ax, ay))
     for n, v in re.findall(r"'(\w+)': \(([^)]+)\)", joints):
         a, b, c, d = map(float, v.split(','))

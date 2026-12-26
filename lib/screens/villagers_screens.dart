@@ -59,7 +59,7 @@ Future<String> showMoveIn(
     context,
     ribbon: 'Someone moved in!',
     title: 'A new villager!',
-    message: 'Your word $word reached them. They\'ll walk along your words from now on.',
+    message: 'Your word $word set them free. They\'ll walk along your words from now on.',
     picture: MoveInPicture(id: villager.id, name: nameChoices.first, size: 96),
     buttonLabel: 'Meet them',
   );

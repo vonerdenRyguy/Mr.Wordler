@@ -1,10 +1,10 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
 
 import 'globe_painter.dart';
 import 'planet.dart';
+import 'soft_mesh.dart';
 import 'tiny_town.dart';
 
 // The yards round the villagers' houses (Ryan, 2026-12-25): the letters a house
@@ -27,7 +27,7 @@ _Yard _yardFor(Band band) => switch (band) {
 
 /// The yards of [town], drawn [k] times their size; [cell] is how big a square
 /// is there on the screen. They lie flat, so houses and people stand on them.
-void paintYards(Canvas canvas, GlobeProjection proj, TinyTown town, double k, double cell, Rect view) {
+void paintYards(SoftMesh flat, GlobeProjection proj, TinyTown town, double k, double cell, Rect view) {
   final sideways = town.right.dy.abs() > 0.5;
   for (final t in town.things) {
     final b = t.block;
@@ -45,7 +45,7 @@ void paintYards(Canvas canvas, GlobeProjection proj, TinyTown town, double k, do
     final yard = _yardFor(b.band);
     void lawn(double less, Color color) {
       final pts = [for (final (x, y) in _round(w - less, d - less, 0.28 - less)) on(x, y)];
-      if (!pts.contains(null)) canvas.drawPath(Path()..addPolygon(pts.cast<Offset>(), true), Paint()..color = color);
+      if (!pts.contains(null)) flat.shape(pts.cast<Offset>(), color);
     }
 
     lawn(0, yard.edge);
@@ -61,13 +61,12 @@ void paintYards(Canvas canvas, GlobeProjection proj, TinyTown town, double k, do
         if (p != null) flowers.add(p);
       }
     }
-    void dots(double wide, Color color) => canvas.drawPoints(
-        ui.PointMode.points,
-        flowers,
-        Paint()
-          ..strokeCap = StrokeCap.round
-          ..strokeWidth = one * wide
-          ..color = color.withOpacity(seen));
+    void dots(double wide, Color color) {
+      for (final p in flowers) {
+        flat.disc(p, one * wide / 2, color.withOpacity(seen));
+      }
+    }
+
     dots(0.15, yard.edge);
     dots(0.11, yard.flower);
     dots(0.04, const Color(0xFFFFF6D8));

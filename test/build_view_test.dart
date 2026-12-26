@@ -7,11 +7,13 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide ChangeNotifierProvider;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/explore/fog.dart';
+import 'package:namer_app/explore/island_map.dart';
 import 'package:namer_app/game/board_turn.dart';
 import 'package:namer_app/game/grid_board_widget.dart';
 import 'package:namer_app/game/grid_providers.dart';
 import 'package:namer_app/game/letter_tile.dart';
 import 'package:namer_app/game/word_landing.dart';
+import 'package:namer_app/letterra/find_scene.dart';
 import 'package:namer_app/letterra/globe_art.dart';
 import 'package:namer_app/letterra/globe_view.dart';
 import 'package:namer_app/letterra/build_scene.dart';
@@ -207,6 +209,23 @@ void main() {
     expect(ref.read(gridGameControllerProvider).boardCells[g], isNull);
     expect(ref.read(gridGameControllerProvider).boardCells[445 * _n + 253], 'G');
     expect(mats(tester).length, lessThan(before));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('what is still to be found stands on its square in Build', (tester) async {
+    await open(tester, lay(0, _village, 445, 240), allWords);
+    final map = IslandMap.letterra(seed: VillageSaveData.kDefaultMapSeed, slot: 0);
+    final seen = <String>{};
+    for (final sp in map.specials) {
+      final pic = findScene(sp, map.bandAtIndex(sp.cell), 0).pic;
+      if (!seen.add(pic)) continue;
+      look(tester, 0, sp.cell ~/ _n + 0.5, sp.cell % _n + 0.5, 1.6);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.bySemanticsLabel(RegExp('Something to find: ')), findsWidgets, reason: pic);
+      await shot(tester, 'find-$pic');
+    }
+    expect(seen.length, greaterThan(9));
     expect(tester.takeException(), isNull);
   });
 
