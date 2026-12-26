@@ -68,7 +68,7 @@ void main() {
           ),
         );
     await tester.pumpWidget(sheet(false));
-    expect(find.textContaining('Spell FORT in the Hills and it helps here'), findsOneWidget);
+    expect(find.textContaining('Spell FORT in the Hills for extra help'), findsOneWidget);
     await tester.pumpWidget(sheet(true));
     expect(find.textContaining('Your Fort helps: Hint points'), findsOneWidget);
   });

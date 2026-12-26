@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math' show Random;
+import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -11,6 +12,7 @@ import '../dictionary/local_meanings.dart';
 import '../dictionary/word_list.dart' show kWordListAsset, loadNotForKids, loadWordList;
 import '../online/bridges_online.dart' show nextGameNumber;
 import '../online/family_online_controller.dart';
+import '../online/family_online_models.dart' show OnlineMember;
 import '../online/posts_online.dart';
 import '../players/players.dart';
 import '../settings/settings_controller.dart';
@@ -1320,6 +1322,13 @@ bool _onlineFamily(FamilyOnlineState online) =>
 bool _phoneFamily(PlayersState players, FamilyOnlineState online) =>
     players.isFamily && !(online.stage == OnlineStage.member && online.family != null);
 
+/// The colour of everyone you may play with: their pawn's.
+final pinColorsProvider = Provider<Map<String, Color>>((ref) => {
+      for (final p in ref.watch(playersProvider).players) p.id: p.color,
+      for (final m in ref.watch(familyOnlineProvider).family?.members ?? const <OnlineMember>[])
+        m.uid: Player(id: m.uid, name: m.name, colorIndex: m.colorIndex).color,
+    });
+
 final skelterTableProvider = Provider<SkelterTable>((ref) {
   final fair = ref.watch(fairProvider);
   final players = ref.watch(playersProvider);
@@ -1756,7 +1765,7 @@ String playTogetherLine(List<FairWaiting> waiting) {
   final one = waiting.single;
   return one.finished || one.partner == null
       ? '1 game is waiting for you'
-      : '${one.partner} has played, your turn to race';
+      : '${one.partner} has played, your turn';
 }
 
 /// The bridge rules with the whole dictionary, loaded once (off the main

@@ -174,7 +174,7 @@ class _Flag extends StatelessWidget {
                       height: 24,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: WColors.coral,
+                        color: WColors.brick,
                         shape: BoxShape.circle,
                         border: Border.all(color: Colors.white, width: 2),
                       ),
@@ -238,7 +238,7 @@ class _Tickets extends StatelessWidget {
 
 /// One game's sheet: a short how-to, the prize line, then the game's own
 /// buttons (the same for every game).
-class FairGameSheet extends StatelessWidget {
+class FairGameSheet extends StatefulWidget {
   const FairGameSheet({
     super.key,
     required this.title,
@@ -248,7 +248,12 @@ class FairGameSheet extends StatelessWidget {
     required this.actions,
     this.foot,
     this.home,
+    this.howToOpen = true,
   });
+
+  /// The steps show until you have played it once; after that they wait
+  /// behind the question mark.
+  final bool howToOpen;
 
   /// spec-44 B: the game's home building and what it does for you.
   final Widget? home;
@@ -263,34 +268,51 @@ class FairGameSheet extends StatelessWidget {
   final String? foot;
 
   @override
+  State<FairGameSheet> createState() => _FairGameSheetState();
+}
+
+class _FairGameSheetState extends State<FairGameSheet> {
+  late bool _howTo = widget.howToOpen;
+
+  @override
   Widget build(BuildContext context) {
+    final s = widget;
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(WSize.gap3, WSize.gap2, WSize.gap3, WSize.gap3),
         child: Column(
-          key: ValueKey('fair-sheet-$title'),
+          key: ValueKey('fair-sheet-${s.title}'),
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(title, style: WText.heading.copyWith(fontSize: 26), textAlign: TextAlign.center),
-            const SizedBox(height: 6),
-            for (var i = 0; i < howTo.length; i++)
+            Row(children: [
+              const SizedBox(width: 48),
+              Expanded(
+                child: Text(s.title, style: WText.heading.copyWith(fontSize: 26), textAlign: TextAlign.center),
+              ),
+              IconButton(
+                key: const ValueKey('fair-how-to'),
+                tooltip: 'How to play',
+                iconSize: 28,
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                color: WColors.ink,
+                icon: Icon(_howTo ? Icons.help : Icons.help_outline),
+                onPressed: () => setState(() => _howTo = !_howTo),
+              ),
+            ]),
+            for (var i = 0; _howTo && i < s.howTo.length; i++)
               Padding(
                 padding: const EdgeInsets.only(bottom: 2),
-                child: Text('${i + 1}. ${howTo[i]}', style: WText.body.copyWith(fontSize: 16, height: 1.25)),
+                child: Text('${i + 1}. ${s.howTo[i]}', style: WText.body.copyWith(fontSize: 16, height: 1.25)),
               ),
             const SizedBox(height: 8),
-            ChunkyCard(
-              color: WColors.sunTint,
-              padding: const EdgeInsets.all(10),
-              child: Text(status, style: WText.bodyBold.copyWith(fontSize: 16)),
-            ),
+            Text(s.status, textAlign: TextAlign.center, style: WText.bodyBold.copyWith(fontSize: 17)),
             const SizedBox(height: 4),
-            Text(prize, style: WText.label),
-            if (foot != null) Text(foot!, style: WText.label),
-            if (home != null) ...[const SizedBox(height: 8), home!],
-            const SizedBox(height: 10),
-            for (final a in actions) ...[a, const SizedBox(height: 8)],
+            Text(s.prize, textAlign: TextAlign.center, style: WText.label),
+            if (s.foot != null) Text(s.foot!, textAlign: TextAlign.center, style: WText.label),
+            if (s.home != null) ...[const SizedBox(height: 10), s.home!],
+            const SizedBox(height: 12),
+            for (final a in s.actions) ...[a, const SizedBox(height: 8)],
           ],
         ),
       ),
@@ -339,7 +361,7 @@ class FairHomeLine extends ConsumerWidget {
         const SizedBox(width: 10),
         Expanded(
           child: Text(
-            built ? game.helpLine : 'Spell ${game.home}$where and it helps here: ${game.helper}',
+            built ? game.helpLine : 'Spell ${game.home}$where for extra help in this game.',
             style: WText.body.copyWith(fontSize: 15, height: 1.25),
           ),
         ),

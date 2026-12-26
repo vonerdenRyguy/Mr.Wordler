@@ -35,6 +35,12 @@ class StreetBuilding extends StreetHit {
   final int run;
 }
 
+/// A shrine, by its picture.
+class StreetShrine extends StreetHit {
+  const StreetShrine(this.pic);
+  final String pic;
+}
+
 /// A villager home: the house, and the letters in its walls.
 class StreetHome extends StreetHit {
   const StreetHome(this.home);

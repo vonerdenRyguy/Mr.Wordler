@@ -35,6 +35,8 @@ import 'port_view.dart' show paintGoldStar;
 // Art is placeholder, drawn in code.
 
 /// One person's village as the globe draws it.
+typedef ShrineSpot = ({String pic, int cell});
+
 class GlobeVillage {
   const GlobeVillage({
     required this.slot,
@@ -49,7 +51,11 @@ class GlobeVillage {
     this.roadsTo = const [],
     this.mine = false,
     this.tile,
+    this.shrines = const [],
   });
+
+  /// The shrines found: which picture, and the square each was found on.
+  final List<ShrineSpot> shrines;
 
   /// Your own village: its plain words wear the Shop's tile colour.
   final bool mine;
@@ -487,7 +493,24 @@ class GlobePainter extends CustomPainter {
     this.emptyHarbors = const {},
     this.liftingMist = const {},
     this.liveTowns = false,
+    this.tagsAvoid,
   });
+
+  /// Where the zoom buttons are: names slide aside, never under them.
+  final Rect? tagsAvoid;
+
+  Size _canvasSize = Size.zero;
+
+  Offset _clearOf(Offset center, double w, double h) {
+    var x = center.dx;
+    final width = _canvasSize.width;
+    if (width > w + 8) x = x.clamp(4 + w / 2, width - 4 - w / 2).toDouble();
+    final off = tagsAvoid;
+    if (off != null && Rect.fromCenter(center: Offset(x, center.dy), width: w, height: h).overlaps(off.inflate(4))) {
+      x = off.left - 6 - w / 2;
+    }
+    return Offset(x, center.dy);
+  }
 
   /// The towns' houses and people are a layer of their own over this one
   /// (TownLayer), so only their paths are drawn here.
@@ -537,6 +560,7 @@ class GlobePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    _canvasSize = size;
     final proj = GlobeProjection(size: size, centerLon: centerLon, centerLat: centerLat, zoom: zoom, rollBase: rollBase, closeUp: closeUp);
     final outline = proj.silhouette();
     final disc = outline.getBounds();
@@ -1599,7 +1623,7 @@ class GlobePainter extends CustomPainter {
     }
   }
 
-  void _tag(Canvas canvas, String text, Offset center, Color color) {
+  void _tag(Canvas canvas, String text, Offset at, Color color) {
     final tp = TextPainter(
       text: TextSpan(
         text: text,
@@ -1613,6 +1637,7 @@ class GlobePainter extends CustomPainter {
       textDirection: TextDirection.ltr,
       textScaler: TextScaler.noScaling,
     )..layout(maxWidth: 120);
+    final center = _clearOf(at, tp.width + 16, tp.height + 6);
     final rect = RRect.fromRectAndRadius(
       Rect.fromCenter(center: center, width: tp.width + 16, height: tp.height + 6),
       const Radius.circular(10),
@@ -1630,6 +1655,7 @@ class GlobePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(GlobePainter oldDelegate) =>
+      oldDelegate.tagsAvoid != tagsAvoid ||
       oldDelegate.centerLon != centerLon ||
       oldDelegate.centerLat != centerLat ||
       oldDelegate.rollBase != rollBase ||

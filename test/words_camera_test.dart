@@ -29,4 +29,21 @@ void main() {
     expect(lettersCenter(board, 10), (r: 1, c: 2));
     expect(lettersCenter(List<String?>.filled(100, null), 10, emptyCell: 57), (r: 5, c: 7));
   });
+
+  test('the village opens where you last built, else on its busiest spot, never on empty grass', () {
+    const w = 60;
+    final board = List<String?>.filled(w * w, null);
+    // Two parts with nothing between: a few letters up top, more at the bottom.
+    for (final c in [5, 6, 7]) {
+      board[5 * w + c] = 'A';
+    }
+    for (var c = 40; c < 47; c++) {
+      board[50 * w + c] = 'B';
+    }
+    expect(board[villageOpening(board, w, emptyCell: 0)], 'B');
+    expect(villageOpening(board, w, last: 5 * w + 6, emptyCell: 0), 5 * w + 6);
+    // That letter has been picked up again since.
+    expect(board[villageOpening(board, w, last: 9, emptyCell: 0)], 'B');
+    expect(villageOpening(List<String?>.filled(w * w, null), w, last: 9, emptyCell: 77), 77);
+  });
 }

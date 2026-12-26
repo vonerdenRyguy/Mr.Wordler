@@ -32,11 +32,11 @@ import '../ui/loading_screen.dart';
 
 const List<Color> _kPins = [WColors.sky, WColors.coral, WColors.leaf, WColors.lilac, WColors.sun];
 
-Color _pinColor(String who) => who == kBalloonMrW
+Color _pinColor(String who, Map<String, Color> colors) => who == kBalloonMrW
     ? WColors.lilac
     : who == kBalloonGame
         ? WColors.card
-        : _kPins[who.hashCode.abs() % _kPins.length];
+        : colors[who] ?? _kPins[who.hashCode.abs() % _kPins.length];
 
 class BalloonScreen extends ConsumerStatefulWidget {
   const BalloonScreen({super.key});
@@ -454,7 +454,7 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
       const SizedBox(height: 4),
       Text('${count.round()} of ${b.goal} sandbags',
           key: const ValueKey('balloon-bags'), style: WText.label.copyWith(color: WColors.ink)),
-      Text('${b.topic.title} weigh double', style: WText.label.copyWith(fontWeight: FontWeight.w400, color: WColors.ink)),
+      Text('Words about ${b.topic.title.toLowerCase()} weigh double', style: WText.label.copyWith(fontWeight: FontWeight.w400, color: WColors.ink)),
     ]);
   }
 
@@ -482,7 +482,7 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
             width: 18,
             height: 18,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: _pinColor(by), shape: BoxShape.circle, border: Border.all(color: WColors.ink)),
+            decoration: BoxDecoration(color: _pinColor(by, ref.watch(pinColorsProvider)), shape: BoxShape.circle, border: Border.all(color: WColors.ink)),
             child: Text((name ?? '?').characters.first.toUpperCase(),
                 style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: WColors.ink)),
           ),
@@ -560,7 +560,7 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
               const SizedBox(height: 6),
               _chainWrap(b),
               Text(
-                'Your word starts with $next, the last letter of ${b.lastWord}. ${b.topic.title} weigh double this week.',
+                'Your word starts with $next, the last letter of ${b.lastWord}. Words about ${b.topic.title.toLowerCase()} weigh double.',
                 key: const ValueKey('balloon-instruction'),
                 textAlign: TextAlign.center,
                 style: WText.label.copyWith(fontWeight: FontWeight.w400, color: WColors.ink),
@@ -628,6 +628,7 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
                   child: ChunkyButton(
                     key: const ValueKey('balloon-hint'),
                     label: 'Hint',
+                  icon: Icons.lightbulb,
                     kind: ChunkyKind.secondary,
                     expand: true,
                     onPressed: _thinking ? null : _hint,
@@ -635,7 +636,7 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
                 ),
               ]),
               const SizedBox(height: 4),
-              Text('Next person starts with ${working.length >= 2 ? working[working.length - 1] : '…'}.',
+              Text(working.length < 2 ? '' : 'Next person starts with ${working[working.length - 1]}.',
                   key: const ValueKey('balloon-next'),
                   textAlign: TextAlign.center,
                   style: WText.label.copyWith(fontWeight: FontWeight.w400, color: WColors.ink)),

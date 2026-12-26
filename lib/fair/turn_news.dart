@@ -5,7 +5,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../letterra/planet.dart';
 import '../letterra/planet_data.dart';
 import '../online/family_online_controller.dart';
+import '../online/bridges_online.dart';
 import '../online/family_villages.dart';
+import '../online/posts_online.dart';
+import '../online/tugs_online.dart';
 import '../players/players.dart';
 import 'fair_controller.dart';
 import 'picture_post.dart';
@@ -181,52 +184,75 @@ List<TurnNews> turnNews(WidgetRef ref) {
   Player? member(String id) => online.family?.member(id) == null ? null : familyPlayer(online, id);
   Player? onPhone(String id) => switch (players.byId(id)) { final p? => phonePlanetPlayer(p), null => null };
 
-  // Tug of Words: they have played their round and now it's yours, or they
-  // played last and it's over.
-  bool theyJustPulled(TugGame g, int seat) => g.finished[1 - seat] && (!g.finished[seat] || g.first == seat);
-  // Word Bridge: they laid the last planks.
-  bool theyLaid(BridgeGame g, int seat) => g.planks.isNotEmpty && g.planks.last.seat != seat;
-
   final posts = ref.read(postTableProvider);
   final out = <TurnNews>[
     for (final t in ref.read(fairPhoneTugProvider))
-      if (t.waitingOn(me) && theyJustPulled(t.game, t.game.seatOf(me)))
+      if (t.waitingOn(me) && _theyJustPulled(t.game, t.game.seatOf(me)))
         if (onPhone(t.partnerOf(me)) case final p?)
           TugNews(match: t.game, kind: TugWith.phone, seat: t.game.seatOf(me), partner: p),
     for (final b in ref.read(fairPhoneProvider))
-      if (b.waitingOn(me) && theyLaid(b.game, b.seatOf(me)))
+      if (b.waitingOn(me) && _theyLaid(b.game, b.seatOf(me)))
         if (onPhone(b.partnerOf(me)) case final p?)
           BridgeNews(id: b.id, bridge: b.game, kind: BridgeWith.phone, partner: p),
-    if (uid != null) ...[
-      for (final t in online.tugs)
-        if (t.has(uid) && theyJustPulled(t.game, t.seatOf(uid)) && !claimed.contains(tugClaimKey(t.id)))
-          if (member(t.partnerOf(uid)) case final p?)
-            TugNews(match: t.game, kind: TugWith.online, seat: t.seatOf(uid), partner: p),
-      for (final b in online.bridges)
-        if (b.has(uid) && theyLaid(b.game, b.seatOf(uid)) && (b.game.done ? !claimed.contains(b.id) : b.turnOf(uid)))
-          if (member(b.partnerOf(uid)) case final p?)
-            BridgeNews(id: b.id, bridge: b.game, kind: BridgeWith.online, partner: p, movedAt: b.movedAt),
-    ],
+    if (uid != null)
+      ...onlineTurnNews(uid: uid, tugs: online.tugs, bridges: online.bridges, claimed: claimed, member: member),
     if (posts.mode != PostMode.mrW)
-      for (final p in posts.posts)
+      ..._postNews(posts.posts, posts.me, claimed, posts.mode == PostMode.online ? member : onPhone),
+  ];
+  return _inOrder(out);
+}
+
+// Tug of Words: they have played their round and now it's yours, or they
+// played last and it's over.
+bool _theyJustPulled(TugGame g, int seat) => g.finished[1 - seat] && (!g.finished[seat] || g.first == seat);
+// Word Bridge: they laid the last planks.
+bool _theyLaid(BridgeGame g, int seat) => g.planks.isNotEmpty && g.planks.last.seat != seat;
+
+Iterable<TurnNews> _postNews(
+        Iterable<Post> posts, String me, Iterable<String> claimed, Player? Function(String id) who) =>
+    [
+      for (final p in posts)
         if (p.from != kPostMrW &&
             p.to != kPostMrW &&
-            ((p.to == posts.me && p.isSent && !p.done) ||
-                (p.from == posts.me && p.done && !claimed.contains(postClaimKey(p.id)))))
-          if ((posts.mode == PostMode.online ? member : onPhone)(p.to == posts.me ? p.from : p.to) case final who?)
-            PostNews(post: p, partner: who),
-  ];
+            ((p.to == me && p.isSent && !p.done) || (p.from == me && p.done && !claimed.contains(postClaimKey(p.id)))))
+          if (who(p.to == me ? p.from : p.to) case final partner?) PostNews(post: p, partner: partner),
+    ];
+
+/// The same, only from the online games and with nothing but their own data, so
+/// the check that runs while the app is closed can use it too. Oldest first.
+List<TurnNews> onlineTurnNews({
+  required String uid,
+  List<OnlineTug> tugs = const [],
+  List<OnlineBridge> bridges = const [],
+  List<OnlinePost> posts = const [],
+  required Iterable<String> claimed,
+  required Player? Function(String uid) member,
+}) =>
+    _inOrder([
+      for (final t in tugs)
+        if (t.has(uid) && _theyJustPulled(t.game, t.seatOf(uid)) && !claimed.contains(tugClaimKey(t.id)))
+          if (member(t.partnerOf(uid)) case final p?)
+            TugNews(match: t.game, kind: TugWith.online, seat: t.seatOf(uid), partner: p),
+      for (final b in bridges)
+        if (b.has(uid) && _theyLaid(b.game, b.seatOf(uid)) && (b.game.done ? !claimed.contains(b.id) : b.turnOf(uid)))
+          if (member(b.partnerOf(uid)) case final p?)
+            BridgeNews(id: b.id, bridge: b.game, kind: BridgeWith.online, partner: p, movedAt: b.movedAt),
+      ..._postNews([for (final p in posts) p.post], uid, claimed, member),
+    ]);
+
+List<TurnNews> _inOrder(List<TurnNews> out) {
   // (A stable order: two at the same moment stay as they came.)
   final at = {for (final (i, n) in out.indexed) n: i};
   return out..sort((a, b) => a.movedAt != b.movedAt ? a.movedAt - b.movedAt : at[a]! - at[b]!);
 }
 
-const _seenKey = 'tugScenesSeen';
+/// Which turns Home has shown, per player.
+const turnScenesSeenKey = 'tugScenesSeen';
 
 /// The newest turn not shown yet, or null. All of them count as shown from now
 /// on: only the newest gets a scene, the rest wait on the Games button.
 Future<TurnNews?> takeTurnNews(WidgetRef ref) async {
-  final key = PlayerKeys.of(_seenKey);
+  final key = PlayerKeys.of(turnScenesSeenKey);
   final news = turnNews(ref);
   final prefs = await SharedPreferences.getInstance();
   final seen = prefs.getStringList(key) ?? const [];

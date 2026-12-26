@@ -211,17 +211,29 @@ class IslandMap {
     int slot = 0,
     Set<int>? takenSlots,
     Set<int> familySlots = const {},
-  }) =>
-      IslandMap(
-        seed: seed,
-        homes: [harborCell(slot)],
-        boardWidth: kPlanetBoard,
-        boardHeight: kPlanetBoard,
-        layout: MapLayout.letterra,
-        slot: slot,
-        takenSlots: takenSlots ?? {slot},
-        familySlots: familySlots,
-      );
+  }) {
+    final taken = takenSlots ?? {slot};
+    final key = '$seed $slot ${taken.toList()..sort()} ${familySlots.toList()..sort()}';
+    // Home, the village, Me and the villagers all ask for the same map; making
+    // it takes a phone long enough to see, and it never changes. The last few
+    // are kept.
+    final made = _made.remove(key) ??
+        IslandMap(
+          seed: seed,
+          homes: [harborCell(slot)],
+          boardWidth: kPlanetBoard,
+          boardHeight: kPlanetBoard,
+          layout: MapLayout.letterra,
+          slot: slot,
+          takenSlots: {...taken},
+          familySlots: {...familySlots},
+        );
+    _made[key] = made;
+    if (_made.length > 8) _made.remove(_made.keys.first);
+    return made;
+  }
+
+  static final _made = <String, IslandMap>{};
 
   bool get isLetterra => layout == MapLayout.letterra;
 
@@ -565,14 +577,16 @@ class IslandMap {
       Band.cloudCap,
     ];
     const lo = kLanternRow - kShoreEdge, hi = kLanternRow + kShoreEdge;
-    for (var b = 0; b < bands.length; b++) {
-      final cells = <int>[];
-      for (var r = lo; r <= hi; r++) {
-        for (var c = lo; c <= hi; c++) {
-          if (bandAt(r, c) != bands[b] || inAnyWedge(r, c) || isBay(r, c, takenSlots)) continue;
-          cells.add(r * boardWidth + c);
-        }
+    final cellsOf = {for (final b in bands) b: <int>[]};
+    for (var r = lo; r <= hi; r++) {
+      for (var c = lo; c <= hi; c++) {
+        // (No bay needs leaving out: every bay is in a wedge.)
+        final cells = cellsOf[bandAt(r, c)];
+        if (cells != null && !inAnyWedge(r, c)) cells.add(r * boardWidth + c);
       }
+    }
+    for (var b = 0; b < bands.length; b++) {
+      final cells = cellsOf[bands[b]]!;
       for (var k = 0; k < 2 && cells.isNotEmpty; k++) {
         final cell = cells[rng.nextInt(cells.length)];
         cells.remove(cell);

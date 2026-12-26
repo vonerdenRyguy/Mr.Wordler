@@ -39,9 +39,12 @@ const List<Offset> kDuckSpots = [
   Offset(0.1972, 0.521),
   Offset(0.5473, 0.487),
   Offset(0.7999, 0.519),
-  Offset(0.3339, 0.841),
-  Offset(0.6793, 0.869),
+  Offset(0.3339, 0.82),
+  Offset(0.6793, 0.845),
 ];
+
+/// Which ducks look right, so no beak meets the next duck.
+const _looksRight = [false, true, true, true, false, true, false, true];
 
 const String _kMrWId = '_mrw';
 
@@ -74,7 +77,7 @@ class _DuckPondScreenState extends ConsumerState<DuckPondScreen>
   void initState() {
     super.initState();
     _bob = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 2600));
+        vsync: this, duration: const Duration(milliseconds: 5200));
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
@@ -122,7 +125,7 @@ class _DuckPondScreenState extends ConsumerState<DuckPondScreen>
     });
     if (!ref.read(settingsProvider).reduceMotion &&
         !Platform.environment.containsKey('FLUTTER_TEST')) {
-      _bob.repeat(reverse: true);
+      _bob.repeat();
     }
     if (_save.done) await _pay();
   }
@@ -319,7 +322,8 @@ class _DuckPondScreenState extends ConsumerState<DuckPondScreen>
   Widget _pondPicture(Pond pond, {required bool playable}) {
     final reduce = ref.watch(settingsProvider).reduceMotion;
     return LayoutBuilder(builder: (context, box) {
-      final w = min(box.maxWidth, 300.0);
+      // Bigger where there is room for it.
+      final w = min(box.maxWidth, MediaQuery.sizeOf(context).height >= 820 ? 350.0 : 300.0);
       final h = w * 770 / 780;
       return Center(
         child: Container(
@@ -335,17 +339,21 @@ class _DuckPondScreenState extends ConsumerState<DuckPondScreen>
                 child: const FairSceneView(scene: FairScene.pond)),
             for (var i = 0; i < pond.letters.length; i++)
               Positioned(
-                left: kDuckSpots[i].dx * w - 24,
-                top: kDuckSpots[i].dy * h - 24,
-                width: 48,
-                height: 48,
+                left: kDuckSpots[i].dx * w - 35,
+                top: kDuckSpots[i].dy * h - 28,
+                width: 70,
+                height: 62,
                 child: AnimatedBuilder(
                   animation: _bob,
-                  builder: (context, _) => Transform.translate(
-                    offset: Offset(
-                        0, reduce ? 0 : sin((_bob.value + i / 8) * 2 * pi) * 2),
-                    child: _duckTile(pond, i, playable),
-                  ),
+                  // Each duck rocks a little and paddles to and fro.
+                  builder: (context, duck) {
+                    final a = reduce ? 0.0 : (_bob.value + i * 0.37) * 2 * pi;
+                    return Transform.translate(
+                      offset: Offset(sin(a) * 3, sin(a * 2) * 1.6),
+                      child: Transform.rotate(angle: reduce ? 0 : sin(a * 2 + 1) * 0.04, child: duck),
+                    );
+                  },
+                  child: RepaintBoundary(child: _duckTile(pond, i, playable)),
                 ),
               ),
           ]),
@@ -363,13 +371,16 @@ class _DuckPondScreenState extends ConsumerState<DuckPondScreen>
         key: ValueKey('duck-$i'),
         behavior: HitTestBehavior.opaque,
         onTap: playable ? () => _tapDuck(i) : null,
-        child: Center(
-          child: Opacity(
-            opacity: used ? 0.35 : 1,
-            child:
-                PondTile(letter: pond.letters[i], size: 40, glow: _glow == i),
+        child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+          Positioned.fill(child: CustomPaint(painter: DuckPainter(flip: _looksRight[i]))),
+          // A picked letter hops off its duck and into your word.
+          AnimatedScale(
+            scale: used ? 0 : 1,
+            duration: Duration(milliseconds: ref.read(settingsProvider).reduceMotion ? 0 : 180),
+            curve: Curves.easeInOut,
+            child: PondTile(letter: pond.letters[i], size: 36, glow: _glow == i),
           ),
-        ),
+        ]),
       ),
     );
   }
@@ -447,14 +458,12 @@ class _DuckPondScreenState extends ConsumerState<DuckPondScreen>
                 ],
               ]),
               const SizedBox(height: 6),
-              SizedBox(
-                height: 20,
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 20),
                 child: Text(
                   _message ??
-                      'About ${_hiding(pond)} words are hiding. Find your best three!',
+                      '${_hiding(pond)} words or so to find. Keep three!',
                   key: const ValueKey('pond-message'),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: WText.label.copyWith(
                       color: _message == null || _good
@@ -491,6 +500,7 @@ class _DuckPondScreenState extends ConsumerState<DuckPondScreen>
                 ChunkyButton(
                   key: const ValueKey('pond-hint'),
                   label: 'Hint',
+                  icon: Icons.lightbulb,
                   kind: ChunkyKind.secondary,
                   onPressed: _hint,
                 ),

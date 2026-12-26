@@ -120,7 +120,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('first-tip-ok')));
     await tester.pumpAndSettle();
 
-    // Straight after: nothing, and the Journey's tip is still to come.
+    // Straight after: nothing, and the building tip is still to come.
     await tester.tap(find.text('ask journey'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('first-tip')), findsNothing);
@@ -131,7 +131,7 @@ void main() {
     firstTipGap = Duration.zero;
     await tester.tap(find.text('ask journey'));
     await tester.pumpAndSettle();
-    expect(find.text('The Journey'), findsOneWidget);
+    expect(find.text('What to build next'), findsOneWidget);
   });
 
   testWidgets('Sprout players get a Hear button that reads the tip aloud', (tester) async {

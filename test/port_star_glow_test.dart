@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart' hide ChangeNotifierProvi
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/explore/fog.dart';
 import 'package:namer_app/explore/island_map.dart';
+import 'package:namer_app/explore/shrine_powers.dart';
+import 'package:namer_app/letterra/street.dart';
 import 'package:namer_app/explore/regions.dart';
 import 'package:namer_app/game/grid_board_widget.dart';
 import 'package:namer_app/game/grid_providers.dart';
@@ -20,7 +22,6 @@ import 'package:namer_app/letterra/port.dart';
 import 'package:namer_app/letterra/port_view.dart';
 import 'package:namer_app/letterra/something_to_find.dart';
 import 'package:namer_app/letterra/street.dart' show kHouseZoom;
-import 'package:namer_app/screens/journey_screen.dart';
 import 'package:namer_app/main.dart';
 import 'package:namer_app/settings/word_level.dart';
 import 'package:namer_app/util/theme_notifier.dart';
@@ -309,7 +310,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the goal card opens the Journal', (tester) async {
+  testWidgets('the goal card opens that region\'s card, right on the planet', (tester) async {
     await start(tester, save: _save(_word('WELL', _c(459, 248))));
     await tester.tap(find.byType(GlobeView));
     await tester.pumpAndSettle();
@@ -318,7 +319,51 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('planet-goal')));
     await tester.pumpAndSettle();
-    expect(find.byType(JourneyScreen), findsOneWidget);
+    expect(find.byKey(const ValueKey('stop-sunnyShore')), findsOneWidget);
+    expect(find.byType(GlobeView), findsOneWidget);
+    // Build here goes to Words, at your letters.
+    await tester.tap(find.byKey(const ValueKey('build-HUT')));
+    await tester.pumpAndSettle();
+    expect(find.byType(GridBoardView), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('each shrine does something once a day when you tap it', (tester) async {
+    final save = _save(_word('WELL', _c(459, 248)))
+      ..['shrines'] = [for (final k in ShrineKind.values) k.name];
+    await start(tester, save: save);
+    await tester.tap(find.byType(GlobeView));
+    await tester.pumpAndSettle();
+    await closeMoments(tester);
+    Future<void> open(ShrineKind k) async {
+      tester.widget<GlobeView>(find.byType(GlobeView)).onStreetTap!(StreetShrine(k.pic));
+      await tester.pumpAndSettle();
+      expect(find.text(k.displayName), findsOneWidget);
+    }
+
+    for (final (k, said) in [
+      (ShrineKind.sight, 'Here is '),
+      (ShrineKind.wind, 'Whoosh!'),
+      (ShrineKind.plenty, 'Here is your Q!'),
+    ]) {
+      await open(k);
+      await tester.tap(find.byKey(const ValueKey('shrine-use')));
+      await tester.pumpAndSettle();
+      if (k == ShrineKind.plenty) {
+        await tester.tap(find.byKey(const ValueKey('shrine-letter-Q')));
+        await tester.pumpAndSettle();
+      }
+      expect(find.textContaining(said), findsOneWidget);
+      await open(k);
+      expect(find.byKey(const ValueKey('shrine-use')), findsNothing);
+      expect(find.text('Come back tomorrow.'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+    }
+    // Nobody lives here yet to sing to, so it isn't used up.
+    await open(ShrineKind.songs);
+    expect(find.text('It will sing when a villager moves in.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('with the Shrine of Sight three things glow', (tester) async {

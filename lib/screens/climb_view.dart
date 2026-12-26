@@ -337,9 +337,12 @@ class _ClimbHeroState extends State<ClimbHero> with TickerProviderStateMixin {
       // the mountain
       Positioned.fromRect(
         rect: img,
-        child: ColorFiltered(
-          colorFilter: ColorFilter.matrix(_tint(sky)),
-          child: Image.asset('assets/climb/mountain.png', fit: BoxFit.fill, filterQuality: FilterQuality.medium),
+        // Tinted once and kept, not on every frame.
+        child: RepaintBoundary(
+          child: ColorFiltered(
+            colorFilter: ColorFilter.matrix(_tint(sky)),
+            child: Image.asset('assets/climb/mountain.png', fit: BoxFit.fill, filterQuality: FilterQuality.medium),
+          ),
         ),
       ),
       if (widget.layerLine != null)
@@ -426,10 +429,8 @@ class _ClimbHeroState extends State<ClimbHero> with TickerProviderStateMixin {
       top: img.top + img.height * y - cw * .3,
       width: cw,
       child: IgnorePointer(
-        child: Opacity(
-          opacity: dark ? .35 : .85,
-          child: Image.asset('assets/climb/cloud.png', filterQuality: FilterQuality.medium),
-        ),
+        child: Image.asset('assets/climb/cloud.png',
+            opacity: AlwaysStoppedAnimation(dark ? .35 : .85), filterQuality: FilterQuality.medium),
       ),
     );
   }
@@ -498,13 +499,12 @@ class _ClimbHeroState extends State<ClimbHero> with TickerProviderStateMixin {
               // shadow on the ground
               Positioned(
                 top: 30 + ph - pw * .16,
-                child: Opacity(
-                  opacity: (1 - (hop + drop) / (ph * 2)).clamp(.2, 1.0) * .35,
-                  child: Container(
-                    width: pw * 1.1,
-                    height: pw * .32,
-                    decoration: BoxDecoration(color: WColors.ink, borderRadius: BorderRadius.circular(pw)),
-                  ),
+                child: Container(
+                  width: pw * 1.1,
+                  height: pw * .32,
+                  decoration: BoxDecoration(
+                      color: WColors.ink.withOpacity((1 - (hop + drop) / (ph * 2)).clamp(.2, 1.0) * .35),
+                      borderRadius: BorderRadius.circular(pw)),
                 ),
               ),
               if (p.me)
@@ -520,11 +520,11 @@ class _ClimbHeroState extends State<ClimbHero> with TickerProviderStateMixin {
                   child: SizedBox(
                     width: pw,
                     height: ph,
-                    child: ColorFiltered(
-                      colorFilter: ColorFilter.mode(p.color, BlendMode.modulate),
-                      child: Image.asset('assets/climb/pawn.png',
-                          fit: BoxFit.contain, filterQuality: FilterQuality.medium),
-                    ),
+                    child: Image.asset('assets/climb/pawn.png',
+                        color: p.color,
+                        colorBlendMode: BlendMode.modulate,
+                        fit: BoxFit.contain,
+                        filterQuality: FilterQuality.medium),
                   ),
                 ),
               ),
@@ -678,7 +678,9 @@ class _Header extends StatelessWidget {
     final shadow = [Shadow(color: (dark ? WColors.ink : WColors.white).withOpacity(.7), blurRadius: 6)];
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        // (Kept: its soft glow is slow to draw.)
+        child: RepaintBoundary(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Semantics(
             header: true,
             child: FittedBox(
@@ -695,7 +697,7 @@ class _Header extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: WText.label.copyWith(color: ink, shadows: shadow)),
-        ]),
+        ])),
       ),
       if (streak >= 2) ...[
         const SizedBox(width: 8),

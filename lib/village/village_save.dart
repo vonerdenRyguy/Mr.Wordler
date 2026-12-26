@@ -106,6 +106,9 @@ class VillageSaveData {
   /// Shrine kinds the player has unlocked.
   final Set<ShrineKind> shrines;
 
+  /// The day each shrine's power was last used (`dailyDateKey`).
+  final Map<String, String> shrineDays;
+
   /// XP levels at which the level-up treat has already been claimed.
   final Set<int> levelTreats;
 
@@ -222,6 +225,7 @@ class VillageSaveData {
     this.everWords = const {},
     this.foundSpecials = const {},
     this.shrines = const {},
+    this.shrineDays = const {},
     this.levelTreats = const {},
     this.villagers = const VillagerBook(),
     this.tidiedLoose = false,
@@ -286,6 +290,7 @@ class VillageSaveData {
         everWords: everWords,
         foundSpecials: foundSpecials,
         shrines: shrines,
+        shrineDays: shrineDays,
         levelTreats: levelTreats,
         villagers: villagers ?? this.villagers,
         tidiedLoose: tidiedLoose,
@@ -330,6 +335,7 @@ class VillageSaveData {
         'everWords': everWords.toList(),
         'foundSpecials': foundSpecials.toList(),
         'shrines': shrines.map((s) => s.name).toList(),
+        if (shrineDays.isNotEmpty) 'shrineDays': shrineDays,
         'levelTreats': levelTreats.toList(),
         // spec-16
         'villagers': villagers.toJson(),
@@ -392,6 +398,9 @@ class VillageSaveData {
         everWords: (json['everWords'] as List?)?.map((e) => e as String).toSet() ?? const {},
         foundSpecials:
             (json['foundSpecials'] as List?)?.map((e) => e as String).toSet() ?? const {},
+        shrineDays: {
+          for (final e in ((json['shrineDays'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}',
+        },
         shrines: (json['shrines'] as List?)
                 ?.map((e) => ShrineKind.values.byName(e as String))
                 .toSet() ??

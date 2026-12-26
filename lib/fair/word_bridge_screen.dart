@@ -21,6 +21,7 @@ import '../ui/tokens.dart';
 import 'fair_homes.dart';
 import '../ui/wordler_scaffold.dart';
 import 'fair_controller.dart';
+import 'play_scenes.dart';
 import 'word_bridge.dart';
 import '../ui/loading_screen.dart';
 
@@ -289,6 +290,7 @@ class _WordBridgeScreenState extends ConsumerState<WordBridgeScreen> {
     }
     return WordlerScaffold(
       title: 'Word Bridge',
+      fair: true,
       body: rules == null || g == null || (_kind != BridgeWith.mrW && (_seat < 0 || _partner == null))
           ? const WordlerLoading()
           : _body(rules, g, me),
@@ -312,9 +314,8 @@ class _WordBridgeScreenState extends ConsumerState<WordBridgeScreen> {
     final seat = _seat;
     final partnerName = _partnerName;
     final wantColor = _kind == BridgeWith.mrW ? _mrWColor : _partner!.color;
-    // Two seats never share a colour.
-    final partnerColor =
-        wantColor == me.color ? kPlayerColors.firstWhere((c) => c != me.color && c != WColors.white) : wantColor;
+    final partnerColor = otherColor(wantColor, me.color);
+    final them = Player(id: _partner?.id ?? '', name: partnerName, colorIndex: kPlayerColors.indexOf(partnerColor));
     final myTurn = g.turn == seat && !g.done && !_mrWThinking;
     final hand = g.hands[seat];
     final theirs = g.hands[1 - seat];
@@ -348,8 +349,9 @@ class _WordBridgeScreenState extends ConsumerState<WordBridgeScreen> {
               length: g.length,
               planks: g.planks,
               pending: [for (final i in _set) hand[i]],
-              colorOf: (s) => s == seat ? me.color : partnerColor,
-              pendingColor: me.color,
+              mySeat: seat,
+              me: me,
+              partner: them,
               onTapPending: (k) => setState(() => _set.removeAt(k)),
             ),
             const SizedBox(height: WSize.gap3),
@@ -375,7 +377,15 @@ class _WordBridgeScreenState extends ConsumerState<WordBridgeScreen> {
             ]),
             const SizedBox(height: WSize.gap2),
             if (_note != null)
-              Text(_note!, key: const ValueKey('bridge-note'), style: WText.body, textAlign: TextAlign.center),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: WColors.card,
+                  border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
+                  borderRadius: BorderRadius.circular(WSize.radiusCard),
+                ),
+                child: Text(_note!, key: const ValueKey('bridge-note'), style: WText.body, textAlign: TextAlign.center),
+              ),
             const Spacer(),
             Text('Your letters', style: WText.label),
             const SizedBox(height: WSize.gap2),
@@ -465,6 +475,7 @@ class _WordBridgeScreenState extends ConsumerState<WordBridgeScreen> {
                   child: ChunkyButton(
                     key: const ValueKey('bridge-hint'),
                     label: 'Hint',
+                  icon: Icons.lightbulb,
                     kind: ChunkyKind.secondary,
                     expand: true,
                     onPressed: myTurn ? () => _hint(rules, g) : null,
@@ -514,75 +525,48 @@ class _FinishedButtons extends StatelessWidget {
 }
 
 /// The river with one plank per letter: laid ones in their layer's colour,
-/// the ones you are setting in yours (tap to take back), dashed for the rest.
+/// the ones you are setting in yours (tap to take back), open for the rest.
 class _River extends StatelessWidget {
   const _River({
     required this.length,
     required this.planks,
     required this.pending,
-    required this.colorOf,
-    required this.pendingColor,
+    required this.mySeat,
+    required this.me,
+    required this.partner,
     required this.onTapPending,
   });
 
   final int length;
   final List<Plank> planks;
   final List<String> pending;
-  final Color Function(int seat) colorOf;
-  final Color pendingColor;
+  final int mySeat;
+  final Player me, partner;
   final ValueChanged<int> onTapPending;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: WSize.gap3, horizontal: WSize.gap2),
-      decoration: BoxDecoration(
-        color: WColors.sky,
-        border: Border.all(color: WColors.ink, width: WSize.outline),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.home_rounded, size: 30, color: WColors.ink),
-          Expanded(
-            child: LayoutBuilder(builder: (context, box) {
-              final side = min(48.0, (box.maxWidth - 4 * length) / length);
-              return Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (var i = 0; i < length; i++)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2),
-                      child: SizedBox(
-                        width: side,
-                        height: side,
-                        child: i < planks.length
-                            ? LetterTile(letter: planks[i].letter, faceColor: colorOf(planks[i].seat))
-                            : i - planks.length < pending.length
-                                ? GestureDetector(
-                                    key: ValueKey('bridge-pending-${i - planks.length}'),
-                                    onTap: () => onTapPending(i - planks.length),
-                                    child: Opacity(
-                                      opacity: 0.75,
-                                      child: LetterTile(letter: pending[i - planks.length], faceColor: pendingColor),
-                                    ),
-                                  )
-                                : Container(
-                                    decoration: BoxDecoration(
-                                      color: WColors.white.withOpacity(0.25),
-                                      border: Border.all(color: WColors.white, width: 2),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                  ),
-                      ),
+  Widget build(BuildContext context) => RiverScene(
+        length: length,
+        left: me,
+        right: partner,
+        plank: (i, side) => i < planks.length
+            ? LetterTile(
+                letter: planks[i].letter, faceColor: planks[i].seat == mySeat ? me.color : partner.color)
+            : i - planks.length < pending.length
+                ? GestureDetector(
+                    key: ValueKey('bridge-pending-${i - planks.length}'),
+                    onTap: () => onTapPending(i - planks.length),
+                    child: Opacity(
+                      opacity: 0.8,
+                      child: LetterTile(letter: pending[i - planks.length], faceColor: me.color),
                     ),
-                ],
-              );
-            }),
-          ),
-          const Icon(Icons.cottage_rounded, size: 30, color: WColors.ink),
-        ],
-      ),
-    );
-  }
+                  )
+                : Container(
+                    decoration: BoxDecoration(
+                      color: WColors.white.withOpacity(0.45),
+                      border: Border.all(color: WColors.white, width: 2),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+      );
 }

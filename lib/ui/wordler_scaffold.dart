@@ -15,7 +15,7 @@ class WordlerScaffold extends StatelessWidget {
     required this.body,
     this.actions = const [],
     this.showBack = true,
-    this.plain = false,
+    this.fair = false,
     this.behind,
   });
 
@@ -24,8 +24,9 @@ class WordlerScaffold extends StatelessWidget {
   final List<Widget> actions;
   final bool showBack;
 
-  /// Plain paper, no wallpaper (the Tug of Words screens, spec-25).
-  final bool plain;
+  /// A Letter Fair game: the fair's pale sky and a centered title, the same
+  /// as every other tent.
+  final bool fair;
 
   /// A picture behind the page, in place of the wallpaper.
   final Widget? behind;
@@ -35,7 +36,7 @@ class WordlerScaffold extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: wordlerOverlayStyle,
       child: Scaffold(
-        backgroundColor: WColors.paper,
+        backgroundColor: fair ? WColors.skyTint : WColors.paper,
         // The quiet pattern wallpaper on every list page (spec-14).
         body: _paper(
           SafeArea(
@@ -61,12 +62,14 @@ class WordlerScaffold extends StatelessWidget {
                             header: true,
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
+                              alignment: fair ? Alignment.center : Alignment.centerLeft,
                               child: Text(title, maxLines: 1, style: WText.heading.copyWith(fontSize: 28)),
                             ),
                           ),
                         ),
                         ...actions,
+                        // As wide as the arrow, so the title is truly centered.
+                        if (fair && actions.isEmpty) const SizedBox(width: 48 + WSize.gap3),
                       ],
                     ),
                   ),
@@ -82,6 +85,6 @@ class WordlerScaffold extends StatelessWidget {
 
   Widget _paper(Widget child) {
     if (behind case final picture?) return Stack(fit: StackFit.expand, children: [picture, child]);
-    return plain ? child : Wallpaper(kind: WallpaperKind.pattern, child: child);
+    return fair ? child : Wallpaper(kind: WallpaperKind.pattern, child: child);
   }
 }

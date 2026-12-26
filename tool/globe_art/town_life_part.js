@@ -66,6 +66,8 @@ function folk(){ // as town_preview_part.js's person(), with its parts told apar
  g.scale.setScalar(1.25*.75);S.add(g);return{g,body,legs,arms,hands,head,tops,shades}}
 
 try{
+ if(!HEADS)await shrineShots();
+ if(!SHRINES){
  gp.visible=false;if(!HEADS){
  gp.visible=true;
  for(const[name,f,s]of H3){sd=7;const o=f();o.scale.multiplyScalar(s);S.add(o);await shot(name,3.6,3.8,.95);S.remove(o)}
@@ -131,5 +133,6 @@ try{
   only(null,false);look(p.g,'all');await shot('h_'+d+'_skin',1.2,1.2,.5);look(p.g,'plain');await shot('h_'+d+'_plain',1.2,1.2,.5);
   only(null,true);look(p.g,'scarf');await shot('h_'+d+'_scarf',1.2,1.2,.5);
   for(const st of HAIR){only(st,false);for(const l of['hair','outfit','plain']){look(p.g,l);if(l=='plain'){p.head.children.forEach(m=>{if(m.isMesh){m.material=hole;m.renderOrder=-1}})}await shot(`h_${d}_${st}_${l}`,1.2,1.2,.5)}}}
+}
  await fetch('/done',{method:'POST',body:JSON.stringify(out)})
 }catch(e){await fetch('/log',{method:'POST',body:String(e&&e.stack||e)});await fetch('/done',{method:'POST',body:'[]'})}

@@ -26,3 +26,21 @@ Needs: the Android simulator (never a family phone), Node, a Java 21 runtime in
 
 Before a second run, restart the database server and
 `adb -s emulator-5554 shell pm clear com.wordler.mrwordler`.
+
+## Two friends on one simulator
+
+`two_phones.dart` is the real game as Ana or as Ben, one family, on the same
+local servers: play a turn as one, bring the other app forward, and see what
+the friend sees (and which notifications arrive). Servers and simulator as
+above, then, for this run only (never commit these):
+
+- step 4's line in the debug manifest;
+- rename `android/app/google-services.json` out of the way (put it back!);
+- in `android/app/build.gradle`,
+  `applicationId = System.getenv("WORDLER_TEST_APP") ?: "com.wordler.mrwordler"`.
+
+Build twice, with `WORDLER_TEST_APP=com.wordler.test.ana` and
+`--dart-define=WHO=Ana`, then the same for `ben` / `Ben`, and install both.
+Start Ana first: she makes the family and lets Ben in. The check for a closed
+app runs about every 15 minutes: `adb shell am kill com.wordler.test.ben`, then
+wait.

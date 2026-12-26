@@ -223,6 +223,16 @@ class TinyTown {
       parts.add((pic: pic, at: Offset.zero, size: size));
       things.add(TinyThing._(pic, door - front * 0.3, door, size, h.cells, null, h, parts));
     }
+    // Letters of plain words (some are in a building word too): a building
+    // hides as few of them as it can.
+    final built = {for (final r in v.buildingRuns) (r.cells.first, r.cells.last)};
+    final plain = {
+      for (final w in ways)
+        if (!built.contains((w.first, w.last))) ...w,
+    };
+    for (final t in things) {
+      plain.removeAll(t.cells);
+    }
     for (final (i, run) in v.buildingRuns.indexed) {
       if (run.cells.isEmpty) continue;
       if (afloat(run.word)) {
@@ -244,9 +254,42 @@ class TinyTown {
       // In the middle of its word, the road running past its door.
       final door = (spot(run.cells.first) + spot(run.cells.last)) / 2;
       final pic = picFor(run.word);
-      final size = across ? (n * 0.31).clamp(0.95, pic == 'garden' ? 1.15 : 1.3).toDouble() : 0.95;
+      final full = across ? (n * 0.31).clamp(0.95, pic == 'garden' ? 1.15 : 1.3).toDouble() : 0.95;
+      // Smaller when that uncovers a plain word behind it.
+      int hides(double s) => plain.where((c) {
+            final p = spot(c) - door;
+            final back = -dot(p, front), side = dot(p, right).abs();
+            return side < 1.35 * s + 0.45 && back > 0.6 && back < _back(pic, s) + 1.75 * s + 0.2;
+          }).length;
+      var size = full;
+      if (!flat.contains(pic)) {
+        for (final s in [full * 0.88, full * 0.77]) {
+          if (hides(s) < hides(size)) size = s;
+        }
+      }
       things.add(TinyThing._(
           pic, door - front * _back(pic, size), door, size, run.cells, i, null, [(pic: pic, at: Offset.zero, size: size)]));
+    }
+    // A shrine stands beside the square it was found on: behind it if that is
+    // open grass, else wherever it covers the fewest letters.
+    for (final s in v.shrines) {
+      final at = spot(s.cell), g = kTownGround[s.pic]!;
+      const big = 1.25;
+      var best = at - front * 1.2, least = 1 << 20;
+      for (final by in [-front * 1.2, front * 2.65, right * 2.0 + front * 0.4, -right * 2.0 + front * 0.4, -front * 3.2]) {
+        var over = 0;
+        for (final c in filled) {
+          final q = spot(c) - at - by, side = dot(q, right), deep = dot(q, front);
+          if (side > g.left * big - 0.4 && side < g.right * big + 0.4 && deep > g.back * big - 0.4 && deep < g.front * big + 0.4) over++;
+        }
+        for (final t in things) {
+          if ((t.far - at - by).distance < 2) over += 3;
+        }
+        if (over >= least) continue;
+        least = over;
+        best = at + by;
+      }
+      things.add(TinyThing._(s.pic, best, at, big, [s.cell], null, null, [(pic: s.pic, at: Offset.zero, size: big)]));
     }
     if (v.letters.isEmpty) {
       // Only their names are known (an older phone in the family).
@@ -432,6 +475,10 @@ const kTownGround = <String, ({double left, double right, double back, double fr
   'igloo': (left: -1.2, right: 1.2, back: -1.5, front: 0.2),
   'tunnel': (left: -1.25, right: 1.25, back: -1.5, front: 0.1),
   'swing': (left: -0.95, right: 0.95, back: -0.6, front: 0.35),
+  'shrine_sight': (left: -1.1, right: 1.1, back: -1.65, front: 0.54),
+  'shrine_wind': (left: -1.1, right: 1.1, back: -1.65, front: 0.54),
+  'shrine_songs': (left: -1.1, right: 1.1, back: -1.65, front: 0.54),
+  'shrine_plenty': (left: -1.1, right: 1.1, back: -1.65, front: 0.54),
   'bell': (left: -0.9, right: 0.9, back: -0.85, front: 0.15),
   'kite': (left: -1.05, right: 1.05, back: -1, front: 0.25),
   'balloon': (left: -1.05, right: 1.05, back: -0.95, front: 0.3),
@@ -460,6 +507,8 @@ class TinyThing {
 
   /// Its own letters.
   final List<int> cells;
+
+  bool get isShrine => pic.startsWith('shrine_');
 
   /// Its place in the village's building words, or the villager home it is.
   final int? run;

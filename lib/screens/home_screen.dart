@@ -34,6 +34,7 @@ import '../ui/tokens.dart';
 import '../ui/wallpaper.dart';
 import '../ui/wordler_dialog.dart';
 import '../explore/fog.dart';
+import '../explore/shrine_powers.dart';
 import '../explore/island_map.dart';
 import '../village/block_homes.dart' show houseCellsOnBoard;
 import '../village/structures.dart';
@@ -69,7 +70,8 @@ import 'word_level_screen.dart';
 import '../ui/reward_moment.dart';
 import 'me_climb.dart';
 import '../reminders/reminder_controller.dart';
-import '../reminders/reminder_screens.dart' show askAboutReminders;
+import '../reminders/game_notes_watch.dart' show FairOpen;
+import '../reminders/reminder_screens.dart' show askAboutGames, askAboutReminders;
 import '../reminders/reminders.dart';
 import '../villagers/word_asks.dart';
 import '../villagers/village_book.dart' show Villager;
@@ -271,7 +273,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   }
 
   Future<void> _pullNow(TurnNews news) async {
-    final route = MaterialPageRoute<void>(builder: (_) => news.screen());
+    final route = MaterialPageRoute<void>(builder: (_) => FairOpen(child: news.screen()));
     final done = Navigator.of(context).push(route);
     // Home is as it was again once the round covers it.
     route.animation?.addStatusListener((s) {
@@ -556,6 +558,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       runs: v.runs,
       fog: v.fog,
       footbridges: ref.read(fairProvider).bridgesBuilt,
+      shrines: _saved == null ? const [] : shrineSpots(IslandMap.letterra(seed: _saved!.mapSeed, slot: v.slot), _saved!.shrines),
     );
     _planet.value = PlanetData.of(_mine!, _shownOthers(), _find, _roadSlots());
     if (!_othersRead) {
@@ -596,6 +599,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         runs: magicRunsOn(letters, kept: saved.keptBuildings, turn: harborTurn(saved.planetSlot ?? 0)),
         fog: saved.cleared == null ? null : FogMap.fromBase64(saved.cleared!),
         footbridges: await footbridgesOf(p),
+        shrines: shrineSpots(IslandMap.letterra(seed: saved.mapSeed, slot: saved.planetSlot ?? 0), saved.shrines),
         tile: await tileOf(p),
       ));
     }
@@ -611,7 +615,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
     if (!mounted) return;
     // Turns seen in the Fair need no scene.
-    if (screen is FairScreen) await takeTurnNews(ref);
+    if (screen is FairScreen) {
+      await takeTurnNews(ref);
+      if (mounted && _onTop && ref.read(reminderQuestionProvider)) await askAboutGames(context, ref);
+    }
     if (!mounted) return;
     // The village (buildings, Journal) may have changed.
     _loadVillage();

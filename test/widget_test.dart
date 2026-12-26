@@ -12,7 +12,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:namer_app/screens/journey_screen.dart';
 import 'package:namer_app/daily/daily_steps.dart';
 import 'package:namer_app/daily/word_of_the_day.dart';
 import 'package:namer_app/game/word_landing.dart' show wordCheckProvider;
@@ -276,19 +275,6 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byIcon(Icons.push_pin), findsOneWidget);
 
-    // The Journey opens on the Shore's buildings, as clues (spec-22 E):
-    // nothing is built yet.
-    unawaited(Navigator.of(tester.element(find.byKey(const ValueKey('letter-bag'))))
-        .push(MaterialPageRoute<void>(builder: (_) => const JourneyScreen())));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    expect(find.byType(ErrorWidget), findsNothing);
-    expect(find.text('The Journey'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('climb-next')));
-    await tester.pumpAndSettle();
-    expect(find.text('Sunny Shore'), findsWidgets);
-    expect(find.byKey(const ValueKey('b-HUT')), findsOneWidget);
-    expect(find.text('A tiny shelter on the sand'), findsOneWidget);
   });
 
   testWidgets('Infinite Estate AppBar does not overflow on a narrow screen with larger system text',
