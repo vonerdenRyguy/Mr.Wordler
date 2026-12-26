@@ -13,6 +13,7 @@ import '../ui/tokens.dart';
 import 'close_up.dart';
 import 'footbridge.dart';
 import 'globe_art.dart';
+import 'ground_look.dart';
 import 'planet.dart';
 import 'road_stones.dart';
 import 'yards.dart';
@@ -366,24 +367,8 @@ class _MapSpot {
 
   late final double lat, lon, x, y, z, row, col;
 
-  /// How green the grass is here and how much there is of it: none on the sand
-  /// and the snow, darker under the trees, in soft patches everywhere.
-  late final (double, double, double, double) _green = () {
-    final d = math.sqrt(math.pow(row - kLanternRow, 2) + math.pow(col - kLanternCol, 2));
-    double ramp(double a, double b) => ((d - a) / (b - a)).clamp(0.0, 1.0).toDouble();
-    final wave = math.sin(row * 0.21 + math.sin(col * 0.17) * 1.6) * math.cos(col * 0.19 + math.sin(row * 0.13) * 1.8);
-    final sand = ramp(kShoreEdge - 9 + wave, kShoreEdge - 13 + wave);
-    final woods = 1 - ramp(164, 170), hills = 1 - ramp(110, 116), rock = ramp(74, 84), river = 1 - (1 - ((d - 117.5).abs() - 3) / 2).clamp(0.0, 1.0);
-    final light = 0.95 + 0.07 * wave;
-    double mix(double a, double b, double c) => (a + (b - a) * woods) * (1 - hills) + c * hills;
-    return (mix(0.98, 0.66, 0.98) * light, mix(1.0, 0.84, 0.92) * light, mix(0.92, 0.66, 0.66) * light, sand * rock * river * (1 - 0.35 * hills));
-  }();
-
-  int turf(double much) {
-    final (r, g, b, a) = _green;
-    int part(double c) => (c * 255).round().clamp(0, 255);
-    return Color.fromRGBO(part(r), part(g), part(b), (a * much * 0.94).clamp(0.0, 1.0)).value;
-  }
+  /// What the ground is here, on land and where a harbor is an open bay.
+  late final land = groundAt(row, col, sea: false), bay = groundAt(row, col, sea: true);
 
   // As seen in drawing number [frame]: where it lands on the screen, how far
   // off it is, and whether it is on this side of the planet (over 1).
@@ -436,7 +421,7 @@ const _mistPuffs = [
   (4.0, 8.0, 0.5),
 ];
 
-const _puffTints = [Color(0xFFFFFFFF), Color(0xFFEFF1FF), Color(0xFFF7F4FF), Color(0xFFE3E9FB)];
+const _puffTints = [Color(0xFFFFFFFF), Color(0xFFF8FAFF), Color(0xFFFFFBF4), Color(0xFFF2F6FF)];
 
 // Worked out again only when the villages change, not every frame.
 List<GlobeVillage>? _nearFor;
@@ -1340,9 +1325,9 @@ class GlobePainter extends CustomPainter {
     var misty = false;
     final eye = proj._eye, f = proj._f, r = proj._r, u = proj._u;
     final frame = ++_mapFrame;
-    // Near the ground, real blades of grass over the painted green.
+    // Near the ground, real grass, sand, rock and water over the painted map.
     final eve = eveningAt(proj), blades = ((proj.cellPixels - 7) / 8).clamp(0.0, 1.0).toDouble();
-    final turf = <double>[], green = <int>[], per = look.grass.width / GlobeArt.grassCells;
+    final ground = GroundMesh();
     if (_spots.length > 60000) _spots.clear();
 
     // The corner of the ground's grid at ([la], [lo]), seen from here. Where it
@@ -1386,12 +1371,9 @@ class GlobePainter extends CustomPainter {
       }
       colors.add(color);
       if (blades > 0) {
-        turf
-          ..add(s.lon * kShoreEdge * per)
-          ..add(-s.lat / _cellRad * per);
         final i = row * kPlanetBoard + col;
-        final on = row >= 0 && col >= 0 && row < kPlanetBoard && col < kPlanetBoard && kinds[i] >= 0;
-        green.add(on ? s.turf(blades) : 0);
+        final onBoard = row >= 0 && col >= 0 && row < kPlanetBoard && col < kPlanetBoard;
+        ground.corner(s.lon * kShoreEdge, -s.lat / _cellRad, onBoard && kinds[i] == -1 ? s.bay : s.land, blades);
       }
       return s.at;
     }
@@ -1426,6 +1408,11 @@ class GlobePainter extends CustomPainter {
         ..add(a)
         ..add(c2)
         ..add(d);
+      if (blades > 0) {
+        ground
+          ..triangle(a, b, c2)
+          ..triangle(a, c2, d);
+      }
     }
 
     canvas.drawColor(const Color(0xFF2383CF), BlendMode.srcOver);
@@ -1445,16 +1432,7 @@ class GlobePainter extends CustomPainter {
             filterQuality: FilterQuality.medium)
         ..colorFilter = eve > 0 ? ColorFilter.mode(Color.lerp(const Color(0xFFFFFFFF), _eveLight, eve)!, BlendMode.modulate) : null,
     );
-    if (blades > 0) {
-      canvas.drawVertices(
-        ui.Vertices.raw(ui.VertexMode.triangles, positions,
-            textureCoordinates: Float32List.fromList(turf), colors: Int32List.fromList(green), indices: indices),
-        BlendMode.modulate,
-        Paint()
-          ..shader = ui.ImageShader(look.grass, TileMode.repeated, TileMode.repeated, Matrix4.identity().storage,
-              filterQuality: FilterQuality.medium),
-      );
-    }
+    if (blades > 0) ground.paint(canvas, look, positions);
     if (misty) {
       canvas.drawVertices(
         ui.Vertices.raw(ui.VertexMode.triangles, positions, colors: Int32List.fromList(colors), indices: indices),

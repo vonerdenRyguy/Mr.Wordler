@@ -89,6 +89,24 @@ const daisies=c=>{const g=new T.Group();sd=9;g.add(tuftOf(26,.16,.12,.3));for(co
 const stoneBit=()=>{const g=new T.Group();sd=3;for(const[x,z,r]of[[0,0,.2],[.23,.07,.1],[-.2,.1,.08]])add(g,new T.DodecahedronGeometry(r,2),live(mat('#aaa39a',{roughness:.95}),.3,7,.3),x,r*.45,z,m=>{m.scale.y=.7});g.add(tuftOf(14,.3,.08,.18));return g};
 const BITS=[()=>tuftOf(60,.2,.2,.42),()=>daisies('#ff7fa8'),()=>daisies('#ffc93c'),()=>daisies('#ffffff'),stoneBit,()=>{const q=shellG(.3,'#ffb9a0');q.rotation.x=-.9;q.position.y=.05;return q}];
 
+// ── The land far off: peaks, rocks, ruins and clouds (leafy_sprites.py) ────
+const ridged=(x,y,z)=>{let r=0,a=.5,f=1;for(let i=0;i<5;i++){r+=a*(1-Math.abs(noise(x*f+9*i,y*f,z*f)*2-1));a*=.5;f*=2.07}return r};
+function peakE(h,snow,seed){const g=new T.Group(),a=new T.CylinderGeometry(.02,1,1,220,150,true);a.translate(0,.5,0);const p=a.attributes.position,c=new Float32Array(p.count*3),q=new T.Color(),w=new T.Color();
+ for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),an=Math.atan2(z,x),R0=(1-y)*(1-.28*y*(1-y)*4*.6),k=ridged(Math.cos(an)*1.7+seed,y*1.5+seed*.3,Math.sin(an)*1.7)-.62,r=Math.max(.012,R0*(1+k*1.05)+.02*(1-y));
+  p.setXYZ(i,Math.cos(an)*r,y*h+k*.34*(1-y)*Math.min(1,y*6),Math.sin(an)*r);
+  const line=snow+(ridged(x*3+4,y*2,z*3+seed)-.6)*.55,s=c01((y-line)/.035);q.set('#a9a3aa').lerp(w.set('#7f7888'),c01(.5-k*2.2)).lerp(w.set('#8c9a68'),c01((.13-y)*9)*.6).lerp(w.set('#ffffff'),s);q.toArray(c,i*3)}
+ a.setAttribute('color',new T.BufferAttribute(c,3));a.computeVertexNormals();add(g,a,live(new T.MeshStandardMaterial({vertexColors:true,roughness:.95,side:T.DoubleSide}),.2,6,.3),0,0,0,m=>{m.rotation.y=Math.PI});return g}
+function rockE(r,seed,c){const a=new T.IcosahedronGeometry(1,24),p=a.attributes.position,v=V3();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const k=.78+.42*ridged(v.x*.9+seed,v.y*.9,v.z*.9);v.multiplyScalar(k*r);p.setXYZ(i,v.x,Math.max(v.y*.78,-r*.3),v.z)}
+ a.deleteAttribute('normal');a.deleteAttribute('uv');a.computeVertexNormals();return new T.Mesh(a,live(mat(c,{roughness:.95}),.3,5,.28))}
+function rocksE(){const g=new T.Group();for(const[x,z,r,s,c]of[[0,0,.46,3,'#a5a6a6'],[.52,.16,.26,8,'#989a9d'],[-.42,.22,.17,14,'#aeaeab']]){const m=rockE(r,s,c);m.position.set(x,r*.28,z);m.castShadow=m.receiveShadow=true;g.add(m)}return g}
+function ruinE(){const g=enliven(ruin());sd=5;for(const[x,z]of[[-.75,.35],[.85,.2],[.1,.55]])add(g,rockE(.13,x*9,'#c4b797').geometry,mat('#c9c3b0'),x,.05,z);
+ add(g,leafGeo(420,()=>{const u=rnd();return[V3(-.85+u*.9,1.36-rnd()*.38*(1-u),.18+rnd()*.06),V3(0,.5,1),.7+.5*rnd()]},.1,8),leafMat('#7fb04a'));return g}
+// A bank of cloud: many round lumps, bright on top and lilac below.
+function cloudE(w,seed,n=90){const g=new T.Group(),m=new T.MeshStandardMaterial({color:'#ffffff',roughness:1,emissive:'#cfc3ff',emissiveIntensity:.2});sd=seed;
+ for(let i=0;i<n;i++){const u=rnd()*2-1,hump=(1-u*u),r=(.1+.17*rnd())*(.5+.8*hump),a=new T.IcosahedronGeometry(r,16),p=a.attributes.position,v=V3(),o=i*3.1;for(let j=0;j<p.count;j++){v.fromBufferAttribute(p,j);v.multiplyScalar(1+.1*(noise(v.x*6+o,v.y*6,v.z*6)-.5));p.setXYZ(j,v.x,v.y,v.z)}a.deleteAttribute('normal');a.deleteAttribute('uv');a.computeVertexNormals();
+  const k=new T.Mesh(a,m);k.position.set(u*w*.5,.24+hump*.42*Math.pow(rnd(),.8),(rnd()-.5)*.5*hump);k.castShadow=k.receiveShadow=true;g.add(k)}return g}
+const LAND=[['peakA',()=>peakE(1.75,.58,11),1],['peakB',()=>peakE(2.05,.5,23),1],['peakC',()=>peakE(1.55,.66,37),1],['boulder',rocksE,1],['ruin',ruinE,1],['puff',()=>cloudE(1.5,5,80),0],['puffWide',()=>cloudE(2.1,9),0],['cloud',()=>cloudE(2.3,21),0]];
+
 // ── People: every part on its own, pale, so the game can colour it ─────────
 const white=new T.MeshStandardMaterial({color:'#ffffff',roughness:.8}),hole=new T.MeshBasicMaterial({colorWrite:false});
 const TAG={skin:'#010101',outfit:'#020202',pants:'#030303',hair:'#040404',scarf:'#050505'};
@@ -121,6 +139,7 @@ function folk(){ // as town_preview_part.js's person(), with its parts told apar
  g.scale.setScalar(1.25*.75);S.add(g);return{g,body,legs,arms,hands,head,tops,shades}}
 
 try{
+ if(LANDS){for(const[n,f,sh]of LAND){gp.visible=!!sh;const o=f();S.add(o);await shot('land_'+n,3.6,3.2,.8);S.remove(o)}await fetch('/done',{method:'POST',body:JSON.stringify(out)});throw 'only the land'}
  if(!HEADS&&!SHRINES){for(const l of[lamp1,lamp2]){Object.assign(l.shadow.camera,{left:-6,right:6,top:6,bottom:-6});l.shadow.mapSize.set(4096,4096);l.shadow.camera.updateProjectionMatrix()}
   const g=meadow(),h=TILE*Math.sin(EL);S.add(g);await shot('tile_grass',TILE,h,h/2);S.remove(g);for(const l of[lamp1,lamp2]){Object.assign(l.shadow.camera,{left:-4,right:4,top:5,bottom:-4});l.shadow.mapSize.set(1024,1024);l.shadow.map.dispose();l.shadow.map=null;l.shadow.camera.updateProjectionMatrix()}
   for(let i=0;i<BITS.length;i++){const o=BITS[i]();o.scale.setScalar(.84);S.add(o);await shot('bit_'+i,1,1,.1);S.remove(o)}}

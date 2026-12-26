@@ -1,4 +1,5 @@
-"""Renders sprites.html to assets/globe/sprites.png (8 x 8 cells of 384 px).
+"""Renders sprites.html to build/land/sprites.png (8 x 8 cells of 384 px);
+leafy_sprites.py finishes it as assets/globe/sprites.webp.
 Needs Edge, Pillow and the internet (three.js)."""
 import os, subprocess, tempfile, time
 from PIL import Image
@@ -18,5 +19,6 @@ for _ in range(120):  # Edge finishes in the background
 time.sleep(1)
 im = Image.open(shot).convert('RGBA').crop((0, 0, 3072, 3072))
 assert im.getbbox(), 'nothing drawn'
-im.save(ROOT + '/assets/globe/sprites.png', optimize=True)
-print(im.size, os.path.getsize(ROOT + '/assets/globe/sprites.png') // 1024, 'KB')
+os.makedirs(ROOT + '/build/land', exist_ok=True)
+im.save(ROOT + '/build/land/sprites.png')
+print(im.size)

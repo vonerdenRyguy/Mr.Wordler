@@ -14,6 +14,7 @@ import '../village/block_homes.dart';
 import 'close_up.dart';
 import 'globe_art.dart';
 import 'globe_painter.dart';
+import 'ground_look.dart';
 import 'planet.dart';
 import 'town_layer.dart';
 
@@ -95,7 +96,7 @@ class BuildScene extends BoardScene {
   }
 
   @override
-  CustomPainter ground(BoardWindow window) => _GroundPainter(window, art.mapFor(land), fog);
+  CustomPainter ground(BoardWindow window) => _GroundPainter(window, art, land, fog);
 
   @override
   CustomPainter mats(BoardWindow window, List<String?> letters) => _MatPainter(this, window, letters, badges: false);
@@ -150,9 +151,11 @@ Future<ui.Image> fogPicture(FogMap fog, {required bool Function(int) closed, req
 }
 
 class _GroundPainter extends CustomPainter {
-  _GroundPainter(this.window, this.map, this.fog);
+  _GroundPainter(this.window, this.art, this.land, this.fog) : map = art.mapFor(land);
 
   final BoardWindow window;
+  final GlobeArt art;
+  final Set<int> land;
   final ui.Image map;
   final ui.Image? fog;
 
@@ -168,8 +171,11 @@ class _GroundPainter extends CustomPainter {
     canvas.save();
     canvas.transform(Float64List.fromList([x.dx, x.dy, 0, 0, y.dx, y.dy, 0, 0, 0, 0, 1, 0, o.dx, o.dy, 0, 1]));
     canvas.drawImageRect(map, Offset.zero & Size(map.width.toDouble(), map.height.toDouble()),
-        const Rect.fromLTWH(kMapFrom, kMapFrom, kMapSpan, kMapSpan), Paint()..filterQuality = FilterQuality.medium);
+        const Rect.fromLTWH(kMapFrom, kMapFrom, kMapSpan, kMapSpan), Paint()
+          ..filterQuality = FilterQuality.medium
+          ..colorFilter = const ColorFilter.mode(Color(0xFFFFF0DC), BlendMode.modulate));
     canvas.restore();
+    _land(canvas);
     // Soft lighter and darker patches, so close up the grass isn't one flat
     // colour (spec-44 a).
     canvas.save();
@@ -187,6 +193,35 @@ class _GroundPainter extends CustomPainter {
     }
     if (!w.far) _grid(canvas);
     canvas.restore();
+  }
+
+  // The same grass, sand, rock, snow and water as on the planet, a little
+  // fainter, so the letters stay the first thing you see.
+  void _land(Canvas canvas) {
+    final w = window;
+    final much = ((w.cell - 8) / 14).clamp(0.0, 1.0) * 0.82;
+    if (much <= 0) return;
+    final rows = w.lastRow - w.firstRow, cols = w.lastCol - w.firstCol;
+    final step = math.max(1, (math.max(rows, cols) / 60).ceil());
+    final down = (rows / step).ceil() + 1, across = (cols / step).ceil() + 1;
+    final mesh = GroundMesh(), at = Float32List(down * across * 2);
+    var n = 0;
+    for (var i = 0; i < down; i++) {
+      for (var j = 0; j < across; j++) {
+        final r = w.firstRow + i * step, c = w.firstCol + j * step;
+        final b = boardOfScreen(r, c, w.turn, _n);
+        mesh.corner(c.toDouble(), r.toDouble(), groundAt(b.row.toDouble(), b.col.toDouble(), sea: isBay(b.row, b.col, land)), much);
+        at[n * 2] = c * w.cell;
+        at[n * 2 + 1] = r * w.cell;
+        if (i > 0 && j > 0) {
+          mesh
+            ..triangle(n, n - 1, n - across - 1)
+            ..triangle(n, n - across - 1, n - across);
+        }
+        n++;
+      }
+    }
+    mesh.paint(canvas, art, at);
   }
 
   // Grass, flowers, pebbles and shells, on the same squares as the planet's.

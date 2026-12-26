@@ -6,6 +6,7 @@ in lib/letterra/life_sheet.dart. Needs Edge, Pillow and the internet (three.js).
     python tool/globe_art/make_town_life.py --heads   (only the heads; the rest is kept)
     python tool/globe_art/make_town_life.py --try house,cherry (only a look, in build/shots/try.png)
     python tool/globe_art/make_town_life.py --shrines (only the shrines; the rest is kept)
+    python tool/globe_art/make_town_life.py --land    (peaks, rocks and clouds, for leafy_sprites.py)
 """
 import http.server, io, json, os, re, subprocess, sys, tempfile, threading
 
@@ -17,6 +18,7 @@ FONT = '/assets/fonts/LilitaOne-Regular.ttf'
 UNIT = 178
 HEADS = '--heads' in sys.argv
 SHRINES = '--shrines' in sys.argv
+LAND = '--land' in sys.argv
 TRY = sys.argv[sys.argv.index('--try') + 1].split(',') if '--try' in sys.argv else []
 
 
@@ -47,7 +49,7 @@ garden = block(show, '{const g=new T.Group(),w=3.5,d=2.7;put(g,...GA);').replace
 models.append('function gardenG()' + garden[:-1] + ';return g}')
 well = block(show, '{const g=new T.Group();add(g,cyl(.46,.5,.5,26)').replace('put(g,-1.85,.35,0,.95)', '')
 models.append('function wellG()' + well[:-1] + ';return g}')
-page = sprites[:sprites.index('const cam=new T.Perspective')] + town + '\n'.join(models) + '\n' + read('town_buildings_part.js') + '\n' + read('shrines_part.js') + f'\nconst HEADS={str(HEADS).lower()},SHRINES={str(SHRINES).lower()},TRY={json.dumps(TRY)};\n' + read('town_life_part.js').replace('__UNIT__', str(UNIT))
+page = sprites[:sprites.index('const cam=new T.Perspective')] + town + block(sprites, 'function ruin(') + '\n' + '\n'.join(models) + '\n' + read('town_buildings_part.js') + '\n' + read('shrines_part.js') + f'\nconst HEADS={str(HEADS).lower()},SHRINES={str(SHRINES).lower()},LANDS={str(LAND).lower()},TRY={json.dumps(TRY)};\n' + read('town_life_part.js').replace('__UNIT__', str(UNIT))
 page = (page + '\n</script></body></html>').replace('../../assets/', '/assets/')
 pics, info, done = {}, [], threading.Event()
 
@@ -90,6 +92,12 @@ done.wait(100 if HEADS or SHRINES or TRY else 900)
 edge.terminate()
 if not info:
     sys.exit('nothing came back')
+if LAND:
+    os.makedirs(ROOT + '/build/land', exist_ok=True)
+    for name, im in pics.items():
+        im.save(f'{ROOT}/build/land/{name[5:]}.png')
+    print(len(pics), 'pictures')
+    sys.exit()
 if TRY:
     os.makedirs(ROOT + '/build/shots', exist_ok=True)
     wide, high = max(i.width for i in pics.values()), max(i.height for i in pics.values())
