@@ -53,6 +53,18 @@ void main() {
     }
   });
 
+  test('a building gets smaller when that uncovers a word behind it', () {
+    double lodge(List<String> rows) {
+      final v = village(rows, shrine: 300 * kPlanetBoard + 250), row = 300 + rows.length - 1;
+      return TinyTown.of(GlobeVillage(slot: 0, name: 'Leo', letters: v.letters, buildingRuns: [
+        (word: 'LODGE', cells: [for (var i = 0; i < 5; i++) row * kPlanetBoard + 250 + i]),
+      ])).things.singleWhere((t) => t.pic == 'lodge').size;
+    }
+
+    expect(lodge(['LODGE']), 1.3);
+    expect(lodge(['   LANE', '   I   ', 'LODGE']), lessThan(1.2));
+  });
+
   test('the day a power was used is saved', () {
     final save = VillageSaveData(
       boardCells: List.filled(4, null),

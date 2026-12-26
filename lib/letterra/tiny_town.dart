@@ -223,13 +223,15 @@ class TinyTown {
       parts.add((pic: pic, at: Offset.zero, size: size));
       things.add(TinyThing._(pic, door - front * 0.3, door, size, h.cells, null, h, parts));
     }
-    // Letters of plain words: a building may not hide them.
-    final plain = {...cells};
+    // Letters of plain words (some are in a building word too): a building
+    // hides as few of them as it can.
+    final built = {for (final r in v.buildingRuns) (r.cells.first, r.cells.last)};
+    final plain = {
+      for (final w in ways)
+        if (!built.contains((w.first, w.last))) ...w,
+    };
     for (final t in things) {
       plain.removeAll(t.cells);
-    }
-    for (final r in v.buildingRuns) {
-      plain.removeAll(r.cells);
     }
     for (final (i, run) in v.buildingRuns.indexed) {
       if (run.cells.isEmpty) continue;
@@ -253,15 +255,18 @@ class TinyTown {
       final door = (spot(run.cells.first) + spot(run.cells.last)) / 2;
       final pic = picFor(run.word);
       final full = across ? (n * 0.31).clamp(0.95, pic == 'garden' ? 1.15 : 1.3).toDouble() : 0.95;
-      // Smaller when it would hide a plain word behind it.
-      bool hides(double s) => plain.any((c) {
+      // Smaller when that uncovers a plain word behind it.
+      int hides(double s) => plain.where((c) {
             final p = spot(c) - door;
             final back = -dot(p, front), side = dot(p, right).abs();
-            return side < 0.95 * s + 0.2 && back > 0.6 && back < _back(pic, s) + 1.75 * s + 0.2;
-          });
-      final size = flat.contains(pic)
-          ? full
-          : [full, full * 0.88, full * 0.77].firstWhere((s) => !hides(s), orElse: () => full * 0.77);
+            return side < 1.35 * s + 0.45 && back > 0.6 && back < _back(pic, s) + 1.75 * s + 0.2;
+          }).length;
+      var size = full;
+      if (!flat.contains(pic)) {
+        for (final s in [full * 0.88, full * 0.77]) {
+          if (hides(s) < hides(size)) size = s;
+        }
+      }
       things.add(TinyThing._(
           pic, door - front * _back(pic, size), door, size, run.cells, i, null, [(pic: pic, at: Offset.zero, size: size)]));
     }
