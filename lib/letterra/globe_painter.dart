@@ -15,6 +15,7 @@ import 'footbridge.dart';
 import 'globe_art.dart';
 import 'ground_look.dart';
 import 'planet.dart';
+import 'soft_mesh.dart';
 import 'road_stones.dart';
 import 'yards.dart';
 import 'tiny_town.dart';
@@ -346,6 +347,27 @@ final _letterPainters = <String, TextPainter>{};
 int _mapFrame = 0;
 final _spots = <int, _MapSpot>{};
 
+/// What one drawing of the map is gathered in, kept from drawing to drawing so
+/// sliding makes nothing anew.
+class _MapBuffers {
+  Float32List pos = Float32List(4096), tex = Float32List(4096);
+  Int32List colors = Int32List(2048);
+  Uint16List order = Uint16List(12288);
+
+  void roomForCorner(int n) {
+    if (n < colors.length) return;
+    pos = Float32List(pos.length * 2)..setAll(0, pos);
+    tex = Float32List(tex.length * 2)..setAll(0, tex);
+    colors = Int32List(colors.length * 2)..setAll(0, colors);
+  }
+
+  void roomForPoints(int n) {
+    if (n > order.length) order = Uint16List(order.length * 2)..setAll(0, order);
+  }
+}
+
+final _mapBuffers = _MapBuffers();
+
 /// A corner of the grid the ground is drawn on: [la] and [lo] steps from 36
 /// degrees south, round the planet.
 class _MapSpot {
@@ -368,7 +390,7 @@ class _MapSpot {
   late final double lat, lon, x, y, z, row, col;
 
   /// What the ground is here, on land and where a harbor is an open bay.
-  late final land = groundAt(row, col, sea: false), bay = groundAt(row, col, sea: true);
+  late final land = groundColors(groundAt(row, col, sea: false)), bay = groundColors(groundAt(row, col, sea: true));
 
   // As seen in drawing number [frame]: where it lands on the screen, how far
   // off it is, and whether it is on this side of the planet (over 1).
@@ -1011,52 +1033,39 @@ class GlobePainter extends CustomPainter {
       final view = (Offset.zero & proj.size).inflate(proj.cellPixels * k * 6 + 40);
       // Every bit of road is as wide as the ground there, and made of what its
       // region is made of (a long one used to be one width all along).
-      final pieces = <(Path, double, Band)>[];
-      void road(List<Offset> line) {
-        Path? path;
-        var w = 0.0;
-        Band? band;
+      final pieces = <(List<Offset>, List<double>, Band)>[];
+      for (final way in town.ways) {
+        (List<Offset>, List<double>, Band)? piece;
         Offset? last;
-        for (final at in line) {
-          final spot = town.place(at, k), p = boardPoint(proj, spot.dy, spot.dx, 0);
-          if (!p.front) {
-            path = last = null;
+        var lastWide = 0.0;
+        for (final c in way) {
+          final at = TinyTown.spot(c), spot = town.place(at, k), p = boardPoint(proj, spot.dy, spot.dx, 0);
+          if (!p.front || !view.contains(p.p)) {
+            piece = last = null;
             continue;
           }
-          final now = wideAt(at), here = bandAt(at.dy.floor(), at.dx.floor());
-          if (path == null || (now - w).abs() > w * .05 || here != band) {
-            path = Path();
-            final from = last ?? p.p;
-            path.moveTo(from.dx, from.dy);
-            w = now;
-            band = here;
-            pieces.add((path, w, here));
+          final wide = wideAt(at), here = bandAt(at.dy.floor(), at.dx.floor());
+          if (piece == null || here != piece.$3) {
+            piece = ([if (last != null) last], [if (last != null) lastWide], here);
+            pieces.add(piece);
           }
-          path.lineTo(p.p.dx, p.p.dy);
+          piece.$1.add(p.p);
+          piece.$2.add(wide);
           last = p.p;
+          lastWide = wide;
         }
-      }
-
-      for (final way in town.ways) {
-        road([for (final c in way) TinyTown.spot(c)]);
       }
       // One clean edge, then the road, just wider than its tiles.
-      pieces.removeWhere((p) => !p.$1.getBounds().inflate(p.$2 * 5).overlaps(view));
-      for (final (edge, wider) in const [(true, 2.95), (false, 2.6)]) {
-        final paint = Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round;
-        for (final (path, w, band) in pieces) {
-          canvas.drawPath(
-              path,
-              paint
-                ..strokeWidth = w * wider
-                ..color = edge ? roadColors(band).edge : roadColors(band).road);
-        }
+      final flat = SoftMesh();
+      for (final (at, wide, band) in pieces) {
+        flat.line(at, [for (final w in wide) w * 1.475], roadColors(band).edge);
+      }
+      for (final (at, wide, band) in pieces) {
+        flat.line(at, [for (final w in wide) w * 1.3], roadColors(band).road);
       }
       final cell = proj.cellPixels * k * groundScale(town.middle);
-      paintYards(canvas, proj, town, k, cell, view);
+      paintYards(flat, proj, town, k, cell, view);
+      flat.paint(canvas);
       _paintStones(canvas, proj, v, town, k, view);
       if (f > 0) canvas.restore();
     }
@@ -1319,8 +1328,9 @@ class GlobePainter extends CustomPainter {
     final map = look.mapFor(takenSlots);
     final k = map.width / kMapSpan;
     // So near, the ground is all but flat: bigger pieces while it moves.
-    final split = detail != GlobeDetail.coarse ? 18.0 : proj.cellPixels >= 11 ? 44.0 : 26.0;
-    final pos = <double>[], tex = <double>[], colors = <int>[], order = <int>[];
+    final split = detail != GlobeDetail.coarse ? 18.0 + 12 * ((proj.cellPixels - 8) / 6).clamp(0.0, 1.0) : proj.cellPixels >= 11 ? 44.0 : 26.0;
+    final b = _mapBuffers;
+    var corners = 0, points = 0;
     final kinds = _kindsFor(takenSlots);
     var misty = false;
     final eye = proj._eye, f = proj._f, r = proj._r, u = proj._u;
@@ -1351,13 +1361,12 @@ class GlobePainter extends CustomPainter {
     // Its place among this frame's corners.
     int corner(_MapSpot s) {
       if (s.at >= 0) return s.at;
-      s.at = colors.length;
-      pos
-        ..add(s.px)
-        ..add(s.py);
-      tex
-        ..add((s.col + 0.5 - kMapFrom) * k)
-        ..add((s.row + 0.5 - kMapFrom) * k);
+      final n = s.at = corners++;
+      b.roomForCorner(n);
+      b.pos[n * 2] = s.px;
+      b.pos[n * 2 + 1] = s.py;
+      b.tex[n * 2] = (s.col + 0.5 - kMapFrom) * k;
+      b.tex[n * 2 + 1] = (s.row + 0.5 - kMapFrom) * k;
       var color = 0x00E4EBFA;
       final row = s.row.round(), col = s.col.round();
       if (row >= 0 && col >= 0 && row < kPlanetBoard && col < kPlanetBoard) {
@@ -1369,7 +1378,7 @@ class GlobePainter extends CustomPainter {
           misty = misty || t > 0;
         }
       }
-      colors.add(color);
+      b.colors[n] = color;
       if (blades > 0) {
         final i = row * kPlanetBoard + col;
         final onBoard = row >= 0 && col >= 0 && row < kPlanetBoard && col < kPlanetBoard;
@@ -1400,17 +1409,19 @@ class GlobePainter extends CustomPainter {
       // behind the camera does not.
       if (p0.away < 0.006 || p1.away < 0.006 || p2.away < 0.006 || p3.away < 0.006) return;
       if (p0.facing <= 1 && p1.facing <= 1 && p2.facing <= 1 && p3.facing <= 1) return;
-      final a = corner(p0), b = corner(p1), c2 = corner(p2), d = corner(p3);
-      order
-        ..add(a)
-        ..add(b)
-        ..add(c2)
-        ..add(a)
-        ..add(c2)
-        ..add(d);
+      final a = corner(p0), b1 = corner(p1), c2 = corner(p2), d = corner(p3);
+      b.roomForPoints(points + 6);
+      final order = b.order;
+      order[points] = a;
+      order[points + 1] = b1;
+      order[points + 2] = c2;
+      order[points + 3] = a;
+      order[points + 4] = c2;
+      order[points + 5] = d;
+      points += 6;
       if (blades > 0) {
         ground
-          ..triangle(a, b, c2)
+          ..triangle(a, b1, c2)
           ..triangle(a, c2, d);
       }
     }
@@ -1421,11 +1432,11 @@ class GlobePainter extends CustomPainter {
         tile(la, lo, _MapSpot.root);
       }
     }
-    if (pos.isEmpty) return;
-    final positions = Float32List.fromList(pos), indices = Uint16List.fromList(order);
+    if (corners == 0) return;
+    final positions = Float32List.sublistView(b.pos, 0, corners * 2), indices = Uint16List.sublistView(b.order, 0, points);
     canvas.drawVertices(
       ui.Vertices.raw(ui.VertexMode.triangles, positions,
-          textureCoordinates: Float32List.fromList(tex), indices: indices),
+          textureCoordinates: Float32List.sublistView(b.tex, 0, corners * 2), indices: indices),
       BlendMode.srcOver,
       Paint()
         ..shader = ui.ImageShader(map, TileMode.clamp, TileMode.clamp, Matrix4.identity().storage,
@@ -1435,7 +1446,7 @@ class GlobePainter extends CustomPainter {
     if (blades > 0) ground.paint(canvas, look, positions);
     if (misty) {
       canvas.drawVertices(
-        ui.Vertices.raw(ui.VertexMode.triangles, positions, colors: Int32List.fromList(colors), indices: indices),
+        ui.Vertices.raw(ui.VertexMode.triangles, positions, colors: Int32List.sublistView(b.colors, 0, corners), indices: indices),
         BlendMode.dst,
         Paint(),
       );

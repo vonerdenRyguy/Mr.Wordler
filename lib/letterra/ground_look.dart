@@ -51,47 +51,68 @@ int groundColor((double, double, double, double) c, double much) {
   return part(c.$4 * much) << 24 | part(c.$1) << 16 | part(c.$2) << 8 | part(c.$3);
 }
 
+/// The same as one number, full strength.
+List<int> groundColors(List<(double, double, double, double)> ground) => [for (final c in ground) groundColor(c, 1)];
+
 /// Gathers the corners and triangles of one drawing of the ground, a layer at
-/// a time, and only where there is any of that layer.
+/// a time, and only where there is any of that layer. What it gathers in is
+/// kept from drawing to drawing, so sliding makes nothing anew.
 class GroundMesh {
-  final _colors = [for (var i = 0; i < _layers; i++) <int>[]];
-  final _order = [for (var i = 0; i < _layers; i++) <int>[]];
-  final _at = <double>[];
+  GroundMesh() {
+    _corners = 0;
+    _counts.fillRange(0, _layers, 0);
+  }
+
+  static Float32List _at = Float32List(4096);
+  static final _colors = [for (var i = 0; i < _layers; i++) Int32List(2048)];
+  static final _order = [for (var i = 0; i < _layers; i++) Uint16List(8192)];
+  static final _counts = Int32List(_layers);
+  static int _corners = 0;
 
   /// A corner: where it is on the ground in squares (what the patches are laid
-  /// along), and its colours from [groundAt].
-  void corner(double across, double down, List<(double, double, double, double)> ground, double much) {
-    _at
-      ..add(across)
-      ..add(down);
+  /// along), and its colours from [groundColors].
+  void corner(double across, double down, List<int> ground, double much) {
+    final n = _corners++;
+    if (n * 2 + 2 > _at.length) {
+      _at = Float32List(_at.length * 2)..setAll(0, _at);
+      for (var i = 0; i < _layers; i++) {
+        _colors[i] = Int32List(_colors[i].length * 2)..setAll(0, _colors[i]);
+      }
+    }
+    _at[n * 2] = across;
+    _at[n * 2 + 1] = down;
     for (var i = 0; i < _layers; i++) {
-      _colors[i].add(groundColor(ground[i], much));
+      final c = ground[i];
+      _colors[i][n] = much >= 1 ? c : ((c >>> 24) * much).round() << 24 | c & 0xFFFFFF;
     }
   }
 
   void triangle(int a, int b, int c) {
     for (var i = 0; i < _layers; i++) {
       final of = _colors[i];
-      if ((of[a] | of[b] | of[c]) >>> 24 == 0) continue;
-      _order[i]
-        ..add(a)
-        ..add(b)
-        ..add(c);
+      if ((of[a] | of[b] | of[c]) & 0xFF000000 == 0) continue;
+      final n = _counts[i];
+      if (n + 3 > _order[i].length) _order[i] = Uint16List(_order[i].length * 2)..setAll(0, _order[i]);
+      final to = _order[i];
+      to[n] = a;
+      to[n + 1] = b;
+      to[n + 2] = c;
+      _counts[i] = n + 3;
     }
   }
 
-  void paint(ui.Canvas canvas, GlobeArt art, Float32List positions, {ui.ColorFilter? light}) {
+  void paint(ui.Canvas canvas, GlobeArt art, Float32List positions) {
+    final at = Float32List.sublistView(_at, 0, _corners * 2);
     for (var i = 0; i < _layers; i++) {
-      if (_order[i].isEmpty) continue;
+      if (_counts[i] == 0) continue;
       final picture = _picture(art, i), k = GlobeArt.grassCells / picture.width;
       canvas.drawVertices(
         ui.Vertices.raw(ui.VertexMode.triangles, positions,
-            textureCoordinates: Float32List.fromList(_at),
-            colors: Int32List.fromList(_colors[i]),
-            indices: Uint16List.fromList(_order[i])),
+            textureCoordinates: at,
+            colors: Int32List.sublistView(_colors[i], 0, _corners),
+            indices: Uint16List.sublistView(_order[i], 0, _counts[i])),
         ui.BlendMode.modulate,
         ui.Paint()
-          ..colorFilter = light
           ..shader = ui.ImageShader(picture, ui.TileMode.repeated, ui.TileMode.repeated,
               Float64List.fromList([k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
               filterQuality: ui.FilterQuality.medium),

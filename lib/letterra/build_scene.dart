@@ -210,7 +210,7 @@ class _GroundPainter extends CustomPainter {
       for (var j = 0; j < across; j++) {
         final r = w.firstRow + i * step, c = w.firstCol + j * step;
         final b = boardOfScreen(r, c, w.turn, _n);
-        mesh.corner(c.toDouble(), r.toDouble(), groundAt(b.row.toDouble(), b.col.toDouble(), sea: isBay(b.row, b.col, land)), much);
+        mesh.corner(c.toDouble(), r.toDouble(), groundColors(groundAt(b.row.toDouble(), b.col.toDouble(), sea: isBay(b.row, b.col, land))), much);
         at[n * 2] = c * w.cell;
         at[n * 2 + 1] = r * w.cell;
         if (i > 0 && j > 0) {
