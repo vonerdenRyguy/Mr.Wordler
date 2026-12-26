@@ -628,6 +628,7 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
                   child: ChunkyButton(
                     key: const ValueKey('balloon-hint'),
                     label: 'Hint',
+                  icon: Icons.lightbulb,
                     kind: ChunkyKind.secondary,
                     expand: true,
                     onPressed: _thinking ? null : _hint,

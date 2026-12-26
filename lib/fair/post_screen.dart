@@ -555,6 +555,7 @@ class _PostScreenState extends ConsumerState<PostScreen> {
       ChunkyButton(
         key: const ValueKey('post-hint'),
         label: post.hintUsed ? 'Hint used' : 'Hint',
+        icon: Icons.lightbulb,
         kind: ChunkyKind.secondary,
         expand: true,
         onPressed: post.hintUsed ? null : () => _hint(post),

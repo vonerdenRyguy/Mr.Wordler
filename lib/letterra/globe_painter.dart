@@ -35,6 +35,8 @@ import 'port_view.dart' show paintGoldStar;
 // Art is placeholder, drawn in code.
 
 /// One person's village as the globe draws it.
+typedef ShrineSpot = ({String pic, int cell});
+
 class GlobeVillage {
   const GlobeVillage({
     required this.slot,
@@ -49,7 +51,11 @@ class GlobeVillage {
     this.roadsTo = const [],
     this.mine = false,
     this.tile,
+    this.shrines = const [],
   });
+
+  /// The shrines found: which picture, and the square each was found on.
+  final List<ShrineSpot> shrines;
 
   /// Your own village: its plain words wear the Shop's tile colour.
   final bool mine;

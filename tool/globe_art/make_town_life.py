@@ -4,8 +4,10 @@ in lib/letterra/life_sheet.dart. Needs Edge, Pillow and the internet (three.js).
 
     python tool/globe_art/make_town_life.py
     python tool/globe_art/make_town_life.py --heads   (only the heads; the rest is kept)
+    python tool/globe_art/make_town_life.py --shrines (only the shrines; the rest is kept)
 """
 import http.server, io, json, os, re, subprocess, sys, tempfile, threading
+
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -13,6 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 FONT = '/assets/fonts/LilitaOne-Regular.ttf'
 UNIT = 220
 HEADS = '--heads' in sys.argv
+SHRINES = '--shrines' in sys.argv
 
 
 def read(name):
@@ -42,7 +45,7 @@ garden = block(show, '{const g=new T.Group(),w=3.5,d=2.7;put(g,...GA);').replace
 models.append('function gardenG()' + garden[:-1] + ';return g}')
 well = block(show, '{const g=new T.Group();add(g,cyl(.46,.5,.5,26)').replace('put(g,-1.85,.35,0,.95)', '')
 models.append('function wellG()' + well[:-1] + ';return g}')
-page = sprites[:sprites.index('const cam=new T.Perspective')] + town + '\n'.join(models) + '\n' + read('town_buildings_part.js') + f'\nconst HEADS={str(HEADS).lower()};\n' + read('town_life_part.js')
+page = sprites[:sprites.index('const cam=new T.Perspective')] + town + '\n'.join(models) + '\n' + read('town_buildings_part.js') + '\n' + read('shrines_part.js') + f'\nconst HEADS={str(HEADS).lower()},SHRINES={str(SHRINES).lower()};\n' + read('town_life_part.js')
 page = (page + '\n</script></body></html>').replace('../../assets/', '/assets/')
 pics, info, done = {}, [], threading.Event()
 
@@ -81,7 +84,7 @@ edge = subprocess.Popen(['C:/Program Files (x86)/Microsoft/Edge/Application/msed
                          '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--hide-scrollbars', '--window-size=800,800',
                          '--disable-background-timer-throttling', '--user-data-dir=' + tempfile.mkdtemp(),
                          f'http://127.0.0.1:{srv.server_port}/'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-done.wait(100 if HEADS else 900)
+done.wait(100 if HEADS or SHRINES else 900)
 edge.terminate()
 if not info:
     sys.exit('nothing came back')
@@ -94,25 +97,35 @@ for i in info:
     box = im.getchannel('A').point(lambda a: 255 if a > 3 else 0).getbbox()
     if box:  # (a style with nothing on this layer has no picture)
         parts.append((name, im.crop(box), i['ax'] - box[0], i['ay'] - box[1]))
-if HEADS:  # everything else as it is on the sheet now
+if HEADS or SHRINES:  # everything else as it is on the sheet now
     old, dart = Image.open(ROOT + '/assets/globe/life.webp').convert('RGBA'), read('../../lib/letterra/life_sheet.dart')
     sheet_part, joints = dart.split('kLifeJoints')
     for n, v in re.findall(r"'(\w+)': \(([^)]+)\)", sheet_part):
         x, y, w, h, ax, ay = map(float, v.split(','))
-        if not n.startswith('h_'):
+        if not n.startswith('h_' if HEADS else ('shrine_', 'float_')):
             parts.append((n, old.crop((int(x), int(y), int(x + w), int(y + h))), ax, ay))
     for n, v in re.findall(r"'(\w+)': \(([^)]+)\)", joints):
         a, b, c, d = map(float, v.split(','))
         heads[f'p_{n}_all'], hands[f'p_{n}_all'] = (a, b), (c, d)
 parts.sort(key=lambda p: (-p[1].height, p[0]))
-W, x, y, shelf, place = 4096, 0, 0, 0, {}
-for name, im, ax, ay in parts:
-    if x + im.width + 2 > W:
-        x, y, shelf = 0, y + shelf + 2, 0
+# Big ones first, each in the free corner highest up the sheet that it fits, so
+# it all stays within 4096, the most every phone can draw.
+W, place, free = 4096, {}, [(0, 0, 4096, 4096)]
+for name, im, ax, ay in sorted(parts, key=lambda p: (-max(p[1].size), -min(p[1].size), p[0])):
+    w, h = im.width + 2, im.height + 2
+    fits = [(min(fw - w, fh - h), y, x) for x, y, fw, fh in free if fw >= w and fh >= h]
+    assert fits, f'no room left for {name}'
+    _, y, x = min(fits)
     place[name] = (x, y, im, ax, ay)
-    x += im.width + 2
-    shelf = max(shelf, im.height)
-sheet = Image.new('RGBA', (W, y + shelf))
+    cut = []
+    for fx, fy, fw, fh in free:
+        if x >= fx + fw or x + w <= fx or y >= fy + fh or y + h <= fy:
+            cut.append((fx, fy, fw, fh))
+            continue
+        cut += [(fx, fy, x - fx, fh), (x + w, fy, fx + fw - x - w, fh), (fx, fy, fw, y - fy), (fx, y + h, fw, fy + fh - y - h)]
+    cut = list({r for r in cut if r[2] > 20 and r[3] > 20})
+    free = [a for a in cut if not any(a != b and b[0] <= a[0] and b[1] <= a[1] and b[0] + b[2] >= a[0] + a[2] and b[1] + b[3] >= a[1] + a[3] for b in cut)]
+sheet = Image.new('RGBA', (W, max(y + im.height for _, y, im, _, _ in place.values())))
 for x, y, im, _, _ in place.values():
     sheet.paste(im, (x, y))
 sheet.save(ROOT + '/assets/globe/life.webp', quality=90, method=6)

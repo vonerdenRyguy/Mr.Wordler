@@ -34,6 +34,7 @@ import '../ui/tokens.dart';
 import '../ui/wallpaper.dart';
 import '../ui/wordler_dialog.dart';
 import '../explore/fog.dart';
+import '../explore/shrine_powers.dart';
 import '../explore/island_map.dart';
 import '../village/block_homes.dart' show houseCellsOnBoard;
 import '../village/structures.dart';
@@ -557,6 +558,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       runs: v.runs,
       fog: v.fog,
       footbridges: ref.read(fairProvider).bridgesBuilt,
+      shrines: _saved == null ? const [] : shrineSpots(IslandMap.letterra(seed: _saved!.mapSeed, slot: v.slot), _saved!.shrines),
     );
     _planet.value = PlanetData.of(_mine!, _shownOthers(), _find, _roadSlots());
     if (!_othersRead) {
@@ -597,6 +599,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         runs: magicRunsOn(letters, kept: saved.keptBuildings, turn: harborTurn(saved.planetSlot ?? 0)),
         fog: saved.cleared == null ? null : FogMap.fromBase64(saved.cleared!),
         footbridges: await footbridgesOf(p),
+        shrines: shrineSpots(IslandMap.letterra(seed: saved.mapSeed, slot: saved.planetSlot ?? 0), saved.shrines),
         tile: await tileOf(p),
       ));
     }

@@ -14,6 +14,7 @@ import '../explore/explore_rules.dart';
 import '../fair/fair_controller.dart' show fairProvider;
 import '../explore/fog.dart';
 import '../explore/island_map.dart';
+import '../explore/shrine_powers.dart';
 import '../letterra/band_info.dart';
 import '../explore/regions.dart';
 import '../fair/fair_homes.dart';
@@ -80,7 +81,9 @@ import '../villagers/villager_look.dart';
 import '../villagers/family_walkers.dart';
 import '../letterra/town_life.dart';
 import 'homes_screens.dart';
+import '../letterra/town_layer.dart' show BuildingPicture;
 import 'island_sheet.dart';
+import 'shrine_card.dart';
 import 'journey_screen.dart';
 import 'villager_album.dart';
 import '../villagers/villager_names.dart';
@@ -307,6 +310,9 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   Set<String> _everWords = {};
   Set<String> _foundSpecials = {};
   Set<ShrineKind> _shrines = {};
+
+  // The day each shrine's power was last used.
+  Map<String, String> _shrineDays = {};
   Set<int> _levelTreats = {};
   // spec-16: the villagers who have moved in. A notifier so the card and the
   // Your villagers page update live; saved with the village.
@@ -1044,14 +1050,19 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     if (celebrate) await _celebrateRegion(reached);
     if (!mounted) return;
     for (final shrine in newShrines) {
-      await _inTurn(() => showRewardMoment(
+      final cell = _shrineCell(shrine);
+      Future<void> moment() => showRewardMoment(
             context,
             ribbon: 'You found a shrine!',
             title: shrine.displayName,
-            message: shrine.gift,
+            message: '${shrine.gift}\nTap it on the planet once a day.',
             buttonLabel: 'Hooray!',
             sound: Sfx.magic,
-          ));
+            picture: BuildingPicture(shrine.pic, fallback: const Icon(Icons.auto_awesome, size: 96, color: WColors.sun)),
+            lookThrough: true,
+          );
+      // It rises on the planet, where it will stand.
+      await _inTurn(() => cell == null ? moment() : _dropOnPlanet([cell], cell, moment));
       if (!mounted) return;
     }
     await _showNewLore();
@@ -1650,6 +1661,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       _everWords = Set<String>.from(migrated.everWords);
       _foundSpecials = Set<String>.from(migrated.foundSpecials);
       _shrines = Set<ShrineKind>.from(migrated.shrines);
+      _shrineDays = {...migrated.shrineDays};
       _levelTreats = Set<int>.from(migrated.levelTreats);
       _bookNotifier.value = migrated.villagers;
       _tidiedLoose = migrated.tidiedLoose;
@@ -1921,6 +1933,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       everWords: Set<String>.unmodifiable(_everWords),
       foundSpecials: Set<String>.unmodifiable(_foundSpecials),
       shrines: Set<ShrineKind>.unmodifiable(_shrines),
+      shrineDays: Map<String, String>.unmodifiable(_shrineDays),
       levelTreats: Set<int>.unmodifiable(_levelTreats),
       villagers: _book,
       tidiedLoose: _tidiedLoose,
@@ -2506,6 +2519,12 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       return moment();
     }
     if (_houseWaiting.isNotEmpty) setState(arrived);
+    return _dropOnPlanet(cells, home, moment);
+  }
+
+  Future<void> _dropOnPlanet(List<int> cells, int home, Future<void> Function() moment) async {
+    final reduce = ref.read(settingsProvider).reduceMotion;
+    final fromWords = _viewMode == _ViewMode.words;
     setState(() {
       _planetBusy = true;
       if (fromWords) _showPlanetAt(home, reduce ? kHouseZoom : kStreetZoom);
@@ -2759,7 +2778,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     final Object others =
         family ? online.lands : widget.planet?.value?.others ?? const <PlanetVillage>[];
     final key = [
-      board, _structures, _looseCells, _seenFog, _foundSpecials, _book, others, online.family, online.roads, //
+      board, _structures, _looseCells, _seenFog, _foundSpecials, _shrines, _book, others, online.family, online.roads, //
       online.planet, _lanternSeen,
     ];
     var same = _planetData != null && key.length == _planetKey.length;
@@ -2787,6 +2806,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         fog: _seenFog,
         loose: _looseCells,
         footbridges: ref.read(fairProvider).bridgesBuilt,
+        shrines: shrineSpots(_islandMap, _shrines),
       ),
       family ? familyVillagesOf(online) : others as List<PlanetVillage>,
       thingsToFind(
@@ -2812,6 +2832,105 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         _openHomeCard(home);
       case StreetLetter(:final cell):
         _openWordCard(cell);
+      case StreetShrine(:final pic):
+        _openShrine(ShrineKind.values.firstWhere((k) => k.pic == pic));
+    }
+  }
+
+  int? _shrineCell(ShrineKind kind) => _islandMap.specials.where((s) => s.shrine == kind).firstOrNull?.cell;
+
+  // The nearest thing still hidden that this shrine can help with.
+  SpecialTile? _hiddenNear({bool inFog = false}) {
+    final board = ref.read(gridGameControllerProvider).boardCells;
+    final near = thingsToFind(
+      map: _islandMap,
+      count: 1,
+      unfound: [
+        for (final m in _markers())
+          if (!inFog ||
+              (!_seenFog.canSee(m.cell) &&
+                  (_bandsReached ?? const {0, 1}).contains(reachOfBand(_islandMap.bandAtIndex(m.cell)))))
+            m.cell,
+      ],
+      letters: [
+        for (var i = 0; i < board.length; i++)
+          if (board[i] != null) i,
+      ],
+      level: ref.read(settingsProvider).wordLevel,
+    ).firstOrNull;
+    return near == null ? null : _islandMap.specialAt(near.cell);
+  }
+
+  Future<void> _openShrine(ShrineKind kind) async {
+    final today = dailyDateKey(DateTime.now());
+    final hidden = switch (kind) {
+      ShrineKind.sight => _hiddenNear(),
+      ShrineKind.wind => _hiddenNear(inFog: true),
+      _ => null,
+    };
+    // Whoever is nearest to being a best friend.
+    final friend = kind != ShrineKind.songs
+        ? null
+        : ([
+            for (final v in _book.villagers)
+              if (!v.bestFriend) v,
+          ]..sort((a, b) => b.hearts.compareTo(a.hearts)))
+            .firstOrNull;
+    final waiting = switch (kind) {
+      ShrineKind.sight when hidden == null => 'You have found everything!',
+      ShrineKind.wind when hidden == null => 'No fog to blow away here. Climb to a new region first.',
+      ShrineKind.songs when friend == null =>
+        _book.villagers.isEmpty ? 'It will sing when a villager moves in.' : 'Everyone is your best friend!',
+      ShrineKind.plenty when _bagFull => 'Your bag is full. Use a letter first.',
+      _ => null,
+    };
+    // Used up only when it really does something.
+    void used() {
+      _shrineDays = {..._shrineDays, kind.name: today};
+      unawaited(_saveVillage());
+      ref.read(soundProvider).play(Sfx.magic);
+      HapticFeedback.lightImpact();
+    }
+
+    final picked = await showVillageSheet<String>(
+      context,
+      Builder(
+        builder: (sheet) => ShrineCard(
+          kind: kind,
+          ready: _shrineDays[kind.name] != today,
+          waiting: waiting,
+          onUse: () => Navigator.of(sheet).pop('use'),
+          onLetter: kind == ShrineKind.plenty ? (l) => Navigator.of(sheet).pop(l) : null,
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    void say(String text) => ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(duration: const Duration(seconds: 4), content: Text(text)));
+    switch (kind) {
+      case ShrineKind.sight:
+        used();
+        say('Here is ${hiddenName(hidden!.kind)}! Spell a word over it.');
+        await _globe.currentState?.walkTo(hidden.cell, kStreetZoom);
+      case ShrineKind.wind:
+        await _globe.currentState?.walkTo(hidden!.cell, kStreetZoom);
+        if (!mounted) return;
+        setState(() => _fog = _fog.clearAround([hidden!.cell], radius: 4));
+        used();
+        say('Whoosh! The fog is gone from ${hiddenName(hidden!.kind)}.');
+      case ShrineKind.songs:
+        final thanks = _book.thank(friend!.id);
+        if (!thanks.gained) return;
+        _setBook(thanks.book);
+        if (thanks.becameBestFriend) ref.read(portfolioProvider.notifier).addCurrency(kBestFriendCoins);
+        used();
+        if (thanks.becameBestFriend) return _bestFriendMoment(_book.byId(friend.id)!);
+        say('${friend.name} loved the song. +1 heart!');
+      case ShrineKind.plenty:
+        ref.read(gridGameControllerProvider.notifier).addGiftLetter(picked);
+        used();
+        say('Here is your $picked!');
     }
   }
 
@@ -3669,9 +3788,12 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                             left: 8,
                             bottom: 8,
                             child: IgnorePointer(
-                              child: ValueListenableBuilder<Matrix4>(
-                                valueListenable: _transformController,
-                                builder: (context, _, __) => _bandChip(constraints.biggest),
+                              child: _WhileMoving(
+                                moves: _transformController,
+                                child: ValueListenableBuilder<Matrix4>(
+                                  valueListenable: _transformController,
+                                  builder: (context, _, __) => _bandChip(constraints.biggest),
+                                ),
                               ),
                             ),
                           ),
@@ -3700,6 +3822,56 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       ),
     );
   }
+}
+
+/// Shows while the board moves and a few seconds after, then fades, so it
+/// never sits on the letters under it.
+class _WhileMoving extends StatefulWidget {
+  const _WhileMoving({required this.moves, required this.child});
+  final Listenable moves;
+  final Widget child;
+
+  @override
+  State<_WhileMoving> createState() => _WhileMovingState();
+}
+
+class _WhileMovingState extends State<_WhileMoving> {
+  bool _shown = true;
+  Timer? _rest;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.moves.addListener(_moved);
+    _wait();
+  }
+
+  void _wait() {
+    _rest?.cancel();
+    _rest = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _shown = false);
+    });
+  }
+
+  void _moved() {
+    _wait();
+    if (_shown) return;
+    // The board may be moved while the page is being laid out.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_shown) setState(() => _shown = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    widget.moves.removeListener(_moved);
+    _rest?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      AnimatedOpacity(opacity: _shown ? 1 : 0, duration: const Duration(milliseconds: 300), child: widget.child);
 }
 
 /// What a brand-new village says until its first word is down.

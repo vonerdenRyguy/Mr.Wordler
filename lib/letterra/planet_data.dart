@@ -19,7 +19,11 @@ class PlanetVillage {
     this.footbridges = 0,
     this.yours = true,
     this.tile,
+    this.shrines = const [],
   });
+
+  /// The shrines found, each on its square.
+  final List<ShrineSpot> shrines;
 
   /// The Shop tile colour its owner uses (an item id; null: the usual clay).
   /// Your own village wears yours instead while [yours].
@@ -95,6 +99,7 @@ class PlanetData {
         ],
         mine: identical(v, mine) && mine.yours,
         tile: v.tile,
+        shrines: v.shrines,
       ));
     }
     return PlanetData._(villages, players, mine.slot, slices, finds, others);
@@ -131,6 +136,10 @@ class PlanetData {
       return PlanetVillage(
         player: v.player,
         tile: v.tile,
+        shrines: [
+          for (final s in v.shrines)
+            if (move(s.cell) case final i?) (pic: s.pic, cell: i),
+        ],
         slot: to,
         letters: {
           for (final e in v.letters.entries)

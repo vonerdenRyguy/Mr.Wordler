@@ -73,9 +73,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   semanticPrefix: 'Board grid',
                   onSelected: (i) => controller.setBoardGrid(BoardGridStyle.values[i]),
                 ),
-                const SizedBox(height: WSize.gap2),
-                Text('Lines on the Words board. Region borders always glow softly.',
-                    style: WText.body.copyWith(color: WColors.muted)),
               ],
             ),
           ),
@@ -146,178 +143,140 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
           const SizedBox(height: WSize.gap3),
-          // Mr. W's tips on Home (spec-11).
-          ChunkyCard(
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Show tips', style: WText.heading.copyWith(fontSize: 22)),
-                      Text('Mr. W helps when you might be stuck.',
-                          style: WText.body.copyWith(color: WColors.muted)),
-                    ],
-                  ),
-                ),
-                Switch(value: settings.showTips, onChanged: controller.setShowTips),
-              ],
+          _Rows([
+            _LinkRow(
+              icon: Icons.menu_book_outlined,
+              title: 'Word level',
+              note: settings.wordLevel.info.name,
+              onTap: () =>
+                  Navigator.of(context).push(MaterialPageRoute<bool>(builder: (_) => const WordLevelScreen())),
             ),
-          ),
-          const SizedBox(height: WSize.gap2),
-          ChunkyButton(
-            key: const ValueKey('settings-tips-again'),
-            label: 'Show tips again',
-            icon: Icons.replay_rounded,
-            kind: ChunkyKind.secondary,
-            expand: true,
-            onPressed: () async {
-              await ref.read(firstTipsProvider.notifier).reset();
-              await ref.read(hiddenTipsProvider.notifier).showAll();
-              if (!settings.showTips) await controller.setShowTips(true);
-              if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text("Mr. W's tips will show again, one at a time.")));
-            },
-          ),
-          const SizedBox(height: WSize.gap3),
-          ChunkyCard(
-            onTap: () =>
-                Navigator.of(context).push(MaterialPageRoute<bool>(builder: (_) => const WordLevelScreen())),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Word level', style: WText.heading.copyWith(fontSize: 22)),
-                      Text('${settings.wordLevel.info.name}: ${settings.wordLevel.info.summary}',
-                          style: WText.body.copyWith(color: WColors.muted)),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.chevron_right, color: WColors.ink),
-              ],
+            _LinkRow(
+              icon: Icons.bar_chart,
+              title: 'My stats',
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StatsScreen())),
             ),
-          ),
-          const SizedBox(height: WSize.gap3),
-          ChunkyCard(
-            onTap: () =>
-                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StatsScreen())),
-            child: Row(
-              children: [
-                const Icon(Icons.bar_chart, color: WColors.ink, size: 28),
-                const SizedBox(width: WSize.gap3),
-                Expanded(child: Text('My stats', style: WText.heading.copyWith(fontSize: 22))),
-                const Icon(Icons.chevron_right, color: WColors.ink),
-              ],
+            _LinkRow(
+              icon: Icons.group,
+              title: 'Players on this phone',
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FamilyScreen())),
             ),
-          ),
-          const SizedBox(height: WSize.gap3),
-          ChunkyCard(
-            onTap: () =>
-                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FamilyScreen())),
-            child: Row(
-              children: [
-                const Icon(Icons.group, color: WColors.ink, size: 28),
-                const SizedBox(width: WSize.gap3),
-                Expanded(child: Text('Players on this phone', style: WText.heading.copyWith(fontSize: 22))),
-                const Icon(Icons.chevron_right, color: WColors.ink),
-              ],
-            ),
-          ),
+          ]),
           const SizedBox(height: WSize.gap3),
           const FamilyOnlineRow(),
           const SizedBox(height: WSize.gap3),
-          ChunkyCard(
-            onTap: () => showHowToPlay(context),
-            child: Row(
-              children: [
-                const Icon(Icons.help_outline, color: WColors.ink, size: 28),
-                const SizedBox(width: WSize.gap3),
-                Expanded(child: Text('How to play', style: WText.heading.copyWith(fontSize: 22))),
-                const Icon(Icons.chevron_right, color: WColors.ink),
-              ],
+          _Rows([
+            _LinkRow(icon: Icons.help_outline, title: 'How to play', onTap: () => showHowToPlay(context)),
+            // Mr. W's tips on Home (spec-11).
+            Row(children: [
+              const Icon(Icons.tips_and_updates_outlined, color: WColors.ink, size: 26),
+              const SizedBox(width: WSize.gap3),
+              Expanded(child: Text('Show tips', style: WText.heading.copyWith(fontSize: 20))),
+              Switch(value: settings.showTips, onChanged: controller.setShowTips),
+            ]),
+            _LinkRow(
+              key: const ValueKey('settings-tips-again'),
+              icon: Icons.replay_rounded,
+              title: 'Show tips again',
+              onTap: () async {
+                await ref.read(firstTipsProvider.notifier).reset();
+                await ref.read(hiddenTipsProvider.notifier).showAll();
+                if (!settings.showTips) await controller.setShowTips(true);
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text("Mr. W's tips will show again, one at a time.")));
+              },
             ),
-          ),
+            _LinkRow(
+              key: const ValueKey('settings-watch-story'),
+              icon: Icons.play_circle_outline,
+              title: 'Watch the story',
+              onTap: () => OpeningStory.open(context),
+            ),
+            _LinkRow(
+              key: const ValueKey('settings-replay-welcome'),
+              icon: Icons.waving_hand_outlined,
+              title: 'Replay the welcome',
+              onTap: () {
+                ref.read(settingsProvider.notifier).replayWelcome();
+                Navigator.of(context).pop();
+              },
+            ),
+            _LinkRow(
+              key: const ValueKey('settings-feedback'),
+              icon: Icons.rate_review_outlined,
+              title: 'Send feedback',
+              onTap: () => showFeedbackSheet(context, ref),
+            ),
+          ]),
           const SizedBox(height: WSize.gap3),
-          ChunkyCard(
-            key: const ValueKey('settings-watch-story'),
-            onTap: () => OpeningStory.open(context),
-            child: Row(
-              children: [
-                const Icon(Icons.play_circle_outline, color: WColors.ink, size: 28),
-                const SizedBox(width: WSize.gap3),
-                Expanded(child: Text('Watch the story', style: WText.heading.copyWith(fontSize: 22))),
-                const Icon(Icons.chevron_right, color: WColors.ink),
-              ],
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            TextButton(
+              key: const ValueKey('settings-privacy'),
+              style: TextButton.styleFrom(minimumSize: const Size(88, 48)),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrivacyScreen())),
+              child: const Text('Privacy', style: WText.bodyBold),
             ),
-          ),
-          const SizedBox(height: WSize.gap3),
-          ChunkyCard(
-            key: const ValueKey('settings-replay-welcome'),
-            onTap: () {
-              ref.read(settingsProvider.notifier).replayWelcome();
-              Navigator.of(context).pop();
-            },
-            child: Row(
-              children: [
-                const Icon(Icons.waving_hand_outlined, color: WColors.ink, size: 28),
-                const SizedBox(width: WSize.gap3),
-                Expanded(child: Text('Replay the welcome', style: WText.heading.copyWith(fontSize: 22))),
-                const Icon(Icons.chevron_right, color: WColors.ink),
-              ],
+            TextButton(
+              key: const ValueKey('settings-licenses'),
+              style: TextButton.styleFrom(minimumSize: const Size(88, 48)),
+              onPressed: () => showLicensePage(
+                context: context,
+                applicationName: 'Mr. Wordler',
+                applicationVersion: kAppVersion,
+              ),
+              child: const Text('Licenses', style: WText.bodyBold),
             ),
-          ),
-          const SizedBox(height: WSize.gap3),
-          ChunkyCard(
-            key: const ValueKey('settings-feedback'),
-            onTap: () => showFeedbackSheet(context, ref),
-            child: Row(
-              children: [
-                const Icon(Icons.rate_review_outlined, color: WColors.ink, size: 28),
-                const SizedBox(width: WSize.gap3),
-                Expanded(child: Text('Send feedback', style: WText.heading.copyWith(fontSize: 22))),
-                const Icon(Icons.chevron_right, color: WColors.ink),
-              ],
-            ),
-          ),
-          const SizedBox(height: WSize.gap3),
-          ChunkyCard(
-            key: const ValueKey('settings-privacy'),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrivacyScreen())),
-            child: Row(
-              children: [
-                const Icon(Icons.lock_outline, color: WColors.ink, size: 28),
-                const SizedBox(width: WSize.gap3),
-                Expanded(child: Text('Privacy', style: WText.heading.copyWith(fontSize: 22))),
-                const Icon(Icons.chevron_right, color: WColors.ink),
-              ],
-            ),
-          ),
-          const SizedBox(height: WSize.gap3),
-          ChunkyCard(
-            key: const ValueKey('settings-licenses'),
-            onTap: () => showLicensePage(
-              context: context,
-              applicationName: 'Mr. Wordler',
-              applicationVersion: kAppVersion,
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.description_outlined, color: WColors.ink, size: 28),
-                const SizedBox(width: WSize.gap3),
-                Expanded(child: Text('Licenses', style: WText.heading.copyWith(fontSize: 22))),
-                const Icon(Icons.chevron_right, color: WColors.ink),
-              ],
-            ),
-          ),
-          const SizedBox(height: WSize.gap5),
+          ]),
           const Text('Mr. Wordler · version $kAppVersion', style: WText.label, textAlign: TextAlign.center),
         ],
       ),
     );
   }
+}
+
+/// Several short rows in one card, a line between them.
+class _Rows extends StatelessWidget {
+  const _Rows(this.rows);
+  final List<Widget> rows;
+
+  @override
+  Widget build(BuildContext context) => ChunkyCard(
+        padding: const EdgeInsets.symmetric(horizontal: WSize.gap4, vertical: 4),
+        child: Column(children: [
+          for (final (i, row) in rows.indexed) ...[
+            if (i > 0) const Divider(height: 1, thickness: 1, color: WColors.boardCell),
+            ConstrainedBox(constraints: const BoxConstraints(minHeight: 54), child: Center(child: row)),
+          ],
+        ]),
+      );
+}
+
+class _LinkRow extends StatelessWidget {
+  const _LinkRow({super.key, required this.icon, required this.title, this.note, required this.onTap});
+  final IconData icon;
+  final String title;
+  final String? note;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Row(children: [
+              Icon(icon, color: WColors.ink, size: 26),
+              const SizedBox(width: WSize.gap3),
+              Expanded(child: Text(title, style: WText.heading.copyWith(fontSize: 20))),
+              if (note != null) Text(note!, style: WText.body.copyWith(color: WColors.muted)),
+              const Icon(Icons.chevron_right, color: WColors.ink),
+            ]),
+          ),
+        ),
+      );
 }
 
 /// Music or Sounds: a switch, and a volume slider while it's on.

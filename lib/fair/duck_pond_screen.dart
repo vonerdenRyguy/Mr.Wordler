@@ -500,6 +500,7 @@ class _DuckPondScreenState extends ConsumerState<DuckPondScreen>
                 ChunkyButton(
                   key: const ValueKey('pond-hint'),
                   label: 'Hint',
+                  icon: Icons.lightbulb,
                   kind: ChunkyKind.secondary,
                   onPressed: _hint,
                 ),

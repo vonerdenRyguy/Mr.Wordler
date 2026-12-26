@@ -114,6 +114,16 @@ void _port(List<_Thing> out, Size size, GlobeProjection proj, GlobeVillage v, Ti
 
 // What moves on building [i] ([foot] is where it stands, a unit of its picture
 // is [px] pixels), and whoever is up on it.
+/// Small lights rising over a shrine.
+void _light(List<(Offset, double, double)> specks, Offset Function(double, double, double) at, double px, double time,
+    double seed) {
+  for (var n = 0; n < 6; n++) {
+    final p = (time * 0.2 + n / 6) % 1, a = n * 2.4 + seed;
+    specks.add((at(0.62 * math.cos(a), 0.4 + 1.7 * p, -0.62 + 0.5 * math.sin(a)), px * 0.022,
+        0.9 * math.min(1.0, p * 5) * (1 - p)));
+  }
+}
+
 void _moving(_Thing thing, List<_Quad> over, List<(Offset, double, double)> specks, TinyThing t, int i, TownLife? life,
     Offset foot, double px, double time, Offset? Function(TownWalker) standing) {
   // The models are drawn at three quarters, seen from 36 degrees up.
@@ -133,6 +143,19 @@ void _moving(_Thing thing, List<_Quad> over, List<(Offset, double, double)> spec
   switch (t.pic) {
     case 'mill':
       thing.quads.add(_Quad('wheel', at(1.34, 0.62, 0.2), k, lean: time * 0.7 + seed));
+    case 'shrine_sight' || 'shrine_songs' || 'shrine_plenty':
+      // What is in it floats, with a little light rising round it.
+      final (name, h) = switch (t.pic) {
+        'shrine_sight' => ('float_sight', 1.05),
+        'shrine_songs' => ('float_songs', 1.42),
+        _ => ('float_plenty', 1.72),
+      };
+      final bob = 0.06 * math.sin(time * 1.5 + seed);
+      thing.quads.add(_Quad(name, at(0, h + bob, -0.6), k, lean: t.pic == 'shrine_sight' ? 0 : 0.09 * math.sin(time * 0.9 + seed)));
+      _light(specks, at, px, time, seed);
+    case 'shrine_wind':
+      thing.quads.add(_Quad('float_wind', at(0, 1.88, -0.5), k, lean: time * 0.9 + seed));
+      _light(specks, at, px, time, seed);
     case 'windmill':
       thing.quads.add(_Quad('sails', at(0, 2.2, 0.06), k, lean: time * 0.55 + seed));
     case 'bell':
@@ -599,6 +622,7 @@ StreetHit? townHit(Offset p, Size size, GlobeProjection proj, GlobeVillage v, To
   if (house == null) return null;
   if (house.run case final run?) return StreetBuilding(run);
   if (house.block case final block?) return StreetHome(block);
+  if (house.isShrine) return StreetShrine(house.pic);
   return null;
 }
 

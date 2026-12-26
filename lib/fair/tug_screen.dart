@@ -675,8 +675,8 @@ class _TugScreenState extends ConsumerState<TugScreen> with WidgetsBindingObserv
           child: ChunkyButton(
             key: const ValueKey('tug-hint'),
             label: 'Hint',
-            kind: ChunkyKind.mode,
-            modeColor: WColors.sun,
+            icon: Icons.lightbulb,
+            kind: ChunkyKind.secondary,
             expand: true,
             onPressed: paused ? null : () => _hint(rules, g),
           ),

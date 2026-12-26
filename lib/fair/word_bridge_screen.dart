@@ -475,6 +475,7 @@ class _WordBridgeScreenState extends ConsumerState<WordBridgeScreen> {
                   child: ChunkyButton(
                     key: const ValueKey('bridge-hint'),
                     label: 'Hint',
+                  icon: Icons.lightbulb,
                     kind: ChunkyKind.secondary,
                     expand: true,
                     onPressed: myTurn ? () => _hint(rules, g) : null,

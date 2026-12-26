@@ -514,6 +514,7 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
         ChunkyButton(
           key: const ValueKey('skelter-hint'),
           label: 'Hint',
+                  icon: Icons.lightbulb,
           kind: ChunkyKind.secondary,
           onPressed: _thinking ? null : () => _giveHint(slide),
         ),

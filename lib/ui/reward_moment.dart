@@ -203,13 +203,14 @@ class _RewardMomentState extends ConsumerState<RewardMoment> with TickerProvider
         child: Stack(
           key: _stackKey,
           children: [
-            // The coin counter the coins fly into.
+            // The coin counter the coins fly into, below the page's own so the
+            // two never lie on top of each other.
             if (widget.coins > 0)
               SafeArea(
                 child: Align(
                   alignment: Alignment.topRight,
                   child: Padding(
-                    padding: const EdgeInsets.all(WSize.screenPadding),
+                    padding: const EdgeInsets.fromLTRB(WSize.screenPadding, 76, WSize.screenPadding, WSize.screenPadding),
                     child: AnimatedBuilder(
                       animation: _fly,
                       builder: (context, _) => _CoinCounter(key: _counterKey, coins: _shownCoins, glow: _collecting),

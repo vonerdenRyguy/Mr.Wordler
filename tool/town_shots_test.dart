@@ -79,6 +79,14 @@ void main() {
         const GlobeVillage(slot: 1, name: 'Ryan', buildings: ['WELL', 'BARN', 'GARDEN'], letters: {}),
         const GlobeVillage(slot: 7, name: 'Maya', buildings: ['HUT'], letters: {}),
       ];
+      // The four shrines, each beside the word that found it.
+      final words = village(0, 'Leo', 440, 236, ['STAR   WIND   SONG   GIFT', '  O      O    O        A ', '  A      T    O        R ']);
+      final shrines = GlobeVillage(slot: 0, name: 'Leo', letters: words.letters, shrines: [
+        for (final (i, k) in ['sight', 'wind', 'songs', 'plenty'].indexed) (pic: 'shrine_$k', cell: 440 * kPlanetBoard + 237 + i * 7),
+      ]);
+      await shot('shrines', [shrines], 440, 248, kCloseUpMaxZoom * 0.34);
+      await shot('shrines-left', [shrines], 440, 241, kCloseUpMaxZoom * 0.62);
+      await shot('shrines-right', [shrines], 440, 255, kCloseUpMaxZoom * 0.62);
       await shot('close1', [v], 444.5, 245, kCloseUpMaxZoom * 0.8);
       await shot('close2', [v], 448, 255, kCloseUpMaxZoom * 0.8);
       for (final (i, z) in const [0.5, 0.2, 0.15, 0.11, 0.07, 0.045].indexed) {

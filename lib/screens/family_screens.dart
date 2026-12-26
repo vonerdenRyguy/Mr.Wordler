@@ -30,6 +30,8 @@ import '../village/village_save_migration.dart';
 import '../online/family_villages.dart';
 import '../dictionary/definition_service.dart';
 import '../explore/fog.dart';
+import '../explore/island_map.dart';
+import '../explore/shrine_powers.dart';
 import '../letterra/globe_view.dart';
 import '../letterra/globe_painter.dart';
 import '../letterra/planet.dart';
@@ -546,6 +548,7 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
         fog: saved.cleared == null ? null : FogMap.fromBase64(saved.cleared!),
         loose: board?.looseCells ?? letters.keys.toSet(),
         footbridges: await footbridgesOf(widget.player),
+        shrines: shrineSpots(IslandMap.letterra(seed: saved.mapSeed, slot: saved.planetSlot ?? 0), saved.shrines),
         tile: await tileOf(widget.player),
       ));
       focus = visitFocus(letters, _structures);
