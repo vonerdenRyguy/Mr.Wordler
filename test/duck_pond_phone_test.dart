@@ -44,6 +44,7 @@ String _phonePicks(Map<String, List<String>> picks) => jsonEncode({
     });
 
 void main() {
+  setUpAll(openAllFairGames);
   setUpAll(loadAppFonts);
 
   Future<ProviderContainer> pump(WidgetTester tester, Map<String, Object> saved, {Size size = const Size(411, 891)}) async {
@@ -127,7 +128,7 @@ void main() {
       }),
     });
     await lookAt(tester, 'pond');
-    expect(find.text('Leo has picked. See the pond.'), findsOneWidget);
+    expect(onSheet('Leo has picked. See the pond.'), findsOneWidget);
     expect(container.read(pondWaitingProvider), 1, reason: 'Leo picked since Ana looked');
     await openTent(tester, 'pond', 'pond-open');
     await tester.ensureVisible(find.byKey(const ValueKey('pond-open')));

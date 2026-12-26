@@ -103,7 +103,7 @@ void main() {
     final container = await pump(tester, _saved(slide: _slide()));
     expect(find.text('Helter Skelter'), findsOneWidget);
     await lookAt(tester, 'skelter');
-    expect(find.text('CAT to DOG, 3 steps to go. Your turn!'), findsOneWidget);
+    expect(onSheet('CAT to DOG, 3 steps to go. Your turn!'), findsOneWidget);
     expect(container.read(slideWaitingProvider), 1);
     await open(tester);
     expect(find.byType(SkelterScreen), findsOneWidget);
@@ -213,7 +213,7 @@ void main() {
     expect(container.read(fairProvider).mrWSlide, isNull);
     expect(container.read(slideWaitingProvider), 1, reason: 'a slide to start');
     await lookAt(tester, 'skelter');
-    expect(find.text('A new slide is ready.'), findsOneWidget);
+    expect(onSheet('A new slide is ready.'), findsOneWidget);
     await open(tester);
     final started = container.read(fairProvider).mrWSlide!;
     expect(started.letters, 3, reason: 'a Sprout: 3 letters');
@@ -232,7 +232,7 @@ void main() {
     final container = await pump(tester, _saved(slide: done));
     expect(container.read(slideWaitingProvider), 1);
     await lookAt(tester, 'skelter');
-    expect(find.text('Down together! See the slide.'), findsOneWidget);
+    expect(onSheet('Down together! See the slide.'), findsOneWidget);
     await open(tester);
     expect(find.text('Down together, on par!'), findsOneWidget);
     expect(container.read(slideWaitingProvider), 0);

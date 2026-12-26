@@ -109,7 +109,7 @@ void main() {
       FairPhoneSlideController.prefsKey: _phoneSlide(const []),
     });
     await lookAt(tester, 'skelter');
-    expect(find.text('CAT to DOG, 3 steps to go. Your turn!'), findsOneWidget);
+    expect(onSheet('CAT to DOG, 3 steps to go. Your turn!'), findsOneWidget);
     expect(container.read(skelterTableProvider).mode, SkelterMode.phone);
 
     // Ana: COT. Then the page waits, with Pass to Leo / Later.
@@ -126,8 +126,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('skelter-later')));
     await tester.pumpAndSettle();
     await lookAt(tester, 'skelter');
-    expect(find.text("Ana added COT. Wait for someone else's step."), findsOneWidget);
-    expect(find.text('Look'), findsOneWidget);
+    expect(onSheet("Ana added COT. Wait for someone else's step."), findsOneWidget);
+    expect(onSheet('Look'), findsOneWidget);
 
     // Pass to Leo: he lands on the fair with his turn.
     await open(tester);
@@ -137,7 +137,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(currentPlayerIdProvider), 'p2');
     await lookAt(tester, 'skelter');
-    expect(find.text('COT to DOG, 2 steps to go. Your turn!'), findsOneWidget);
+    expect(onSheet('COT to DOG, 2 steps to go. Your turn!'), findsOneWidget);
     expect(container.read(slideWaitingProvider), 1);
 
     await open(tester);
@@ -168,7 +168,7 @@ void main() {
     await tester.pumpAndSettle();
     final leoBefore = await coins(container);
     await lookAt(tester, 'skelter');
-    expect(find.text('Down together! See the slide.'), findsOneWidget);
+    expect(onSheet('Down together! See the slide.'), findsOneWidget);
     expect(container.read(slideWaitingProvider), 1);
     await open(tester);
     expect(find.text('Down together, on par!'), findsOneWidget);
@@ -223,7 +223,7 @@ void main() {
     });
     // Her own last step, but over 12 hours ago: her turn again.
     await lookAt(tester, 'skelter');
-    expect(find.text('COT to DOG, 2 steps to go. Your turn!'), findsOneWidget);
+    expect(onSheet('COT to DOG, 2 steps to go. Your turn!'), findsOneWidget);
     expect(c.read(slideWaitingProvider), 1);
     await open(tester);
     expect(find.byKey(const ValueKey('skelter-tile-0')), findsOneWidget);

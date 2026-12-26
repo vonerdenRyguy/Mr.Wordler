@@ -43,6 +43,7 @@ Map<String, Object> _players(String current) => {
     };
 
 void main() {
+  setUpAll(openAllFairGames);
   setUpAll(loadAppFonts);
 
   Future<ProviderContainer> pump(WidgetTester tester, Map<String, Object> saved) async {
@@ -102,7 +103,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(c.read(postWaitingProvider), 1);
     await lookAt(tester, 'post');
-    expect(find.text('Ana sent you a post.'), findsOneWidget);
+    expect(onSheet('Ana sent you a post.'), findsOneWidget);
     final leoBefore = await coins(c);
     await tapKey(tester, 'post-open');
     final post = c.read(postTableProvider).incoming('p1')!;
@@ -129,7 +130,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(c.read(postWaitingProvider), 1);
     await lookAt(tester, 'post');
-    expect(find.text('Your post with Leo is spelled! See it.'), findsOneWidget);
+    expect(onSheet('Your post with Leo is spelled! See it.'), findsOneWidget);
     final anaBefore = await coins(c);
     await tapKey(tester, 'post-open');
     expect(find.text('Leo spelled it!'), findsOneWidget);

@@ -89,7 +89,7 @@ extension FirstTipText on FirstTip {
             icon: Icons.auto_stories_rounded),
         FirstTip.fair => const FirstTipInfo(
             title: 'The Letter Fair',
-            text: 'Tap a flag to see how that game works. A red number means there is something to play.',
+            text: 'Games to play together. Tap one to see how it works.',
             icon: Icons.festival_rounded),
         FirstTip.shop => const FirstTipInfo(
             title: "Mr. W's Shop",

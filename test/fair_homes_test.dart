@@ -6,10 +6,12 @@ import 'package:namer_app/fair/fair_island.dart';
 import 'package:namer_app/village/magic_word.dart';
 import 'package:namer_app/village/village_save.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'fair_test_helpers.dart';
 
 // spec-44 B: each Letter Fair game has a home building.
 
 void main() {
+  setUpAll(openAllFairGames);
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   test('every Fair game has its own home, and it is a building word', () {

@@ -31,16 +31,14 @@ import 'word_bridge_screen.dart';
 import '../tips/first_tips.dart';
 
 // The Letter Fair (spec-21 K332): the fair picture fills the page; Back, the
-// title, and cards at the bottom: games waiting for you first, then the
-// others, then Word Bridge and Tug of Words (spec-25) to start one.
-
-/// The fair picture.
+// title, and at the bottom the games going on, then a card for each open game
+// (kOpenFairGames: two of them since 2026-12-25).
 
 class FairScreen extends ConsumerStatefulWidget {
   const FairScreen({super.key, this.open});
 
-  /// A game to open the card of (from Today's list): 'tug' or 'bridge'.
-  final String? open;
+  /// A game to open the card of (from Today's list).
+  final FairGame? open;
 
   @override
   ConsumerState<FairScreen> createState() => _FairScreenState();
@@ -81,10 +79,13 @@ class _FairScreenState extends ConsumerState<FairScreen> {
 
   Map<String, _TentTile> _tents = const {};
 
+  /// Opens the match already going, by game.
+  Map<String, VoidCallback> _going = const {};
+
   /// Opens the card of the game asked for. When a match is already open there
   /// is nothing to start: it waits at the bottom of the page.
   Future<void> _openAsked() async {
-    final id = widget.open;
+    final id = _homeOf.entries.where((e) => e.value == widget.open).firstOrNull?.key;
     if (id == null || !mounted || !_onTop) return;
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted || !_onTop) return;
@@ -300,7 +301,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
 
   /// One tent's tile: a picture, its name, what it is, and the way to start.
   /// Two to a row (2026-12-07); a tile is as tall as its neighbour.
-  _TentTile _tent(String title, String line, {required bool full, Widget? start, Widget? quick, String? foot}) => _TentTile(
+  _TentTile _tent(String title, String line, {required bool full, ChunkyButton? start, Widget? quick, String? foot}) => _TentTile(
         title: title,
         quick: quick,
         line: line,
@@ -634,8 +635,6 @@ class _FairScreenState extends ConsumerState<FairScreen> {
     final anyTugOther = _tugPartners().isNotEmpty;
     final canStartTugMrW = mrWTugs.isEmpty;
     final now = DateTime.now();
-    final pondToday = fair.pond?.day == pondDayNumber(now) ? fair.pond : null;
-    final bottleToday = fair.bottle?.day == utcDayKey(now) ? fair.bottle : null;
     final tents = <String, _TentTile>{
       'bridge': _tent(
         'Word Bridge',
@@ -705,6 +704,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       'bottle': _bottleTent(fair),
     };
     _tents = tents;
+    _going = {for (final r in rows.reversed) r.game: r.open}; // yours to play wins
     int yourTurns(String game) => rows.where((r) => r.game == game && r.yourTurn).length;
     final waiting = <String, int>{
       'bridge': yourTurns('bridge'),
@@ -715,7 +715,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       'post': ref.watch(postWaitingProvider),
       'bottle': ref.watch(bottleWaitingProvider),
     };
-    const flagColors = {
+    const cardColors = {
       'bridge': WColors.skyTint,
       'tug': WColors.coralTint,
       'pond': WColors.sunTint,
@@ -725,12 +725,8 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       'bottle': WColors.skyTint,
     };
     final used = fair.coinsDay == utcDayKey(now) ? fair.coinsCount : 0;
-    final strip = rows.isEmpty && fair.fromFamily.isEmpty
-        ? null
-        : SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
+    final left = ref.watch(fairLeftoversProvider);
+    final going = <Widget>[
                 for (final r in rows)
                   Padding(
                     padding: const EdgeInsets.only(bottom: WSize.gap2),
@@ -764,9 +760,31 @@ class _FairScreenState extends ConsumerState<FairScreen> {
                       ]),
                     ),
                   ),
-              ],
-            ),
-          );
+                // A hidden game still going, until it is finished.
+                for (final e in tents.entries)
+                  if (left.contains(_homeOf[e.key]))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: WSize.gap2),
+                      child: ChunkyCard(
+                        key: ValueKey('left-${e.key}'),
+                        child: Row(children: [
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(e.value.title, style: WText.bodyBold),
+                              Text(e.value.line, style: WText.body),
+                            ]),
+                          ),
+                          const SizedBox(width: WSize.gap2),
+                          ChunkyButton(
+                            key: ValueKey('left-open-${e.key}'),
+                            label: 'Open',
+                            size: ChunkySize.small,
+                            onPressed: e.value.start?.onPressed,
+                          ),
+                        ]),
+                      ),
+                    ),
+    ];
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: wordlerOverlayStyle,
       child: Scaffold(
@@ -777,20 +795,21 @@ class _FairScreenState extends ConsumerState<FairScreen> {
             FairIsland(
               prizesUsed: used,
               prizesPerDay: kPaidBridgesPerDay,
-              strip: strip,
-              flags: [
+              going: going,
+              cards: [
                 for (final e in tents.entries)
-                  IslandFlag(
-                    id: e.key,
-                    title: e.value.title,
-                    fx: kFlagPlaces[e.key]!.fx,
-                    fy: kFlagPlaces[e.key]!.fy,
-                    color: flagColors[e.key]!,
-                    waiting: waiting[e.key] ?? 0,
-                    dailyStar: (e.key == 'pond' && !(pondToday?.done ?? false)) ||
-                        (e.key == 'bottle' && !(bottleToday?.done ?? false)),
-                    onTap: () => _showSheet(e.key, e.value),
-                  ),
+                  if (_homeOf[e.key]!.isOpen)
+                    FairCard(
+                      id: e.key,
+                      title: e.value.title,
+                      line: e.value.line,
+                      picture: _homeOf[e.key]!.picture,
+                      color: cardColors[e.key]!,
+                      waiting: waiting[e.key] ?? 0,
+                      button: e.value.start?.label == 'Look' ? 'Look' : 'Play',
+                      onPlay: () => _play(e.key, e.value),
+                      onTap: () => _showSheet(e.key, e.value),
+                    ),
               ],
             ),
             Positioned(
@@ -836,6 +855,18 @@ class _FairScreenState extends ConsumerState<FairScreen> {
     Navigator.of(context).popUntil((r) => r == ModalRoute.of(context));
   }
 
+  /// Play goes straight on. The sheet comes first the first time (how to play),
+  /// and when there is a choice to make or nothing to start.
+  Future<void> _play(String id, _TentTile t) async {
+    // Nothing to start (one match with Mr. W at a time): the one going on.
+    if (t.start == null && _going[id] != null) return _going[id]!();
+    final go = t.start?.onPressed;
+    final played = (await loadFairHomes()).played.containsKey(_homeOf[id]?.name);
+    if (!mounted || _sheetUp) return;
+    if (!played || t.full || t.quick != null || go == null) return _showSheet(id, t);
+    go();
+  }
+
   Future<void> _showSheet(String id, _TentTile t) async {
     final played = (await loadFairHomes()).played.containsKey(_homeOf[id]?.name);
     if (!mounted || _sheetUp) return;
@@ -853,7 +884,15 @@ class _FairScreenState extends ConsumerState<FairScreen> {
           final g? => FairHomeLine(game: g),
           null => null,
         },
-        actions: [if (!t.full && t.start != null) t.start!, if (!t.full && t.quick != null) t.quick!],
+        actions: [
+          if (t.start == null && _going[id] != null)
+            ChunkyButton(
+              key: const ValueKey('fair-go-on'),
+              label: 'Go to your match',
+              expand: true,
+              onPressed: _going[id],
+            ),
+          if (!t.full && t.start != null) t.start!, if (!t.full && t.quick != null) t.quick!],
       ),
     );
     _sheetUp = false;
@@ -898,7 +937,7 @@ class _TentTile {
   final String title;
   final String line;
   final bool full;
-  final Widget? start;
+  final ChunkyButton? start;
 
   /// A short game with Mr. W (Word Bridge, Helter Skelter).
   final Widget? quick;
@@ -909,9 +948,9 @@ Player _asPlayer(OnlineMember? m) => m == null
     ? const Player(id: '', name: 'Someone', colorIndex: 0)
     : Player(id: m.uid, name: m.name, colorIndex: m.colorIndex);
 
-/// "With Sam · PLAN _ _".
+/// "Bridge with Sam · PLAN _ _".
 String _bridgeLine(String partner, BridgeGame g) =>
-    'With $partner · ${[g.word, for (var i = g.planks.length; i < g.length; i++) '_'].join(' ').trim()}';
+    'Bridge with $partner · ${[g.word, for (var i = g.planks.length; i < g.length; i++) '_'].join(' ').trim()}';
 
 /// "Tug with Sam · Sam has played", "· your round" or "· Sam's round".
 String _tugLine(String partner, TugGame g, int seat, {bool mrW = false}) {

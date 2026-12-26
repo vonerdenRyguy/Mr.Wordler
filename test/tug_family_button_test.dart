@@ -41,7 +41,7 @@ void main() {
   setUpAll(loadAppFonts);
 
   test('the line under the button', () {
-    expect(playTogetherLine(const []), '7 games at the Letter Fair');
+    expect(playTogetherLine(const []), 'Tug of Words and Helter Skelter');
     expect(playTogetherLine(const [(partner: 'Sam', finished: false)]), 'Sam has played, your turn');
     expect(playTogetherLine(const [(partner: 'Sam', finished: true)]), '1 game is waiting for you');
     expect(playTogetherLine(const [(partner: null, finished: false)]), '1 game is waiting for you');

@@ -20,13 +20,17 @@ const int kTodayCoins = 25;
 /// Coins for playing the day's extra game.
 const int kTodayExtraCoins = 10;
 
-/// The games that can be the extra: each can always be played, alone or not.
-/// (Helter Skelter, the Balloon and Picture Post may be waiting on someone.)
-const kTodayGames = [FairGame.pond, FairGame.tug, FairGame.bottle, FairGame.bridge];
+/// The games that can be the extra.
+const kTodayGames = [FairGame.tug, FairGame.slide];
 
-/// The extra game of [now]'s day: the next one each day.
-FairGame todayGame(DateTime now) => kTodayGames[
-    DateTime.utc(now.year, now.month, now.day).difference(DateTime.utc(2026)).inDays % kTodayGames.length];
+/// The extra game of [now]'s day: the next one each day. The family's slide may
+/// be waiting on someone else ([slideReady] false); then it is the Tug. Any
+/// fair game played that day wins the prize.
+FairGame todayGame(DateTime now, {bool slideReady = true}) {
+  final game = kTodayGames[
+      DateTime.utc(now.year, now.month, now.day).difference(DateTime.utc(2026)).inDays % kTodayGames.length];
+  return game == FairGame.slide && !slideReady ? FairGame.tug : game;
+}
 
 class TodayData {
   const TodayData({

@@ -50,8 +50,6 @@ import 'daily_challenge_screen.dart';
 import 'family_online_screens.dart';
 import 'family_page.dart';
 import '../fair/fair_controller.dart';
-import '../fair/bottle_screen.dart';
-import '../fair/duck_pond_screen.dart';
 import '../fair/fair_homes.dart';
 import '../fair/fair_screen.dart';
 import '../fair/turn_news.dart';
@@ -650,8 +648,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
           buttonLabel: 'Open it');
     }
     final now = DateTime.now();
-    final game = todayGame(now);
-    if ((await loadFairHomes()).played[game.name] != dailyDateKey(now)) return;
+    // Any fair game played today wins it.
+    final today = dailyDateKey(now);
+    final played = (await loadFairHomes()).played;
+    final game = FairGame.values.where((g) => played[g.name] == today).firstOrNull;
+    if (game == null) return;
     if (!mounted || !_onTop || !await list.claimExtra(now)) return;
     portfolio.addCurrency(kTodayExtraCoins);
     if (!mounted) return;
@@ -671,11 +672,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       case TodayChoice.bonus:
         if (word != null) _openWordOfDay(word, facts.bonusDone);
       case TodayChoice.extra:
-        await _open(switch (facts.game) {
-          FairGame.pond => const DuckPondScreen(),
-          FairGame.bottle => const BottleScreen(),
-          final g => FairScreen(open: g.name),
-        });
+        await _open(FairScreen(open: facts.game));
     }
   }
 
@@ -921,7 +918,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       words: todayNow.words.length,
       present: todayList.waiting,
       extraDone: todayNow.extraDone,
-      game: todayGame(now),
+      game: todayGame(now, slideReady: ref.watch(slideReadyProvider)),
       streak: liveStreak,
       bonusWord: wordOfDay?.word,
       bonusDone: wordClaimed,

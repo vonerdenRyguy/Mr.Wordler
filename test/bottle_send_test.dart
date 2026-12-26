@@ -43,6 +43,7 @@ Future<void> _settle() async {
 String _today() => utcDayKey(DateTime.now());
 
 void main() {
+  setUpAll(openAllFairGames);
   setUpAll(loadAppFonts);
 
   test('three choices: the same on the same day, never the answer, a Sprout only gets 4 letters', () {

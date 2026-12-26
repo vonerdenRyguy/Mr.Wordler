@@ -67,6 +67,7 @@ Future<(FakeFamilyBackend nana, FakeFamilyBackend sam, String fid)> _family(Fake
 }
 
 void main() {
+  setUpAll(openAllFairGames);
   setUpAll(loadAppFonts);
 
   late FakeFamilyServer server;

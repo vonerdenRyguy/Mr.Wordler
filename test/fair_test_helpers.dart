@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:namer_app/fair/fair_homes.dart';
 import 'package:namer_app/fair/fair_island.dart';
 
-/// spec-37: every game's buttons and lines are in its sheet on the island.
+/// Opens the games hidden since 2026-12-25, for their own tests.
+void openAllFairGames() => openFairGames = FairGame.values.toSet();
+
+/// Every game's buttons and lines are in its sheet on the Letter Fair.
 /// Opens the sheet of [game] (bridge, tug, post, pond, skelter, balloon,
 /// bottle) unless the widget [key] is already on screen; any other sheet is
 /// closed first.
@@ -12,7 +16,11 @@ Future<void> openTent(WidgetTester tester, String game, String key) async {
     await tester.tapAt(const Offset(4, 4));
     await tester.pumpAndSettle();
   }
-  await tester.tap(find.byKey(ValueKey('flag-$game')));
+  final card = find.byKey(ValueKey('fair-card-$game'));
+  await tester.ensureVisible(card);
+  await tester.pumpAndSettle();
+  // Its top left: the middle of a card can be its button.
+  await tester.tapAt(tester.getTopLeft(card) + const Offset(24, 24));
   await tester.pumpAndSettle();
 }
 
@@ -22,6 +30,13 @@ Future<void> lookAt(WidgetTester tester, String game) async {
     await tester.tapAt(const Offset(4, 4));
     await tester.pumpAndSettle();
   }
-  await tester.tap(find.byKey(ValueKey('flag-$game')));
+  final card = find.byKey(ValueKey('fair-card-$game'));
+  await tester.ensureVisible(card);
+  await tester.pumpAndSettle();
+  // Its top left: the middle of a card can be its button.
+  await tester.tapAt(tester.getTopLeft(card) + const Offset(24, 24));
   await tester.pumpAndSettle();
 }
+
+/// [text] on the open sheet (the card behind it may say it too).
+Finder onSheet(String text) => find.descendant(of: find.byType(FairGameSheet), matching: find.text(text));

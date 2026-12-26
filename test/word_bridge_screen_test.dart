@@ -21,6 +21,7 @@ final _rules = BridgeRules(
 );
 
 void main() {
+  setUpAll(openAllFairGames);
   setUpAll(loadAppFonts);
 
   Future<ProviderContainer> pump(WidgetTester tester) async {
