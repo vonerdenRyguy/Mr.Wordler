@@ -349,7 +349,7 @@ final _spots = <int, _MapSpot>{};
 /// degrees south, round the planet.
 class _MapSpot {
   _MapSpot(int la, int lo) {
-    final lat = la * step - 36 * _deg;
+    lat = la * step - 36 * _deg;
     lon = lo * step;
     final cl = math.cos(lat);
     x = cl * math.sin(lon);
@@ -364,7 +364,26 @@ class _MapSpot {
   static const int root = 256;
   static const double step = 18 * _deg / root;
 
-  late final double lon, x, y, z, row, col;
+  late final double lat, lon, x, y, z, row, col;
+
+  /// How green the grass is here and how much there is of it: none on the sand
+  /// and the snow, darker under the trees, in soft patches everywhere.
+  late final (double, double, double, double) _green = () {
+    final d = math.sqrt(math.pow(row - kLanternRow, 2) + math.pow(col - kLanternCol, 2));
+    double ramp(double a, double b) => ((d - a) / (b - a)).clamp(0.0, 1.0).toDouble();
+    final wave = math.sin(row * 0.21 + math.sin(col * 0.17) * 1.6) * math.cos(col * 0.19 + math.sin(row * 0.13) * 1.8);
+    final sand = ramp(kShoreEdge - 9 + wave, kShoreEdge - 13 + wave);
+    final woods = 1 - ramp(164, 170), hills = 1 - ramp(110, 116), rock = ramp(74, 84), river = 1 - (1 - ((d - 117.5).abs() - 3) / 2).clamp(0.0, 1.0);
+    final light = 0.95 + 0.07 * wave;
+    double mix(double a, double b, double c) => (a + (b - a) * woods) * (1 - hills) + c * hills;
+    return (mix(0.98, 0.66, 0.98) * light, mix(1.0, 0.84, 0.92) * light, mix(0.92, 0.66, 0.66) * light, sand * rock * river * (1 - 0.35 * hills));
+  }();
+
+  int turf(double much) {
+    final (r, g, b, a) = _green;
+    int part(double c) => (c * 255).round().clamp(0, 255);
+    return Color.fromRGBO(part(r), part(g), part(b), (a * much * 0.94).clamp(0.0, 1.0)).value;
+  }
 
   // As seen in drawing number [frame]: where it lands on the screen, how far
   // off it is, and whether it is on this side of the planet (over 1).
@@ -701,6 +720,19 @@ class GlobePainter extends CustomPainter {
           stops: [0, 0.45, 0.82, 1],
         ).createShader(box),
     );
+    final eve = eveningAt(proj);
+    final horizon = disc.top.clamp(0.0, size.height * 0.5).toDouble();
+    if (eve > 0) {
+      canvas.drawRect(
+        box,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [for (final c in const [Color(0xFF8E8FD6), Color(0xFFD9A9C9), Color(0xFFFFCB94)]) c.withOpacity(eve)],
+          ).createShader(Rect.fromLTRB(0, 0, size.width, horizon + 30)),
+      );
+    }
     // Clouds in the sky, and a soft glow round the planet.
     final sky = <_Stand>[
       for (final (x, y, w) in const [(0.08, 0.17, 0.30), (0.86, 0.10, 0.34), (0.90, 0.93, 0.28), (0.14, 0.90, 0.24)])
@@ -716,7 +748,7 @@ class GlobePainter extends CustomPainter {
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = w
-            ..color = const Color(0x33FFFFFF),
+            ..color = Color.lerp(const Color(0x33FFFFFF), const Color(0x33FFE3B8), eve)!,
         );
       }
     } else {
@@ -856,7 +888,29 @@ class GlobePainter extends CustomPainter {
               .createShader(Rect.fromCircle(center: c, radius: r)),
       );
     }
-    _drawStands(canvas, look, stands);
+    _drawStands(canvas, look, stands, light: Color.lerp(const Color(0xFFFFFFFF), _eveLight, eve)!);
+    if (eve > 0) {
+      // Warm haze over what is far off, and the low sun behind it.
+      final haze = Rect.fromLTRB(0, horizon - 40, size.width, horizon + size.height * 0.42);
+      canvas.drawRect(
+        haze,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [for (final a in const [0.0, 0.55, 0.2, 0.0]) const Color(0xFFFFD9A8).withOpacity(a * eve)],
+            stops: const [0, 0.12, 0.45, 1],
+          ).createShader(haze),
+      );
+      final sun = Offset(size.width * 0.04, horizon), far = size.width * 1.05;
+      canvas.drawCircle(
+        sun,
+        far,
+        Paint()
+          ..shader = RadialGradient(colors: [for (final a in const [0.55, 0.16, 0.0]) const Color(0xFFFFE6A8).withOpacity(a * eve)], stops: const [0, 0.4, 1])
+              .createShader(Rect.fromCircle(center: sun, radius: far)),
+      );
+    }
     if (!liveTowns) paintTowns(canvas, size, proj, look.life, villages, highlight: highlight, drop: drop);
     if (closeUp && zoomedIn) _paintMarks(canvas, proj);
     // In the town itself the name would only float over the beach.
@@ -871,6 +925,13 @@ class GlobePainter extends CustomPainter {
   }
 
   static const _cellRad = kShoreCellRad;
+
+  // What the low sun does to colours painted for the day.
+  static const _eveLight = Color(0xFFFFE9CC);
+
+  /// How much it is evening: not at all from space, wholly in the streets.
+  double eveningAt(GlobeProjection proj) =>
+      closeUp ? ((proj.cellPixels - 7) / 9).clamp(0.0, 1.0).toDouble() : 0;
 
   static _V _point(double row, double col) {
     final s = boardToSphere(row, col);
@@ -1082,9 +1143,9 @@ class GlobePainter extends CustomPainter {
     final band = bandAt(row, col);
     // (Not on the sand.)
     final sand = math.sqrt(math.pow(row - kLanternRow, 2) + math.pow(col - kLanternCol, 2)) > kShoreEdge - 10;
-    if (band == Band.deep || sand || band == Band.cloudCap || isBay(row, col, takenSlots)) return const [];
+    if (band == Band.deep || sand || band == Band.ribbonRiver || band == Band.echoMountains || band == Band.cloudCap || isBay(row, col, takenSlots)) return const [];
     final r = math.Random(row * 7919 + col * 104729);
-    return [for (var i = 0; i < 7; i++) _point(row + r.nextDouble(), col + r.nextDouble())];
+    return [for (var i = 0; i < 2; i++) _point(row + r.nextDouble(), col + r.nextDouble())];
   }
 
   (int, _V) _bitAt(int row, int col, int hash) {
@@ -1123,13 +1184,13 @@ class GlobePainter extends CustomPainter {
         if (width < 6) continue;
         transforms.add(RSTransform.fromComponents(
           rotation: 0,
-          scale: width / kBitCell,
-          anchorX: kBitCell / 2,
-          anchorY: kBitCell * 0.9,
+          scale: width / bitCell,
+          anchorX: bitCell / 2,
+          anchorY: bitCell * 0.9,
           translateX: p.p.dx,
           translateY: p.p.dy,
         ));
-        rects.add(Rect.fromLTWH(kind * kBitCell, 0, kBitCell, kBitCell));
+        rects.add(Rect.fromLTWH(kind * bitCell, 0, bitCell, bitCell));
       }
     }
     // Right down in it, the grass is thick.
@@ -1149,12 +1210,12 @@ class GlobePainter extends CustomPainter {
             if (i >= tufts.length * thick) break;
             final p = proj._projectPoint(at);
             if (!screen.contains(p.p)) continue;
-            final width = proj.focal * _cellRad / (at - proj._eye).dot(proj._f) * (0.24 + 0.05 * (i % 3));
+            final width = proj.focal * _cellRad / (at - proj._eye).dot(proj._f) * (0.34 + 0.12 * (cell % 3));
             low.add(RSTransform.fromComponents(
               rotation: 0,
-              scale: width / kBitCell,
-              anchorX: kBitCell / 2,
-              anchorY: kBitCell * 0.9,
+              scale: width / bitCell,
+              anchorX: bitCell / 2,
+              anchorY: bitCell * 0.9,
               translateX: p.p.dx,
               translateY: p.p.dy,
             ));
@@ -1164,7 +1225,7 @@ class GlobePainter extends CustomPainter {
       }
       // Under the flowers, so it never grows over a face.
       transforms.insertAll(0, low);
-      rects.insertAll(0, List.filled(low.length, const Rect.fromLTWH(0, 0, kBitCell, kBitCell)));
+      rects.insertAll(0, List.filled(low.length, Rect.fromLTWH(0, 0, bitCell, bitCell)));
       if (_tufts.length > 20000) _tufts.clear();
     }
     if (transforms.isNotEmpty) {
@@ -1237,7 +1298,7 @@ class GlobePainter extends CustomPainter {
     return _Stand(z, s, at, width, lean, tint, fade);
   }
 
-  void _drawStands(Canvas canvas, GlobeArt look, List<_Stand> stands) {
+  void _drawStands(Canvas canvas, GlobeArt look, List<_Stand> stands, {Color light = const Color(0xFFFFFFFF)}) {
     const c = GlobeSprite.cell;
     canvas.drawAtlas(
       look.sprites,
@@ -1258,7 +1319,7 @@ class GlobePainter extends CustomPainter {
         for (final s in stands)
           (s.sprite == GlobeSprite.puff || s.sprite == GlobeSprite.puffWide
                   ? _puffTints[s.tint % _puffTints.length]
-                  : const Color(0xFFFFFFFF))
+                  : light)
               .withOpacity(s.fade),
       ],
       BlendMode.modulate,
@@ -1279,6 +1340,9 @@ class GlobePainter extends CustomPainter {
     var misty = false;
     final eye = proj._eye, f = proj._f, r = proj._r, u = proj._u;
     final frame = ++_mapFrame;
+    // Near the ground, real blades of grass over the painted green.
+    final eve = eveningAt(proj), blades = ((proj.cellPixels - 7) / 8).clamp(0.0, 1.0).toDouble();
+    final turf = <double>[], green = <int>[], per = look.grass.width / GlobeArt.grassCells;
     if (_spots.length > 60000) _spots.clear();
 
     // The corner of the ground's grid at ([la], [lo]), seen from here. Where it
@@ -1321,6 +1385,14 @@ class GlobePainter extends CustomPainter {
         }
       }
       colors.add(color);
+      if (blades > 0) {
+        turf
+          ..add(s.lon * kShoreEdge * per)
+          ..add(-s.lat / _cellRad * per);
+        final i = row * kPlanetBoard + col;
+        final on = row >= 0 && col >= 0 && row < kPlanetBoard && col < kPlanetBoard && kinds[i] >= 0;
+        green.add(on ? s.turf(blades) : 0);
+      }
       return s.at;
     }
 
@@ -1370,8 +1442,19 @@ class GlobePainter extends CustomPainter {
       BlendMode.srcOver,
       Paint()
         ..shader = ui.ImageShader(map, TileMode.clamp, TileMode.clamp, Matrix4.identity().storage,
-            filterQuality: FilterQuality.medium),
+            filterQuality: FilterQuality.medium)
+        ..colorFilter = eve > 0 ? ColorFilter.mode(Color.lerp(const Color(0xFFFFFFFF), _eveLight, eve)!, BlendMode.modulate) : null,
     );
+    if (blades > 0) {
+      canvas.drawVertices(
+        ui.Vertices.raw(ui.VertexMode.triangles, positions,
+            textureCoordinates: Float32List.fromList(turf), colors: Int32List.fromList(green), indices: indices),
+        BlendMode.modulate,
+        Paint()
+          ..shader = ui.ImageShader(look.grass, TileMode.repeated, TileMode.repeated, Matrix4.identity().storage,
+              filterQuality: FilterQuality.medium),
+      );
+    }
     if (misty) {
       canvas.drawVertices(
         ui.Vertices.raw(ui.VertexMode.triangles, positions, colors: Int32List.fromList(colors), indices: indices),

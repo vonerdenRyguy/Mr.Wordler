@@ -16,8 +16,8 @@ import 'tiny_town.dart';
 typedef _Yard = ({Color edge, Color lawn, Color flower});
 
 _Yard _yardFor(Band band) => switch (band) {
-      Band.sunnyShore || Band.deep => const (edge: Color(0xFF7DAE4C), lawn: Color(0xFFA9D872), flower: Color(0xFFFF8A70)),
-      Band.meadow => const (edge: Color(0xFF5F9E37), lawn: Color(0xFF8FD152), flower: Color(0xFFFF6F9C)),
+      Band.sunnyShore || Band.deep => const (edge: Color(0xFF7DAE4C), lawn: Color(0xFF9CCB62), flower: Color(0xFFFF8A70)),
+      Band.meadow => const (edge: Color(0xFF5F9E37), lawn: Color(0xFF8AC24A), flower: Color(0xFFFF6F9C)),
       Band.whisperWoods => const (edge: Color(0xFF3F7A35), lawn: Color(0xFF6DB04E), flower: Color(0xFFF2584F)),
       Band.ribbonRiver => const (edge: Color(0xFF4F9D7C), lawn: Color(0xFF86D09A), flower: Color(0xFF4FA5EA)),
       Band.ruinHills => const (edge: Color(0xFF8C9440), lawn: Color(0xFFBBCB66), flower: Color(0xFFA97BE0)),

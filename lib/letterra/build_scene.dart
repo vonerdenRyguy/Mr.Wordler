@@ -205,13 +205,13 @@ class _GroundPainter extends CustomPainter {
         if (kind < 0) continue;
         transforms.add(RSTransform.fromComponents(
           rotation: 0,
-          scale: w.cell * (0.4 + (hash >> 3) % 4 * 0.06) / kBitCell,
-          anchorX: kBitCell / 2,
-          anchorY: kBitCell * 0.9,
+          scale: w.cell * (0.4 + (hash >> 3) % 4 * 0.06) / bitCell,
+          anchorX: bitCell / 2,
+          anchorY: bitCell * 0.9,
           translateX: (c + 0.3 + (hash % 5) / 10) * w.cell,
           translateY: (r + 0.5 + (hash % 4) / 10) * w.cell,
         ));
-        rects.add(Rect.fromLTWH(kind * kBitCell, 0, kBitCell, kBitCell));
+        rects.add(Rect.fromLTWH(kind * bitCell, 0, bitCell, bitCell));
       }
     }
     if (transforms.isEmpty) return;

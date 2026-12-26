@@ -89,7 +89,7 @@ enum GlobeSprite {
 }
 
 class GlobeArt {
-  GlobeArt._(this._land, this.sprites, this.town, this.life);
+  GlobeArt._(this._land, this.sprites, this.town, this.life, this.grass, this.bits);
 
   final ui.Image _land;
   final ui.Image sprites;
@@ -100,6 +100,11 @@ class GlobeArt {
   /// The towns on the planet: houses, trees and the parts of their people
   /// (life_sheet.dart).
   final ui.Image life;
+
+  /// The meadow close to: a patch of grass that repeats every [grassCells]
+  /// squares, and what grows on it (as [groundBits]).
+  final ui.Image grass, bits;
+  static const double grassCells = 6;
 
   /// The art once it is loaded (null until then, and always in tests).
   static GlobeArt? loaded;
@@ -119,8 +124,8 @@ class GlobeArt {
     // All at once: the phone unpacks them side by side, so the game opens
     // sooner.
     final all = await Future.wait(
-        [for (final n in const ['map_land.jpg', 'sprites.png', 'town.webp', 'life.webp']) _picture(n)]);
-    return loaded = GlobeArt._(all[0], all[1], all[2], all[3]);
+        [for (final n in const ['map_land.jpg', 'sprites.png', 'town.webp', 'life.webp', 'grass.webp', 'bits.webp']) _picture(n)]);
+    return loaded = GlobeArt._(all[0], all[1], all[2], all[3], all[4], all[5]);
   }
 
   static Future<ui.Image> _picture(String name) async {
