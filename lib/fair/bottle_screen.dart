@@ -412,7 +412,7 @@ class _BottleScreenState extends ConsumerState<BottleScreen> with SingleTickerPr
                     textAlign: TextAlign.center),
               ],
               ..._extras(g),
-              if (!_fromFamily && _canSend) ...[
+              if (FairGame.bottle.isOpen && !_fromFamily && _canSend) ...[
                 const SizedBox(height: WSize.gap3),
                 ChunkyButton(
                   key: const ValueKey('bottle-send'),

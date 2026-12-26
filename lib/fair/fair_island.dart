@@ -2,58 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../letterra/town_layer.dart' show BuildingPicture;
+import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
 import '../village/magic_word.dart';
 import 'fair_homes.dart';
 import '../ui/tokens.dart';
 import '../ui/sheet_bars.dart';
 
-// spec-37: the Letter Fair island is the menu. Every game is a place on the
-// picture with a flag over it; tapping the flag opens that game's sheet.
+// The Letter Fair's page: the fair picture, today's prizes, the games going on,
+// and a card for each game (kOpenFairGames). A card tells how its game works;
+// its button plays.
 
 const kFairPicture = 'assets/fair/fair.jpg';
 const double _pictureW = 780, _pictureH = 1688;
 
-/// A game's place on the picture, as fractions of the picture's size.
-class IslandFlag {
-  const IslandFlag({
-    required this.id,
-    required this.title,
-    required this.fx,
-    required this.fy,
-    required this.color,
-    required this.onTap,
-    this.waiting = 0,
-    this.dailyStar = false,
-  });
-
-  /// Short id for keys: bridge, tug, post, pond, skelter, balloon, bottle.
-  final String id;
-  final String title;
-  final double fx, fy;
-  final Color color;
-  final VoidCallback onTap;
-
-  /// Things waiting for you here (a red number).
-  final int waiting;
-
-  /// A daily game not played yet today (a gold star).
-  final bool dailyStar;
-}
-
-/// Where each game stands on the picture (measured on `fair.jpg`).
-const kFlagPlaces = <String, ({double fx, double fy})>{
-  'balloon': (fx: 0.50, fy: 0.215), // the ferris wheel
-  'tug': (fx: 0.17, fy: 0.335), // the red tent
-  'bridge': (fx: 0.84, fy: 0.345), // the blue tent
-  'pond': (fx: 0.31, fy: 0.455), // the yellow tent
-  'post': (fx: 0.70, fy: 0.455), // the purple tent
-  'skelter': (fx: 0.86, fy: 0.545), // the slide on the right hill
-  'bottle': (fx: 0.50, fy: 0.64), // the dock
-};
-
 /// The picture's placement for a box: filled to the box when it nearly fits
-/// (a phone), otherwise whole and centred, so no flag is ever cut off.
+/// (a phone), otherwise whole and centred.
 Rect islandRect(Size box) {
   final byHeight = box.height / _pictureH;
   final byWidth = box.width / _pictureW;
@@ -67,133 +31,150 @@ Rect islandRect(Size box) {
 class FairIsland extends StatelessWidget {
   const FairIsland({
     super.key,
-    required this.flags,
+    required this.cards,
     required this.prizesUsed,
     required this.prizesPerDay,
-    this.strip,
+    this.going = const [],
   });
 
-  final List<IslandFlag> flags;
+  final List<Widget> cards;
   final int prizesUsed;
   final int prizesPerDay;
 
-  /// Open games and bottles, a slim strip over the sea.
-  final Widget? strip;
+  /// Games and bottles going on, above the cards.
+  final List<Widget> going;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, c) {
       final box = Size(c.maxWidth, c.maxHeight);
-      final r = islandRect(box);
       return Stack(
         fit: StackFit.expand,
         children: [
           const ColoredBox(color: Color(0xFF4AA8E0)),
           Positioned.fromRect(
-            rect: r,
+            rect: islandRect(box),
             child: Image.asset(kFairPicture, fit: BoxFit.fill, excludeFromSemantics: true),
           ),
-          for (final f in flags)
-            Positioned(
-              left: (r.left + f.fx * r.width - 52).clamp(12.0, box.width - 118),
-              top: r.top + f.fy * r.height - 22,
-              width: 104,
-              child: _Flag(flag: f),
-            ),
           Positioned(
             left: 0,
             right: 0,
-            top: r.top + 0.745 * r.height,
-            child: Center(child: _Tickets(used: prizesUsed, total: prizesPerDay)),
-          ),
-          if (strip != null)
-            Positioned(
-              left: WSize.screenPadding,
-              right: WSize.screenPadding,
-              bottom: 8,
-              child: SafeArea(
-                top: false,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: box.height * 0.2),
-                  child: strip!,
+            bottom: 0,
+            child: SafeArea(
+              top: false,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: box.height * 0.72),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(WSize.screenPadding, 0, WSize.screenPadding, 12),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    _Tickets(used: prizesUsed, total: prizesPerDay),
+                    const SizedBox(height: WSize.gap2),
+                    ...going,
+                    for (final (i, card) in cards.indexed) ...[
+                      if (i > 0) const SizedBox(height: WSize.gap2),
+                      card,
+                    ],
+                  ]),
                 ),
               ),
             ),
+          ),
         ],
       );
     });
   }
 }
 
-/// A pennant on a pole: the game's name on a chunky label, a red number when
-/// something waits and a gold star for a daily not played yet.
-class _Flag extends StatelessWidget {
-  const _Flag({required this.flag});
-  final IslandFlag flag;
+/// One game: its picture, name and where it stands, a red number when
+/// something waits, and Play. A tap elsewhere on it tells how it works.
+class FairCard extends StatelessWidget {
+  const FairCard({
+    super.key,
+    required this.id,
+    required this.title,
+    required this.line,
+    required this.picture,
+    required this.color,
+    required this.onPlay,
+    required this.onTap,
+    this.button = 'Play',
+    this.waiting = 0,
+  });
+
+  /// Short id for keys: tug, skelter...
+  final String id;
+  final String title;
+  final String line;
+
+  /// A picture's name in assets/fair/pictures.
+  final String picture;
+  final Color color;
+  final String button;
+  final int waiting;
+  final VoidCallback onPlay;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: '${flag.title}${flag.waiting > 0 ? ', ${flag.waiting} waiting' : ''}${flag.dailyStar ? ', daily not played' : ''}',
-      excludeSemantics: true,
-      child: GestureDetector(
-        key: ValueKey('flag-${flag.id}'),
-        behavior: HitTestBehavior.opaque,
-        onTap: flag.onTap,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Container(
-                  constraints: const BoxConstraints(minHeight: 36),
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: flag.color,
-                    border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
-                    borderRadius: BorderRadius.circular(WSize.radiusChip),
-                    boxShadow: wLip(WSize.lipSmall),
-                  ),
-                  child: Text(
-                    flag.title,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    style: WText.buttonSmall.copyWith(color: WColors.ink, fontSize: 13, height: 1.0),
-                  ),
-                ),
-                if (flag.waiting > 0)
-                  Positioned(
-                    right: -8,
-                    top: -10,
-                    child: Container(
-                      key: ValueKey('flag-waiting-${flag.id}'),
-                      width: 24,
-                      height: 24,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: WColors.brick,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 2),
-                      ),
-                      child: Text('${flag.waiting > 9 ? '9+' : flag.waiting}',
-                          style: WText.label.copyWith(color: Colors.white, fontSize: 14, height: 1)),
-                    ),
-                  ),
-                if (flag.dailyStar)
-                  const Positioned(
-                    left: -10,
-                    top: -12,
-                    child: Icon(Icons.star_rounded, key: ValueKey('flag-star'), color: Color(0xFFFFC53D), size: 26),
-                  ),
-              ],
+    // Big text needs the picture's room.
+    final roomy = MediaQuery.textScalerOf(context).scale(1) < 1.4;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        ChunkyCard(
+          key: ValueKey('fair-card-$id'),
+          onTap: onTap,
+          child: Row(children: [
+            if (roomy) ...[
+              Container(
+                width: 64,
+                height: 64,
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(16)),
+                child: Image.asset('assets/fair/pictures/$picture.png', excludeFromSemantics: true),
+              ),
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: WText.heading.copyWith(fontSize: 22)),
+                Text(line, style: WText.body.copyWith(fontSize: 16, height: 1.2)),
+              ]),
             ),
-            Container(width: 3, height: 10, color: WColors.ink),
-          ],
+            const SizedBox(width: WSize.gap2),
+            ChunkyButton(
+              key: ValueKey('fair-play-$id'),
+              label: button,
+              size: ChunkySize.small,
+              kind: button == 'Look' ? ChunkyKind.secondary : ChunkyKind.primary,
+              onPressed: onPlay,
+            ),
+          ]),
         ),
-      ),
+        if (waiting > 0)
+          Positioned(
+            right: -6,
+            top: -8,
+            child: Semantics(
+              label: '$waiting waiting',
+              excludeSemantics: true,
+              child: Container(
+                key: ValueKey('fair-waiting-$id'),
+                width: 26,
+                height: 26,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: WColors.brick,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2),
+                ),
+                child: Text(waiting > 9 ? '9+' : '$waiting',
+                    textScaler: TextScaler.noScaling,
+                    style: WText.label.copyWith(color: Colors.white, fontSize: 14, height: 1)),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

@@ -27,6 +27,7 @@ final _list = BottleWords(
 );
 
 void main() {
+  setUpAll(openAllFairGames);
   setUpAll(loadAppFonts);
 
   Future<ProviderContainer> pumpFair(WidgetTester tester, Map<String, Object> saved,
@@ -66,7 +67,7 @@ void main() {
     final container = await pumpFair(tester, {});
     expect(find.text('Bottle Words'), findsOneWidget);
     await lookAt(tester, 'bottle');
-    expect(find.text("Gulp brought today's bottle."), findsOneWidget);
+    expect(onSheet("Gulp brought today's bottle."), findsOneWidget);
     expect(container.read(bottleWaitingProvider), 1);
     await openIt(tester);
     expect(find.byType(BottleScreen), findsOneWidget);
@@ -102,7 +103,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('bottle-back')));
     await tester.pumpAndSettle();
     await lookAt(tester, 'bottle');
-    expect(find.text('Opened in 2. Next one tomorrow.'), findsOneWidget);
+    expect(onSheet('Opened in 2. Next one tomorrow.'), findsOneWidget);
     expect(find.textContaining('Bottles opened: 1'), findsOneWidget);
     await openIt(tester);
     expect(find.text('You opened the bottle!'), findsOneWidget);
@@ -140,7 +141,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('bottle-back')));
     await tester.pumpAndSettle();
     await lookAt(tester, 'bottle');
-    expect(find.text('The bottle opened itself. Next one tomorrow.'), findsOneWidget);
+    expect(onSheet('The bottle opened itself. Next one tomorrow.'), findsOneWidget);
   });
 
   testWidgets('a Sprout: 4 letters, the first one shown and fixed, Hear the word', (tester) async {
@@ -185,7 +186,7 @@ void main() {
       ).toJson()),
     });
     await lookAt(tester, 'bottle');
-    expect(find.text("Gulp brought today's bottle."), findsOneWidget);
+    expect(onSheet("Gulp brought today's bottle."), findsOneWidget);
     expect(container.read(bottleWaitingProvider), 1);
     await openIt(tester);
     expect(find.text('6 tries left'), findsOneWidget);

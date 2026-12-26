@@ -11,6 +11,7 @@ import 'package:namer_app/online/fake_family_backend.dart';
 import 'package:namer_app/players/players.dart';
 import 'package:namer_app/settings/word_level.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'fair_test_helpers.dart';
 
 const _nana = MemberInfo(name: 'Nana', colorIndex: 0, level: WordLevel.wordsmith);
 const _sam = MemberInfo(name: 'Sam', colorIndex: 1, level: WordLevel.sprout);
@@ -34,6 +35,7 @@ Future<(FakeFamilyBackend nana, FakeFamilyBackend sam, String fid)> _family(Fake
 }
 
 void main() {
+  setUpAll(openAllFairGames);
   late FakeFamilyServer server;
   final day = pondDayNumber(DateTime.now());
 

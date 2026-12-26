@@ -147,7 +147,7 @@ void main() {
       final (c, nana, fid) = await asSam(tester);
       expect(c.read(skelterTableProvider).mode, SkelterMode.online);
       await lookAt(tester, 'skelter');
-      expect(find.text('CAT to DOG, 3 steps to go. Your turn!'), findsOneWidget);
+      expect(onSheet('CAT to DOG, 3 steps to go. Your turn!'), findsOneWidget);
       expect(c.read(slideWaitingProvider), 1);
       final nanaUid = nana.account!.uid;
 
@@ -163,7 +163,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('skelter-back-fair')));
       await tester.pumpAndSettle();
       await lookAt(tester, 'skelter');
-      expect(find.text("Sam added COT. Wait for someone else's step."), findsOneWidget);
+      expect(onSheet("Sam added COT. Wait for someone else's step."), findsOneWidget);
 
       // Nana steps from her phone.
       await tester.runAsync(() async {
@@ -172,7 +172,7 @@ void main() {
       });
       await tester.pumpAndSettle();
       await lookAt(tester, 'skelter');
-      expect(find.text('DOT to DOG, 1 step to go. Your turn!'), findsOneWidget);
+      expect(onSheet('DOT to DOG, 1 step to go. Your turn!'), findsOneWidget);
       expect(c.read(slideWaitingProvider), 1);
 
       await c.read(portfolioProvider.notifier).ready;

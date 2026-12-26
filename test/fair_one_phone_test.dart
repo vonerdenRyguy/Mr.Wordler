@@ -24,6 +24,7 @@ final _rules = BridgeRules(
 );
 
 void main() {
+  setUpAll(openAllFairGames);
   setUpAll(loadAppFonts);
 
   test('a phone bridge waits on whoever is next, and goes once both collected', () async {
@@ -91,7 +92,7 @@ void main() {
 
     // Ana: her turn, Play, lay C A.
     expect(find.text('Your turn'), findsOneWidget);
-    expect(find.text('With Leo · _ _ _ _'), findsOneWidget);
+    expect(find.text('Bridge with Leo · _ _ _ _'), findsOneWidget);
     await tester.ensureVisible(find.text('Play').first);
     await tester.tap(find.text('Play').first);
     await tester.pumpAndSettle();
@@ -113,7 +114,7 @@ void main() {
     expect(container.read(currentPlayerIdProvider), 'p2');
     expect(container.read(fairWaitingGamesProvider).length, 1);
     expect(find.text('Your turn'), findsOneWidget);
-    expect(find.text('With Ana · CA _ _'), findsOneWidget);
+    expect(find.text('Bridge with Ana · CA _ _'), findsOneWidget);
     final leoBefore = await _coins(container);
 
     await tester.ensureVisible(find.text('Play').first);
@@ -196,7 +197,7 @@ void main() {
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     // The open bridge is listed; Leo is no longer offered.
-    expect(find.text('With Leo · _ _ _ _'), findsOneWidget);
+    expect(find.text('Bridge with Leo · _ _ _ _'), findsOneWidget);
     await openTent(tester, 'bridge', 'fair-start');
     await tester.ensureVisible(find.byKey(const ValueKey('fair-start')));
     await tester.tap(find.byKey(const ValueKey('fair-start')));

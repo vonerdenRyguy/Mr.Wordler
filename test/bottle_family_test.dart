@@ -37,6 +37,7 @@ BottleResult _result(int letters, int tries, bool found, [String? day]) => Bottl
     word: letters == 4 ? 'BOAT' : 'SHORE');
 
 void main() {
+  setUpAll(openAllFairGames);
   setUpAll(loadAppFonts);
 
   test('result lines: same length, opened itself, other length', () {

@@ -25,7 +25,6 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     final key = GlobalKey();
-    final titles = {'balloon': 'Big Balloon', 'tug': 'Tug of Words', 'bridge': 'Word Bridge', 'pond': 'Duck Pond', 'post': 'Picture Post', 'skelter': 'Helter Skelter', 'bottle': 'Bottle Words'};
     await tester.pumpWidget(MaterialApp(
       theme: buildWordlerTheme(),
       home: Scaffold(
@@ -34,18 +33,24 @@ void main() {
           child: FairIsland(
             prizesUsed: 1,
             prizesPerDay: 3,
-            flags: [
-              for (final e in titles.entries)
-                IslandFlag(
-                  id: e.key,
-                  title: e.value,
-                  fx: kFlagPlaces[e.key]!.fx,
-                  fy: kFlagPlaces[e.key]!.fy,
-                  color: WColors.sunTint,
-                  waiting: e.key == 'tug' ? 2 : 0,
-                  dailyStar: e.key == 'bottle' || e.key == 'pond',
-                  onTap: () {},
-                ),
+            cards: [
+              FairCard(
+                  id: 'tug',
+                  title: 'Tug of Words',
+                  line: 'Race the clock: your words pull the rope.',
+                  picture: 'trophy',
+                  color: WColors.coralTint,
+                  waiting: 1,
+                  onPlay: () {},
+                  onTap: () {}),
+              FairCard(
+                  id: 'skelter',
+                  title: 'Helter Skelter',
+                  line: 'BARN to COIN, 3 steps to go. Your turn!',
+                  picture: 'ladder',
+                  color: WColors.leafTint,
+                  onPlay: () {},
+                  onTap: () {}),
             ],
           ),
         ),
@@ -54,6 +59,10 @@ void main() {
     await tester.runAsync(() async {
       final ctx = tester.element(find.byType(FairIsland));
       await precacheImage(const AssetImage(kFairPicture), ctx);
+      for (final p in ['trophy', 'ladder']) {
+        // ignore: use_build_context_synchronously
+        await precacheImage(AssetImage('assets/fair/pictures/$p.png'), ctx);
+      }
     });
     await tester.pumpAndSettle();
     await _shot(tester, key, 'fair-island');

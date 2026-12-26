@@ -282,6 +282,7 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
   Future<void> _hooray(Balloon lifted) async {
     await ref.read(fairProvider.notifier).markBalloonSeen(lifted.id);
     if (!mounted) return;
+    if (!FairGame.balloon.isOpen) return Navigator.of(context).pop();
     final table = ref.read(balloonTableProvider);
     setState(() {
       _paid = false;

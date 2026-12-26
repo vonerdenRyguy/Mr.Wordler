@@ -13,6 +13,14 @@ import '../village/village_save.dart';
 // together stays fair). Play the game and a villager gives a heart, once a
 // day a game, paid the next time the village opens.
 
+/// The games the Letter Fair offers (Ryan, 2026-12-25): the simplest two, good
+/// for several people. The rest are kept to unlock later. A hidden game can't
+/// be started, but one already going can be finished, and its save stays.
+const Set<FairGame> kOpenFairGames = {FairGame.tug, FairGame.slide};
+
+/// [kOpenFairGames]; the hidden games' own tests open them all.
+Set<FairGame> openFairGames = kOpenFairGames;
+
 /// The Letter Fair's games, each with its home building.
 enum FairGame {
   bottle('DOCK', 'Bottle Words'),
@@ -29,6 +37,20 @@ enum FairGame {
   /// The building word that is this game's home.
   final String home;
   final String title;
+
+  /// Whether the fair offers it now.
+  bool get isOpen => openFairGames.contains(this);
+
+  /// Its picture in assets/fair/pictures.
+  String get picture => switch (this) {
+        FairGame.bottle => 'wave',
+        FairGame.bridge => 'bridge',
+        FairGame.tug => 'trophy',
+        FairGame.pond => 'duck',
+        FairGame.slide => 'ladder',
+        FairGame.balloon => 'balloon',
+        FairGame.post => 'envelope',
+      };
 
   /// The home building's name, as cards say it ("the Fort").
   String get homeName => magicWordFor(home)?.displayName ?? home;
@@ -51,10 +73,10 @@ enum FairGame {
   String get cardLine => 'Helps at the Letter Fair: $title. $helper';
 }
 
-/// The Fair game this building word is the home of, if any.
+/// The open Fair game this building word is the home of, if any.
 FairGame? fairGameAt(String building) {
   for (final g in FairGame.values) {
-    if (g.home == building) return g;
+    if (g.isOpen && g.home == building) return g;
   }
   return null;
 }

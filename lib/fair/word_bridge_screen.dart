@@ -516,11 +516,13 @@ class _FinishedButtons extends StatelessWidget {
             onPressed: () => Navigator.of(context).pop(),
           ),
         ),
-        const SizedBox(width: WSize.gap2),
-        Expanded(
-          child:
-              ChunkyButton(key: const ValueKey('bridge-again'), label: 'Play again', expand: true, onPressed: onAgain),
-        ),
+        if (FairGame.bridge.isOpen) ...[
+          const SizedBox(width: WSize.gap2),
+          Expanded(
+            child:
+                ChunkyButton(key: const ValueKey('bridge-again'), label: 'Play again', expand: true, onPressed: onAgain),
+          ),
+        ],
       ]);
 }
 

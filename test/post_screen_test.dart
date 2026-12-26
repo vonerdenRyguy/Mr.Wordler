@@ -41,6 +41,7 @@ List<String> _perms(String w) {
 }
 
 void main() {
+  setUpAll(openAllFairGames);
   setUpAll(loadAppFonts);
 
   Future<ProviderContainer> pump(WidgetTester tester, Map<String, Object> saved,
@@ -82,7 +83,7 @@ void main() {
   testWidgets('Mr. W sends a post; spell it first time: +5 coins, 3 stars, one picture', (tester) async {
     final c = await pump(tester, {});
     await lookAt(tester, 'post');
-    expect(find.text('Mr. W sent you a post.'), findsOneWidget);
+    expect(onSheet('Mr. W sent you a post.'), findsOneWidget);
     expect(c.read(postWaitingProvider), 1);
     await c.read(portfolioProvider.notifier).ready;
     final before = c.read(portfolioProvider).currency;

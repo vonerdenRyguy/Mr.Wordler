@@ -634,7 +634,8 @@ class _DuckPondScreenState extends ConsumerState<DuckPondScreen>
                 style: WText.bodyBold.copyWith(color: WColors.grass)),
           ),
         const SizedBox(height: WSize.gap1),
-        ChunkyButton(
+        if (FairGame.pond.isOpen)
+          ChunkyButton(
           key: const ValueKey('pond-another'),
           label: 'Another pond with Mr. W',
           expand: true,

@@ -73,6 +73,7 @@ Map<String, Object> _saved({
     };
 
 void main() {
+  setUpAll(openAllFairGames);
   setUpAll(loadAppFonts);
 
   Future<ProviderContainer> pump(WidgetTester tester, Map<String, Object> saved,
@@ -131,7 +132,7 @@ void main() {
     final c = await pump(tester, _saved());
     expect(find.text('Big Balloon'), findsOneWidget);
     await lookAt(tester, 'balloon');
-    expect(find.text('0 of 8 sandbags. Your word starts with $_l.'), findsOneWidget);
+    expect(onSheet('0 of 8 sandbags. Your word starts with $_l.'), findsOneWidget);
     expect(c.read(balloonWaitingProvider), 1);
     await open(tester);
     expect(find.byType(BalloonScreen), findsOneWidget);
@@ -162,7 +163,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('balloon-back-fair')));
     await tester.pumpAndSettle();
     await lookAt(tester, 'balloon');
-    expect(find.text("You've added today's link. Back tomorrow."), findsOneWidget);
+    expect(onSheet("You've added today's link. Back tomorrow."), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -269,7 +270,7 @@ void main() {
       _saved(goal: 2, done: true, links: [_link(_tail, 'game', day: _week, bags: 0), _link(_w, me, day: _today, bags: 2)]),
     );
     await lookAt(tester, 'balloon');
-    expect(find.text('Up, up and away! See it go.'), findsOneWidget);
+    expect(onSheet('Up, up and away! See it go.'), findsOneWidget);
     expect(c.read(balloonWaitingProvider), 1);
     await open(tester);
     expect(find.text('+15 coins'), findsOneWidget);
@@ -282,7 +283,7 @@ void main() {
     final c = await pump(tester, {'fairData': jsonEncode({'claimed': <String>[]}), 'wordLevel': 'sprout'});
     expect(c.read(fairProvider).mrWBalloon, isNull);
     await lookAt(tester, 'balloon');
-    expect(find.text('A balloon is ready for its first link.'), findsOneWidget);
+    expect(onSheet('A balloon is ready for its first link.'), findsOneWidget);
     await open(tester);
     final b = c.read(fairProvider).mrWBalloon!;
     expect(b.number, 1);

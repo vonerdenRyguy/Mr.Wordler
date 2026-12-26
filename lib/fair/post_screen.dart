@@ -578,7 +578,7 @@ class _PostScreenState extends ConsumerState<PostScreen> {
     final line = post.spelled
         ? null
         : (meSpelled ? "$name's word was ${post.word}." : 'The word was ${post.word}.');
-    final canSendBack = table.draft(partner) == null && table.outgoing(partner) == null;
+    final canSendBack = FairGame.post.isOpen && table.draft(partner) == null && table.outgoing(partner) == null;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _title(headline),
       Row(mainAxisAlignment: MainAxisAlignment.center, children: [

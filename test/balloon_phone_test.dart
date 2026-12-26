@@ -64,6 +64,7 @@ Map<String, dynamic> _link(String word, String by, {String day = '2026-01-01', i
     {'word': word, 'by': by, 'day': day, 'bags': bags};
 
 void main() {
+  setUpAll(openAllFairGames);
   setUpAll(loadAppFonts);
 
   Future<ProviderContainer> pump(WidgetTester tester, Map<String, Object> saved,
@@ -124,7 +125,7 @@ void main() {
     });
     expect(c.read(balloonTableProvider).mode, BalloonMode.phone);
     await lookAt(tester, 'balloon');
-    expect(find.text('0 of 3 sandbags. Your word starts with $_l.'), findsOneWidget);
+    expect(onSheet('0 of 3 sandbags. Your word starts with $_l.'), findsOneWidget);
     await open(tester);
 
     // Ana: a theme word, 2 sandbags. No Mr. W: the page offers Pass to Leo.
@@ -145,8 +146,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('balloon-later')));
     await tester.pumpAndSettle();
     await lookAt(tester, 'balloon');
-    await tester.ensureVisible(find.text("You've added today's link. Back tomorrow."));
-    expect(find.text("You've added today's link. Back tomorrow."), findsOneWidget);
+    await tester.ensureVisible(onSheet("You've added today's link. Back tomorrow."));
+    expect(onSheet("You've added today's link. Back tomorrow."), findsOneWidget);
 
     // Pass to Leo.
     await open(tester);
@@ -157,10 +158,10 @@ void main() {
     expect(c.read(currentPlayerIdProvider), 'p2');
     expect(c.read(balloonWaitingProvider), 1);
     await lookAt(tester, 'balloon');
-    await tester.ensureVisible(find.text('Ana added ${b.links.last.word}, +2 sandbags.'));
-    expect(find.text('Ana added ${b.links.last.word}, +2 sandbags.'), findsOneWidget, reason: 'the family feed on the card');
-    await tester.ensureVisible(find.text('2 of 3 sandbags. Your word starts with ${b.startLetter}.'));
-    expect(find.text('2 of 3 sandbags. Your word starts with ${b.startLetter}.'), findsOneWidget);
+    await tester.ensureVisible(onSheet('Ana added ${b.links.last.word}, +2 sandbags.'));
+    expect(onSheet('Ana added ${b.links.last.word}, +2 sandbags.'), findsOneWidget, reason: 'the family feed on the card');
+    await tester.ensureVisible(onSheet('2 of 3 sandbags. Your word starts with ${b.startLetter}.'));
+    expect(onSheet('2 of 3 sandbags. Your word starts with ${b.startLetter}.'), findsOneWidget);
 
     await open(tester);
     await tapLetters(tester, c, spellable(c));
@@ -186,8 +187,8 @@ void main() {
     await tester.pumpAndSettle();
     final anaBefore = await coins(c);
     await lookAt(tester, 'balloon');
-    await tester.ensureVisible(find.text('Up, up and away! See it go.'));
-    expect(find.text('Up, up and away! See it go.'), findsOneWidget);
+    await tester.ensureVisible(onSheet('Up, up and away! See it go.'));
+    expect(onSheet('Up, up and away! See it go.'), findsOneWidget);
     expect(c.read(balloonWaitingProvider), 1);
     await open(tester);
     expect(find.text('+15 coins'), findsOneWidget);
@@ -221,8 +222,8 @@ void main() {
     });
     expect(c.read(fairPhoneBalloonProvider).balloon!.links.last.word, _w);
     await lookAt(tester, 'balloon');
-    await tester.ensureVisible(find.text("You've added today's link. Back tomorrow."));
-    expect(find.text("You've added today's link. Back tomorrow."), findsOneWidget);
+    await tester.ensureVisible(onSheet("You've added today's link. Back tomorrow."));
+    expect(onSheet("You've added today's link. Back tomorrow."), findsOneWidget);
     expect(c.read(balloonWaitingProvider), 0, reason: 'Ana already added today');
     await c.read(playersProvider.notifier).select('p2');
     await tester.pumpAndSettle();

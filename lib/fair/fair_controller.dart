@@ -21,6 +21,7 @@ import 'bottle_save.dart';
 import 'big_balloon.dart';
 import 'bottle_words.dart';
 import 'duck_pond.dart';
+import 'fair_homes.dart';
 import 'helter_skelter.dart';
 import 'picture_post.dart';
 import 'tug_of_words.dart';
@@ -1182,15 +1183,54 @@ final pondsProvider = FutureProvider<List<Pond>>((ref) async {
   return [for (final p in json) Pond.fromJson(p as Map<String, dynamic>)];
 });
 
+/// Hidden games with something still going: shown at the fair until they are
+/// finished. (Bridges and family bottles have their own rows there.)
+final fairLeftoversProvider = Provider<Set<FairGame>>((ref) {
+  ref.watch(todayKeyProvider);
+  final fair = ref.watch(fairProvider);
+  final now = DateTime.now();
+  final pond = fair.pond?.day == pondDayNumber(now) ? fair.pond : null;
+  final bottle = fair.bottle?.day == utcDayKey(now) ? fair.bottle : null;
+  final balloons = ref.watch(balloonTableProvider);
+  final b = balloons.balloon;
+  final posts = ref.watch(postTableProvider);
+  final claimed = fair.claimed.toSet();
+  return {
+    if (!FairGame.pond.isOpen &&
+        pond != null &&
+        (pond.done ? ref.watch(pondWaitingProvider) > 0 : pond.kept.isNotEmpty))
+      FairGame.pond,
+    if (!FairGame.bottle.isOpen && bottle != null && !bottle.done && bottle.guesses.isNotEmpty) FairGame.bottle,
+    if (!FairGame.balloon.isOpen &&
+        b != null &&
+        ((!b.done && b.links.isNotEmpty) || unseenLiftOff(b, balloons.me, fair.balloonSeen) != null))
+      FairGame.balloon,
+    // A post from Mr. W nobody asked for doesn't count.
+    if (!FairGame.post.isOpen &&
+        posts.partners.any((who) =>
+            posts.result(who, claimed) != null ||
+            posts.outgoing(who) != null ||
+            (who != kPostMrW && posts.incoming(who) != null)))
+      FairGame.post,
+  };
+});
+
 /// The Games badge's red number.
 final fairWaitingProvider = Provider<int>((ref) {
-  final games = ref.watch(fairWaitingGamesProvider).length;
-  final bottles = ref.watch(bottleWaitingProvider);
-  final ponds = ref.watch(pondWaitingProvider);
-  final slides = ref.watch(slideWaitingProvider);
-  final balloons = ref.watch(balloonWaitingProvider);
-  final posts = ref.watch(postWaitingProvider);
-  return games + bottles + ponds + slides + balloons + posts;
+  ref.watch(todayKeyProvider);
+  final left = ref.watch(fairLeftoversProvider);
+  int of(FairGame game, Provider<int> waiting) => game.isOpen || left.contains(game) ? ref.watch(waiting) : 0;
+  // Bottles from family always count; today's own only once it is begun.
+  final fair = ref.watch(fairProvider);
+  final own = fair.bottle?.day == utcDayKey(DateTime.now()) && fair.bottle!.done ? 0 : 1;
+  final bottles =
+      ref.watch(bottleWaitingProvider) - (FairGame.bottle.isOpen || left.contains(FairGame.bottle) ? 0 : own);
+  return ref.watch(fairWaitingGamesProvider).length +
+      bottles +
+      of(FairGame.pond, pondWaitingProvider) +
+      of(FairGame.slide, slideWaitingProvider) +
+      of(FairGame.balloon, balloonWaitingProvider) +
+      of(FairGame.post, postWaitingProvider);
 });
 
 // --- Helter Skelter (spec-28): where the slide comes from ---
@@ -1447,6 +1487,14 @@ final slideWaitingProvider = Provider<int>((ref) {
   if (s == null) return 1;
   if (s.done) return fair.slidesSeen.contains(s.id) ? 0 : 1;
   return s.canStep(table.me, DateTime.now()) ? 1 : 0;
+});
+
+/// Whether you can play the slide now: a new one, or your turn on this one.
+final slideReadyProvider = Provider<bool>((ref) {
+  ref.watch(todayKeyProvider);
+  final table = ref.watch(skelterTableProvider);
+  final s = table.slide;
+  return s == null || s.done || s.canStep(table.me, DateTime.now());
 });
 
 // --- Big Balloon (spec-29): where the balloon comes from ---
@@ -1760,7 +1808,7 @@ List<String> _bottleGuessWords(String text) => [
 
 /// The line under the Family page's "Play a game together".
 String playTogetherLine(List<FairWaiting> waiting) {
-  if (waiting.isEmpty) return '7 games at the Letter Fair';
+  if (waiting.isEmpty) return 'Tug of Words and Helter Skelter';
   if (waiting.length > 1) return '${waiting.length} games are waiting for you';
   final one = waiting.single;
   return one.finished || one.partner == null
@@ -2181,7 +2229,7 @@ Future<void> ensureMrWPosts(WidgetRef ref) async {
       await fairNotifier.saveMrWPost(mrWSpell(data, p, isWord, rng));
     }
   }
-  if (table.withMrW && !ref.read(fairProvider).mrWPosts.any((p) => p.from == kPostMrW)) {
+  if (FairGame.post.isOpen && table.withMrW && !ref.read(fairProvider).mrWPosts.any((p) => p.from == kPostMrW)) {
     final level = ref.read(settingsProvider).wordLevel;
     final draft = newRound(data,
         id: _localPostId(kPostMrW, table.me), from: kPostMrW, to: table.me, spellerLevel: level, rng: rng);

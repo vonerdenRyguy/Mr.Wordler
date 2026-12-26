@@ -42,9 +42,8 @@ void main() {
   testWidgets('the Tug of Words card starts a match with Mr. W, then lists it', (tester) async {
     final container = await pump(tester, {});
     expect(find.text('Tug of Words'), findsOneWidget);
-    expect(find.text('Word Bridge'), findsOneWidget);
     await lookAt(tester, 'tug');
-    expect(find.text('Race the clock: your words pull the rope.'), findsOneWidget);
+    expect(onSheet('Race the clock: your words pull the rope.'), findsOneWidget);
     expect(container.read(fairWaitingGamesProvider).length, 0);
     await openTent(tester, 'tug', 'tug-start-mrw');
     await tester.ensureVisible(find.byKey(const ValueKey('tug-start-mrw')));
@@ -58,8 +57,7 @@ void main() {
     expect(find.text('Tug with Mr. W · your round'), findsOneWidget);
     await lookAt(tester, 'tug');
     expect(find.byKey(const ValueKey('tug-start-mrw')), findsNothing, reason: 'one match with Mr. W at a time');
-    await lookAt(tester, 'bridge');
-    expect(find.byKey(const ValueKey('fair-start-mrw')), findsOneWidget);
+    expect(find.text('Go to your match'), findsOneWidget);
     expect(container.read(fairWaitingGamesProvider).length, 0, reason: 'started, not played');
     // Open it again from the list.
     await tester.tapAt(const Offset(4, 4)); // close the sheet
@@ -111,8 +109,6 @@ void main() {
       }),
     });
     await tester.pumpAndSettle();
-    await lookAt(tester, 'bridge');
-    expect(find.text('Six games going. Finish one to start another.'), findsOneWidget);
     await lookAt(tester, 'tug');
     expect(find.text('Six games going. Finish one to start another.'), findsOneWidget);
     expect(find.byKey(const ValueKey('tug-start')), findsNothing);

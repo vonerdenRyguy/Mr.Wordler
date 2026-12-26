@@ -27,6 +27,7 @@ const _list = {
 };
 
 void main() {
+  setUpAll(openAllFairGames);
   setUpAll(loadAppFonts);
 
   Future<ProviderContainer> pumpFair(WidgetTester tester, Map<String, Object> saved,
@@ -78,7 +79,7 @@ void main() {
     final container = await pumpFair(tester, {});
     expect(find.text('Duck Pond'), findsOneWidget);
     await lookAt(tester, 'pond');
-    expect(find.text("Today's pond is ready."), findsOneWidget);
+    expect(onSheet("Today's pond is ready."), findsOneWidget);
     expect(container.read(pondWaitingProvider), 1);
     await openPond(tester);
     expect(find.byType(DuckPondScreen), findsOneWidget);

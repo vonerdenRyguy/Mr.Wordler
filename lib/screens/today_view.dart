@@ -148,13 +148,6 @@ class TodaySheet extends StatelessWidget {
 
   final TodayFacts facts;
 
-  static String _picture(FairGame g) => switch (g) {
-        FairGame.pond => 'duck',
-        FairGame.bridge => 'bridge',
-        FairGame.bottle => 'wave',
-        _ => 'trophy',
-      };
-
   @override
   Widget build(BuildContext context) {
     void choose(TodayChoice c) => Navigator.of(context).pop(c);
@@ -248,12 +241,12 @@ class TodaySheet extends StatelessWidget {
         _TodayRow(
           key: const ValueKey('today-extra'),
           done: f.extraDone,
-          picture: _picture(f.game),
+          picture: f.game.picture,
           color: WColors.skyTint,
-          title: f.game.title,
+          title: f.extraDone ? 'A Letter Fair game' : f.game.title,
           line: f.extraDone
               ? 'Done!'
-              : (f.game == FairGame.bottle ? 'Find the hidden word' : 'With family or Mr. W'),
+              : 'With family or Mr. W',
           button: f.extraDone ? null : 'Play',
           onTap: () => choose(TodayChoice.extra),
         ),

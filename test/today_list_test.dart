@@ -90,22 +90,26 @@ void main() {
     });
 
     test('the extra game changes every day and comes round again', () {
-      final four = [for (var i = 0; i < 4; i++) todayGame(DateTime(2026, 12, 24 + i))];
-      expect(four.toSet(), kTodayGames.toSet());
-      expect(todayGame(DateTime(2026, 12, 28)), four.first);
-      expect(todayGame(DateTime(2026, 12, 24, 23, 59)), four.first);
+      final two = [for (var i = 0; i < 2; i++) todayGame(DateTime(2026, 12, 24 + i))];
+      expect(two.toSet(), {FairGame.tug, FairGame.slide});
+      expect(todayGame(DateTime(2026, 12, 26)), two.first);
+      expect(todayGame(DateTime(2026, 12, 24, 23, 59)), two.first);
+      // Waiting for someone else's step: the Tug instead, never nothing.
+      for (var i = 0; i < 2; i++) {
+        expect(todayGame(DateTime(2026, 12, 24 + i), slideReady: false), FairGame.tug);
+      }
     });
   });
 
   test('what the bar says', () {
     String text({bool daily = false, int words = 0, bool present = false, bool extra = false}) => TodayFacts(
-            dailyDone: daily, words: words, present: present, extraDone: extra, game: FairGame.pond)
+            dailyDone: daily, words: words, present: present, extraDone: extra, game: FairGame.tug)
         .barText;
     expect(text(), 'Next: Daily puzzle');
     expect(text(words: 3), 'Next: Daily puzzle');
     expect(text(daily: true), 'Next: 3 new village words');
     expect(text(daily: true, words: 2), 'Next: 1 new village word');
-    expect(text(daily: true, words: 4), 'All done! Extra: Duck Pond');
+    expect(text(daily: true, words: 4), 'All done! Extra: Tug of Words');
     expect(text(daily: true, words: 3, extra: true), 'All done for today!');
     expect(text(present: true), 'Your present is here!');
   });

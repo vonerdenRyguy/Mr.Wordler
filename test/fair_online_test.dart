@@ -18,6 +18,7 @@ import 'package:namer_app/settings/word_level.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'widget_test.dart' show loadAppFonts;
+import 'fair_test_helpers.dart';
 
 Future<void> _settle() async {
   for (int i = 0; i < 10; i++) {
@@ -51,6 +52,7 @@ const _game = BridgeGame(length: 4, hands: [
 ]);
 
 void main() {
+  setUpAll(openAllFairGames);
   setUpAll(loadAppFonts);
   var clock = DateTime.utc(2026, 11, 27, 9);
 
@@ -198,7 +200,7 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(container.read(fairWaitingGamesProvider).length, 1);
-    expect(find.text('With Nana · CA _ _'), findsOneWidget);
+    expect(find.text('Bridge with Nana · CA _ _'), findsOneWidget);
     await container.read(portfolioProvider.notifier).ready;
     final before = container.read(portfolioProvider).currency;
 
