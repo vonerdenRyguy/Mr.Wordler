@@ -139,11 +139,12 @@ function folk(){ // as town_preview_part.js's person(), with its parts told apar
  g.scale.setScalar(1.25*.75);S.add(g);return{g,body,legs,arms,hands,head,tops,shades}}
 
 try{
+ if(FINDS){await findShots();await fetch('/done',{method:'POST',body:JSON.stringify(out)});throw 'only the finds'}
  if(LANDS){for(const[n,f,sh]of LAND){gp.visible=!!sh;const o=f();S.add(o);await shot('land_'+n,3.6,3.2,.8);S.remove(o)}await fetch('/done',{method:'POST',body:JSON.stringify(out)});throw 'only the land'}
  if(!HEADS&&!SHRINES){for(const l of[lamp1,lamp2]){Object.assign(l.shadow.camera,{left:-6,right:6,top:6,bottom:-6});l.shadow.mapSize.set(4096,4096);l.shadow.camera.updateProjectionMatrix()}
   const g=meadow(),h=TILE*Math.sin(EL);S.add(g);await shot('tile_grass',TILE,h,h/2);S.remove(g);for(const l of[lamp1,lamp2]){Object.assign(l.shadow.camera,{left:-4,right:4,top:5,bottom:-4});l.shadow.mapSize.set(1024,1024);l.shadow.map.dispose();l.shadow.map=null;l.shadow.camera.updateProjectionMatrix()}
   for(let i=0;i<BITS.length;i++){const o=BITS[i]();o.scale.setScalar(.84);S.add(o);await shot('bit_'+i,1,1,.1);S.remove(o)}}
- if(!HEADS)await shrineShots();
+ if(!HEADS){await shrineShots();if(!SHRINES)await findShots()}
  if(!SHRINES){
  gp.visible=false;if(!HEADS){
  gp.visible=true;

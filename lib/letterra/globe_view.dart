@@ -317,40 +317,22 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
     );
   }
 
-  Widget? _glow(GlobeProjection proj, int cell) {
-    final s = boardToSphere(cell ~/ kPlanetBoard + 0.5, cell % kPlanetBoard + 0.5);
-    final at = proj.project(s.lat, s.lon);
-    if (!at.front) return null;
+  Widget? _glow(Size size, GlobeProjection proj, int cell) {
+    final s = standSpot(proj, size, Offset(cell % kPlanetBoard + 0.5, cell ~/ kPlanetBoard + 0.5));
+    if (s == null) return null;
+    final find = widget.marks.where((m) => m.cell == cell).firstOrNull?.find;
+    // As big as it is up close, and never too small to see or to tap.
+    final px = math.max(find?.who != null ? 40.0 : 30.0, s.cell * 1.2) * (find?.size ?? 1);
+    final box = math.max(92.0, px * (find?.wide ?? 1) * 1.7);
     return Positioned.fromRect(
-      rect: Rect.fromCenter(center: at.p, width: 92, height: 92),
+      rect: Rect.fromCenter(center: s.at, width: box, height: box),
       child: Semantics(
         button: widget.onGlowTap != null,
-        label: 'Something to find',
+        label: 'Something to find${find == null ? '' : ': ${find.label}'}',
         child: GestureDetector(
           key: ValueKey(cell == widget.glowCells.first ? 'globe-glow' : 'globe-glow-$cell'),
           onTap: widget.onGlowTap == null ? null : () => widget.onGlowTap!(cell),
-          child: const DecoratedBox(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(
-                colors: [Color(0xFFFFF3B0), Color(0xBFFFD75E), Color(0x00FFD75E)],
-                stops: [0, 0.45, 1],
-              ),
-            ),
-            child: Center(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: WColors.card,
-                  shape: BoxShape.circle,
-                  border: Border.fromBorderSide(BorderSide(color: WColors.ink, width: 2.5)),
-                ),
-                child: Padding(
-                  padding: EdgeInsets.all(5),
-                  child: Icon(Icons.star_rounded, color: WColors.sun, size: 26),
-                ),
-              ),
-            ),
-          ),
+          child: FindGlow(find: find, px: px, still: widget.reduceMotion),
         ),
       ),
     );
@@ -815,13 +797,20 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
                     still: widget.reduceMotion,
                     highlight: widget.highlight,
                     drop: widget.drop,
+                    finds: [
+                      for (final m in widget.marks)
+                        if (m.find != null &&
+                            !widget.glowCells.contains(m.cell) &&
+                            !widget.villages.any((v) => v.letters.containsKey(m.cell)))
+                          m,
+                    ],
                   ),
                 ),
               if (widget.closeUp && !widget.reduceMotion && _zoom >= kBuildZoom)
                 Positioned.fill(child: RegionParticles(band: bandAt(centerCell ~/ kPlanetBoard, centerCell % kPlanetBoard))),
               if (!look)
                 for (final cell in widget.glowCells)
-                  if (_glow(proj, cell) case final glow?) glow,
+                  if (_glow(size, proj, cell) case final glow?) glow,
               for (final v in look ? const <GlobeVillage>[] : widget.villages)
                 if (widget.onStreetTap == null || v.slot != widget.focusSlot || _zoom < kStreetZoom)
                   if (TinyTown.hit(proj, v) case final rect?)

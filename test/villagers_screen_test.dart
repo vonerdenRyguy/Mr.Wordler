@@ -75,7 +75,7 @@ void main() {
     final container = await openVillage(tester, _save(board), {'SIPS'});
 
     expect(find.text('Someone moved in!'), findsOneWidget);
-    expect(find.textContaining('Your word SIPS reached them'), findsOneWidget);
+    expect(find.textContaining('Your word SIPS set them free'), findsOneWidget);
     await tester.tap(find.text('Meet them'));
     await tester.pumpAndSettle();
 

@@ -14,6 +14,7 @@ import 'close_up.dart';
 import 'footbridge.dart';
 import 'globe_art.dart';
 import 'ground_look.dart';
+import 'find_scene.dart';
 import 'planet.dart';
 import 'soft_mesh.dart';
 import 'road_stones.dart';
@@ -480,12 +481,16 @@ final _quays = Expando<double>();
 
 /// Something not found yet, outlined on the ground close up.
 class GroundMark {
-  const GroundMark(this.cell, this.color, {this.seen = false});
+  const GroundMark(this.cell, this.color, {this.seen = false, this.find});
   final int cell;
   final Color color;
 
   /// Whether the land around it is cleared (a stronger outline).
   final bool seen;
+
+  /// What stands there instead of an outline, once the pictures are loaded
+  /// (drawn with the towns, see TownLayer).
+  final FindScene? find;
 }
 
 /// A picture standing on the planet, ready to draw.
@@ -998,7 +1003,7 @@ class GlobePainter extends CustomPainter {
 
     for (final m in marks) {
       final s = spot(m.cell);
-      if (s == null || !empty(m.cell)) continue;
+      if (s == null || !empty(m.cell) || (m.find != null && art != null)) continue;
       canvas.drawPath(ring(m.cell, 0.3), Paint()..color = m.color.withOpacity(m.seen ? 0.35 : 0.18));
       canvas.drawPath(
         ring(m.cell, 0.42),
