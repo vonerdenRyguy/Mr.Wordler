@@ -583,10 +583,10 @@ class _FindGlowPainter extends CustomPainter {
         light,
         Paint()
           ..shader = RadialGradient(colors: [
-            const Color(0xFFFFF0B8).withOpacity(0.85 + 0.1 * math.sin(time.value * 2)),
-            const Color(0x8CFFDF85),
+            const Color(0xFFFFF0B8).withOpacity(0.92 + 0.07 * math.sin(time.value * 2)),
+            const Color(0xC8FFDF85),
             const Color(0x00FFDF85),
-          ], stops: const [0, 0.5, 1]).createShader(light));
+          ], stops: const [0, 0.55, 1]).createShader(light));
     if (find case final find? when sheet != null) paintFind(canvas, sheet, find, foot, px, time.value);
   }
 
