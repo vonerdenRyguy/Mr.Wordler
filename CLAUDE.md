@@ -48,7 +48,7 @@ design, architecture, tricky bugs) or Sonnet (building from a spec, tests,
 installs, small fixes). If I'm on the wrong one, tell me to switch with
 `/model`.
 
-## Current state (as of 2026-12-11)
+## Current state (as of 2026-12-25)
 
 Built from specs 01-39, spec-41 and the planet fixes at the end of this list, **all merged to master** (except spec-40, see Known open items). Specs 04 and 05 were
 merged together on 2026-11-14 after Ryan checked them on the phone
@@ -1294,6 +1294,31 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   - **Well:** only your own, one letter every 4 hours (`wellWait`, save
     `wellAt`), a drop beside it on the planet. Roads share only the Farm.
   - Villager card: no Another idea / Different wish; See the others.
+- **Me and roads, music and turn** (merged to master 2026-12-25 on Ryan's OK).
+  Me's islands rest one at a time with a small card (`IslandSheet`). Roads on
+  the planet are plain letter tiles in the region's colour; houses have a tidy
+  lawn, no fences, no letters beside them. Music is silent while the app is
+  away; Home's planet turns at one steady speed.
+- **Walkthrough fixes, notifications, shrines** (branch `walkthrough-fixes`,
+  merged to master 2026-12-25 on Ryan's OK after an A53 look).
+  - **Family game notifications:** a note when someone challenges you or plays
+    (Android, about 15 minutes when the app is closed, 8am-9pm). Not checked
+    between two real phones. Instant ones need Firebase's paid plan.
+  - The planet's goal card opens `IslandSheet` (the Journey page is gone); the
+    village opens where you last built (`lastBuilt`); fair game cards are short
+    with a "?" for the full rules.
+  - **Shrines** stand on the planet beside the square they were found on
+    (`GlobeVillage.shrines`, `TinyTown`), each with its own art
+    (`tool/globe_art/shrines_part.js`, rebuilt with `make_town_life.py
+    --shrines`). A tap opens `ShrineCard`; the power works once a day (save
+    `shrineDays`, `lib/explore/shrine_powers.dart`): Sight shows the nearest
+    hidden thing, Wind clears fog off one in a reached region, Songs gives one
+    villager a heart, Plenty gives any letter. The always-on gifts stay.
+    Claude Code picked the powers; Ryan may change them.
+  - A building is drawn smaller when that uncovers a plain word behind it.
+    Villager homes don't shrink, and packed spots can still hide a letter.
+  - The region label in Words fades after 3 s. Hint buttons share one look.
+    Settings is grouped into short cards.
 
 ## Product direction (set by Ryan, 2026-11-14)
 
