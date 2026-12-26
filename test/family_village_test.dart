@@ -155,7 +155,7 @@ void main() {
     expect(saved.everUsed, isNot(contains(_at(0, 1))));
 
     // Leaving: Home sends your village to the family, settled letters only.
-    await tester.tap(find.byTooltip('Leave village (it saves automatically)'));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.pump(const Duration(minutes: 1, seconds: 5));
     await tester.pumpAndSettle();

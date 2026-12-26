@@ -211,7 +211,7 @@ void main() {
     await tester.pumpAndSettle();
     expect((await VillageSaveController().load())!.lanternSeen, isTrue);
     // Leaving: the badge is on Me.
-    await tester.tap(find.byTooltip('Leave village (it saves automatically)'));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await goToHomePage(tester, 'Me');
     expect(find.byKey(const ValueKey('lantern-badge')), findsOneWidget);
@@ -241,7 +241,7 @@ void main() {
     await tester.tap(find.text('Hooray!'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Leave village (it saves automatically)'));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     // Ryan's pane lights too: the Lantern shines, and Home pays and says so.
     await tester.runAsync(() async {
