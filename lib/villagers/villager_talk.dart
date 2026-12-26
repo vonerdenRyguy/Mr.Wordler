@@ -18,13 +18,13 @@ int _hash(String id) => id.codeUnits.fold(7, (a, b) => (a * 31 + b) & 0x3fffffff
 Trait traitOf(String id) => Trait.values[_hash(id) % Trait.values.length];
 
 /// The building a villager loves best, by its town picture.
-const kHobbies = ['pier', 'mill', 'tower', 'garden', 'shell', 'mine', 'well', 'swing', 'farm', 'bridge'];
+const kHobbies = ['dock', 'mill', 'tower', 'garden', 'shell', 'mine', 'well', 'swing', 'farm', 'bridge'];
 
 String hobbyOf(String id) => kHobbies[(_hash(id) ~/ 7) % kHobbies.length];
 
 /// What a hobby is called, for "I love ...".
 const _hobbyName = {
-  'pier': 'fishing off the pier',
+  'dock': 'fishing off the dock',
   'mill': 'baking bread',
   'tower': 'looking at the stars',
   'garden': 'growing flowers',
@@ -77,7 +77,7 @@ const _atPlace = <String, List<String>>{
   'fort': ['Nobody gets past this fort!', 'On guard! Just kidding.'],
   'castle': ['A real castle! Fancy.', 'I would like a crown, please.'],
   'bridge': ['A fish! A tiny one.', 'The river never stops talking.', 'Nibble, nibble...'],
-  'pier': ['The boats are back!', 'Smells like salt and adventure.', 'One day I will sail away. Maybe.'],
+  'dock': ['The boats are back!', 'Smells like salt and adventure.', 'One day I will sail away. Maybe.'],
   'dam': ['Hello, beaver! Nice dam.', 'Busy beaver, busy day.'],
   'statue': ['Hold still... I am a statue too.', 'Who is that? So handsome.'],
   'den': ['Something is snoring in there.', 'Hello, little fox!'],

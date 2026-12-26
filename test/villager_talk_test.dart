@@ -30,7 +30,7 @@ void main() {
   });
 
   test('every line is short enough for a bubble', () {
-    for (final place in ['shell', 'well', 'farm', 'mill', 'tower', 'garden', 'hut', 'pier', 'swing', 'house']) {
+    for (final place in ['shell', 'well', 'farm', 'mill', 'tower', 'garden', 'hut', 'dock', 'swing', 'house']) {
       for (var i = 0; i < 12; i++) {
         final lines = talkLines(TalkFacts(
             name: 'Pip', id: 'v$i', place: place, hour: i * 2, wish: 'a word with a Q', friend: 'Bartholomew', best: i.isEven, visitor: i == 3));

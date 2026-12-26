@@ -7,7 +7,7 @@ in lib/letterra/life_sheet.dart. Needs Edge, Pillow and the internet (three.js).
     python tool/globe_art/make_town_life.py --try house,cherry (only a look, in build/shots/try.png)
     python tool/globe_art/make_town_life.py --shrines (only the shrines; the rest is kept)
     python tool/globe_art/make_town_life.py --finds   (only what waits to be found; the rest is kept)
-    python tool/globe_art/make_town_life.py --land    (peaks, rocks and clouds, for leafy_sprites.py)
+    python tool/globe_art/make_town_life.py --land    (peaks, rocks, clouds and the harbor, for leafy_sprites.py)
 """
 import http.server, io, json, os, re, subprocess, sys, tempfile, threading
 
@@ -42,6 +42,7 @@ def block(src, start):
 sprites = read('sprites.html')
 town = read('town_part.js')
 town = town[:town.index("// A letter's own plate")].replace('PX=__PX__,ITEMS=__ITEMS__', 'PX=1')
+town = town.replace('function bush(', 'function bushBalls(')  # harbor_part.js has a leafy one
 show = read('town_preview_part.js')
 models = ['const TAU=Math.PI*2,palms=[],blossoms=[],flowers=[],GA=[0,0];']
 models += [block(show, f'function {n}(') for n in
@@ -51,7 +52,7 @@ garden = block(show, '{const g=new T.Group(),w=3.5,d=2.7;put(g,...GA);').replace
 models.append('function gardenG()' + garden[:-1] + ';return g}')
 well = block(show, '{const g=new T.Group();add(g,cyl(.46,.5,.5,26)').replace('put(g,-1.85,.35,0,.95)', '')
 models.append('function wellG()' + well[:-1] + ';return g}')
-page = sprites[:sprites.index('const cam=new T.Perspective')] + town + block(sprites, 'function ruin(') + '\n' + '\n'.join(models) + '\n' + read('town_buildings_part.js') + '\n' + read('shrines_part.js') + '\n' + read('finds_part.js') + f'\nconst HEADS={str(HEADS).lower()},SHRINES={str(SHRINES).lower()},LANDS={str(LAND).lower()},FINDS={str(FINDS).lower()},TRY={json.dumps(TRY)};\n' + read('town_life_part.js').replace('__UNIT__', str(UNIT))
+page = sprites[:sprites.index('const cam=new T.Perspective')] + town + block(sprites, 'function ruin(') + '\n' + '\n'.join(models) + '\n' + read('town_buildings_part.js') + '\n' + read('harbor_part.js') + '\n' + read('shrines_part.js') + '\n' + read('finds_part.js') + f'\nconst HEADS={str(HEADS).lower()},SHRINES={str(SHRINES).lower()},LANDS={str(LAND).lower()},FINDS={str(FINDS).lower()},TRY={json.dumps(TRY)};\n' + read('town_life_part.js').replace('__UNIT__', str(UNIT))
 page = (page + '\n</script></body></html>').replace('../../assets/', '/assets/')
 pics, info, done = {}, [], threading.Event()
 
@@ -144,11 +145,17 @@ if HEADS or SHRINES or FINDS:  # everything else as it is on the sheet now
 parts.sort(key=lambda p: (-p[1].height, p[0]))
 # Big ones first, each in the free corner highest up the sheet that it fits, so
 # it all stays within 4096, the most every phone can draw.
-W, place, free = 4096, {}, [(0, 0, 4096, 4096)]
-for name, im, ax, ay in sorted(parts, key=lambda p: (-max(p[1].size), -min(p[1].size), p[0])):
+# (Another order is tried when the first leaves no room.)
+W = 4096
+
+
+def pack(order):
+  place, free = {}, [(0, 0, 4096, 4096)]
+  for name, im, ax, ay in sorted(parts, key=order):
     w, h = im.width + 2, im.height + 2
     fits = [(min(fw - w, fh - h), y, x) for x, y, fw, fh in free if fw >= w and fh >= h]
-    assert fits, f'no room left for {name}'
+    if not fits:
+        return None
     _, y, x = min(fits)
     place[name] = (x, y, im, ax, ay)
     cut = []
@@ -159,6 +166,13 @@ for name, im, ax, ay in sorted(parts, key=lambda p: (-max(p[1].size), -min(p[1].
         cut += [(fx, fy, x - fx, fh), (x + w, fy, fx + fw - x - w, fh), (fx, fy, fw, y - fy), (fx, y + h, fw, fy + fh - y - h)]
     cut = list({r for r in cut if r[2] > 20 and r[3] > 20})
     free = [a for a in cut if not any(a != b and b[0] <= a[0] and b[1] <= a[1] and b[0] + b[2] >= a[0] + a[2] and b[1] + b[3] >= a[1] + a[3] for b in cut)]
+  return place
+
+
+place = next(filter(None, map(pack, [
+    lambda p: (-max(p[1].size), -min(p[1].size), p[0]), lambda p: (-p[1].height, -p[1].width, p[0]),
+    lambda p: (-p[1].width * p[1].height, p[0]), lambda p: (-p[1].width - p[1].height, p[0]), lambda p: (-p[1].width, -p[1].height, p[0])])), None)
+assert place, 'no room left on the sheet'
 sheet = Image.new('RGBA', (W, max(y + im.height for _, y, im, _, _ in place.values())))
 for x, y, im, _, _ in place.values():
     sheet.paste(im, (x, y))

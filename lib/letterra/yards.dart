@@ -25,6 +25,42 @@ _Yard _yardFor(Band band) => switch (band) {
       _ => const (edge: Color(0xFFAFC4E8), lawn: Color(0xFFF8FBFF), flower: Color(0xFFFFC93C)),
     };
 
+// The ground a building has worn round its foot.
+Color _wornFor(Band band) => switch (band) {
+      Band.sunnyShore || Band.deep => const Color(0xB8CFA05C),
+      Band.meadow => const Color(0xA68A7A3A),
+      Band.whisperWoods => const Color(0xA65F5A2E),
+      Band.ribbonRiver => const Color(0xA6717A45),
+      Band.ruinHills => const Color(0xA68F7A48),
+      Band.echoMountains => const Color(0x8C7C86A6),
+      _ => const Color(0x809DB2DA),
+    };
+
+/// Under every building a patch of trodden ground that fades into the rest, so
+/// it stands in the ground and not on top of it. As [paintYards].
+void paintWorn(SoftMesh flat, GlobeProjection proj, TinyTown town, double k, Rect view) {
+  for (final t in town.things) {
+    // (A house has its yard; a bridge and a dam have their water.)
+    if (t.block != null || t.pic == 'bridge' || t.pic == 'dam') continue;
+    final g = t.ground, w = (g.right - g.left) / 2 + 0.95, d = (g.front - g.back) / 2 + 0.75;
+    final mid = t.far + town.right * ((g.left + g.right) / 2) + town.front * ((g.front + g.back) / 2);
+    Offset? on(Offset at) {
+      final p = town.place(at, k), s = boardPoint(proj, p.dy, p.dx, 0);
+      return s.front ? s.p : null;
+    }
+
+    final here = on(mid);
+    if (here == null || !view.contains(here)) continue;
+    final ring = [
+      for (var i = 0; i < 22; i++)
+        // Never quite round.
+        on(mid + (town.right * (w * math.cos(i * math.pi / 11)) + town.front * (d * math.sin(i * math.pi / 11))) * (1 + 0.07 * math.sin(i * 1.7))),
+    ];
+    if (ring.contains(null)) continue;
+    flat.faded(here, ring.cast<Offset>(), _wornFor(bandAt(t.far.dy.floor(), t.far.dx.floor())));
+  }
+}
+
 /// The yards of [town], drawn [k] times their size; [cell] is how big a square
 /// is there on the screen. They lie flat, so houses and people stand on them.
 void paintYards(SoftMesh flat, GlobeProjection proj, TinyTown town, double k, double cell, Rect view) {

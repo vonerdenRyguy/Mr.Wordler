@@ -59,16 +59,13 @@ const cotC={shore1:{roof:'#2fa5b8',doorC:'#f0805f',plaster:'#fffaf0',wood:'#b979
  meadow1:{roof:'#e2553d',doorC:'#4fa84a'},meadow2:{roof:'#2fa5b8',doorC:'#f0805f',fl:['#ffffff','#b57be0','#ffc93c']},meadow3:{roof:'#f0ae32',doorC:'#4f8fd1'},meadow4:{roof:'#8a63c9',doorC:'#e2573f'},
  woods1:{roof:'#4b8f47',doorC:'#b4502f',plaster:'#f6e6c2',wood:'#5f3b1f'},river1:{roof:'#3a6fc0',doorC:'#e0a15a',plaster:'#f2fafd',wood:'#4d7195'},hills1:{roof:'#8459c4',doorC:'#7a4a2a',plaster:'#f7efd9',wood:'#6b5a3c'},
  mountains1:{roof:'#b4574a',doorC:'#b4372a',plaster:'#fbf1e2',wood:'#6b4327'},clouds1:{roof:'#f0ae22',doorC:'#9a6bd0',plaster:'#ffffff',wood:'#b98f3a'}};
-function bigShell(){const g=new T.Group(),a=shellG(1.25,'#ff9d8e');a.rotation.x=-.35;a.position.set(0,.06,0);g.add(a);
- for(const[x,z,s,c]of[[-.75,.35,.2,'#f6c06b'],[.72,.45,.17,'#b9a3e8'],[.35,.65,.14,'#ffffff']]){const q=shellG(s,c);q.rotation.x=-1;q.position.set(x,.04,z);g.add(q)}
- add(g,cyl(1.05,1.12,.05,30),mat('#f3dca2'),0,0,.05,m=>{m.scale.z=.72});return g}
 function beachSet(){const g=new T.Group(),c=chair(),p=parasol();c.position.set(-.35,0,.3);c.rotation.y=.25;p.position.set(.35,0,-.15);g.add(c,p);return g}
 // Petals lie on the grass under a cherry tree.
 function cherryP(){const g=leafyTree('#ffb0d0',31,1.62,11000,.085,1.12),s=new T.CircleGeometry(.05,8);sd=23;for(let i=0;i<46;i++){const a=rnd()*TAU,r=.25+rnd()*1.25;add(g,s,mat(['#ffb3cb','#ffd3e0'][i%2],{side:2}),Math.cos(a)*r,.015,Math.sin(a)*r*.8+.1,m=>{m.rotation.set(-Math.PI/2,0,rnd()*7);m.scale.y=.65;m.castShadow=false})}return g}
 function suitcase(){const g=new T.Group();add(g,rbox(.32,.24,.1,.035),mat('#c0603a'),0,-.28,0);for(const x of[-.09,.09])add(g,rbox(.03,.25,.108,.01),mat('#f3d793'),x,-.285,0);add(g,new T.TorusGeometry(.05,.013,8,14),mat('#6b3a22'),0,-.03,0);return g}
 const H3=[...Object.entries(cotC).map(([k,c])=>['cot_'+k,()=>cottage({...c,w:2.1}),.75]),
  ['house',()=>cottage({roof:'#4f8fd1',doorC:'#e2573f',w:2.4}),.78],
- ['hut',()=>{const g=beachHut();g.position.z=.4;return centre(()=>g)},.72],['garden',()=>gardenG(),.62],['well',()=>wellG(),.85],['shell',()=>bigShell(),.8],
+ ['hut',()=>{const g=beachHut();g.position.z=.4;return centre(()=>g)},.72],['garden',()=>gardenG(),.62],['well',()=>wellG(),.85],['shell',()=>shellBig(),.8],['dock',()=>dockG(),.74],
  ['cherry',()=>cherryP(),.66],['leafy1',()=>leafyTree('#86c238',11,1.12),.72],['leafy2',()=>leafyTree('#5fae3e',77,1.24),.72],['palm',()=>palm(2.3),.6],['lamp',()=>lampP(),.75],['beach',()=>beachSet(),.75],
  ['oak1',()=>leafyTree('#4f9d3a',5,1.2),.72],['pine1',()=>pineTree('#4a9356',5,1.25),.72],['pine2',()=>pineTree('#5da35a',9,1.1),.72],
  ...Object.entries(NEW).map(([n,f])=>[n,f,.75])];
@@ -105,7 +102,8 @@ function ruinE(){const g=enliven(ruin());sd=5;for(const[x,z]of[[-.75,.35],[.85,.
 function cloudE(w,seed,n=90){const g=new T.Group(),m=new T.MeshStandardMaterial({color:'#ffffff',roughness:1,emissive:'#cfc3ff',emissiveIntensity:.2});sd=seed;
  for(let i=0;i<n;i++){const u=rnd()*2-1,hump=(1-u*u),r=(.1+.17*rnd())*(.5+.8*hump),a=new T.IcosahedronGeometry(r,16),p=a.attributes.position,v=V3(),o=i*3.1;for(let j=0;j<p.count;j++){v.fromBufferAttribute(p,j);v.multiplyScalar(1+.1*(noise(v.x*6+o,v.y*6,v.z*6)-.5));p.setXYZ(j,v.x,v.y,v.z)}a.deleteAttribute('normal');a.deleteAttribute('uv');a.computeVertexNormals();
   const k=new T.Mesh(a,m);k.position.set(u*w*.5,.24+hump*.42*Math.pow(rnd(),.8),(rnd()-.5)*.5*hump);k.castShadow=k.receiveShadow=true;g.add(k)}return g}
-const LAND=[['peakA',()=>peakE(1.75,.58,11),1],['peakB',()=>peakE(2.05,.5,23),1],['peakC',()=>peakE(1.55,.66,37),1],['boulder',rocksE,1],['ruin',ruinE,1],['puff',()=>cloudE(1.5,5,80),0],['puffWide',()=>cloudE(2.1,9),0],['cloud',()=>cloudE(2.3,21),0]];
+const LAND=[['peakA',()=>peakE(1.75,.58,11),1],['peakB',()=>peakE(2.05,.5,23),1],['peakC',()=>peakE(1.55,.66,37),1],['boulder',rocksE,1],['ruin',ruinE,1],['puff',()=>cloudE(1.5,5,80),0],['puffWide',()=>cloudE(2.1,9),0],['cloud',()=>cloudE(2.3,21),0],
+ ['lantern',()=>enliven(lighthouse()),0],['port',()=>enliven(pierE(2.1)),0],...[['Gold','#ffc93c'],['Coral','#ef6a5a'],['Green','#63bb4f']].flatMap(([n,c])=>[['boat'+n,()=>enliven(shipE(c)),0],['flag'+n,()=>enliven(flagE(c)),1]]),['flagBlank',()=>enliven(flagE('#fff6e6')),1]];
 
 // ── People: every part on its own, pale, so the game can colour it ─────────
 const white=new T.MeshStandardMaterial({color:'#ffffff',roughness:.8}),hole=new T.MeshBasicMaterial({colorWrite:false});
@@ -140,9 +138,9 @@ function folk(){ // as town_preview_part.js's person(), with its parts told apar
 
 try{
  if(FINDS){await findShots();await fetch('/done',{method:'POST',body:JSON.stringify(out)});throw 'only the finds'}
- if(LANDS){for(const[n,f,sh]of LAND){gp.visible=!!sh;const o=f();S.add(o);await shot('land_'+n,3.6,3.2,.8);S.remove(o)}await fetch('/done',{method:'POST',body:JSON.stringify(out)});throw 'only the land'}
+ if(LANDS){for(const[n,f,sh]of LAND){gp.visible=!!sh;const o=f();S.add(o);await shot('land_'+n,3.6,n=='lantern'?4.8:3.2,n=='port'?1.6:.8);S.remove(o)}await fetch('/done',{method:'POST',body:JSON.stringify(out)});throw 'only the land'}
  if(!HEADS&&!SHRINES){for(const l of[lamp1,lamp2]){Object.assign(l.shadow.camera,{left:-6,right:6,top:6,bottom:-6});l.shadow.mapSize.set(4096,4096);l.shadow.camera.updateProjectionMatrix()}
-  const g=meadow(),h=TILE*Math.sin(EL);S.add(g);await shot('tile_grass',TILE,h,h/2);S.remove(g);for(const l of[lamp1,lamp2]){Object.assign(l.shadow.camera,{left:-4,right:4,top:5,bottom:-4});l.shadow.mapSize.set(1024,1024);l.shadow.map.dispose();l.shadow.map=null;l.shadow.camera.updateProjectionMatrix()}
+  const g=meadow(),h=TILE*Math.sin(EL);S.add(g);await shot('tile_grass',TILE,h,h/2);S.remove(g);for(const l of[lamp1,lamp2]){Object.assign(l.shadow.camera,{left:-4,right:4,top:5,bottom:-4});l.shadow.mapSize.set(1024,1024);l.shadow.map?.dispose();l.shadow.map=null;l.shadow.camera.updateProjectionMatrix()}
   for(let i=0;i<BITS.length;i++){const o=BITS[i]();o.scale.setScalar(.84);S.add(o);await shot('bit_'+i,1,1,.1);S.remove(o)}}
  if(!HEADS){await shrineShots();if(!SHRINES)await findShots()}
  if(!SHRINES){

@@ -863,9 +863,6 @@ class GlobePainter extends CustomPainter {
       stand(-2.0 * _deg, quay + step * 0.9,
           [GlobeSprite.flagGold, GlobeSprite.flagCoral, GlobeSprite.flagGreen][k], unit * 0.95);
       final tiny = TinyTown.of(v);
-      for (var i = 0; i < math.min(tiny.piers, 2); i++) {
-        stand(-3.0 * _deg, quay - step * (1.5 + i * 1.1), GlobeSprite.port, unit * 0.9);
-      }
       for (var i = 0; i < math.min(tiny.boats, 3); i++) {
         stand(-(4.4 + (i % 2) * 1.4) * _deg, quay + step * (2.2 + i * 1.1),
             const [GlobeSprite.boatCoral, GlobeSprite.boatGreen, GlobeSprite.boatGold][(k + i) % 3], unit * 0.85);
@@ -898,7 +895,7 @@ class GlobePainter extends CustomPainter {
     final lamp = proj.project(math.pi / 2, 0);
     if (lamp.front) {
       final r = math.min(proj.radius * 0.55, 150.0);
-      final c = lamp.p.translate(0, -math.min(proj.radius * 0.2, size.width * 0.18));
+      final c = lamp.p.translate(0, -math.min(proj.radius * 0.36, size.width * 0.32));
       canvas.drawCircle(
         c,
         r,
@@ -1095,8 +1092,9 @@ class GlobePainter extends CustomPainter {
           lastWide = wide;
         }
       }
-      // One clean edge, then the road, just wider than its tiles.
       final flat = SoftMesh();
+      paintWorn(flat, proj, town, k, view);
+      // One clean edge, then the road, just wider than its tiles.
       for (final (at, wide, band) in pieces) {
         flat.line(at, [for (final w in wide) w * 1.475], roadColors(band).edge);
       }
