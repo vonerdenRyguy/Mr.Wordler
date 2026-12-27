@@ -18,6 +18,7 @@ import '../settings/word_level.dart' show WordLevel;
 import '../fair/tug_of_words.dart' show TugGame, TugPlay;
 import '../fair/word_bridge.dart' show BridgeGame;
 import '../game/word_runs.dart' show WordRun;
+import '../util/saved_state.dart';
 import 'family_online_models.dart';
 import 'firebase_family_backend.dart';
 import 'helping.dart';
@@ -325,12 +326,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
       state = const FamilyOnlineState(stage: OnlineStage.unavailable);
       return;
     }
-    final prefs = await SharedPreferences.getInstance();
-    Map<String, dynamic> saved = const {};
-    try {
-      final raw = prefs.getString(_key);
-      if (raw != null) saved = jsonDecode(raw) as Map<String, dynamic>;
-    } catch (_) {}
+    final saved = await _readSave(_key);
     if (!mounted) return;
     _pendingEmail = saved['pendingEmail'] as String?;
     _paidDays = [for (final d in (saved['paidWordDays'] as List? ?? const [])) d as String];
@@ -374,12 +370,14 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     }
   }
 
-  Future<void> _save() async {
-    final prefs = await SharedPreferences.getInstance();
+  static Future<Map<String, dynamic>> _readSave(String key) async =>
+      await readSaved(key, (json) => json as Map<String, dynamic>) ?? const {};
+
+  Future<void> _save() {
     final s = state;
-    await prefs.setString(
+    return writeSaved(
       _key,
-      jsonEncode({
+      {
         if (s.birthYear != null) 'birthYear': s.birthYear,
         if (s.group != null) 'group': s.group!.name,
         if (s.familyId != null) 'familyId': s.familyId,
@@ -400,21 +398,16 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
         if (_paidWeeks.isNotEmpty) 'paidGoalWeeks': _paidWeeks,
         if (_pendingWeek != null)
           'goalPending': {'week': _pendingWeek, for (final e in _pendingGoal.entries) e.key.name: e.value},
-      }),
+      },
     );
   }
 
   /// The online uid of each player on this phone who is signed in:
   /// uid -> player id. Read from each player's own save.
   static Future<Map<String, String>> localUids(List<Player> players) async {
-    final prefs = await SharedPreferences.getInstance();
     final out = <String, String>{};
     for (final p in players) {
-      try {
-        final raw = prefs.getString('${p.prefix}$prefsKey');
-        final uid = raw == null ? null : (jsonDecode(raw) as Map<String, dynamic>)['uid'] as String?;
-        if (uid != null) out[uid] = p.id;
-      } catch (_) {}
+      if ((await _readSave('${p.prefix}$prefsKey'))['uid'] case final String uid) out[uid] = p.id;
     }
     return out;
   }
@@ -1474,11 +1467,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     await _backend!.sendEmailLink(email);
     _pendingEmail = email;
     state = state.copyWith(emailSentTo: email, birthYear: birthYear, group: group);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      _key,
-      jsonEncode({'pendingEmail': email, 'birthYear': birthYear, 'group': group.name}),
-    );
+    await writeSaved(_key, {'pendingEmail': email, 'birthYear': birthYear, 'group': group.name});
   }
 
   /// Called with every link the app is opened with. True if it signed in.
@@ -1487,11 +1476,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     final backend = _backend;
     final email = _pendingEmail;
     if (backend == null || email == null || !backend.isEmailLink(link)) return false;
-    final prefs = await SharedPreferences.getInstance();
-    Map<String, dynamic> saved = const {};
-    try {
-      saved = jsonDecode(prefs.getString(_key) ?? '{}') as Map<String, dynamic>;
-    } catch (_) {}
+    final saved = await _readSave(_key);
     final account = await backend.finishEmailLink(email: email, link: link);
     await _signedIn(
       account,

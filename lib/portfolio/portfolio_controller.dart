@@ -1,75 +1,46 @@
-import 'dart:convert';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../players/players.dart';
+import '../util/saved_state.dart';
 import 'portfolio_data.dart';
 import 'property_tier.dart';
-import '../util/keep_unreadable.dart';
 
 // Global (not per-screen-scoped, unlike the grid game engine) -- the
 // player's Portfolio persists across the whole app session and every
 // mode. Persisted as a single JSON blob via shared_preferences, matching
 // the storage pattern the leaderboard already uses elsewhere in the app.
-class PortfolioController extends StateNotifier<PortfolioData> {
-  PortfolioController() : super(PortfolioData.initial()) {
-    _ready = _load();
-  }
+class PortfolioController extends SavedController<PortfolioData> {
+  PortfolioController() : super(PortfolioData.initial(), saveKey: PlayerKeys.of('portfolioData'));
 
-  // Per player (spec-07): the key carries the current player's prefix.
-  final String _prefsKey = PlayerKeys.of('portfolioData');
-  late final Future<void> _ready;
+  @override
+  PortfolioData fromSaved(Object? json) => PortfolioData.fromJson(json as Map<String, dynamic>);
 
-  /// Completes once the saved Portfolio has been read. Anything added
-  /// before then would be overwritten by the load.
-  Future<void> get ready => _ready;
-
-  Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_prefsKey);
-    if (raw == null || !mounted) return;
-    try {
-      state = PortfolioData.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-    } catch (_) {
-      // Corrupt or incompatible old save data -- keep the fresh initial
-      // state rather than crash the app on launch.
-      await keepUnreadable(prefs, _prefsKey, raw);
-    }
-  }
-
-  Future<void> _save() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefsKey, jsonEncode(state.toJson()));
-  }
+  @override
+  Object toSaved(PortfolioData state) => state.toJson();
 
   void addCurrency(int amount) {
     if (amount == 0) return;
-    state = state.copyWith(currency: state.currency + amount);
-    _save();
+    change(state.copyWith(currency: state.currency + amount));
   }
 
   /// Coins and XP together for finishing a game with others (the Letter Fair):
   /// every coin is worth two XP, so a game is worth about what a few words are.
   void addPlayReward(int coins) {
     if (coins <= 0) return;
-    state = state.copyWith(currency: state.currency + coins, totalXp: state.totalXp + coins * 2);
-    _save();
+    change(state.copyWith(currency: state.currency + coins, totalXp: state.totalXp + coins * 2));
   }
 
   // Returns false (and changes nothing) if the player can't afford it.
   bool spendCurrency(int amount) {
     if (amount < 0 || state.currency < amount) return false;
     if (amount == 0) return true;
-    state = state.copyWith(currency: state.currency - amount);
-    _save();
+    change(state.copyWith(currency: state.currency - amount));
     return true;
   }
 
   void addXp(int amount) {
     if (amount == 0) return;
-    state = state.copyWith(totalXp: state.totalXp + amount);
-    _save();
+    change(state.copyWith(totalXp: state.totalXp + amount));
   }
 
   // Awards a property tile at a specific slot. Never downgrades: if the
@@ -84,8 +55,7 @@ class PortfolioController extends StateNotifier<PortfolioData> {
     updated[slotIndex] = tier;
     newSlots[neighborhoodId] = updated;
 
-    state = state.copyWith(neighborhoodSlots: newSlots);
-    _save();
+    change(state.copyWith(neighborhoodSlots: newSlots));
   }
 
   // Awards a tier to the first empty slot in a neighborhood. Used by

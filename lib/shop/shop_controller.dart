@@ -1,13 +1,11 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../game/letter_tile.dart';
 import '../letterra/close_up.dart' show myTileTint;
 import '../players/players.dart';
 import '../portfolio/portfolio_controller.dart';
+import '../util/saved_state.dart';
 import 'shop_items.dart';
 
 /// What this player owns from Mr. W's Shop (saved per player).
@@ -40,30 +38,17 @@ class ShopData {
 /// Why a purchase did not happen.
 enum ShopRefusal { cantAfford, alreadyOwned, holdingMax, unknown }
 
-class ShopController extends StateNotifier<ShopData> {
-  ShopController() : super(const ShopData()) {
-    _ready = _load();
-  }
+class ShopController extends SavedController<ShopData> {
+  ShopController() : super(const ShopData(), saveKey: PlayerKeys.of('shopData'));
 
-  final String _key = PlayerKeys.of('shopData');
-  late final Future<void> _ready;
-  Future<void> get ready => _ready;
+  @override
+  ShopData fromSaved(Object? json) => ShopData.fromJson(json as Map<String, dynamic>);
 
-  Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_key);
-    if (raw != null && mounted) {
-      try {
-        state = ShopData.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-      } catch (_) {}
-    }
-    _applyTile();
-  }
+  @override
+  Object toSaved(ShopData state) => state.toJson();
 
-  Future<void> _save() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_key, jsonEncode(state.toJson()));
-  }
+  @override
+  void onReady() => _applyTile();
 
   /// Gives the tiles the colour in use (or the classic cream).
   void _applyTile() => LetterTile.faceTint = myTileTint = tileColorFor(state.tile);
@@ -76,28 +61,25 @@ class ShopController extends StateNotifier<ShopData> {
     if (item.kind == ShopKind.stock && state.heldOf(item.id) + item.grant > item.maxHeld) return ShopRefusal.holdingMax;
     if (!portfolio.spendCurrency(item.cost)) return ShopRefusal.cantAfford;
     if (item.kind == ShopKind.unlock) {
-      state = state.copyWith(owned: {...state.owned, item.id}, tile: item.id);
+      change(state.copyWith(owned: {...state.owned, item.id}, tile: item.id));
     } else {
-      state = state.copyWith(held: {...state.held, item.id: state.heldOf(item.id) + item.grant});
+      change(state.copyWith(held: {...state.held, item.id: state.heldOf(item.id) + item.grant}));
     }
     _applyTile();
-    _save();
     return null;
   }
 
   /// Wears an owned tile colour (or the classic one).
   void equipTile(String id) {
     if (id != kClassicTile && !state.owned.contains(id)) return;
-    state = state.copyWith(tile: id);
+    change(state.copyWith(tile: id));
     _applyTile();
-    _save();
   }
 
   /// Uses one of a held item; false when there is none.
   bool useHeld(String id) {
     if (state.heldOf(id) <= 0) return false;
-    state = state.copyWith(held: {...state.held, id: state.heldOf(id) - 1});
-    _save();
+    change(state.copyWith(held: {...state.held, id: state.heldOf(id) - 1}));
     return true;
   }
 
@@ -111,14 +93,8 @@ class ShopController extends StateNotifier<ShopData> {
 /// The Shop tile colour [player] uses on this phone (null: the classic
 /// tiles), for showing their village to the others.
 Future<String?> tileOf(Player player) async {
-  final raw = (await SharedPreferences.getInstance()).getString('${player.prefix}shopData');
-  if (raw == null) return null;
-  try {
-    final tile = ShopData.fromJson(jsonDecode(raw) as Map<String, dynamic>).tile;
-    return tile == kClassicTile ? null : tile;
-  } catch (_) {
-    return null;
-  }
+  final shop = await readSaved('${player.prefix}shopData', (json) => ShopData.fromJson(json as Map<String, dynamic>));
+  return shop == null || shop.tile == kClassicTile ? null : shop.tile;
 }
 
 final shopProvider = StateNotifierProvider<ShopController, ShopData>((ref) {

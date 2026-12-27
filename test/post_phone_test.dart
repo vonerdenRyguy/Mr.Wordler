@@ -169,8 +169,13 @@ void main() {
         id: 'q1', from: 'p1', to: 'p2', word: 'CAT', offered: _pics.take(6).toList(), sent: const ['cat'], letters: 'CAT');
     await c.read(fairPhonePostProvider.notifier).save(post);
     final raw = (await SharedPreferences.getInstance()).getString('fairPhonePosts')!;
-    final back = PhonePost.tryParse((jsonDecode(raw) as List).single)!;
-    expect(back.post.toJson(), post.toJson());
-    expect(PhonePost.tryParse('garbage'), isNull);
+    // Read back by a fresh start, with something unreadable next to it.
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('fairPhonePosts', jsonEncode([...jsonDecode(raw) as List, 'garbage']));
+    final again = FairPhonePostController();
+    addTearDown(again.dispose);
+    await again.ready;
+    expect(again.byId('q1')!.post.toJson(), post.toJson());
+    expect(again.debugState.length, 1);
   });
 }

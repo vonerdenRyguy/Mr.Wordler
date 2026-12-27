@@ -51,7 +51,7 @@ void main() {
     final tomorrow = today.add(const Duration(days: 1));
 
     final controller = WordOfDayController();
-    await controller.loaded;
+    await controller.ready;
     expect(controller.claimedToday(today), isFalse);
     expect(controller.claim(today), isTrue);
     expect(controller.claim(today), isFalse);
@@ -60,7 +60,7 @@ void main() {
 
     await Future<void>.delayed(const Duration(milliseconds: 10));
     final reopened = WordOfDayController();
-    await reopened.loaded;
+    await reopened.ready;
     expect(reopened.claimedToday(today), isTrue);
     expect(reopened.claim(today), isFalse);
     expect(reopened.claim(tomorrow), isTrue);

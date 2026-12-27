@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../game/board_letters.dart';
 import '../game/word_runs.dart' show WordRun;
 import '../ui/loading_screen.dart';
 import '../daily/daily_challenge_controller.dart';
@@ -461,10 +462,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       return;
     }
     // The planet straight away; its buildings follow once the words are checked.
-    final letters = {
-      for (var i = 0; i < saved.boardCells.length; i++)
-        if (saved.boardCells[i] != null) i: saved.boardCells[i]!,
-    };
+    final letters = saved.boardCells.letters;
     if (_mine == null) {
       _planet.value = PlanetData.of(PlanetVillage(
         player: myPlanetPlayer(ref.read(playersProvider).current, ref.read(familyOnlineProvider)),
@@ -599,10 +597,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       if (raw == null) continue;
       final saved =
           migrateVillageSave(raw, rackSize: InfiniteEstateScreen.rackSize, planetSlot: raw.planetSlot ?? 0);
-      final letters = {
-        for (var i = 0; i < saved.boardCells.length; i++)
-          if (saved.boardCells[i] != null) i: saved.boardCells[i]!,
-      };
+      final letters = saved.boardCells.letters;
       if (letters.isEmpty) continue;
       found.add(PlanetVillage(
         player: phonePlanetPlayer(p),
@@ -913,8 +908,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     if (saved != null) {
       final map = IslandMap.letterra(seed: saved.mapSeed, slot: saved.planetSlot ?? 0);
       final mine = [
-        for (var i = 0; i < saved.boardCells.length; i++)
-          if (saved.boardCells[i] != null && map.bandAtIndex(i) == band) i,
+        for (final i in saved.boardCells.letterCells)
+          if (map.bandAtIndex(i) == band) i,
       ];
       if (mine.isNotEmpty) cell = mine[mine.length ~/ 2];
     }

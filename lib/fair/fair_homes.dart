@@ -1,10 +1,8 @@
-import 'dart:convert';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../daily/daily_seed.dart';
 import '../players/players.dart';
+import '../util/saved_state.dart';
 import '../village/magic_word.dart';
 import '../village/village_save.dart';
 
@@ -112,18 +110,10 @@ class FairHomesData {
 
 String _key() => PlayerKeys.of('fairHomesData');
 
-Future<FairHomesData> loadFairHomes() async {
-  final raw = (await SharedPreferences.getInstance()).getString(_key());
-  if (raw == null) return const FairHomesData();
-  try {
-    return FairHomesData.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-  } catch (_) {
-    return const FairHomesData();
-  }
-}
+Future<FairHomesData> loadFairHomes() async =>
+    await readSaved(_key(), (json) => FairHomesData.fromJson(json as Map<String, dynamic>)) ?? const FairHomesData();
 
-Future<void> _store(FairHomesData d) async =>
-    (await SharedPreferences.getInstance()).setString(_key(), jsonEncode(d.toJson()));
+Future<void> _store(FairHomesData d) => writeSaved(_key(), d.toJson());
 
 /// [game] was played today (a word added, a game finished).
 Future<void> recordFairPlay(FairGame game, {DateTime? now}) async {

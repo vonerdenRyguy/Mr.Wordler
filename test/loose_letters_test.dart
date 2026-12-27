@@ -18,15 +18,15 @@ void main() {
     return (c, ctl);
   }
 
-  test('currentWordRuns only returns settled words', () async {
+  test('settledRuns only returns settled words', () async {
     final (_, ctl) = build(['C', 'A', 'T', null, 'Q', null], [null, null]);
-    expect(await ctl.currentWordRuns(isValid: _isWord), isEmpty);
+    expect((await ctl.settledBoard(isValid: _isWord)).settledRuns, isEmpty);
     expect(await ctl.looseCells(isValid: _isWord), {1, 4});
   });
 
   test('after the fix the word counts', () async {
     final (_, ctl) = build(['C', 'A', 'T', null, 'X', null], [null, null]);
-    expect((await ctl.currentWordRuns(isValid: _isWord)).map((r) => r.word).toSet(), {'CAT', 'AX'});
+    expect((await ctl.settledBoard(isValid: _isWord)).settledRuns.map((r) => r.word).toSet(), {'CAT', 'AX'});
     expect(await ctl.looseCells(isValid: _isWord), isEmpty);
   });
 
@@ -75,13 +75,13 @@ void main() {
     final board = <String?>['C', 'A', 'T', null, 'Q', null];
     final (c, ctl) = build(board, ['E', 'F']);
     final kept = [WordRun('CAT', [0, 1, 2], true)];
-    expect((await ctl.currentWordRuns(isValid: _isWord)), isEmpty);
-    expect((await ctl.currentWordRuns(isValid: _isWord, kept: kept)).map((r) => r.word), ['CAT']);
+    expect((await ctl.settledBoard(isValid: _isWord)).settledRuns, isEmpty);
+    expect((await ctl.settledBoard(isValid: _isWord, kept: kept)).settledRuns.map((r) => r.word), ['CAT']);
     // The Q goes back: A is still on the board, building stays.
     expect(await ctl.returnLooseToRack(isValid: _isWord), 1);
     final after = c.read(gridGameControllerProvider);
     expect(after.boardCells[1], 'A');
-    expect((await ctl.currentWordRuns(isValid: _isWord, kept: kept)).map((r) => r.word), ['CAT']);
+    expect((await ctl.settledBoard(isValid: _isWord, kept: kept)).settledRuns.map((r) => r.word), ['CAT']);
     // Picking up a letter ends the keeping.
     expect(pruneKept(kept, ['C', 'A', 'T', null, null, null]), kept);
     expect(pruneKept(kept, ['C', null, 'T', null, null, null]), isEmpty);

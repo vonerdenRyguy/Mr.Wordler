@@ -1,3 +1,5 @@
+import 'board_letters.dart';
+
 // A straight line of 2+ letters on the board, across or down.
 class WordRun {
   final String word;
@@ -41,6 +43,38 @@ WordRun runInTurn(List<String?> board, List<int> line, bool isRow, int turn) {
   final r = readingOf(isRow, turn);
   final ordered = r.reversed ? line.reversed.toList() : line;
   return WordRun(ordered.map((i) => board[i]!).join(), ordered, r.across);
+}
+
+/// Every straight line of 2+ touching letters on a [board] [width] squares
+/// wide: the rows from the top, then the columns from the left. The one place
+/// that looks for words. It goes from letter to letter, never over the empty
+/// squares between them (the village has 250,000 squares and few letters).
+List<({List<int> cells, bool isRow})> letterLines(List<String?> board, int width) {
+  final letters = board.letterCells;
+  bool filled(int i) => i >= 0 && i < board.length && board[i] != null;
+
+  // The line that starts at [first], or null if [first] is not a line's start.
+  ({List<int> cells, bool isRow})? lineFrom(int first, {required bool isRow}) {
+    final step = isRow ? 1 : width;
+    bool atEdge(int i) => isRow && i % width == 0; // a new row starts here
+    if (!atEdge(first) && filled(first - step)) return null;
+    final cells = [first];
+    for (var i = first + step; filled(i) && !atEdge(i); i += step) {
+      cells.add(i);
+    }
+    return cells.length < 2 ? null : (cells: cells, isRow: isRow);
+  }
+
+  final byColumn = [...letters]..sort((a, b) {
+      final columns = (a % width).compareTo(b % width);
+      return columns != 0 ? columns : a.compareTo(b);
+    });
+  return [
+    for (final i in letters)
+      if (lineFrom(i, isRow: true) case final line?) line,
+    for (final i in byColumn)
+      if (lineFrom(i, isRow: false) case final line?) line,
+  ];
 }
 
 /// Whether [run] lies along a row of the grid when read in [turn].
@@ -219,8 +253,8 @@ BoardWords joinedOnly(
   bool filled(int i) => i >= 0 && i < cells.length && (cells[i] != null || fixed.containsKey(i));
   final group = <int, int>{};
   final mineIn = <int>[];
-  for (var start = 0; start < cells.length; start++) {
-    if (cells[start] == null || group.containsKey(start)) continue;
+  for (final start in cells.letterCells) {
+    if (group.containsKey(start)) continue;
     final id = mineIn.length;
     var mine = 0;
     var closest = far(start);
@@ -313,40 +347,18 @@ Future<BoardWords> settle(
         if (own(p)) p,
   };
 
-  Future<void> scanLine(int count, int Function(int i) indexAt, bool isRow) async {
-    var positions = <int>[];
-    Future<void> flush() async {
-      if (positions.length > 1 && (family.isEmpty || positions.any(own))) {
-        final run = runInTurn(board, positions, isRow, turn);
-        final word = run.word;
-        // A kept word counts even if the word list no longer has it (spec-23).
-        if (keptSet.contains(run) || await isValid(word)) {
-          valid.add(run);
-        } else if (!(positions.any((i) => !own(i)) && positions.where(own).every(heldCells.contains))) {
-          // Otherwise it is a clash a family member's letters made out of
-          // words that already counted: it counts for nobody (spec-19).
-          bad.add(run);
-        }
-      }
-      positions = <int>[];
+  for (final line in letterLines(board, w)) {
+    final positions = line.cells;
+    if (family.isNotEmpty && !positions.any(own)) continue; // a word of theirs alone
+    final run = runInTurn(board, positions, line.isRow, turn);
+    // A kept word counts even if the word list no longer has it (spec-23).
+    if (keptSet.contains(run) || await isValid(run.word)) {
+      valid.add(run);
+    } else if (!(positions.any((i) => !own(i)) && positions.where(own).every(heldCells.contains))) {
+      // Otherwise it is a clash a family member's letters made out of
+      // words that already counted: it counts for nobody (spec-19).
+      bad.add(run);
     }
-
-    for (int i = 0; i < count; i++) {
-      final index = indexAt(i);
-      if (board[index] != null) {
-        positions.add(index);
-      } else {
-        await flush();
-      }
-    }
-    await flush();
-  }
-
-  for (int row = 0; row < h; row++) {
-    await scanLine(w, (col) => row * w + col, true);
-  }
-  for (int col = 0; col < w; col++) {
-    await scanLine(h, (row) => row * w + col, false);
   }
 
   // Your words that a family member's letters have broken apart or made longer
@@ -375,8 +387,8 @@ Future<BoardWords> settle(
   final tainted = <int>{for (final r in bad) ...r.positions};
   final inValid = <int>{for (final r in valid) ...r.positions};
   final loose = <int>{
-    for (int i = 0; i < cells.length; i++)
-      if (cells[i] != null && (tainted.contains(i) || !inValid.contains(i))) i,
+    for (final i in cells.letterCells)
+      if (tainted.contains(i) || !inValid.contains(i)) i,
   };
   final stray = <int>{for (final i in loose) if (!inValid.contains(i)) i};
   final settled = [

@@ -1,11 +1,10 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../players/players.dart';
+import '../util/saved_state.dart';
 
 // Thank-you presents (2026-12-21, boards VL1-VL5). A villager you help
 // leaves a present by the building a little later. Tap it and it pops open:
@@ -239,30 +238,27 @@ Present pickPresent(int id, String from, String word, DateTime readyAt,
   };
 }
 
-class PresentsController extends StateNotifier<PresentsData?> {
-  PresentsController() : super(null) {
-    ready = _load();
-  }
+class PresentsController extends SavedController<PresentsData?> {
+  PresentsController() : super(null, saveKey: PlayerKeys.of('presentsData'));
 
-  final String _key = PlayerKeys.of('presentsData');
-  late final Future<void> ready;
+  @override
+  PresentsData fromSaved(Object? json) => PresentsData.fromJson(json as Map<String, dynamic>);
+
+  @override
+  Object toSaved(PresentsData? state) => state!.toJson();
+
+  @override
+  PresentsData get whenNothingSaved => const PresentsData();
+
+  @override
+  void onReady() => _plan(DateTime.now());
+
   Timer? _wake;
 
   @override
   void dispose() {
     _wake?.cancel();
     super.dispose();
-  }
-
-  Future<void> _load() async {
-    final raw = (await SharedPreferences.getInstance()).getString(_key);
-    if (!mounted) return;
-    try {
-      state = raw == null ? const PresentsData() : PresentsData.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-    } catch (_) {
-      state = const PresentsData();
-    }
-    _plan(DateTime.now());
   }
 
   // Rebuild everyone watching when the next present turns up.
@@ -278,10 +274,10 @@ class PresentsController extends StateNotifier<PresentsData?> {
     });
   }
 
-  Future<void> _set(PresentsData next) async {
-    state = next;
+  Future<void> _set(PresentsData next) {
+    final saving = change(next);
     _plan(DateTime.now());
-    await (await SharedPreferences.getInstance()).setString(_key, jsonEncode(next.toJson()));
+    return saving;
   }
 
   /// [from] leaves a present by [word]. True when one was promised.

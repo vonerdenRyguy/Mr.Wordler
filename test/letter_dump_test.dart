@@ -36,7 +36,7 @@ void main() {
     expect(s.rackCells.whereType<String>().toSet().difference({'E', 'A'}), isEmpty, reason: 'fresh letters drawn');
 
     // They earn nothing: only CAT is a word, and the three are loose.
-    final runs = await ctl.currentWordRuns(isValid: _isWord);
+    final runs = (await ctl.settledBoard(isValid: _isWord)).settledRuns;
     expect(runs.map((r) => r.word), ['CAT']);
     expect(await ctl.looseCells(isValid: _isWord), {12, 14, 16});
 

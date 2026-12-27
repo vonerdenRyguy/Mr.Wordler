@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../game/board_letters.dart';
 import '../game/word_runs.dart' show WordRun, joinedOnly, settle;
 import '../daily/word_of_the_day.dart';
 import '../dictionary/word_speaker.dart';
@@ -538,10 +539,7 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
       _structures = computeStructures(board?.settledRuns ?? const [],
           kept: saved.keptBuildings, houseCells: houseCellsOnBoard(saved.boardCells, board?.looseCells));
       _words = board?.settledRuns ?? const [];
-      final letters = {
-        for (var i = 0; i < saved.boardCells.length; i++)
-          if (saved.boardCells[i] != null) i: saved.boardCells[i]!,
-      };
+      final letters = saved.boardCells.letters;
       planet = PlanetData.of(PlanetVillage(
         player: widget.player,
         yours: false, // visiting: their letters keep their own look

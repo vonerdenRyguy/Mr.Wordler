@@ -424,20 +424,6 @@ class GridGameController extends StateNotifier<GridGameState> {
     );
   }
 
-  // Every valid word currently on the board, freshly re-scanned, mapped to
-  // its tile positions. Generic (no notion of "magic words" -- that's a
-  // Village-specific concept layered on top by callers, e.g.
-  // lib/village/, so the shared engine stays mode-agnostic).
-  // Every valid word on the board as its own WordRun, repeats included
-  // (unlike currentWordPositions, where a second copy of a word
-  // overwrites the first). Village view and building detection use this.
-  // [isValid] defaults to the dictionary.
-  Future<List<WordRun>> currentWordRuns({
-    Future<bool> Function(String word)? isValid,
-    List<WordRun> kept = const [],
-  }) async =>
-      (await settledBoard(isValid: isValid, kept: kept)).settledRuns;
-
   // The board split into settled words, misspelled runs and loose letters
   // (spec-17: only settled words count).
   Future<BoardWords> settledBoard({Future<bool> Function(String word)? isValid, List<WordRun> kept = const []}) {
@@ -488,25 +474,14 @@ class GridGameController extends StateNotifier<GridGameState> {
     return moved.count;
   }
 
-  Future<Map<String, Set<int>>> currentWordPositions() async {
-    await _validator.findValidWords(
-      state.boardCells,
-      state.config.boardWidth,
-      state.config.boardHeight,
-    );
-    return _validator.validWordPositions;
-  }
-
-  // The valid dictionary word (if any) currently occupying board index
-  // `boardIndex`, freshly re-scanned. Used for tap-for-definition -- a
-  // long-press only shows a definition for a word that's actually validly
-  // formed right now, not stale from an earlier Check.
+  /// The real word the letter on [boardIndex] is part of, if any (the one
+  /// going down when it is in two). For press-and-hold to see a meaning.
   Future<String?> validWordAtBoardIndex(int boardIndex) async {
-    await _validator.findValidWords(
-      state.boardCells,
-      state.config.boardWidth,
-      state.config.boardHeight,
-    );
-    return _validator.validWordContaining(boardIndex);
+    final board = state.boardCells;
+    final words = runsThrough(board, state.config.boardWidth, state.config.boardHeight, boardIndex, turn: readingTurn);
+    for (final run in words.reversed) {
+      if (await _validator.isValidWord(run.word)) return run.word;
+    }
+    return null;
   }
 }

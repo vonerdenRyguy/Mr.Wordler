@@ -2,6 +2,7 @@ import 'dart:async' show Timer, unawaited;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import '../game/board_letters.dart';
 import 'villager_figure.dart';
 import '../components/bananagramsTiles.dart';
 import '../components/valid_word_check.dart' show initSpellCheck;
@@ -314,10 +315,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     final board = ref.read(gridGameControllerProvider).boardCells;
     if (_port == null || !identical(board, _portBoard)) {
       _portBoard = board;
-      _port = portFor(_slot, [
-        for (var i = 0; i < board.length; i++)
-          if (board[i] != null) i,
-      ]);
+      _port = portFor(_slot, board.letterCells);
     }
     return _port!;
   }
@@ -1334,10 +1332,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     const bw = InfiniteEstateScreen.boardSize;
     var cell = _harborIndex;
     var best = 1 << 30;
-    for (final mine in [
-      for (var i = 0; i < board.length; i++)
-        if (board[i] != null) i,
-    ]) {
+    for (final mine in board.letterCells) {
       for (final theirs in land?.letters.keys ?? const <int>[]) {
         final d = (mine ~/ bw - theirs ~/ bw).abs() + (mine % bw - theirs % bw).abs();
         if (d < best) {
@@ -1925,8 +1920,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     final board = ref.read(gridGameControllerProvider).boardCells;
     final cells = <int>{};
     final owners = <int>{};
-    for (var i = 0; i < board.length; i++) {
-      if (board[i] == null || _family.containsKey(i)) continue;
+    for (final i in board.letterCells) {
+      if (_family.containsKey(i)) continue;
       final owner = landOwner(i ~/ kPlanetBoard, i % kPlanetBoard, _slot, data.takenSlots);
       if (owner == null) continue;
       cells.add(i);
@@ -2187,8 +2182,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   int _builtIn(Band band) {
     final board = ref.read(gridGameControllerProvider).boardCells;
     final there = [
-      for (var i = 0; i < board.length; i++)
-        if (board[i] != null && _islandMap.bandAtIndex(i) == band) i,
+      for (final i in board.letterCells)
+        if (_islandMap.bandAtIndex(i) == band) i,
     ];
     return there.isNotEmpty
         ? there[there.length ~/ 2]
@@ -2240,8 +2235,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       final scanned = _scannedBoard;
       final placed = <int>{
         if (scanned != null && !identical(scanned, cellsNow))
-          for (var i = 0; i < cellsNow.length; i++)
-            if (cellsNow[i] != null && cellsNow[i] != scanned[i]) i,
+          for (final i in cellsNow.letterCells)
+            if (cellsNow[i] != scanned[i]) i,
       };
       const size = InfiniteEstateScreen.boardSize;
       final words = await readVillageWords(
@@ -2291,8 +2286,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       // A house comes first (Ryan, 2026-12-21): homes are found on every
       // letter, and a building word inside one is part of the house.
       final homes = blockHomesOn({
-        for (var i = 0; i < cellsNow.length; i++)
-          if (cellsNow[i] != null && !loose.contains(i)) i,
+        for (final i in cellsNow.letterCells)
+          if (!loose.contains(i)) i,
       });
       final structures = computeStructures(mine, kept: _keptBuildings, houseCells: homeCellsOf(homes));
       final newlyDiscovered = newDiscoveries(structures, _discoveredWords);
@@ -2439,7 +2434,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     final today = wordOfDayFor(now, words).word;
     if (!runs.any((run) => run.word.toUpperCase() == today)) return;
     final claims = ref.read(wordOfDayProvider.notifier);
-    await claims.loaded;
+    await claims.ready;
     if (!mounted || !claims.claim(now)) return;
     ref.read(portfolioProvider.notifier).addCurrency(kWordOfDayCoins);
     await _inTurn(() => showRewardMoment(
@@ -2938,10 +2933,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       for (final e in _panes().entries)
         GroundMark(e.key, e.value.lit ? WColors.sun : const Color(0xFF4A5568), seen: true),
     ];
-    final letters = {
-      for (var i = 0; i < board.length; i++)
-        if (board[i] != null) i: board[i]!,
-    };
+    final letters = board.letters;
     return _planetData = PlanetData.of(
       PlanetVillage(
         player: myPlanetPlayer(ref.read(playersProvider).current, online),
@@ -2997,10 +2989,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                   (_bandsReached ?? const {0, 1}).contains(reachOfBand(_islandMap.bandAtIndex(m.cell)))))
             m.cell,
       ],
-      letters: [
-        for (var i = 0; i < board.length; i++)
-          if (board[i] != null) i,
-      ],
+      letters: board.letterCells,
       level: ref.read(settingsProvider).wordLevel,
     ).firstOrNull;
     return near == null ? null : _islandMap.specialAt(near.cell);

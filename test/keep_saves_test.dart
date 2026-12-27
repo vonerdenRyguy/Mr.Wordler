@@ -1,5 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:namer_app/daily/daily_challenge_controller.dart';
 import 'package:namer_app/online/bridges_online.dart';
+import 'package:namer_app/players/players.dart';
 import 'package:namer_app/village/village_save.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -13,6 +17,34 @@ void main() {
     await prefs.setString('infiniteEstateVillageSave', 'worse');
     expect(await saves.load(), isNull);
     expect(prefs.getString('infiniteEstateVillageSave_unreadable'), '{"broken');
+  });
+
+  test('coins, stats and the rest are set aside too when they cannot be read', () async {
+    SharedPreferences.setMockInitialValues({'dailyChallengeData': '{"streak": "lots"}', 'playersData': '{"players": []}'});
+    final prefs = await SharedPreferences.getInstance();
+    final daily = DailyChallengeController(), players = PlayersController();
+    await Future.wait([daily.ready, players.ready]);
+    expect(prefs.getString('dailyChallengeData_unreadable'), '{"streak": "lots"}');
+    expect(prefs.getString('playersData_unreadable'), '{"players": []}');
+    expect(daily.debugState.streak, 0);
+    expect(players.debugState.players, hasLength(1));
+  });
+
+  test('a village saved the old way, every square written out, opens the same and is saved small', () async {
+    final board = List<String?>.filled(250000, null);
+    board[0] = 'A';
+    board[124750] = 'Q';
+    board[249999] = 'Z';
+    final village = VillageSaveData(boardCells: board, rackCells: const ['B', null], pool: const [], dealtLetters: const [], lastCashedOutScore: 0);
+    final now = village.toJson();
+    final old = {...now, 'boardCells': board}
+      ..remove('letters')
+      ..remove('boardSize');
+    expect(VillageSaveData.fromJson(jsonDecode(jsonEncode(old)) as Map<String, dynamic>).boardCells, board);
+    final small = jsonEncode(now);
+    expect(VillageSaveData.fromJson(jsonDecode(small) as Map<String, dynamic>).boardCells, board);
+    expect(small.length, lessThan(3000));
+    expect(jsonEncode(old).length, greaterThan(1000000));
   });
 
   test('a new game never gets the number of one tidied away', () {
