@@ -20,7 +20,7 @@ import 'family_word_online_screens.dart' show memberColor;
 // send a cheer. Letters go to the village rack, never the Daily. Cheers are
 // stickers: nothing is ever typed.
 
-Player _asPlayer(OnlineMember m) => Player(id: m.uid, name: m.name, colorIndex: m.colorIndex);
+Player _asPlayer(OnlineMember m) => Player(id: m.uid, name: m.name, colorIndex: m.colorIndex, look: m.look);
 
 void _say(BuildContext context, String text) {
   ScaffoldMessenger.of(context)

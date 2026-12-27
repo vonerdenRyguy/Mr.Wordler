@@ -78,6 +78,8 @@ const _atPlace = <String, List<String>>{
   'castle': ['A real castle! Fancy.', 'I would like a crown, please.'],
   'bridge': ['A fish! A tiny one.', 'The river never stops talking.', 'Nibble, nibble...'],
   'dock': ['The boats are back!', 'Smells like salt and adventure.', 'One day I will sail away. Maybe.'],
+  'boat': ['Ahoy! I am the captain.', 'All aboard! Mind the sail.', 'Where shall we sail today?'],
+  'canoe': ['Splash, splash! Soon.', 'This canoe is as smooth as soap.', 'Two paddles. One for {f}.'],
   'dam': ['Hello, beaver! Nice dam.', 'Busy beaver, busy day.'],
   'statue': ['Hold still... I am a statue too.', 'Who is that? So handsome.'],
   'den': ['Something is snoring in there.', 'Hello, little fox!'],

@@ -1,0 +1,462 @@
+import 'dart:io' show Platform;
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../people/person_look.dart';
+import '../people/person_view.dart';
+import '../players/players.dart';
+import '../settings/settings_controller.dart';
+import '../sound/sound_service.dart';
+import '../ui/chunky_button.dart';
+import '../ui/tokens.dart';
+import '../ui/wordler_scaffold.dart';
+
+// The character maker (2026-12-26): dress the person who stands for you on Me,
+// on the family's mountain and in every round picture. Everything shows on you
+// straight away, and leaving keeps it. Pops with the finished PersonLook.
+//
+// Every part is free for now. When Mr. W's Shop sells some, a part's name
+// (kHats and the others) is what it is sold by.
+
+enum _Tab {
+  skin('Skin', Icons.palette),
+  hair('Hair', Icons.content_cut),
+  face('Face', Icons.sentiment_satisfied_alt),
+  clothes('Clothes', Icons.checkroom),
+  hat('Hats', Icons.celebration),
+  glasses('Glasses', Icons.remove_red_eye);
+
+  const _Tab(this.label, this.icon);
+  final String label;
+  final IconData icon;
+}
+
+class PersonMaker extends ConsumerStatefulWidget {
+  const PersonMaker({super.key, required this.player, this.onRename, this.random});
+
+  final Player player;
+
+  /// Asks for a new name and answers with it; null: the name is only shown.
+  final Future<String?> Function()? onRename;
+  final math.Random? random;
+
+  @override
+  ConsumerState<PersonMaker> createState() => _PersonMakerState();
+}
+
+class _PersonMakerState extends ConsumerState<PersonMaker> with TickerProviderStateMixin {
+  late PersonLook _look = widget.player.person;
+  late String _name = widget.player.name;
+  late final _random = widget.random ?? math.Random();
+  _Tab _tab = _Tab.skin;
+
+  late final _clock = AnimationController(vsync: this, duration: Duration(seconds: kPersonClock.round()));
+
+  /// A little hop when something changes.
+  late final _hop = AnimationController(vsync: this, duration: const Duration(milliseconds: 380), value: 1);
+
+  String get _letter => widget.player.copyWith(name: _name).initial;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final still = ref.read(settingsProvider).reduceMotion || Platform.environment.containsKey('FLUTTER_TEST');
+    if (!still && !_clock.isAnimating) _clock.repeat();
+  }
+
+  @override
+  void dispose() {
+    _clock.dispose();
+    _hop.dispose();
+    super.dispose();
+  }
+
+  void _wear(PersonLook look, {Sfx sound = Sfx.tap}) {
+    playSfx(context, sound);
+    HapticFeedback.selectionClick();
+    setState(() => _look = look);
+    if (!ref.read(settingsProvider).reduceMotion) _hop.forward(from: 0);
+  }
+
+  void _surprise() {
+    var next = PersonLook.surprise(_random);
+    if (next == _look) next = PersonLook.surprise(_random);
+    _wear(next, sound: Sfx.whoosh);
+  }
+
+  Future<void> _rename() async {
+    final name = await widget.onRename!();
+    if (name != null && mounted) setState(() => _name = name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) Navigator.of(context).pop(_look);
+      },
+      child: WordlerScaffold(
+        title: 'Your character',
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(flex: 9, child: _stage()),
+            _tabs(),
+            Expanded(flex: 10, child: _choices()),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(WSize.screenPadding, 8, WSize.screenPadding, 12),
+                child: ChunkyButton(
+                  key: const ValueKey('person-done'),
+                  label: 'Done',
+                  size: ChunkySize.big,
+                  expand: true,
+                  onPressed: () => Navigator.of(context).pop(_look),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // You, on a round stage under the sky.
+  Widget _stage() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(WSize.screenPadding, 0, WSize.screenPadding, 10),
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border.all(color: WColors.ink, width: WSize.outline),
+          borderRadius: BorderRadius.circular(WSize.radiusHero),
+          boxShadow: wLip(WSize.lip),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(WSize.radiusHero - WSize.outline),
+          child: LayoutBuilder(builder: (context, box) {
+            final h = box.maxHeight, tall = math.min(h * .68, box.maxWidth * .6);
+            final foot = PersonFigure.footFor(tall), size = PersonFigure.sizeFor(tall), ground = h * .87;
+            return Stack(clipBehavior: Clip.none, children: [
+              const Positioned.fill(child: CustomPaint(painter: _StagePainter())),
+              Positioned(
+                left: box.maxWidth / 2 - foot.dx,
+                top: ground - foot.dy,
+                width: size.width,
+                height: size.height,
+                child: AnimatedBuilder(
+                  animation: _hop,
+                  builder: (_, child) {
+                    final t = _hop.value, up = math.sin(t * math.pi) * tall * .07;
+                    final squash = 1 + math.sin(t * math.pi * 2) * .035;
+                    return Transform(
+                      alignment: Alignment(0, foot.dy / size.height * 2 - 1),
+                      transform: Matrix4.translationValues(0, -up, 0)..scale(2 - squash, squash),
+                      child: child,
+                    );
+                  },
+                  child: Semantics(
+                    label: _saidLook(),
+                    image: true,
+                    child: PersonFigure(look: _look, letter: _letter, height: tall, clock: _clock),
+                  ),
+                ),
+              ),
+              if (_name.isNotEmpty) Positioned(left: 10, top: 10, child: _nameTag(box.maxWidth * .22)),
+              Positioned(
+                right: 10,
+                top: 10,
+                child: Semantics(
+                  button: true,
+                  label: 'Surprise me',
+                  excludeSemantics: true,
+                  child: GestureDetector(
+                    key: const ValueKey('person-surprise'),
+                    onTap: _surprise,
+                    child: Container(
+                      width: 54,
+                      height: 54,
+                      decoration: BoxDecoration(
+                        color: WColors.sun,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: WColors.ink, width: WSize.outline),
+                        boxShadow: wLip(WSize.lipSmall),
+                      ),
+                      child: const Icon(Icons.casino, size: 30, color: WColors.ink),
+                    ),
+                  ),
+                ),
+              ),
+            ]);
+          }),
+        ),
+      ),
+    );
+  }
+
+  Widget _pill(List<Widget> children) => Container(
+        height: WSize.chipHeight,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: WColors.card,
+          border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
+          borderRadius: BorderRadius.circular(WSize.radiusChip),
+          boxShadow: wLip(WSize.lipSmall),
+        ),
+        child: DefaultTextStyle.merge(
+          style: const TextStyle(color: WColors.ink),
+          child: Row(mainAxisSize: MainAxisSize.min, children: children),
+        ),
+      );
+
+  Widget _nameTag(double most) {
+    final can = widget.onRename != null;
+    final tag = _pill([
+      ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: math.max(40, most)),
+        child: Text(isDefaultPlayerName(_name) && can ? 'Your name' : _name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textScaler: TextScaler.noScaling,
+            style: WText.buttonSmall.copyWith(color: WColors.ink)),
+      ),
+      if (can) ...const [SizedBox(width: 6), Icon(Icons.edit, size: 18, color: WColors.ink)],
+    ]);
+    if (!can) return tag;
+    return Semantics(
+      button: true,
+      label: '$_name. Change your name',
+      excludeSemantics: true,
+      child: GestureDetector(key: const ValueKey('person-rename'), onTap: _rename, child: tag),
+    );
+  }
+
+  Widget _tabs() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: Row(children: [
+        for (final t in _Tab.values)
+          Expanded(
+            child: Semantics(
+              button: true,
+              selected: t == _tab,
+              label: t.label,
+              excludeSemantics: true,
+              child: GestureDetector(
+                key: ValueKey('person-tab-${t.name}'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  playSfx(context, Sfx.tap);
+                  setState(() => _tab = t);
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 140),
+                  height: 58,
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  decoration: BoxDecoration(
+                    color: t == _tab ? WColors.sun : WColors.card,
+                    border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: wLip(WSize.lipSmall),
+                  ),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Icon(t.icon, size: 24, color: WColors.ink),
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      child: Text(t.label,
+                          textScaler: TextScaler.noScaling, style: WText.label.copyWith(color: WColors.ink)),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  Widget _choices() {
+    final l = _look;
+    final parts = switch (_tab) {
+      _Tab.skin => [
+          _grid({for (var i = 0; i < kSkinShades.length; i++) '$i': kSkinShades[i].name}, '${l.skin}',
+              (v) => l.copyWith(skin: int.parse(v))),
+        ],
+      _Tab.hair => [
+          if (l.hair != 'bald') _colors(kHairShades, l.hairColor, (i) => l.copyWith(hairColor: i)),
+          // A hat would hide what is being picked.
+          _grid(kHairStyles, l.hair, (v) => l.copyWith(hair: v), show: (p) => p.copyWith(hat: 'none')),
+        ],
+      _Tab.face => [
+          _grid(kFaces, l.face, (v) => l.copyWith(face: v), show: (p) => p.copyWith(glasses: 'none')),
+          _grid(kBeards, l.beard, (v) => l.copyWith(beard: v)),
+        ],
+      _Tab.clothes => [
+          _colors(kClothShades, l.clothesColor, (i) => l.copyWith(clothesColor: i)),
+          _grid(kClothes, l.clothes, (v) => l.copyWith(clothes: v), crop: PersonCrop.body),
+        ],
+      _Tab.hat => [
+          if (l.hat != 'none') _colors(kClothShades, l.hatColor, (i) => l.copyWith(hatColor: i)),
+          _grid(kHats, l.hat, (v) => l.copyWith(hat: v)),
+        ],
+      _Tab.glasses => [_grid(kGlasses, l.glasses, (v) => l.copyWith(glasses: v))],
+    };
+    return ListView(
+      key: ValueKey(_tab),
+      padding: const EdgeInsets.fromLTRB(WSize.screenPadding, 14, WSize.screenPadding, 12),
+      children: [
+        for (final (i, p) in parts.indexed) ...[if (i > 0) const SizedBox(height: 14), p],
+      ],
+    );
+  }
+
+  /// Little pictures of you wearing each choice.
+  Widget _grid(Map<String, String> of, String now, PersonLook Function(String) wear,
+      {PersonCrop crop = PersonCrop.face, PersonLook Function(PersonLook)? show}) {
+    return LayoutBuilder(builder: (context, box) {
+      const gap = 10.0;
+      final across = math.max(4, (box.maxWidth / 104).floor());
+      final side = (box.maxWidth - gap * (across - 1)) / across;
+      return Wrap(spacing: gap, runSpacing: gap, children: [
+        for (final MapEntry(:key, :value) in of.entries)
+          Semantics(
+            button: true,
+            selected: key == now,
+            label: value,
+            excludeSemantics: true,
+            child: GestureDetector(
+              key: ValueKey('person-$key-$value'),
+              onTap: key == now ? null : () => _wear(wear(key)),
+              child: Container(
+                width: side,
+                height: side,
+                decoration: BoxDecoration(
+                  color: key == now ? WColors.sun : WColors.card,
+                  border: Border.all(color: WColors.ink, width: key == now ? WSize.outline : WSize.outlineSmall),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: wLip(WSize.lipSmall),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(13),
+                  child: FittedBox(
+                    child: PersonFace(
+                      look: show == null ? wear(key) : show(wear(key)),
+                      letter: _letter,
+                      size: 72,
+                      crop: crop,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ]);
+    });
+  }
+
+  Widget _colors(List<Shade> of, int now, PersonLook Function(int) wear) {
+    return LayoutBuilder(builder: (context, box) {
+      // Two even rows, each easy to hit.
+      final across = math.min(of.length, box.maxWidth >= of.length * 46 ? of.length : (of.length / 2).ceil());
+      final wide = box.maxWidth / across, dot = math.min(44.0, wide - 6);
+      return Wrap(runSpacing: 4, children: [
+        for (final (i, s) in of.indexed)
+          Semantics(
+            button: true,
+            selected: i == now,
+            label: s.name,
+            excludeSemantics: true,
+            child: GestureDetector(
+              key: ValueKey('person-color-$i'),
+              behavior: HitTestBehavior.opaque,
+              onTap: i == now ? null : () => _wear(wear(i)),
+              child: SizedBox(
+                width: wide,
+                height: 48,
+                child: Center(
+                  child: Container(
+                    width: dot,
+                    height: dot,
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: i == now ? WColors.ink : Colors.transparent, width: WSize.outline),
+                    ),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Color.lerp(s.dark, s.light, .72),
+                        border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ]);
+    });
+  }
+
+  String _saidLook() => [
+        'Your character',
+        kHairStyles[_look.hair],
+        kClothes[_look.clothes],
+        if (_look.hat != 'none') kHats[_look.hat],
+        if (_look.glasses != 'none') '${kGlasses[_look.glasses]} glasses',
+      ].join(', ');
+}
+
+/// Sky, a soft sunburst, two hills and a round wooden stage.
+class _StagePainter extends CustomPainter {
+  const _StagePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height, mid = Offset(w / 2, h * .5);
+    canvas.drawRect(
+        Offset.zero & size,
+        Paint()
+          ..shader = const LinearGradient(
+                  begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF9ED8F5), Color(0xFFE3F4FB)])
+              .createShader(Offset.zero & size));
+    final ray = Paint()..color = WColors.white.withOpacity(.22);
+    for (var i = 0; i < 12; i++) {
+      final a = i * math.pi / 6 + .1, r = w + h;
+      canvas.drawPath(
+          Path()
+            ..moveTo(mid.dx, mid.dy)
+            ..lineTo(mid.dx + math.cos(a) * r, mid.dy + math.sin(a) * r)
+            ..lineTo(mid.dx + math.cos(a + .26) * r, mid.dy + math.sin(a + .26) * r)
+            ..close(),
+          ray);
+    }
+    canvas.drawOval(Rect.fromCenter(center: Offset(w * .14, h * 1.1), width: w * .95, height: h * .78),
+        Paint()..color = WColors.hillFar);
+    canvas.drawOval(Rect.fromCenter(center: Offset(w * .88, h * 1.12), width: w * 1.0, height: h * .7),
+        Paint()..color = WColors.hillMid);
+    final stage = Rect.fromCenter(center: Offset(w / 2, h * .88), width: math.min(w * .56, h * .74), height: h * .13);
+    canvas
+      ..drawOval(stage.shift(Offset(0, h * .045)), Paint()..color = WColors.wood)
+      ..drawRect(Rect.fromLTRB(stage.left, stage.center.dy, stage.right, stage.center.dy + h * .045),
+          Paint()..color = WColors.wood)
+      ..drawOval(stage, Paint()..color = WColors.tile)
+      ..drawOval(
+          stage.deflate(h * .014),
+          Paint()
+            ..color = WColors.boardBed
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2)
+      ..drawOval(Rect.fromCenter(center: Offset(w / 2, h * .872), width: stage.width * .5, height: stage.height * .42),
+          Paint()
+            ..color = WColors.ink.withOpacity(.28)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
+  }
+
+  @override
+  bool shouldRepaint(_StagePainter old) => false;
+}

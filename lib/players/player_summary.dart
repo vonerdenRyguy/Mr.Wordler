@@ -8,6 +8,7 @@ import '../letterra/planet.dart' show Band;
 import '../online/family_page_lines.dart' show savedRegion;
 import '../portfolio/level_info.dart';
 import '../screens/infinite_estate_screen.dart' show InfiniteEstateScreen;
+import '../people/person_view.dart';
 import '../settings/word_level.dart';
 import '../ui/tokens.dart';
 import '../village/village_save.dart';
@@ -69,7 +70,8 @@ class PlayerSummary {
   }
 }
 
-/// A player's round badge: their color with their initial.
+/// A player's round picture: their character on their colour (their initial
+/// while the pictures load, and for nobody in particular).
 class PlayerAvatar extends StatelessWidget {
   const PlayerAvatar({super.key, required this.player, this.size = 36});
 
@@ -78,6 +80,8 @@ class PlayerAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final border = size >= 60 ? WSize.outline : WSize.outlineSmall, small = size <= 72;
+    final look = player.person;
     return ExcludeSemantics(
       child: Container(
         width: size,
@@ -86,12 +90,17 @@ class PlayerAvatar extends StatelessWidget {
         decoration: BoxDecoration(
           color: player.color,
           shape: BoxShape.circle,
-          border: Border.all(color: WColors.ink, width: size >= 60 ? WSize.outline : WSize.outlineSmall),
+          border: Border.all(color: WColors.ink, width: border),
         ),
-        child: Text(
-          player.initial,
-          textScaler: TextScaler.noScaling,
-          style: TextStyle(fontFamily: WFonts.display, fontSize: size * 0.55, color: WColors.ink, height: 1.0),
+        child: ListenableBuilder(
+          listenable: PeopleArt.instance,
+          builder: (_, __) => player.isSomebody && PeopleArt.instance.ready(look, small: small)
+              ? ClipOval(child: PersonFace(look: look, letter: player.initial, size: size - border * 2))
+              : Text(
+                  player.initial,
+                  textScaler: TextScaler.noScaling,
+                  style: TextStyle(fontFamily: WFonts.display, fontSize: size * 0.55, color: WColors.ink, height: 1.0),
+                ),
         ),
       ),
     );

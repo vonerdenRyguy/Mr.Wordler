@@ -46,8 +46,8 @@ class TinyTown {
     };
   }();
 
-  /// BOAT and CANOE words put a boat on the water: how many ([boats] counts the
-  /// canoes too). A DOCK is a boathouse on its own word; a harbor only ever has
+  /// BOAT and CANOE stand on their own words, up on their stocks, and each puts
+  /// one more on the water too: how many ([boats] counts the canoes as well). A DOCK is a boathouse on its own word; a harbor only ever has
   /// the one pier it came with.
   final int boats, canoes;
 
@@ -140,8 +140,6 @@ class TinyTown {
 
   static Offset spot(int cell) => Offset(cell % kPlanetBoard + 0.5, cell ~/ kPlanetBoard + 0.5);
 
-  static const _afloat = {'BOAT', 'CANOE'};
-
   /// Pictures that lie on the ground rather than stand on it.
   static const flat = {'garden', 'shell'};
 
@@ -188,10 +186,9 @@ class TinyTown {
 
     final things = <TinyThing>[];
     var boats = 0, canoes = 0;
-    bool afloat(String word) {
+    void sail(String word) {
       if (word == 'BOAT' || word == 'CANOE') boats++;
       if (word == 'CANOE') canoes++;
-      return _afloat.contains(word);
     }
 
     // A building word's letters hold up its building, never a house as well.
@@ -230,7 +227,7 @@ class TinyTown {
     }
     for (final (i, run) in v.buildingRuns.indexed) {
       if (run.cells.isEmpty) continue;
-      if (afloat(run.word)) continue;
+      sail(run.word);
       final n = run.cells.length;
       final across = n > 1 && (run.cells[1] - run.cells[0]).abs() != down.abs();
       // In the middle of its word, the road running past its door.
@@ -276,7 +273,7 @@ class TinyTown {
     if (v.letters.isEmpty) {
       // Only their names are known (an older phone in the family).
       for (final (i, w) in v.buildings.take(6).indexed) {
-        if (afloat(w)) continue;
+        sail(w);
         final at = lantern + out * (kShoreEdge - 9.0 - (i ~/ 3) * 3.5) + along * ((i % 3 - 1) * 3.5);
         final pic = picFor(w);
         things.add(TinyThing._(pic, at, at + front * 0.4, 1, const [], null, null, [(pic: pic, at: Offset.zero, size: 1)]));
@@ -456,6 +453,8 @@ const kTownGround = <String, ({double left, double right, double back, double fr
   'mine': (left: -1.2, right: 1.2, back: -1.5, front: 0.2),
   'igloo': (left: -1.2, right: 1.2, back: -1.5, front: 0.2),
   'tunnel': (left: -1.25, right: 1.25, back: -1.5, front: 0.1),
+  'boat': (left: -1.2, right: 1.2, back: -0.9, front: 0.5),
+  'canoe': (left: -1.2, right: 1.15, back: -0.6, front: 0.32),
   'swing': (left: -0.95, right: 0.95, back: -0.6, front: 0.35),
   'shrine_sight': (left: -1.1, right: 1.1, back: -1.65, front: 0.54),
   'shrine_wind': (left: -1.1, right: 1.1, back: -1.65, front: 0.54),

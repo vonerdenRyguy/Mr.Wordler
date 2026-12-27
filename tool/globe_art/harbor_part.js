@@ -59,6 +59,29 @@ function dockG(){const g=new T.Group(),w=2.1,wall='#4f9db0',trim='#fff3dc',roof=
  for(const x of[1.3,2.0])add(g,cyl(.03,.04,.95,8),mat('#7d5636'),x,.47,-.5);
  for(let i=0;i<=9;i++)rope(g,[1.32+i*.073,.9,-.5],[1.32+i*.073,.28+.08*Math.sin(i),-.44],0,.007);for(let j=0;j<8;j++)rope(g,[1.3,.88-j*.08,-.49],[2.0,.88-j*.08,-.49],.045,.007);for(let i=0;i<4;i++)add(g,ball(.05,2),mat(i%2?'#ffc93c':'#e2473a'),1.38+i*.18,.9,-.46);
  gull(g,.05,2.15,-.1,1);stones(g,[[-1.42,.34,.11],[1.62,.3,.09],[-1.55,.1,.07]]);g.add((k=>{k.position.set(-1.45,0,-.15);return k})(tuftOf(40,.22,.2,.42)));g.add((k=>{k.position.set(1.62,0,-.05);return k})(tuftOf(30,.2,.18,.36)));return g}
+// The BOAT word: a small sailing boat up on its stocks, with what it will carry.
+// [front] is only the near side of its hull, drawn over whoever stands in it.
+function onStocks(paint,wood,L,W,H,front){const k=hull(L,W,H,paint,wood);if(front)[...k.children].forEach((m,i)=>{if(!((i>4&&i<10)||i==12))k.remove(m)});k.rotation.y=.2;k.position.set(-.18,.2,-.32);return k}
+const boatHull=f=>onStocks('#ef6a5a','#a86f40',2.05,.42,.46,f);
+function boatG(){const g=new T.Group(),h=sandHeap(1.62,.95,.13,5);h.position.z=-.2;g.add(h);
+ for(const x of[-.78,.36])for(const s of[-1,1]){add(g,rbox(.1,.5,.1,.02),mat('#8a5a34'),x,.02,-.32+s*.37-x*.1,m=>{m.rotation.x=-s*.32});add(g,rbox(.13,.09,.2,.02),mat('#6f4a2c'),x,.03,-.32+s*.46-x*.1)}
+ for(let i=0;i<5;i++)add(g,lying(.05,.05,.95),mat(i%2?'#b98a55':'#a5774a'),-1.0+i*.42,.07,-.3,m=>{m.rotation.set(Math.PI/2,0,0)});
+ const k=boatHull();add(k,rbox(.13,.05,.68,.02),mat('#d9b27a'),-.5,.37,0);add(k,rbox(.13,.05,.72,.02),mat('#d9b27a'),.36,.37,0);
+ add(k,cyl(.03,.042,2.0,12),mat('#8a5a34'),.12,1.3,0);add(k,lying(.022,.028,1.0),mat('#8a5a34'),-.36,.76,0);
+ add(k,sheetG(30,30,(u,v)=>{const w=.94*Math.pow(1-v,.8);return[.09-u*w,.79+v*1.36+u*.05,.2*Math.sin(u*Math.PI*.8)*(1-v*.6),(v*5)%2<1?'#fff4de':blendC('#ef6a5a','#ff9a86',u)]}),sheetM({emissive:'#ffd9c0',emissiveIntensity:.1}),0,0,0);
+ add(k,sheetG(20,26,(u,v)=>{const x0=.18+.02*v;return[x0+u*(1-v)*.78,.64+v*1.34+u*(1-v)*.04,.15*Math.sin(u*Math.PI*.8)*(1-v),blendC('#fff4de','#ecd3a6',(v*5)%1<.06?.5:.12*u)]}),sheetM({emissive:'#fff0d0',emissiveIntensity:.12}),0,0,0);
+ rope(k,[1.0,.62,0],[.14,2.2,0],0,.009);rope(k,[-.94,.56,0],[.1,2.2,0],0,.009);
+ add(k,sheetG(14,3,(u,v)=>[.13-u*.36,2.28-v*.13*(1-u),.04*Math.sin(u*7),'#ffc93c']),sheetM(),0,0,0);lifebuoy(k,-.62,.27,.43,.11);g.add(k);
+ crate(g,1.12,.05,.16,.36,.2);crate(g,1.2,.41,.14,.27,-.25);crate(g,.74,.05,.36,.27,-.3);barrel(g,1.42,-.3,1.05);
+ for(const[x,z,c]of[[-1.18,.34,'#f3e3c3'],[-.9,.45,'#e8d3a8']]){add(g,ball(.15,3),mat(c),x,.17,z,m=>{m.scale.set(1,1.1,.8)});add(g,cyl(.045,.065,.09,12),mat(c),x,.35,z)}
+ coil(g,.42,.06,.5,.12);gull(g,-1.34,.32,-.42,.9);add(g,cyl(.06,.07,.34,10),mat('#7d5636'),-1.34,.16,-.42);const t=tuftOf(40,.2,.2,.45);t.position.set(1.5,.02,-.62);g.add(t);const t2=tuftOf(30,.18,.18,.38);t2.position.set(-1.52,.02,.05);g.add(t2);return g}
+// The CANOE word: a canoe on two trestles by the river, its paddles beside it.
+function canoeG(){const g=new T.Group(),z=-.35;for(const x of[-.62,.62]){for(const s of[-1,1])add(g,cyl(.035,.045,.62,10),mat('#7d5636'),x,.29,z+s*.2,m=>{m.rotation.x=-s*.34});add(g,rbox(.09,.07,.62,.02),mat('#a5774a'),x,.46,z)}
+ const k=hull(2.25,.32,.36,'#f0a63c','#c4553f');for(const x of[-.5,0,.5])add(k,rbox(.12,.035,.52,.015),mat('#e8c795'),x,.31,0);
+ for(let i=0;i<5;i++)for(const s of[-1,1])add(k,ball(.05,2),mat('#fff4de'),-.6+i*.3,.29,s*.325,m=>{m.scale.z=.4});k.position.set(0,.52,z);k.rotation.y=.08;g.add(k);
+ for(const[x,r,c]of[[1.02,-.14,'#ef5b49'],[1.2,-.26,'#4fa3d1']]){const p=new T.Group();add(p,cyl(.022,.022,1.1,10),mat('#e8c795'),0,.75,0);add(p,rbox(.17,.38,.035,.015),mat(c),0,.06,0);add(p,ball(.035,2),mat('#e8c795'),0,1.31,0);p.rotation.set(-.2,0,r);p.position.set(x,.02,.02);g.add(p)}
+ barrel(g,-1.22,.02,.85);coil(g,-.8,0,.26,.12);add(g,cyl(.15,.12,.24,18),mat('#8fa9b5'),-.36,.13,.26);add(g,new T.TorusGeometry(.13,.012,6,20,Math.PI),mat('#5c6e78'),-.36,.24,.26);add(g,ball(.07,2),mat('#7cc6e8'),-.36,.27,.26,m=>{m.scale.set(.6,1.3,.5);m.rotation.z=.4});
+ stones(g,[[.62,.3,.09],[.85,.36,.06],[-1.3,.36,.07]]);bush(g,1.5,-.35,.7,'#58ab47','#ffd257');for(const[x,q]of[[-1.5,-.3],[.3,.34]]){const t=tuftOf(36,.2,.18,.42);t.position.set(x,0,q);g.add(t)}return g}
 // A heap of sand with a ragged edge that thins out into the beach.
 function sandHeap(rx,rz,h,seed=3){const a=sheetG(72,18,(u,v)=>{const q=u*TAU,edge=1+.13*Math.sin(q*3+seed)+.08*Math.sin(q*5+seed*2)+.04*Math.sin(q*9),r=v*edge,y=h*Math.pow(c01(1-v),.8)*(1+.25*Math.sin(q*2+v*5))-.015*v;return[Math.cos(q)*rx*r,y+.012*Math.sin(r*34+q),Math.sin(q)*rz*r,blendC('#f0d59c','#e2bd7c',.5+.5*Math.sin(r*34+q))]});const m=new T.Mesh(a,sheetM());m.receiveShadow=true;return m}
 // One half of a scallop, [s] tall: ribs from its hinge, a wavy edge, rings of growth.
@@ -107,4 +130,5 @@ function grassy(g,w,h,d,z,n,free,c='#7db544',len=.13){const keep=sd;add(g,leafGe
  NEW.kite=()=>{const g=kite();grassy(g,1.17,.37,.82,-.5,5200,(x,y,z)=>x<-.02&&x>-.85&&z>-.55&&z<-.2,'#86c84a',.1);return g};
  NEW.swing=()=>{const g=swing();g.children.filter(m=>m.isMesh&&m.position.y>1.9).forEach(m=>g.remove(m));const B=[];sd=9;for(let i=0;i<13;i++){const a=i*2.4,r=i?.3+.45*rnd():0;B.push([V3(-.5+Math.cos(a)*r,2.3+(i%4)*.24,-.35+Math.sin(a)*r*.6),.34+.12*rnd()])}
   add(g,leafGeo(8200,()=>{const[q,r]=B[Math.floor(rnd()*13)],d=V3(rnd()-.5,rnd()-.42,rnd()-.45).normalize();const p=q.clone().addScaledVector(d,r*(.75+.33*rnd()));return[p,d,.7+.6*c01((p.y-1.9)/1.2)]},.1,17),leafMat('#79bd3c'));for(const[q,r]of B)add(g,ball(r*.82,2),leafCore('#5fae3e'),q.x,q.y,q.z);for(const[x,y]of[[-1.0,2.2],[-.4,2.6],[.1,2.3],[-.75,2.9],[-.15,2.05]])add(g,ball(.07,3),mat('#e2473a'),x,y,.24);return g}}
-Object.assign(PORT,{pier:()=>pierE(),ship0:()=>shipE('#ffc93c'),ship1:()=>shipE('#ef6a5a'),ship2:()=>shipE('#63bb4f'),canoe:canoeE,pflag0:()=>flagE('#ffc93c'),pflag1:()=>flagE('#ef6a5a'),pflag2:()=>flagE('#63bb4f')});
+delete PORT.canoe;RAILS.boat=()=>{const g=new T.Group();g.add(boatHull(1));return g};
+Object.assign(PORT,{pier:()=>pierE(),ship0:()=>shipE('#ffc93c'),ship1:()=>shipE('#ef6a5a'),ship2:()=>shipE('#63bb4f'),ship3:canoeE,pflag0:()=>flagE('#ffc93c'),pflag1:()=>flagE('#ef6a5a'),pflag2:()=>flagE('#63bb4f')});

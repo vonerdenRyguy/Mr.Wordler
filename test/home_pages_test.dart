@@ -103,10 +103,14 @@ void main() {
     expect(find.text('Me'), findsWidgets);
     await tester.tap(find.byKey(const ValueKey('me-rename')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('person-rename')));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('me-name-field')), 'Ryan');
     await tester.tap(find.byKey(const ValueKey('me-name-save')));
     await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel('You, Ryan. Change your name'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('person-done')));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('You, Ryan. Change how you look'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

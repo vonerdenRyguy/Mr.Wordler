@@ -50,7 +50,7 @@ void main() {
   test('a building stands on its own word, and only there', () {
     for (var slot = 0; slot < 8; slot++) {
       final v = _village(slot, _close), town = TinyTown.of(v);
-      expect(town.things, hasLength(_close.length - 1)); // all but BOAT
+      expect(town.things, hasLength(_close.length));
       for (final t in town.things) {
         final run = v.buildingRuns[t.run!];
         expect(t.pic, run.word.toLowerCase());
@@ -113,11 +113,12 @@ void main() {
     }
   });
 
-  test('a DOCK is one boathouse on its word, a BOAT one boat at sea', () {
+  test('a DOCK is one boathouse on its word, a BOAT one on its own word and one at sea', () {
     final town = TinyTown.of(_village(0, _close));
     expect(town.boats, 1);
     expect(town.things.where((t) => t.pic == 'dock'), hasLength(1));
-    expect(town.things.map((t) => t.pic), isNot(anyOf(contains('pier'), contains('boat'))));
+    expect(town.things.where((t) => t.pic == 'boat'), hasLength(1));
+    expect(town.things.map((t) => t.pic), isNot(contains('pier')));
   });
 
   test('a new village has no house and no road yet', () {

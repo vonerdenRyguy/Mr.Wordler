@@ -62,7 +62,10 @@ service cloud.firestore {
     function familyAfter(fid) { return getAfter(familyPath(fid)).data; }
     function memberFields() {
       return request.resource.data.keys().hasOnly(['name', 'colorIndex', 'level', 'adult', 'playedDay', 'joinCode', 'joinedAt',
-                                                   'buildings', 'newBuildings', 'newOn', 'wants', 'wantsOn', 'seenOn', 'bottle'])
+                                                   'buildings', 'newBuildings', 'newOn', 'wants', 'wantsOn', 'seenOn', 'bottle', 'look'])
+        && (!('look' in request.resource.data) || (request.resource.data.look is string
+                                                   && request.resource.data.look.size() <= 120
+                                                   && request.resource.data.look.matches('^[0-9a-z,]+$')))
         && (!('bottle' in request.resource.data) || bottleResult(request.resource.data.bottle))
         && (!('wants' in request.resource.data) || request.resource.data.wants.matches('^[A-Z]$'))
         && (!('seenOn' in request.resource.data) || (request.resource.data.seenOn is string

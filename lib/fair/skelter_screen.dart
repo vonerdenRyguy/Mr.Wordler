@@ -35,7 +35,7 @@ const String _kAZ = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const List<Color> _kPins = [WColors.sky, WColors.coral, WColors.leaf, WColors.lilac, WColors.sun];
 
 /// Everyone's own colour where the family is known, so a pin matches their
-/// pawn and their village.
+/// picture and their village.
 Color _pinColor(String who, Map<String, Color> colors) =>
     who == kMrWSeat ? WColors.lilac : colors[who] ?? _kPins[who.hashCode.abs() % _kPins.length];
 

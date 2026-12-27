@@ -445,7 +445,12 @@ class _TugScreenState extends ConsumerState<TugScreen> with WidgetsBindingObserv
       TugWith.online =>
         Player(id: id, name: name, colorIndex: ref.read(familyOnlineProvider).family?.member(id)?.colorIndex ?? 1).color,
     };
-    return Player(id: id, name: name, colorIndex: kPlayerColors.indexOf(otherColor(wanted, _me.color)));
+    final look = switch (_kind) {
+      TugWith.mrW => null,
+      TugWith.phone => ref.read(playersProvider).byId(id)?.person.code,
+      TugWith.online => ref.read(familyOnlineProvider).family?.member(id)?.look,
+    };
+    return Player(id: id, name: name, colorIndex: kPlayerColors.indexOf(otherColor(wanted, _me.color)), look: look);
   }
 
   String _partnerName(TugGame g) {

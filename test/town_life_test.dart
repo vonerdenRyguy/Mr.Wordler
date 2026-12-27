@@ -95,7 +95,7 @@ void main() {
     final seen = <String>{};
     for (final def in kMagicWords) {
       final word = def.word;
-      if (const {'DOCK', 'BOAT', 'CANOE'}.contains(word)) continue; // on the water
+      if (word == 'DOCK') continue; // a harbor has only one
       expect(TinyTown.picFor(word), word.toLowerCase());
       for (final down in [false, true]) {
         // A road into and out of it at both ends.

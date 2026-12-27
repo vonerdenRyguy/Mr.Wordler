@@ -170,7 +170,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       return [
         for (final m in online.family!.members)
           if (m.uid != uid && !online.bridges.any((b) => !b.game.done && b.has(m.uid)))
-            Player(id: m.uid, name: m.name, colorIndex: m.colorIndex),
+            Player(id: m.uid, name: m.name, colorIndex: m.colorIndex, look: m.look),
       ];
     }
     final players = ref.read(playersProvider);
@@ -194,7 +194,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       return [
         for (final m in online.family!.members)
           if (m.uid != uid && !online.tugs.any((t) => !t.game.done && t.has(m.uid)))
-            Player(id: m.uid, name: m.name, colorIndex: m.colorIndex),
+            Player(id: m.uid, name: m.name, colorIndex: m.colorIndex, look: m.look),
       ];
     }
     final players = ref.read(playersProvider);
@@ -946,7 +946,7 @@ class _TentTile {
 
 Player _asPlayer(OnlineMember? m) => m == null
     ? const Player(id: '', name: 'Someone', colorIndex: 0)
-    : Player(id: m.uid, name: m.name, colorIndex: m.colorIndex);
+    : Player(id: m.uid, name: m.name, colorIndex: m.colorIndex, look: m.look);
 
 /// "Bridge with Sam · PLAN _ _".
 String _bridgeLine(String partner, BridgeGame g) =>

@@ -15,6 +15,8 @@ import '../daily/today_list.dart';
 import '../daily/word_of_the_day.dart';
 import '../daily/word_of_the_day_controller.dart';
 import '../game/word_landing.dart' show wordCheckProvider;
+import '../people/person_look.dart';
+import 'person_maker.dart';
 import '../online/family_online_controller.dart';
 import '../online/family_planet.dart';
 import '../online/family_villages.dart';
@@ -489,6 +491,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       counts[s.def.word] = (counts[s.def.word] ?? 0) + 1;
     }
     ref.read(familyOnlineProvider.notifier).syncBuildings(counts);
+    unawaited(ref.read(familyOnlineProvider.notifier).syncLook(ref.read(playersProvider).current.person.code));
     // The same fog and outlines as the village (spec-16): an old save gets its
     // fog worked out the way the village does when it opens.
     final migrated = saved;
@@ -802,7 +805,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
 
   // Your name, shown to the family too: a short name, then the family's copy
   // is brought up to date.
-  Future<void> _renameMe() async {
+  // Tap yourself on Me: the character maker, which can change your name too.
+  Future<void> _dressMe() async {
+    final me = ref.read(playersProvider).current;
+    final look = await Navigator.of(context).push(
+      MaterialPageRoute<PersonLook>(builder: (_) => PersonMaker(player: me, onRename: _renameMe)),
+    );
+    if (look == null || look.code == me.person.code || !mounted) return;
+    await ref.read(playersProvider.notifier).update(me.id, look: look.code);
+    if (mounted) unawaited(ref.read(familyOnlineProvider.notifier).syncLook(look.code));
+  }
+
+  Future<String?> _renameMe() async {
     final players = ref.read(playersProvider.notifier);
     final me = ref.read(playersProvider).current;
     final controller = TextEditingController(text: me.name == 'Me' ? '' : me.name);
@@ -830,12 +844,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       ),
     );
     final clean = name?.trim() ?? '';
-    if (clean.isEmpty || clean == me.name || !mounted) return;
+    if (clean.isEmpty || clean == me.name || !mounted) return null;
     await players.update(me.id, name: clean);
-    if (!mounted) return;
+    if (!mounted) return clean;
     if (ref.read(familyOnlineProvider).family != null) {
       await ref.read(familyOnlineProvider.notifier).syncMe(currentMemberInfo(ref));
     }
+    return clean;
   }
 
   // From an island's list: the village, at your letters in that region (or
@@ -981,7 +996,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         waiting: _saved == null
             ? 0
             : ref.watch(openAsksProvider).keys.where((id) => _saved!.villagers.byId(id) != null).length,
-        onRename: _renameMe,
+        look: players.current.person,
+        letter: players.current.initial,
+        onRename: _dressMe,
         onVillagers: _openVillagers,
         onBuild: _buildIn,
       ),

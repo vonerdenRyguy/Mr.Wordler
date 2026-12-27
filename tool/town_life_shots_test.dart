@@ -152,7 +152,7 @@ void main() {
         return;
       }
       // Every building at work, with somebody visiting: life-act-WORD0..5.png
-      for (final word in _words.difference(const {'DOCK', 'BOAT', 'CANOE'})) {
+      for (final word in Platform.environment['WORDS']?.split(',') ?? _words.difference(const {'DOCK'})) {
         final v = _lay(0, 440, 245, [word]), place = TinyTown.of(v).things.single;
         await film('act-$word', v, (l, w) => w.going == 0 && (w.perch != null || w.bubble != null),
             every: 1.1, frames: 6, zoom: kTownZoom * 0.75, at: place.far - TinyTown.of(v).front * 0.8);

@@ -103,6 +103,25 @@ void main() {
     expect(moved, isTrue);
   });
 
+  test('somebody waits by the boat, as by any building', () {
+    final cells = [for (var i = 0; i < 4; i++) 440 * kPlanetBoard + 245 + i];
+    final town = TinyTown.of(GlobeVillage(
+        slot: 0,
+        name: 'Leo',
+        letters: {for (final (i, c) in cells.indexed) c: 'BOAT'[i], for (var i = 4; i < 9; i++) 440 * kPlanetBoard + 245 + i: 'S'},
+        buildingRuns: [(word: 'BOAT', cells: cells)],
+        buildings: const ['BOAT']));
+    final boat = town.things.indexWhere((t) => t.run == 0);
+    expect(boat, isNonNegative);
+    final life = TownLife(town, const [TownFolk(id: 'v0', name: 'Pip')])..waitAt({'v0': boat});
+    final w = life.walkers.single, at = w.at;
+    expect((at - town.things[boat].far).distance, lessThan(2.5));
+    for (var i = 0; i < 400; i++) {
+      life.tick(0.05);
+      expect(w.at, at);
+    }
+  });
+
   group('rounds through the day', () {
     final morning = DateTime(2026, 12, 21, 9);
     // Done counts by building, as the jobs save would give them.
