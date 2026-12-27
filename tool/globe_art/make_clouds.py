@@ -1,7 +1,7 @@
 """Clouds and puffs of the Hush as soft vapour: a block of air, thick and thin,
 lit by a low sun from the upper left. Writes build/land/{puff,puffWide,cloud}.png
 for leafy_sprites.py.
-Run: python tool/globe_art/make_clouds.py"""
+Run it after make_town_life.py --land, which draws lumpier ones: python tool/globe_art/make_clouds.py"""
 import os
 import numpy as np
 from PIL import Image

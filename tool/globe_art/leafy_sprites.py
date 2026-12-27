@@ -1,5 +1,5 @@
 """Puts the leafy trees of the town (assets/globe/life.webp) in the four tree
-cells of the planet's sheet, and the peaks, rocks, ruin and clouds after them,
+cells of the planet's sheet, the peaks, rocks, ruin and clouds after them, and the harbor,
 so all of it matches, and saves it as assets/globe/sprites.webp. Run it after
 make_sprites.py or make_town_life.py, with make_town_life.py --land and
 make_clouds.py run first."""
@@ -45,5 +45,19 @@ for cell, name, left, right, foot in [
     if cell > 6:
         one = ImageEnhance.Brightness(soft(one)).enhance(1.1)
     sheet.paste(one, (cell % 8 * 384, cell // 8 * 384))
+# The harbor, each by its height: where its middle and its foot go.
+for cell, name, mid, top, foot in [
+        (12, 'lantern', 192, 8, 362), (13, 'port', 192, 200, 378), (14, 'boatGold', 208, 160, 346), (15, 'flagGold', 0, 135, 319),
+        (27, 'boatCoral', 208, 160, 346), (28, 'boatGreen', 208, 160, 346), (29, 'flagCoral', 0, 135, 319), (30, 'flagGreen', 0, 135, 319),
+        (36, 'flagBlank', 0, 135, 319)]:
+    im = Image.open(f'{ROOT}/build/land/{name}.png')
+    x0, y0, x1, y1 = im.getchannel('A').point(lambda a: 255 if a > 170 else 0).getbbox()
+    k = (foot - top) / (y1 - y0)
+    # (A flag stands on its pole, which is the middle of its picture.)
+    at = 192 - im.width * k / 2 if mid == 0 else mid - (x0 + x1) / 2 * k
+    im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+    one = Image.new('RGBA', (384, 384))
+    one.paste(im, (round(at), round(foot - y1 * k)))
+    sheet.paste(ImageEnhance.Brightness(soft(one)).enhance(1.08), (cell % 8 * 384, cell // 8 * 384))
 sheet.save(ROOT + '/assets/globe/sprites.webp', quality=90, method=6)
 print(os.path.getsize(ROOT + '/assets/globe/sprites.webp') // 1024, 'KB')

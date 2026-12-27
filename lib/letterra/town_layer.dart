@@ -83,7 +83,7 @@ class _Quad {
 }
 
 // The port: a pier from the sand out over the water, the village's flag, and
-// the boats; one more of each for every DOCK, BOAT and CANOE.
+// the boats; one more for every BOAT and CANOE.
 void _port(List<_Thing> out, Size size, GlobeProjection proj, GlobeVillage v, TinyTown town, double time) {
   final a = portAngle(v.slot, v.letters.keys), k = v.slot % 3;
   // From further off it is drawn bigger, as the planet draws it.
@@ -103,11 +103,7 @@ void _port(List<_Thing> out, Size size, GlobeProjection proj, GlobeVillage v, Ti
   void boat(int i, double side, double far) => put(i > boats - canoes ? 'canoe' : 'ship${(k + i) % 3}', side, far,
       bob: 0.03 * math.sin(time * 1.4 + i * 2), lean: 0.05 * math.sin(time * 1.1 + i * 1.7));
   put('pflag$k', -1.3, -1.0, scale: 1.6);
-  for (var i = 0; i <= math.min(town.piers, 2); i++) {
-    // Each DOCK's pier goes out in front of its word (when it is near enough).
-    final dock = i == 0 || i > town.dockSides.length ? null : town.dockSides[i - 1];
-    put('pier', dock != null && dock.abs() < 40 ? dock / grow : (i.isEven ? i * 2.0 : -4.0), -0.7);
-  }
+  put('pier', 0, -0.7);
   for (var i = 0; i <= boats; i++) {
     boat(i, const [2.2, 6.4, 4.2, -2.4][i], const [3.4, 4.2, 6.6, 6.0][i]);
   }
@@ -660,7 +656,7 @@ class _BuildingPainter extends CustomPainter {
 
 /// [word]'s building, fitted into [size] at the canvas's origin.
 void paintBuildingPicture(Canvas canvas, Size size, ui.Image sheet, String word, {Color? silhouette}) {
-  final pic = switch (word) { 'DOCK' => 'pier', 'BOAT' => 'ship1', _ => TinyTown.picFor(word) };
+  final pic = switch (word) { 'BOAT' => 'ship1', _ => TinyTown.picFor(word) };
   final thing = _Thing(0)..quads.add(_Quad(pic, Offset.zero, 1)), over = <_Quad>[];
   _moving(thing, over, [], TinyThing.alone(pic), 0, null, Offset.zero, kLifeUnit.toDouble(), 0.4, (_) => null);
   final all = [...thing.quads, ...over];

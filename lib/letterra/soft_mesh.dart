@@ -84,6 +84,19 @@ class SoftMesh {
     }
   }
 
+  /// A shape with no dents in it that fades away from its middle outward.
+  void faded(ui.Offset mid, List<ui.Offset> at, ui.Color color) {
+    final full = color.value, none = full & 0xFFFFFF;
+    _room(at.length * 9);
+    for (var i = 0; i < at.length; i++) {
+      final a = at[i], b = at[(i + 1) % at.length], c = ui.Offset.lerp(mid, a, 0.7)!, d = ui.Offset.lerp(mid, b, 0.7)!;
+      _dot(mid.dx, mid.dy, full);
+      _dot(c.dx, c.dy, full);
+      _dot(d.dx, d.dy, full);
+      _strip(c.dx, c.dy, d.dx, d.dy, a.dx, a.dy, b.dx, b.dy, full, none);
+    }
+  }
+
   /// A shape with no dents in it.
   void shape(List<ui.Offset> at, ui.Color color) {
     final full = color.value, none = full & 0xFFFFFF;
