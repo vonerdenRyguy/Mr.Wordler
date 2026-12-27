@@ -81,7 +81,8 @@ void main() {
 
   testWidgets('shown round, then a first word tap by tap, then a second; the clock waits', (tester) async {
     final starter = starterWordFor(dailyPuzzleFor(_today, WordLevel.wordsmith, DailyStep.medium))!;
-    final c = await _open(tester, real: (w) => w.length == 2 || w == starter);
+    var any = false;
+    final c = await _open(tester, real: (w) => any || w.length == 2 || w == starter);
     expect(find.text('The secret word'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
     expect(find.text('03:00'), findsOneWidget);
@@ -108,6 +109,18 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     expect(find.text('03:00'), findsNothing);
 
+    // Any second word: then how to move a letter, until the next one goes down.
+    any = true;
+    final game = c.read(gridGameControllerProvider.notifier);
+    TileLocation nextLetter() => TileLocation(
+        TileZone.rack, c.read(gridGameControllerProvider).rackCells.indexWhere((l) => l != null));
+    final under = starterCell(10, starter) + 10;
+    game.moveTile(nextLetter(), TileLocation(TileZone.board, under));
+    await _wait(tester);
+    expect(find.text(kMoveNote), findsOneWidget);
+    game.moveTile(nextLetter(), TileLocation(TileZone.board, under + 10));
+    await _wait(tester);
+    expect(find.text(kMoveNote), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 

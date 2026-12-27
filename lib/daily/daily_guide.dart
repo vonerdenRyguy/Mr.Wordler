@@ -52,6 +52,9 @@ String? starterWordFor(DailyPuzzle p) {
 /// Where [word] starts: across, in the middle of the board.
 int starterCell(int boardSize, String word) => ((boardSize - 1) ~/ 2) * boardSize + (boardSize - word.length) ~/ 2;
 
+/// The last thing he says, after the second word.
+const kMoveNote = "You've got it! To move a letter, tap it, then a new square.";
+
 /// What lights up before the first word.
 List<TourStep> dailyTour(DailyPuzzle p,
     {required Rect? Function() strip, required Rect? Function() clue, required Rect? Function() rack}) {

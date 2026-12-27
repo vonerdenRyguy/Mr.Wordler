@@ -343,7 +343,7 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
   }
 
   // A real word landed: the first starts the clock, and the next one that
-  // isn't only the first grown longer ends the walkthrough.
+  // isn't only the first grown longer ends the guided words.
   void _wordLanded(List<String> words) {
     if (_guide != _Guide.words || words.isEmpty) return;
     final first = _firstWord, starter = _starter;
@@ -361,7 +361,7 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
         if (_info.finishOnSecretWord) _guide = _Guide.off;
       });
     } else if (words.any((w) => !w.contains(first))) {
-      setState(() => _guide = _Guide.off);
+      setState(() => _guide = _Guide.moving);
     } else {
       setState(() => _firstWord = words.first);
     }
@@ -819,6 +819,7 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
     final info = _info;
     final size = info.boardSize;
     ref.listen<List<String?>>(gridGameControllerProvider.select((s) => s.boardCells), (prev, next) {
+      if (_guide == _Guide.moving) setState(() => _guide = _Guide.off);
       _checkBoard();
       if (_secretFound || !boardContainsWord(next, size, size, _secret)) return;
       setState(() => _secretFound = true);
@@ -907,7 +908,7 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
         ),
         footer: _RoundFooter(
           guided: _firstTime,
-          note: guide?.text,
+          note: _guide == _Guide.moving ? kMoveNote : guide?.text,
           status: _status,
           problem: _problem,
           hint: info.finishOnSecretWord
@@ -933,8 +934,9 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
   }
 }
 
-/// The first Daily's walkthrough: things lighting up, then the first words.
-enum _Guide { off, tour, words }
+/// The first Daily's walkthrough: things lighting up, then the first words, then
+/// how to move a letter (until the next one goes down).
+enum _Guide { off, tour, words, moving }
 
 /// The line under the rack: how to finish, what's wrong with a full board,
 /// or a Finish button once a level that allows leftovers could end here.
