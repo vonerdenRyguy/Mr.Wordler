@@ -65,7 +65,7 @@ function cherryP(){const g=leafyTree('#ffb0d0',31,1.62,11000,.085,1.12),s=new T.
 function suitcase(){const g=new T.Group();add(g,rbox(.32,.24,.1,.035),mat('#c0603a'),0,-.28,0);for(const x of[-.09,.09])add(g,rbox(.03,.25,.108,.01),mat('#f3d793'),x,-.285,0);add(g,new T.TorusGeometry(.05,.013,8,14),mat('#6b3a22'),0,-.03,0);return g}
 const H3=[...Object.entries(cotC).map(([k,c])=>['cot_'+k,()=>cottage({...c,w:2.1}),.75]),
  ['house',()=>cottage({roof:'#4f8fd1',doorC:'#e2573f',w:2.4}),.78],
- ['hut',()=>{const g=beachHut();g.position.z=.4;return centre(()=>g)},.72],['garden',()=>gardenG(),.62],['well',()=>wellG(),.85],['shell',()=>shellBig(),.8],['dock',()=>dockG(),.74],
+ ['hut',()=>{const g=beachHut();g.position.z=.4;return centre(()=>g)},.72],['garden',()=>gardenG(),.62],['well',()=>wellG(),.85],['shell',()=>shellBig(),.8],['dock',()=>dockG(),.74],['boat',()=>boatG(),.75],['canoe',()=>canoeG(),.75],
  ['cherry',()=>cherryP(),.66],['leafy1',()=>leafyTree('#86c238',11,1.12),.72],['leafy2',()=>leafyTree('#5fae3e',77,1.24),.72],['palm',()=>palm(2.3),.6],['lamp',()=>lampP(),.75],['beach',()=>beachSet(),.75],
  ['oak1',()=>leafyTree('#4f9d3a',5,1.2),.72],['pine1',()=>pineTree('#4a9356',5,1.25),.72],['pine2',()=>pineTree('#5da35a',9,1.1),.72],
  ...Object.entries(NEW).map(([n,f])=>[n,f,.75])];

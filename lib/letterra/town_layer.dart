@@ -100,7 +100,7 @@ void _port(List<_Thing> out, Size size, GlobeProjection proj, GlobeVillage v, Ti
   }
 
   final boats = math.min(town.boats, 3), canoes = math.min(town.canoes, boats);
-  void boat(int i, double side, double far) => put(i > boats - canoes ? 'canoe' : 'ship${(k + i) % 3}', side, far,
+  void boat(int i, double side, double far) => put(i > boats - canoes ? 'ship3' : 'ship${(k + i) % 3}', side, far,
       bob: 0.03 * math.sin(time * 1.4 + i * 2), lean: 0.05 * math.sin(time * 1.1 + i * 1.7));
   put('pflag$k', -1.3, -1.0, scale: 1.6);
   put('pier', 0, -0.7);
@@ -656,7 +656,7 @@ class _BuildingPainter extends CustomPainter {
 
 /// [word]'s building, fitted into [size] at the canvas's origin.
 void paintBuildingPicture(Canvas canvas, Size size, ui.Image sheet, String word, {Color? silhouette}) {
-  final pic = switch (word) { 'BOAT' => 'ship1', _ => TinyTown.picFor(word) };
+  final pic = TinyTown.picFor(word);
   final thing = _Thing(0)..quads.add(_Quad(pic, Offset.zero, 1)), over = <_Quad>[];
   _moving(thing, over, [], TinyThing.alone(pic), 0, null, Offset.zero, kLifeUnit.toDouble(), 0.4, (_) => null);
   final all = [...thing.quads, ...over];

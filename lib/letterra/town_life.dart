@@ -932,6 +932,31 @@ class TownLife {
             }, pose: 'wave', bubble: 'b_sun'))
             ..add(_Step.walk([step, here]));
         }
+      case 'boat':
+        if (walkers.any((o) => !identical(o, w) && o._sits == to)) {
+          // One sailor at a time: the next one loads a crate.
+          out
+            ..add(_Step.act('bend', 2.2 + long, use: to))
+            ..add(_Step.act('wave', 1.6, bubble: 'b_sun'));
+        } else {
+          // Aboard with a little jump, off round the world, and back for tea.
+          w._sits = to;
+          final stay = 7 + long * 4, step = _by(to, 0.3, t.ground.front + 0.12);
+          out
+            ..add(_Step.walk([here, step]))
+            ..add(_Step.up(to, stay, (t) {
+              final k = (math.min(t, stay - t) / 0.45).clamp(0.0, 1.0).toDouble();
+              return (x: 0.3, y: 0.42 * k + 0.35 * math.sin(k * math.pi), z: 0.8 - 1.05 * k, seen: 1.0);
+            }, pose: 'wave', bubble: 'b_sun'))
+            ..add(_Step.walk([step, here]))
+            ..add(_Step.act('cheer', 1.2, hop: true));
+        }
+      case 'canoe':
+        // A wipe along the side, a step back to look, and hooray.
+        out
+          ..add(_Step.act('bend', 2.6 + long, use: to, mirror: w._lane < 0))
+          ..add(_Step.act('idle_b', 1.2))
+          ..add(_Step.act('cheer', 1.5, bubble: 'b_fish', hop: true));
       case 'garden':
         // A flower from one bed, then one from the other, then up they go.
         final left = w._lane < 0, there = t.far - town.front * (t.size * 0.15);
