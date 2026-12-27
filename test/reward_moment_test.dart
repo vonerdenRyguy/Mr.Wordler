@@ -4,10 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/portfolio/portfolio_controller.dart';
+import 'package:namer_app/screens/home_screen.dart';
 import 'package:namer_app/sound/sound_service.dart';
+import 'package:namer_app/ui/coin_pill.dart';
 import 'package:namer_app/ui/reward_moment.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'home_test_helpers.dart';
 import 'sound_test.dart' show FakeSoundBackend;
 
 void main() {
@@ -63,6 +66,37 @@ void main() {
     expect(fake.sfx.where((s) => s == Sfx.coin), hasLength(3));
     await tester.pumpAndSettle();
     expect(find.text('Well done!'), findsNothing);
+  });
+
+  testWidgets('the counter lies exactly on Home\'s coins, which hide meanwhile', (tester) async {
+    tester.view.physicalSize = const Size(411, 891);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    await skipHomeIntro();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [soundBackendProvider.overrideWithValue(FakeSoundBackend())],
+      child: const MaterialApp(home: HomeScreen()),
+    ));
+    await tester.pumpAndSettle();
+    final context = tester.element(find.byType(HomeScreen));
+    final portfolio = ProviderScope.containerOf(context).read(portfolioProvider.notifier);
+    portfolio.addCurrency(98); // to three digits, so the pill grows
+    await tester.pumpAndSettle();
+    portfolio.addCurrency(10);
+    showRewardMoment(context, title: 'Well done!', coins: 10);
+    await tester.pumpAndSettle();
+
+    final home = find.descendant(of: find.byKey(const ValueKey('home-coins')), matching: find.byType(CoinPill));
+    final mine = find.descendant(of: find.byType(RewardMoment), matching: find.byType(CoinPill));
+    expect(tester.getRect(mine), tester.getRect(home));
+    double shown() => tester.widget<Opacity>(find.ancestor(of: home, matching: find.byType(Opacity)).first).opacity;
+    expect(shown(), 0);
+
+    await tester.tap(find.text('Collect'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RewardMoment), findsNothing);
+    expect(shown(), 1);
   });
 
   testWidgets('with Reduce motion nothing flies: the number just changes', (tester) async {
