@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 class StopwatchManager {
   final Stopwatch _stopwatch = Stopwatch();
-  late Timer? _timer;
+  Timer? _timer;
   String elapsedTime = '00:00';
 
   StopwatchManager(this._buildContext);

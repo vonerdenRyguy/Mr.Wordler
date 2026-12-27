@@ -769,10 +769,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       final picked = await Navigator.of(context).push(MaterialPageRoute<bool>(builder: (_) => const WordLevelScreen()));
       if (picked != true || !mounted) return;
     }
-    // A first-time card here, not over the Daily: its clock may be running.
-    if (!playedToday) {
-      await showFirstTip(context, ref, FirstTip.daily, text: dailyTipFor(ref.read(settingsProvider).wordLevel));
-    }
+    // The first one is walked through on the board: know whether it is.
+    await ref.read(firstTipsProvider.notifier).ready;
     if (!mounted) return;
     await _open(const DailyChallengeScreen());
     if (!mounted || !_onTop || !ref.read(reminderQuestionProvider)) return;

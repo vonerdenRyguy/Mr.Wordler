@@ -28,6 +28,7 @@ enum FirstTip {
   villagerHome,
   newRegion,
   riddleStone,
+  /// The first Daily is walked through on its own board (daily_guide.dart).
   daily,
   loreBook,
   shop,
@@ -123,14 +124,6 @@ extension FirstTipText on FirstTip {
             icon: Icons.light_rounded),
       };
 }
-
-/// The Daily's tip for [level]: what to do in that player's own puzzle.
-String dailyTipFor(WordLevel level) => switch (level) {
-      WordLevel.sprout => 'Spell the hidden word! It fits the theme, and there is one box for each letter.',
-      WordLevel.explorer =>
-        'Use your letters in words that join up. One hidden word fits the theme: find it for extra coins.',
-      WordLevel.wordsmith => FirstTip.daily.info.text,
-    };
 
 /// The first tips this player has seen. Per player
 /// (`PlayerKeys.of('firstTipsSeen')`), so a parent's don't use up a kid's.

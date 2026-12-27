@@ -5,6 +5,7 @@ import 'package:namer_app/components/timer.dart';
 import '../components/valid_word_check.dart' show WordCheckResult, initSpellCheck;
 import '../daily/daily_challenge_controller.dart';
 import '../daily/daily_challenge_data.dart';
+import '../daily/daily_guide.dart';
 import '../daily/daily_puzzle.dart';
 import '../daily/daily_seed.dart';
 import '../daily/daily_steps.dart';
@@ -15,18 +16,24 @@ import '../dictionary/definition_service.dart';
 import '../dictionary/word_speaker.dart';
 import '../game/grid_config.dart';
 import '../game/grid_providers.dart';
+import '../game/held_tile.dart';
 import '../game/letter_tile.dart';
 import '../settings/settings_controller.dart';
 import '../settings/word_level.dart';
 import '../sound/sound_service.dart';
 import '../game/word_landing.dart';
+import '../game/word_runs.dart' show WordRun;
+import '../game/spell_along.dart';
 import '../game/word_landing_banner.dart';
 import '../portfolio/portfolio_controller.dart';
 import '../shop/shop_controller.dart';
+import '../tips/first_tips.dart';
+import '../tour/home_tour.dart';
 import '../portfolio/property_tier.dart';
 import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
 import '../ui/game_layout.dart';
+import '../ui/home_nav.dart' show MrWNote;
 import '../ui/tokens.dart';
 import '../ui/wordler_dialog.dart';
 import '../ui/wordler_scaffold.dart';
@@ -115,6 +122,7 @@ class _DailyChallengeScreenState extends ConsumerState<DailyChallengeScreen> {
             initialRack: puzzle.letters,
           ),
         ),
+        guideSpotProvider.overrideWith((ref) => null),
         landingNoteProvider.overrideWithValue((word) => word.toUpperCase() == secret ? 'Secret word!' : null),
       ],
       child: MusicScope(
@@ -270,6 +278,16 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
   // Set while the last word glows for a moment before the result shows, so
   // the clock can't take back a win.
   bool _winning = false;
+  // The first Daily is walked through (daily_guide.dart).
+  late final bool _firstTime = !widget.practice &&
+      ref.read(firstTipsOnProvider) &&
+      ref.read(settingsProvider).showTips &&
+      !ref.read(firstTipsProvider.notifier).seen(FirstTip.daily);
+  late _Guide _guide = _firstTime ? _Guide.tour : _Guide.off;
+  late final String? _starter = _info.finishOnSecretWord ? null : starterWordFor(widget.puzzle);
+  String? _firstWord;
+  final _stripKey = GlobalKey(), _clueKey = GlobalKey(), _rackKey = GlobalKey();
+  final _still = ValueNotifier(0);
   DailyCheck _status = DailyCheck.playing;
   String _problem = '';
 
@@ -292,12 +310,60 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
   void initState() {
     super.initState();
     _stopwatchManager = StopwatchManager(context);
-    _stopwatchManager.start();
     // Only some steps race a clock.
     final limit = _info.limit;
-    if (limit != null) {
-      _countdown = CountdownManager(context, duration: limit, onExpired: _timeUp);
-      _countdown!.start();
+    if (limit != null) _countdown = CountdownManager(context, duration: limit, onExpired: _timeUp);
+    // Being shown round takes no time off it.
+    if (_guide == _Guide.off) _startClocks();
+  }
+
+  bool _ticking = false;
+
+  void _startClocks() {
+    if (_ticking || _roundEnded) return;
+    _ticking = true;
+    _stopwatchManager.start();
+    _countdown?.start();
+  }
+
+  Rect? _spot(GlobalKey key) {
+    final box = key.currentContext?.findRenderObject();
+    return box is RenderBox && box.hasSize ? box.localToGlobal(Offset.zero) & box.size : null;
+  }
+
+  // Shown round, or skipped: on to the first word, or straight to playing.
+  void _tourDone({required bool finished}) {
+    setState(() => _guide = finished ? _Guide.words : _Guide.off);
+    if (!finished) _guideDone();
+  }
+
+  void _guideDone() {
+    ref.read(firstTipsProvider.notifier).markSeen(FirstTip.daily);
+    _startClocks();
+  }
+
+  // A real word landed: the first starts the clock, and the next one that
+  // isn't only the first grown longer ends the walkthrough.
+  void _wordLanded(List<String> words) {
+    if (_guide != _Guide.words || words.isEmpty) return;
+    final first = _firstWord, starter = _starter;
+    if (first == null) {
+      // HE on the way to HEN isn't it yet.
+      if (starter != null &&
+          (spellAlong(ref.read(gridGameControllerProvider), starter, starterCell(_info.boardSize, starter), null)
+                      ?.missing ??
+                  0) >
+              0) return;
+      _guideDone();
+      setState(() {
+        _firstWord = words.first;
+        // The hidden word is the whole puzzle: nothing to cross.
+        if (_info.finishOnSecretWord) _guide = _Guide.off;
+      });
+    } else if (words.any((w) => !w.contains(first))) {
+      setState(() => _guide = _Guide.off);
+    } else {
+      setState(() => _firstWord = words.first);
     }
   }
 
@@ -305,6 +371,7 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
   void dispose() {
     _stopwatchManager.stop();
     _countdown?.stop();
+    _still.dispose();
     super.dispose();
   }
 
@@ -764,6 +831,18 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
       }
     });
 
+    ref.listen(tileLandingProvider, (_, landed) => _wordLanded([for (final w in landed?.words ?? const <WordRun>[]) w.word.toUpperCase()]));
+
+    final guide = _guide != _Guide.words
+        ? null
+        : dailyGuideStep(ref.watch(gridGameControllerProvider), widget.puzzle, ref.watch(heldTileProvider),
+            starter: _starter, first: _firstWord);
+    if (_firstTime) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(guideSpotProvider.notifier).state = guide?.spot;
+      });
+    }
+
     final used = min(cluesUsed, _maxClues);
     final all = [for (int i = 0; i < _secret.length; i++) i];
     final revealed = <int>{
@@ -795,7 +874,9 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) _confirmLeave();
       },
-      child: GameLayout(
+      child: Stack(children: [
+      GameLayout(
+        rackKey: _rackKey,
         onLeave: _confirmLeave,
         // No clock on screen at Sprout and Explorer; the time is still saved.
         pill: _countdown != null
@@ -813,16 +894,20 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
         // A few letters: a narrower rack, or the tiles would be huge.
         rackWidthFactor: min(1.0, columns * 0.185),
         header: SecretWordStrip(
+          key: _stripKey,
           themeName: widget.puzzle.theme.name,
           secretWord: _secret,
           revealed: revealed,
           found: _secretFound,
         ),
         clue: ClueButton(
+          key: _clueKey,
           status: clueStatus,
           onPressed: (_secretFound || cluesLeft == 0) ? null : _onClue,
         ),
         footer: _RoundFooter(
+          guided: _firstTime,
+          note: guide?.text,
           status: _status,
           problem: _problem,
           hint: info.finishOnSecretWord
@@ -833,26 +918,67 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
           onFinish: _finishNow,
         ),
       ),
+      if (_guide == _Guide.tour)
+        Positioned.fill(
+          child: HomeTour(
+            moves: _still,
+            onPage: (_) {},
+            onDone: _tourDone,
+            steps: dailyTour(widget.puzzle,
+                strip: () => _spot(_stripKey), clue: () => _spot(_clueKey), rack: () => _spot(_rackKey)),
+          ),
+        ),
+      ]),
     );
   }
 }
 
+/// The first Daily's walkthrough: things lighting up, then the first words.
+enum _Guide { off, tour, words }
+
 /// The line under the rack: how to finish, what's wrong with a full board,
 /// or a Finish button once a level that allows leftovers could end here.
 class _RoundFooter extends StatelessWidget {
-  const _RoundFooter({required this.status, required this.problem, required this.hint, required this.onFinish});
+  const _RoundFooter(
+      {required this.status,
+      required this.problem,
+      required this.hint,
+      required this.onFinish,
+      this.guided = false,
+      this.note});
 
   final DailyCheck status;
   final String problem;
   final String hint;
   final VoidCallback onFinish;
 
+  /// The first Daily: a little taller all round, for Mr. W's two lines.
+  final bool guided;
+
+  /// What Mr. W says instead, in the walkthrough.
+  final String? note;
+
   @override
   Widget build(BuildContext context) {
     final wrong = status == DailyCheck.notYet;
-    // One height for all three, so the board never jumps.
+    final note = this.note;
+    if (note != null && status == DailyCheck.playing) {
+      return SizedBox(
+        height: 68,
+        child: LayoutBuilder(
+          builder: (context, box) => FittedBox(
+            fit: BoxFit.scaleDown,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth),
+              child: Semantics(liveRegion: true, child: MrWNote(text: note)),
+            ),
+          ),
+        ),
+      );
+    }
+    // One height for them all, so the board never jumps.
     return SizedBox(
-      height: WSize.tapTarget,
+      height: guided ? 68 : WSize.tapTarget,
       child: Center(
         child: FittedBox(
           fit: BoxFit.scaleDown,
