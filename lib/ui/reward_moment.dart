@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../portfolio/portfolio_controller.dart';
 import '../sound/sound_service.dart';
 import 'chunky_button.dart';
+import 'coin_pill.dart';
 import 'tokens.dart';
 
 // Reward moments (spec-12; a second button since spec-19): the page dims, a card says what you did and
@@ -31,28 +32,33 @@ Future<void> showRewardMoment(
   bool lookThrough = false,
   String? secondLabel,
   VoidCallback? onSecond,
-}) {
-  return showGeneralDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    barrierLabel: title,
-    barrierColor: Colors.black.withOpacity(lookThrough ? 0.12 : 0.55),
-    transitionDuration: const Duration(milliseconds: 180),
-    transitionBuilder: (context, animation, _, child) => FadeTransition(opacity: animation, child: child),
-    pageBuilder: (context, _, __) => RewardMoment(
-      title: title,
-      word: word,
-      message: message,
-      coins: coins,
-      picture: picture,
-      ribbon: ribbon,
-      buttonLabel: buttonLabel,
-      sound: sound,
-      lookThrough: lookThrough,
-      secondLabel: secondLabel,
-      onSecond: onSecond,
-    ),
-  );
+}) async {
+  if (coins > 0) coinPillCovered.value++;
+  try {
+    await showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      barrierLabel: title,
+      barrierColor: Colors.black.withOpacity(lookThrough ? 0.12 : 0.55),
+      transitionDuration: const Duration(milliseconds: 180),
+      transitionBuilder: (context, animation, _, child) => FadeTransition(opacity: animation, child: child),
+      pageBuilder: (context, _, __) => RewardMoment(
+        title: title,
+        word: word,
+        message: message,
+        coins: coins,
+        picture: picture,
+        ribbon: ribbon,
+        buttonLabel: buttonLabel,
+        sound: sound,
+        lookThrough: lookThrough,
+        secondLabel: secondLabel,
+        onSecond: onSecond,
+      ),
+    );
+  } finally {
+    if (coins > 0) coinPillCovered.value--;
+  }
 }
 
 class RewardMoment extends ConsumerStatefulWidget {
@@ -143,7 +149,8 @@ class _RewardMomentState extends ConsumerState<RewardMoment> with TickerProvider
   void _clinkAsCoinsLand() {
     final landed = _landed;
     // A clink for the first coin, one midway and one for the last.
-    final want = landed >= RewardMoment.flyCoins ? 3 : (landed >= RewardMoment.flyCoins ~/ 2 ? 2 : (landed > 0 ? 1 : 0));
+    final want =
+        landed >= RewardMoment.flyCoins ? 3 : (landed >= RewardMoment.flyCoins ~/ 2 ? 2 : (landed > 0 ? 1 : 0));
     while (_clinks < want) {
       _clinks++;
       ref.read(soundProvider).play(Sfx.coin);
@@ -203,17 +210,43 @@ class _RewardMomentState extends ConsumerState<RewardMoment> with TickerProvider
         child: Stack(
           key: _stackKey,
           children: [
-            // The coin counter the coins fly into, below the page's own so the
-            // two never lie on top of each other.
+            // Whatever is at the top of the page fades back behind the coins.
+            if (widget.coins > 0)
+              Align(
+                alignment: Alignment.topCenter,
+                child: IgnorePointer(
+                  child: Container(
+                    height: MediaQuery.paddingOf(context).top + 130,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: const [0, 0.6, 1],
+                        colors: [
+                          Colors.black.withOpacity(0.55),
+                          Colors.black.withOpacity(0.5),
+                          Colors.black.withOpacity(0),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            // The counter the coins fly into: right where Home's coins sit.
             if (widget.coins > 0)
               SafeArea(
                 child: Align(
                   alignment: Alignment.topRight,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(WSize.screenPadding, 76, WSize.screenPadding, WSize.screenPadding),
+                    padding: const EdgeInsets.only(top: kHomeBarTop, right: kCoinPillRight),
                     child: AnimatedBuilder(
                       animation: _fly,
-                      builder: (context, _) => _CoinCounter(key: _counterKey, coins: _shownCoins, glow: _collecting),
+                      builder: (context, _) => _CoinCounter(
+                        coinKey: _counterKey,
+                        coins: _shownCoins,
+                        end: _endCoins,
+                        glow: _collecting,
+                      ),
                     ),
                   ),
                 ),
@@ -238,7 +271,9 @@ class _RewardMomentState extends ConsumerState<RewardMoment> with TickerProvider
             if (_collecting && !_jumped && _from != null && _to != null)
               AnimatedBuilder(
                 animation: _fly,
-                builder: (context, _) => Stack(children: [
+                // (Full size: a coin yet to leave would shrink it to nothing and
+                // cut off the ones in the air.)
+                builder: (context, _) => Stack(key: const ValueKey('flying-coins'), fit: StackFit.expand, children: [
                   for (int i = 0; i < RewardMoment.flyCoins; i++) _flyingCoin(i),
                 ]),
               ),
@@ -423,9 +458,12 @@ class _Ribbon extends StatelessWidget {
   }
 }
 
+/// Your coins, where Home shows them. As wide as the new total from the
+/// start, so nothing shifts while it counts.
 class _CoinCounter extends StatelessWidget {
-  const _CoinCounter({super.key, required this.coins, required this.glow});
-  final int coins;
+  const _CoinCounter({required this.coinKey, required this.coins, required this.end, required this.glow});
+  final Key coinKey;
+  final int coins, end;
   final bool glow;
 
   @override
@@ -433,23 +471,14 @@ class _CoinCounter extends StatelessWidget {
     return Semantics(
       label: '$coins coins',
       liveRegion: true,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.fromLTRB(8, 6, 14, 6),
-        decoration: BoxDecoration(
-          color: WColors.card,
-          borderRadius: BorderRadius.circular(WSize.radiusChip),
-          border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
-          boxShadow: glow ? [BoxShadow(color: WColors.sun.withOpacity(0.9), blurRadius: 16, spreadRadius: 2)] : null,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const _Coin(size: 26),
-            const SizedBox(width: WSize.gap2),
-            ExcludeSemantics(child: Text('$coins', style: WText.number.copyWith(fontSize: 22))),
-          ],
-        ),
+      excludeSemantics: true,
+      child: CoinPill(
+        coinKey: coinKey,
+        glow: glow,
+        number: Stack(children: [
+          if (coins != end) Visibility.maintain(visible: false, child: Text('$end', style: WText.button)),
+          Text('$coins', style: WText.button),
+        ]),
       ),
     );
   }

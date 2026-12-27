@@ -29,6 +29,7 @@ import '../portfolio/portfolio_controller.dart';
 import '../settings/settings_controller.dart';
 import '../sound/sound_service.dart';
 import '../ui/chunky_button.dart';
+import '../ui/coin_pill.dart';
 import '../ui/home_nav.dart';
 import '../ui/tokens.dart';
 import '../ui/wallpaper.dart';
@@ -1098,7 +1099,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                   child: SafeArea(
                     bottom: false,
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(WSize.screenPadding, 12, WSize.screenPadding, 4),
+                      padding: const EdgeInsets.fromLTRB(WSize.screenPadding, kHomeBarTop, WSize.screenPadding, 4),
                       child: _TopBar(
                         level: level,
                         coins: portfolio.currency,
@@ -1815,58 +1816,24 @@ class _TopBar extends StatelessWidget {
               playSfx(context, Sfx.tap);
               onCoins();
             },
-            child: Container(
-            height: 50,
-            margin: const EdgeInsets.only(bottom: WSize.lipSmall),
-            padding: const EdgeInsets.only(left: 6, right: 12),
-            decoration: BoxDecoration(
-              color: WColors.card,
-              border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
-              borderRadius: BorderRadius.circular(WSize.radiusChip),
-              boxShadow: wLip(WSize.lipSmall),
-            ),
-            child: Row(
-              children: [
-                const _Badge(
-                    size: 28, color: WColors.sun, child: Icon(Icons.monetization_on, size: 18, color: WColors.ink)),
-                const SizedBox(width: 6),
-                TweenAnimationBuilder<double>(
+            // Out of sight while a reward counts its coins up on this spot.
+            child: ValueListenableBuilder<int>(
+              valueListenable: coinPillCovered,
+              builder: (_, covered, child) => Opacity(opacity: covered > 0 ? 0 : 1, child: child),
+              child: CoinPill(
+                number: TweenAnimationBuilder<double>(
                   tween: Tween<double>(end: coins.toDouble()),
                   duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 700),
                   curve: Curves.easeOut,
                   builder: (_, v, __) => Text('${v.round()}', style: WText.button),
                 ),
-              ],
-            ),
+              ),
             ),
           ),
         ),
         const SizedBox(width: WSize.gap2),
         ChunkyIconButton(icon: Icons.settings, tooltip: 'Settings', onPressed: onSettings),
       ],
-    );
-  }
-}
-
-class _Badge extends StatelessWidget {
-  const _Badge({required this.size, required this.color, required this.child});
-
-  final double size;
-  final Color color;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: color,
-        shape: BoxShape.circle,
-        border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
-      ),
-      child: child,
     );
   }
 }
