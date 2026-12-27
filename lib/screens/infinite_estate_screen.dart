@@ -76,7 +76,9 @@ import '../villagers/garden_job.dart';
 import '../villagers/word_asks.dart';
 import '../villagers/word_jobs.dart';
 import 'word_job_card.dart';
+import '../villagers/families.dart';
 import '../villagers/village_book.dart';
+import '../villagers/villager_scenes.dart' show TownNews;
 import 'garden_job_screen.dart';
 import '../villagers/villager_look.dart';
 import '../villagers/family_walkers.dart';
@@ -243,7 +245,7 @@ class _InfiniteEstateBody extends ConsumerStatefulWidget {
 
 class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     with WidgetsBindingObserver, TickerProviderStateMixin
-    implements VillagerHost, VillagerHomes {
+    implements VillagerHost, VillagerHomes, VillagerNews {
   int _score = 0;
   // Score value already paid out as currency/XP -- End Session only
   // rewards growth past this, so re-visiting an unchanged village and
@@ -1151,7 +1153,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     if (!mounted) return;
     // Only this village's own villagers walk here: a neighbour's never
     // visit (Ryan, 2026-12-10: every village looked like it had a double).
-    _livesIn = whoLivesWhere(_homes, [for (final v in _book.villagers) (id: v.id, cell: v.cell)]);
+    _livesIn = _book.homesIn(_homes);
   }
 
   // ── Villager homes (blocks of letters) ───────────────────────────────────
@@ -1408,7 +1410,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       // Someone with a home of their own is a little more generous.
       granted: [for (final g in checked.granted) g.withHome(_livesIn[g.villager.id]?.kind.wishBonus ?? 0)],
     );
-    if (result.granted.isEmpty) return;
+    if (result.granted.isEmpty) return _familyNews();
     _setBook(result.book);
     final portfolio = ref.read(portfolioProvider.notifier);
     for (final g in result.granted) {
@@ -1421,7 +1423,35 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     for (final g in result.granted) {
       await _giveXp(g.xp);
     }
+    await _familyNews();
   }
+
+  // Two friends move in together, or a child comes to an empty house: one such
+  // thing a visit, as you arrive (never in the middle of building).
+  Future<void> _familyNews() async {
+    if (_familyNewsRead || _restoring || _homes.isEmpty) return;
+    _familyNewsRead = true;
+    final now = DateTime.now(), empty = emptyHomes(_homes, _livesIn);
+    if (empty.isNotEmpty) {
+      if (_book.nextKid(now) case (final a, final b, final id)) {
+        final names = nameChoicesFor(id, taken: _book.names);
+        _setBook(_book.addKid(id, names.first, now));
+        final home = _livesIn[id] ?? empty.first;
+        final name = await _inTurn(() => showLittleOne(context, a, b, _book.byId(id)!,
+            home: homeName(home, _wordRuns), nameChoices: names));
+        if (mounted && name != null) _setBook(_book.rename(id, name));
+        return;
+      }
+    }
+    if (_book.nextCouple case (final a, final b)) {
+      _setBook(_book.pair(a.id, b.id, now));
+      final home = _livesIn[a.id];
+      await _inTurn(
+          () => showMovedInTogether(context, a, b, home: home == null ? null : homeName(home, _wordRuns)));
+    }
+  }
+
+  bool _familyNewsRead = false;
 
   // XP outside a word (a wish), with the same level-up treats.
   Future<void> _giveXp(int xp) async {
@@ -1475,8 +1505,22 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
               best: v.bestFriend,
               home: _livesIn[v.id],
               wish: v.wish?.describe(),
-              hearts: v.hearts),
+              hearts: v.hearts,
+              partner: v.partner),
       ];
+
+  @override
+  TownNews get townNews {
+    final words = _everWords;
+    if (!identical(words, _newsFrom)) {
+      _newsFrom = words;
+      _news = TownNews(spelled: words, me: ref.read(playersProvider).current.name);
+    }
+    return _news;
+  }
+
+  Set<String>? _newsFrom;
+  TownNews _news = TownNews();
 
   // Words view: a villager stands still on an empty square beside their word.
   Map<int, String> _standCells() {
@@ -1584,7 +1628,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         onTap: () => _meetVillager(id),
         child: Semantics(
           button: true,
-          label: '${v.name}, villager. Tap for their wish.',
+          label: '${v.name}, ${isKid(id) ? 'a child. Tap to say hello.' : 'villager. Tap for their wish.'}',
           child: _sceneOn
               ? CustomPaint(painter: _StandingVillager(v.id, v.bestFriend))
               : FittedBox(child: Padding(padding: const EdgeInsets.all(4), child: VillagerFace(id: v.id, name: v.name, size: 44, happy: v.bestFriend))),
@@ -1823,7 +1867,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     final lines = <String>[];
     var present = 0;
     for (final g in games) {
-      final who = _book.villagers[(dayNumber(DateTime.now()) + g.index + 3) % _book.count];
+      final who = _book.grownUps[(dayNumber(DateTime.now()) + g.index + 3) % _book.grownUps.length];
       final thanks = _book.thank(who.id);
       if (!thanks.gained) continue;
       _setBook(thanks.book);
@@ -2886,7 +2930,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     final friend = kind != ShrineKind.songs
         ? null
         : ([
-            for (final v in _book.villagers)
+            for (final v in _book.grownUps)
               if (!v.bestFriend) v,
           ]..sort((a, b) => b.hearts.compareTo(a.hearts)))
             .firstOrNull;
@@ -3077,6 +3121,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                 onEmptyHarborTap: _restoring ? null : (_) => _roomForFamily(),
                 onStreetTap: _restoring ? (_) {} : _onStreetTap,
                 helper: _helper,
+                news: _restoring ? null : townNews,
                 needs: [
                   if (!_planetBusy)
                     for (final a in _openAsks())
@@ -3329,7 +3374,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     if (!mounted || _restoring || _structures.isEmpty) return;
     unawaited(ref.read(presentsProvider.notifier).tidy({for (final b in _structures) b.def.word}));
     unawaited(ref.read(wordAsksProvider.notifier).handOutToday(
-        [for (final v in _book.villagers) v.id], [for (final b in _structures) b.def.word], DateTime.now()));
+        [for (final v in _book.grownUps) v.id], [for (final b in _structures) b.def.word], DateTime.now()));
   }
 
   void _openAsk(String word) {
@@ -4113,7 +4158,7 @@ class _StandingVillager extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.translate(size.width / 2, size.height * 0.92);
-    canvas.scale(size.width / 40);
+    canvas.scale(size.width / (isKid(id) ? 56 : 40));
     paintVillagerFigure(canvas, Offset.zero, id, '', best: best);
   }
 

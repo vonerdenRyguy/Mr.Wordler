@@ -1,6 +1,7 @@
 import '../daily/daily_seed.dart';
 import '../explore/island_map.dart';
 import '../game/word_runs.dart';
+import 'families.dart' show isKid;
 import 'wish.dart';
 
 // The villagers who have moved in (spec-16), saved in the village save.
@@ -23,6 +24,8 @@ class Villager {
     this.granted = 0,
     this.movedInWord = '',
     this.presentClaimed = false,
+    this.partner,
+    this.since,
   });
 
   /// The island map's special tile id (`v0`..`v19`).
@@ -46,40 +49,39 @@ class Villager {
   final String movedInWord;
   final bool presentClaimed;
 
+  /// Who they live with (families.dart), and the day they moved in together, or
+  /// for a child the day they came.
+  final String? partner, since;
+
   bool get bestFriend => hearts >= kMaxHearts;
 
   Villager copyWith({
     String? name,
+    int? cell,
     int? hearts,
     Object? wish = _keep,
     Object? nextWishOn = _keep,
     int? granted,
     bool? presentClaimed,
+    String? partner,
+    String? since,
   }) =>
       Villager(
         id: id,
         name: name ?? this.name,
-        cell: cell,
+        cell: cell ?? this.cell,
         hearts: hearts ?? this.hearts,
         wish: identical(wish, _keep) ? this.wish : wish as Wish?,
         nextWishOn: identical(nextWishOn, _keep) ? this.nextWishOn : nextWishOn as String?,
         granted: granted ?? this.granted,
         movedInWord: movedInWord,
         presentClaimed: presentClaimed ?? this.presentClaimed,
+        partner: partner ?? this.partner,
+        since: since ?? this.since,
       );
 
   /// The same villager with a new home cell (spec-18's move to Letterra).
-  Villager moved(int newCell) => Villager(
-        id: id,
-        name: name,
-        cell: newCell,
-        hearts: hearts,
-        wish: wish,
-        nextWishOn: nextWishOn,
-        granted: granted,
-        movedInWord: movedInWord,
-        presentClaimed: presentClaimed,
-      );
+  Villager moved(int newCell) => copyWith(cell: newCell);
 
   static const _keep = Object();
 
@@ -93,6 +95,8 @@ class Villager {
         'granted': granted,
         'movedInWord': movedInWord,
         'presentClaimed': presentClaimed,
+        if (partner != null) 'partner': partner,
+        if (since != null) 'since': since,
       };
 
   static Villager? fromJson(Object? raw) {
@@ -108,6 +112,8 @@ class Villager {
         granted: raw['granted'] as int? ?? 0,
         movedInWord: raw['movedInWord'] as String? ?? '',
         presentClaimed: raw['presentClaimed'] as bool? ?? false,
+        partner: raw['partner'] as String?,
+        since: raw['since'] as String?,
       );
     } catch (_) {
       return null;
@@ -219,7 +225,7 @@ class VillagerBook {
   /// friend.
   ({VillagerBook book, bool gained, bool becameBestFriend}) thank(String id) {
     final v = byId(id);
-    if (v == null || v.bestFriend) return (book: this, gained: false, becameBestFriend: false);
+    if (v == null || v.bestFriend || isKid(id)) return (book: this, gained: false, becameBestFriend: false);
     final hearts = v.hearts + 1, best = hearts >= kMaxHearts && !v.presentClaimed;
     return (
       book: _replace(v.copyWith(hearts: hearts, presentClaimed: v.presentClaimed || best)),
@@ -234,7 +240,7 @@ class VillagerBook {
     final today = dailyDateKey(now);
     var book = this;
     for (final v in villagers) {
-      if (v.wish != null) continue;
+      if (v.wish != null || isKid(v.id)) continue;
       final due = v.nextWishOn;
       if (due == null || due.compareTo(today) <= 0) {
         book = book._replace(v.copyWith(wish: newWish(v), nextWishOn: null));

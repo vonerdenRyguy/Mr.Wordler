@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../explore/island_map.dart';
+import '../daily/daily_seed.dart' show dayNumber;
 import '../settings/word_level.dart';
 import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
@@ -10,9 +11,11 @@ import '../ui/reward_moment.dart';
 import '../ui/tokens.dart';
 import '../ui/wordler_dialog.dart';
 import '../village/village_cards.dart' show showVillageSheet;
+import '../villagers/families.dart';
 import '../villagers/village_book.dart';
 import '../villagers/villager_look.dart';
 import '../villagers/villager_names.dart';
+import '../villagers/villager_scenes.dart';
 import '../villagers/wish.dart';
 import '../villagers/word_asks.dart';
 
@@ -34,6 +37,11 @@ abstract class VillagerHost {
 
   /// Opens a villager's card (from the page).
   void openVillagerCard(String id);
+}
+
+/// Hosts that know what there is to talk about in town.
+abstract class VillagerNews {
+  TownNews get townNews;
 }
 
 /// Hosts that know the villager homes standing now (the village screen).
@@ -68,6 +76,62 @@ Future<String> showMoveIn(
     context: context,
     barrierDismissible: false,
     builder: (_) => NameVillagerDialog(villager: villager, choices: nameChoices),
+  );
+  return name ?? nameChoices.first;
+}
+
+/// Two of them in one picture, a heart between.
+class _Together extends StatelessWidget {
+  const _Together(this.a, this.b, {this.kid});
+
+  final Villager a, b;
+
+  /// Their child, in front.
+  final String? kid;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 210,
+        height: 104,
+        child: Stack(alignment: Alignment.bottomCenter, children: [
+          Positioned(left: 22, bottom: 0, child: VillagerFace(id: a.id, name: a.name, size: 92, happy: a.bestFriend)),
+          Positioned(right: 22, bottom: 0, child: VillagerFace(id: b.id, name: b.name, size: 92, happy: b.bestFriend)),
+          if (kid case final id?)
+            VillagerFace(id: id, name: '', size: 84, wave: 0.2)
+          else
+            const Positioned(top: 8, child: Icon(Icons.favorite, color: Color(0xFFE2557A), size: 32)),
+        ]),
+      );
+}
+
+/// Two friends moved in together ([home] is where, if they have one).
+Future<void> showMovedInTogether(BuildContext context, Villager a, Villager b, {String? home}) => showRewardMoment(
+      context,
+      ribbon: 'Good news!',
+      title: '${a.name} and ${b.name}',
+      message: '${a.name} and ${b.name} like it here, and each other.\nThey live together now'
+          '${home == null ? '' : ', in $home'}!',
+      picture: _Together(a, b),
+      buttonLabel: 'Hooray!',
+    );
+
+/// A child of [a] and [b] came home. Returns the name chosen.
+Future<String> showLittleOne(BuildContext context, Villager a, Villager b, Villager kid,
+    {required String home, required List<String> nameChoices}) async {
+  await showRewardMoment(
+    context,
+    ribbon: 'A little one!',
+    title: 'The family grows',
+    message: '${a.name} and ${b.name} laughed so loud the Hush heard it, and a little one came running out of the fog.\n'
+        'They picked the empty $home to play in.',
+    picture: _Together(a, b, kid: kid.id),
+    buttonLabel: 'Meet them',
+  );
+  if (!context.mounted) return nameChoices.first;
+  final name = await showDialog<String>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => NameVillagerDialog(villager: kid, choices: nameChoices),
   );
   return name ?? nameChoices.first;
 }
@@ -270,6 +334,12 @@ class VillagerCard extends ConsumerWidget {
         // One request at a time: their wish waits until you have helped them.
         final ask = ref.watch(openAsksProvider)[v.id];
         final wish = ask == null ? v.wish : null;
+        final kid = isKid(v.id);
+        final thought = switch (host) {
+          final VillagerNews h => thoughtOf(Speaker(id: v.id, name: v.name), dayNumber(DateTime.now()),
+              news: h.townNews, others: [for (final o in book.villagers) if (o.id != v.id) Speaker(id: o.id, name: o.name)]),
+          _ => null,
+        };
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -302,19 +372,27 @@ class VillagerCard extends ConsumerWidget {
                         ],
                       ),
                       const SizedBox(height: 4),
-                      Row(children: [
-                        Hearts(filled: v.hearts),
-                        const SizedBox(width: 6),
-                        Flexible(child: Text(v.bestFriend ? 'Best friend' : 'Friends', style: WText.label)),
-                      ]),
-                      const SizedBox(height: 2),
-                      Text(
-                        [
-                          if (v.movedInWord.isNotEmpty) 'Moved in near ${v.movedInWord}',
-                          '${v.granted} ${v.granted == 1 ? 'wish' : 'wishes'} granted',
-                        ].join(' · '),
-                        style: WText.label,
-                      ),
+                      if (!kid) ...[
+                        Row(children: [
+                          Hearts(filled: v.hearts),
+                          const SizedBox(width: 6),
+                          Flexible(child: Text(v.bestFriend ? 'Best friend' : 'Friends', style: WText.label)),
+                        ]),
+                        const SizedBox(height: 2),
+                        Text(
+                          [
+                            if (v.movedInWord.isNotEmpty) 'Moved in near ${v.movedInWord}',
+                            '${v.granted} ${v.granted == 1 ? 'wish' : 'wishes'} granted',
+                          ].join(' · '),
+                          style: WText.label,
+                        ),
+                      ],
+                      if (book.familyLine(v.id) case final line?)
+                        Row(key: const ValueKey('villager-family'), children: [
+                          const Icon(Icons.favorite, size: 16, color: Color(0xFFE2557A)),
+                          const SizedBox(width: 6),
+                          Flexible(child: Text(line, style: WText.label)),
+                        ]),
                       if (host case final VillagerHomes homes)
                         if (homes.homeLine(v.id) case final line?)
                           Row(key: const ValueKey('villager-home'), children: [
@@ -327,8 +405,15 @@ class VillagerCard extends ConsumerWidget {
                 ),
               ],
             ),
+            if (thought != null) ...[
+              const SizedBox(height: WSize.gap3),
+              Text('"$thought"',
+                  key: const ValueKey('villager-thought'),
+                  textAlign: TextAlign.center,
+                  style: WText.bodyBold.copyWith(fontStyle: FontStyle.italic)),
+            ],
             const SizedBox(height: WSize.gap3),
-            ChunkyCard(
+            if (!kid) ChunkyCard(
               color: WColors.white,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -359,7 +444,7 @@ class VillagerCard extends ConsumerWidget {
                 ],
               ),
             ),
-            const SizedBox(height: WSize.gap3),
+            if (!kid) const SizedBox(height: WSize.gap3),
             if (onSeeOthers case final see?) ...[
               ChunkyButton(
                 label: 'See the others',

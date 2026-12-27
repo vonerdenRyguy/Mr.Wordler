@@ -37,7 +37,9 @@ import '../letterra/globe_painter.dart';
 import '../letterra/planet.dart';
 import '../letterra/planet_data.dart';
 import '../letterra/street.dart';
+import '../villagers/families.dart';
 import '../villagers/family_walkers.dart';
+import '../villagers/villager_scenes.dart' show TownNews;
 import '../letterra/town_life.dart';
 import '../settings/settings_controller.dart';
 import '../online/family_online_controller.dart';
@@ -554,13 +556,13 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
       focus = visitFocus(letters, _structures);
       final villagers = saved.villagers.villagers;
       final homes = blockHomesOf(planet.villages.first);
-      _livesIn = whoLivesWhere(homes, [for (final v in villagers) (id: v.id, cell: v.cell)]);
+      _livesIn = saved.villagers.homesIn(homes);
       _people = [
         for (final v in villagers) (id: v.id, name: v.name, best: v.bestFriend, harbor: saved.planetSlot ?? 0),
       ];
       _folk = [
         for (final v in villagers)
-          TownFolk(id: v.id, name: v.name, best: v.bestFriend, harbor: saved.planetSlot ?? 0, home: _livesIn[v.id]),
+          TownFolk(id: v.id, name: v.name, best: v.bestFriend, harbor: saved.planetSlot ?? 0, home: _livesIn[v.id], partner: v.partner),
       ];
     }
     if (mounted) {
@@ -726,6 +728,7 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
           zoomButtonsBottomFor: (_) => MediaQuery.paddingOf(context).bottom + 24,
           onStreetTap: (hit) => _tap(hit, data),
           folk: {data.mySlot: _folk},
+          news: TownNews(spelled: [for (final r in _words) r.word], me: widget.player.name),
           overlay: (proj, cell) => [
             Positioned.fill(
               child: SafeArea(

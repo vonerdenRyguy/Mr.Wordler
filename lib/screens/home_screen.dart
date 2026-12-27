@@ -75,6 +75,7 @@ import '../reminders/game_notes_watch.dart' show FairOpen;
 import '../reminders/reminder_screens.dart' show askAboutGames, askAboutReminders;
 import '../reminders/reminders.dart';
 import '../villagers/word_asks.dart';
+import '../villagers/families.dart';
 import '../villagers/village_book.dart' show Villager;
 import '../villagers/presents.dart' show kPresentAsset;
 import 'saved_villagers_host.dart';
@@ -422,7 +423,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     ownVillagerHarbor = saved?.planetSlot ?? 0;
     // Who may write a reminder, and the week's notes with today's news.
     ref.read(newsFromProvider.notifier).state = [
-      for (final v in saved?.villagers.villagers ?? const <Villager>[]) (name: v.name, wish: v.wish?.describe()),
+      for (final v in saved?.villagers.grownUps ?? const <Villager>[]) (name: v.name, wish: v.wish?.describe()),
     ];
     unawaited(ref.read(reminderProvider.notifier).plan());
     unawaited(_openTappedNote());
@@ -518,7 +519,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     _showPlanet();
     if (structures.isNotEmpty) {
       unawaited(ref.read(wordAsksProvider.notifier).handOutToday(
-          [for (final v in saved.villagers.villagers) v.id], [for (final st in structures) st.def.word], DateTime.now()));
+          [for (final v in saved.villagers.grownUps) v.id], [for (final st in structures) st.def.word], DateTime.now()));
     }
     _shareLand(saved, runs, structures);
     unawaited(_joinFamilyPlanet());

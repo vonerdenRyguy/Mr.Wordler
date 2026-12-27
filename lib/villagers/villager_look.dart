@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../ui/tokens.dart';
+import 'families.dart' show isKid, parentsOf;
 
 // How a villager looks (spec-16, redrawn in spec-34). A little person drawn in
 // code: hair or a hat, a face, arms, legs and an outfit. Everything comes from
@@ -94,6 +95,9 @@ class VillagerLook {
   /// because they share an id (Ryan, 2026-12-10). Harbor 0 keeps the looks
   /// villagers had before.
   factory VillagerLook.of(String id, {int? harbor}) {
+    if (parentsOf(id) case (final a, final b)) {
+      return _child(id, VillagerLook.of(a, harbor: harbor), VillagerLook.of(b, harbor: harbor));
+    }
     final h = harbor ?? ownVillagerHarbor;
     int pick(int salt, int count) => _withHarbor(_hash(id, salt), h) % count;
     // Hair style and outfit step round by the harbor (8 of each, 8 harbors),
@@ -105,6 +109,22 @@ class VillagerLook {
       skin: _skins[pick(3, _skins.length)],
       outfit: _outfits[step(4, _outfits.length, 3)],
       pants: _pants[pick(5, _pants.length)],
+    );
+  }
+
+  // A child: one parent's hair colour, the other's skin (or in between), and
+  // clothes of their own.
+  static VillagerLook _child(String id, VillagerLook a, VillagerLook b) {
+    const hair = [VillagerHair.tuft, VillagerHair.short, VillagerHair.bun, VillagerHair.cap, VillagerHair.long, VillagerHair.beanie];
+    final h = _hash(id, 1);
+    var outfit = _outfits[_hash(id, 4) % _outfits.length];
+    if (outfit == a.outfit || outfit == b.outfit) outfit = _outfits[(_hash(id, 4) + 3) % _outfits.length];
+    return VillagerLook(
+      hair: hair[h % hair.length],
+      hairColor: (h ~/ 7).isEven ? a.hairColor : b.hairColor,
+      skin: switch (_hash(id, 3) % 3) { 0 => a.skin, 1 => b.skin, _ => Color.lerp(a.skin, b.skin, 0.5)! },
+      outfit: outfit,
+      pants: _pants[_hash(id, 5) % _pants.length],
     );
   }
 
@@ -336,14 +356,15 @@ class VillagerFace extends StatelessWidget {
       child: SizedBox(
         width: size * 0.9,
         height: size,
-        child: CustomPaint(painter: _FacePainter(look, happy, wave)),
+        child: CustomPaint(painter: _FacePainter(look, happy, wave, isKid(id))),
       ),
     );
   }
 }
 
 class _FacePainter extends CustomPainter {
-  _FacePainter(this.look, this.best, this.wave);
+  _FacePainter(this.look, this.best, this.wave, this.kid);
+  final bool kid;
   final VillagerLook look;
   final bool best;
   final double wave;
@@ -353,12 +374,12 @@ class _FacePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final s = size.height / 56;
     canvas.translate(size.width / 2, size.height - 3 * s);
-    canvas.scale(s);
+    canvas.scale(kid ? s * 0.76 : s); // a child is small beside a grown-up
     paintVillager(canvas, Offset.zero, look, best: best, wave: wave, bob: 0);
   }
 
   @override
-  bool shouldRepaint(_FacePainter old) => old.look.key != look.key || old.best != best || old.wave != wave;
+  bool shouldRepaint(_FacePainter old) => old.look.key != look.key || old.best != best || old.wave != wave || old.kid != kid;
 }
 
 /// 5 hearts, [filled] of them pink.

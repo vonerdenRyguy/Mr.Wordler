@@ -254,7 +254,7 @@ void paintTowns(
   ({List<int> cells, double t})? drop,
 }) {
   final out = <_Thing>[], over = <_Quad>[], smoke = <(Offset, double, double)>[];
-  final says = <({Offset at, String text, double t})>[];
+  final says = <({Offset at, String text, double t, double stays})>[];
   for (final v in villages) {
     final town = TinyTown.of(v), life = lives[v.slot], k = town.spread(proj), f = town.far(proj);
     for (final (i, t) in town.things.indexed) {
@@ -364,7 +364,7 @@ void paintTowns(
       final talking = talk != null && identical(talk.who, w);
       _person(thing, over, w, s.at, px, time, quiet: talking);
       // Only close enough in to read it.
-      if (talking && px >= 14) says.add((at: s.at.translate(0, -px * 1.15 - w.hop * px), text: talk.text, t: talk.t));
+      if (talking && px >= 14) says.add((at: s.at.translate(0, -px * (1.15 * w.size + w.hop)), text: talk.text, t: talk.t, stays: talk.stays));
       if (w.put case final put?) {
         final at = standSpot(proj, size, town.place(put.at, k));
         if (at != null) out.add(_Thing(at.z)..quads.add(_Quad(put.pic, at.at.translate(0, -px * 0.27), px / kLifeUnit)));
@@ -378,13 +378,13 @@ void paintTowns(
   }
   _draw(canvas, sheet, over);
   for (final say in says) {
-    _speech(canvas, size, say.at, say.text, say.t);
+    _speech(canvas, size, say.at, say.text, say.t, say.stays);
   }
 }
 
 // A speech bubble over a villager's head: it pops up, stays, and fades.
-void _speech(Canvas canvas, Size size, Offset tip, String text, double t) {
-  final k = math.min(1.0, math.min(t / 0.22, (TownLife.talkFor - t) / 0.4)).clamp(0.0, 1.0);
+void _speech(Canvas canvas, Size size, Offset tip, String text, double t, double stays) {
+  final k = math.min(1.0, math.min(t / 0.22, (stays - t) / 0.3)).clamp(0.0, 1.0);
   if (k <= 0) return;
   final pop = t < 0.3 ? 0.7 + 0.3 * Curves.easeOutBack.transform((t / 0.3).clamp(0.0, 1.0)) : 1.0;
   final tp = TextPainter(
@@ -398,8 +398,8 @@ void _speech(Canvas canvas, Size size, Offset tip, String text, double t) {
             color: WColors.ink.withOpacity(k))),
     textAlign: TextAlign.center,
     textDirection: TextDirection.ltr,
-    maxLines: 3,
-  )..layout(maxWidth: 170);
+    maxLines: 4,
+  )..layout(maxWidth: 190);
   const padX = 10.0, padY = 6.0, tail = 8.0;
   final w = tp.width + padX * 2, h = tp.height + padY * 2;
   // Kept on screen, the tail still pointing at their head.
@@ -432,7 +432,9 @@ void _speech(Canvas canvas, Size size, Offset tip, String text, double t) {
 // A villager: pale parts from the sheet, coloured in as they look.
 void _person(_Thing thing, List<_Quad> over, TownWalker w, Offset foot, double px, double time,
     {double lean = 0, bool quiet = false}) {
-  final lies = w.pose.startsWith('lounge');
+  px *= w.size;
+  final lies = w.pose.startsWith('lounge'), head = w.size < 1 ? 1.24 : 1.0; // a child has a big head
+
   final k = px / kLifeUnit, m = w.mirror && !lies, look = w.look;
   // Standing about, they breathe and tip their heads a little.
   final rest = w.pose.startsWith('idle') || lies, beat = time + w.folk.id.hashCode % 7;
@@ -440,7 +442,7 @@ void _person(_Thing thing, List<_Quad> over, TownWalker w, Offset foot, double p
   if (!lies && w.perch == null) thing.quads.add(_Quad('shadow', foot, px * 0.62 / 96 * w.seen));
   final at = foot.translate(0, -w.hop * px);
   void put(String pic, Offset p, [Color tint = const Color(0xFFFFFFFF), double scale = 1]) {
-    if (kLifeSheet.containsKey(pic)) thing.quads.add(_Quad(pic, p, k * scale, tint: tint.withOpacity(w.seen).value, mirror: m, lean: lean + (pic.startsWith('h_') ? nod : 0)));
+    if (kLifeSheet.containsKey(pic)) thing.quads.add(_Quad(pic, p, k * scale * (pic.startsWith('h_') ? head : 1), tint: tint.withOpacity(w.seen).value, mirror: m, lean: lean + (pic.startsWith('h_') ? nod : 0)));
   }
 
   final (hx, hy, gx, gy) = kLifeJoints[w.pose]!;

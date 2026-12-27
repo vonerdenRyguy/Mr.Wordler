@@ -59,14 +59,14 @@ void main() {
     expect(newHomeCoins(paid, [...manor, ...blockHomesOn(block(40, 40, 2, 2))]), 10);
   });
 
-  test('villagers take the nearest home with room, in the order they came', () {
+  test('villagers take an empty home first, then the nearest with room', () {
     final homes = [...blockHomesOn(block(10, 10, 2, 2)), ...blockHomesOn(block(50, 50, 2, 2))];
     final by = whoLivesWhere(homes, [
       for (var i = 0; i < 5; i++) (id: 'v$i', cell: 11 * kPlanetBoard + 11),
     ]);
     expect(by['v0'], homes[0]);
-    expect(by['v1'], homes[0]);
-    expect(by['v2'], homes[1]);
+    expect(by['v1'], homes[1]);
+    expect(by['v2'], homes[0]);
     expect(by['v3'], homes[1]);
     expect(by.containsKey('v4'), isFalse);
   });
