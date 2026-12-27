@@ -1408,8 +1408,8 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Align(
-                    alignment: Alignment.bottomRight,
+                  // On the sea at the planet's foot, below the houses going past.
+                  Center(
                     child: CarnivalRaft(
                       key: widget.badgeKey,
                       waiting: ref.watch(fairWaitingProvider),
@@ -1417,7 +1417,7 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
                       onTap: widget.onGames,
                     ),
                   ),
-                  const SizedBox(height: WSize.gap2),
+                  const SizedBox(height: 26),
                   TodayBar(key: const ValueKey('today-bar'), facts: widget.today, onTap: widget.onToday),
                   const SizedBox(height: WSize.gap2),
                   ChunkyButton(

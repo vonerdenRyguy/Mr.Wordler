@@ -15,7 +15,7 @@ const double kRaftShape = 1163 / 899;
 /// The raft beside the planet on Home: its name, and a red number when a game
 /// waits for you.
 class CarnivalRaft extends StatelessWidget {
-  const CarnivalRaft({super.key, required this.waiting, this.pop = 0, this.width = 158, required this.onTap});
+  const CarnivalRaft({super.key, required this.waiting, this.pop = 0, this.width = 134, required this.onTap});
 
   final int waiting;
 
