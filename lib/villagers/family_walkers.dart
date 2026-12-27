@@ -1,6 +1,7 @@
 import '../letterra/town_life.dart';
 import '../online/land_sync.dart';
 import '../village/block_homes.dart';
+import 'villager_look.dart' show setVillagerLooks;
 import 'families.dart' show parentsOf;
 
 /// Who lives in which of [land]'s homes.
@@ -15,6 +16,7 @@ Map<String, BlockHome> residentsOf(FamilyLand land, List<BlockHome> homes) =>
 /// wander into another village (Ryan, 2026-12-10).
 List<TownFolk> folkOfLand(FamilyLand land) {
   if (land.letters.isEmpty || land.villagers.isEmpty) return const [];
+  setVillagerLooks(land.looks, harbor: land.slot);
   final homes = residentsOf(land, blockHomesOn(land.letters.keys.toSet()));
-  return [for (final v in land.villagers) TownFolk(id: v.id, name: v.name, harbor: land.slot, home: homes[v.id])];
+  return [for (final v in land.villagers) TownFolk(id: v.id, name: v.name, harbor: land.slot, home: homes[v.id], look: land.looks[v.id])];
 }

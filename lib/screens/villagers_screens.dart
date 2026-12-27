@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../explore/island_map.dart';
 import '../daily/daily_seed.dart' show dayNumber;
 import '../settings/word_level.dart';
+import 'villager_maker.dart';
 import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
 import '../ui/reward_moment.dart';
@@ -31,6 +32,9 @@ abstract class VillagerHost {
   IslandMap get islandMap;
 
   void renameVillager(String id, String name);
+
+  /// [id] wears [look] (`VillagerLook.key`) from now on; it is paid for already.
+  void dressVillager(String id, String look);
 
   /// Jumps the village to this villager; the caller closes its own page first.
   void findVillager(String id);
@@ -445,6 +449,16 @@ class VillagerCard extends ConsumerWidget {
               ),
             ),
             if (!kid) const SizedBox(height: WSize.gap3),
+            ChunkyButton(
+              key: const ValueKey('villager-look'),
+              label: 'Change their look',
+              icon: Icons.checkroom,
+              kind: ChunkyKind.secondary,
+              expand: true,
+              onPressed: () => Navigator.of(context)
+                  .push(MaterialPageRoute<void>(builder: (_) => VillagerMaker(host: host, villager: v))),
+            ),
+            const SizedBox(height: WSize.gap2),
             if (onSeeOthers case final see?) ...[
               ChunkyButton(
                 label: 'See the others',

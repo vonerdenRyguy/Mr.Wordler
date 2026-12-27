@@ -85,7 +85,7 @@ import '../ui/xp_pop.dart';
 import '../shop/shop_items.dart' show kClassicTile;
 import '../story/opening_story.dart';
 
-import '../villagers/villager_look.dart' show ownVillagerHarbor;
+import '../villagers/villager_look.dart' show ownVillagerHarbor, setVillagerLooks;
 import '../tips/first_tips.dart';
 import '../daily/new_day.dart';
 
@@ -393,6 +393,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
           // Your villagers, so the family sees them walking in your village
           // (only ever there: each group walks its owner's letters).
           villagers: [for (final v in saved.villagers.villagers) (id: v.id, name: v.name)],
+          looks: saved.villagers.looks,
           farm: structures.any((s) => s.def.word == 'FARM'),
           well: structures.any((s) => s.def.word == 'WELL'),
           tile: switch (ref.read(shopProvider).tile) { kClassicTile => null, final id => id },
@@ -421,6 +422,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         ? null
         : migrateVillageSave(raw, rackSize: InfiniteEstateScreen.rackSize, planetSlot: raw.planetSlot ?? 0);
     ownVillagerHarbor = saved?.planetSlot ?? 0;
+    setVillagerLooks(saved?.villagers.looks ?? const {});
     // Who may write a reminder, and the week's notes with today's news.
     ref.read(newsFromProvider.notifier).state = [
       for (final v in saved?.villagers.grownUps ?? const <Villager>[]) (name: v.name, wish: v.wish?.describe()),

@@ -16,7 +16,7 @@ import 'tiny_town.dart';
 @immutable
 class TownFolk {
   const TownFolk(
-      {required this.id, required this.name, this.harbor, this.best = false, this.home, this.wish, this.hearts = 0, this.partner});
+      {required this.id, required this.name, this.harbor, this.best = false, this.home, this.wish, this.hearts = 0, this.partner, this.look});
   final String id, name;
 
   /// What they wish for, as it reads after "wishes for", and their hearts: for
@@ -26,6 +26,9 @@ class TownFolk {
 
   /// Who they live with (families.dart).
   final String? partner;
+
+  /// The look they were given, so a town is drawn anew when it changes.
+  final String? look;
 
   /// Whose village they live in, by harbor; null for your own.
   final int? harbor;
@@ -42,10 +45,11 @@ class TownFolk {
       other.wish == wish &&
       other.hearts == hearts &&
       other.partner == partner &&
+      other.look == look &&
       other.home?.cell == home?.cell;
 
   @override
-  int get hashCode => Object.hash(id, name, harbor, best, home?.cell, wish, hearts, partner);
+  int get hashCode => Object.hash(id, name, harbor, best, home?.cell, wish, hearts, partner, look);
 }
 
 /// A door of one of the town's houses: [side] 0 is the front door, -1 and 1 the
@@ -126,8 +130,8 @@ class TownWalker {
 
   /// Someone standing in a picture outside the town (Me's islands, the
   /// Villagers page).
-  TownWalker.standing(this.folk, {this.pose = 'idle_f', this.hop = 0})
-      : look = VillagerLook.of(folk.id, harbor: folk.harbor),
+  TownWalker.standing(this.folk, {this.pose = 'idle_f', this.hop = 0, VillagerLook? look})
+      : look = look ?? VillagerLook.of(folk.id, harbor: folk.harbor),
         _home = -1,
         _lane = 0,
         _rnd = math.Random(0);

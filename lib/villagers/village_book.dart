@@ -26,6 +26,7 @@ class Villager {
     this.presentClaimed = false,
     this.partner,
     this.since,
+    this.look,
   });
 
   /// The island map's special tile id (`v0`..`v19`).
@@ -53,6 +54,9 @@ class Villager {
   /// for a child the day they came.
   final String? partner, since;
 
+  /// The look they were given (`VillagerLook.key`); null: as they came.
+  final String? look;
+
   bool get bestFriend => hearts >= kMaxHearts;
 
   Villager copyWith({
@@ -65,6 +69,7 @@ class Villager {
     bool? presentClaimed,
     String? partner,
     String? since,
+    String? look,
   }) =>
       Villager(
         id: id,
@@ -78,6 +83,7 @@ class Villager {
         presentClaimed: presentClaimed ?? this.presentClaimed,
         partner: partner ?? this.partner,
         since: since ?? this.since,
+        look: look ?? this.look,
       );
 
   /// The same villager with a new home cell (spec-18's move to Letterra).
@@ -97,6 +103,7 @@ class Villager {
         'presentClaimed': presentClaimed,
         if (partner != null) 'partner': partner,
         if (since != null) 'since': since,
+        if (look != null) 'look': look,
       };
 
   static Villager? fromJson(Object? raw) {
@@ -114,6 +121,7 @@ class Villager {
         presentClaimed: raw['presentClaimed'] as bool? ?? false,
         partner: raw['partner'] as String?,
         since: raw['since'] as String?,
+        look: raw['look'] as String?,
       );
     } catch (_) {
       return null;
@@ -176,6 +184,14 @@ class VillagerBook {
     final v = byId(id);
     return v == null ? this : _replace(v.copyWith(name: name));
   }
+
+  VillagerBook dress(String id, String look) {
+    final v = byId(id);
+    return v == null ? this : _replace(v.copyWith(look: look));
+  }
+
+  /// The looks given so far, by id.
+  Map<String, String> get looks => {for (final v in villagers) if (v.look case final look?) v.id: look};
 
   /// Swaps [id]'s wish for [wish]: free, any time, as often as wanted, but
   /// only while they have one (after a wish comes true the next waits for

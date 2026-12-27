@@ -73,6 +73,32 @@ int _withHarbor(int x, int harbor) {
 /// save is read (Home, the village). Their looks are worked out with it.
 int ownVillagerHarbor = 0;
 
+// The looks villagers were given (screens/villager_maker.dart), by village: -1
+// for your own, else the harbor they live at.
+final _given = <int, Map<String, String>>{};
+
+/// The villagers of the village at [harbor] (your own when left out) who were
+/// given a look, by id.
+void setVillagerLooks(Map<String, String> looks, {int? harbor}) => _given[harbor ?? -1] = looks;
+
+/// What the maker offers.
+const kVillagerSkins = _skins;
+const kVillagerHairColors = [..._hairs, Color(0xFFF1EDE4), Color(0xFFE58FB4), Color(0xFF6FB3E8), Color(0xFF9B7BE0)];
+const kVillagerOutfits = [..._outfits, Color(0xFFD94A4A), Color(0xFF3F6FB5), Color(0xFFF7F2E6), Color(0xFF5A5560)];
+const kVillagerPants = [..._pants, Color(0xFF3B3A44), Color(0xFFB5764A), Color(0xFFC9566A), Color(0xFFE9DFC8)];
+
+/// What each hair or hat is called.
+const kVillagerHairNames = {
+  VillagerHair.short: 'Short hair',
+  VillagerHair.tuft: 'Tuft',
+  VillagerHair.long: 'Long hair',
+  VillagerHair.bun: 'Bun',
+  VillagerHair.cap: 'Cap',
+  VillagerHair.strawHat: 'Straw hat',
+  VillagerHair.beanie: 'Woolly hat',
+  VillagerHair.bald: 'No hair',
+};
+
 /// What one villager looks like, worked out from their id.
 class VillagerLook {
   const VillagerLook({
@@ -94,9 +120,13 @@ class VillagerLook {
   /// part of the look: two family members' villagers never look alike just
   /// because they share an id (Ryan, 2026-12-10). Harbor 0 keeps the looks
   /// villagers had before.
-  factory VillagerLook.of(String id, {int? harbor}) {
+  factory VillagerLook.of(String id, {int? harbor}) =>
+      parse(_given[harbor ?? -1]?[id]) ?? VillagerLook.born(id, harbor: harbor);
+
+  /// How they looked before anyone gave them a new look.
+  factory VillagerLook.born(String id, {int? harbor}) {
     if (parentsOf(id) case (final a, final b)) {
-      return _child(id, VillagerLook.of(a, harbor: harbor), VillagerLook.of(b, harbor: harbor));
+      return _child(id, VillagerLook.born(a, harbor: harbor), VillagerLook.born(b, harbor: harbor));
     }
     final h = harbor ?? ownVillagerHarbor;
     int pick(int salt, int count) => _withHarbor(_hash(id, salt), h) % count;
@@ -128,7 +158,27 @@ class VillagerLook {
     );
   }
 
-  /// A string that is the same for two villagers only if they look alike.
+  VillagerLook copyWith({VillagerHair? hair, Color? hairColor, Color? skin, Color? outfit, Color? pants}) => VillagerLook(
+        hair: hair ?? this.hair,
+        hairColor: hairColor ?? this.hairColor,
+        skin: skin ?? this.skin,
+        outfit: outfit ?? this.outfit,
+        pants: pants ?? this.pants,
+      );
+
+  /// Reads a [key]; null when it isn't one.
+  static VillagerLook? parse(String? key) {
+    final f = key?.split('-') ?? const [];
+    if (f.length != 5) return null;
+    final hair = VillagerHair.values.where((h) => h.name == f[0]).firstOrNull;
+    final c = [for (final x in f.skip(1)) int.tryParse(x)];
+    if (hair == null || c.contains(null)) return null;
+    Color of(int i) => Color(0xFF000000 | c[i]!);
+    return VillagerLook(hair: hair, hairColor: of(0), skin: of(1), outfit: of(2), pants: of(3));
+  }
+
+  /// A string that is the same for two villagers only if they look alike, and
+  /// how a given look is saved.
   String get key => '${hair.name}-${hairColor.value}-${skin.value}-${outfit.value}-${pants.value}';
 }
 

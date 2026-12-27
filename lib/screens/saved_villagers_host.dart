@@ -11,7 +11,7 @@ import '../villagers/village_book.dart';
 import 'villagers_screens.dart';
 
 import '../villagers/villager_scenes.dart' show TownNews;
-import '../villagers/villager_look.dart' show ownVillagerHarbor;
+import '../villagers/villager_look.dart' show ownVillagerHarbor, setVillagerLooks;
 
 /// Lets the Villager Album open straight from Home, without opening the
 /// village first: the villagers are read from the saved village and a rename
@@ -24,6 +24,7 @@ class SavedVillagersHost implements VillagerHost, VillagerHomes, VillagerNews {
     required this.onFind,
   })  : _save = (() {
           ownVillagerHarbor = save.planetSlot ?? 0;
+          setVillagerLooks(save.villagers.looks);
           return save;
         })(),
         _map = IslandMap.letterra(seed: save.mapSeed, slot: save.planetSlot ?? 0),
@@ -62,6 +63,7 @@ class SavedVillagersHost implements VillagerHost, VillagerHomes, VillagerNews {
   IslandMap get islandMap => _map;
 
   void _set(VillagerBook book) {
+    setVillagerLooks(book.looks);
     _book.value = book;
     _save = _save.copyWith(villagers: book);
     unawaited(VillageSaveController().save(_save));
@@ -69,6 +71,9 @@ class SavedVillagersHost implements VillagerHost, VillagerHomes, VillagerNews {
 
   @override
   void renameVillager(String id, String name) => _set(_book.value.rename(id, name));
+
+  @override
+  void dressVillager(String id, String look) => _set(_book.value.dress(id, look));
 
   @override
   void findVillager(String id) {

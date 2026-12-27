@@ -15,10 +15,13 @@ import '../villagers/villager_look.dart';
 const _hopFor = 0.55, _hopEvery = 6.0;
 
 class VillagerFigure extends StatelessWidget {
-  const VillagerFigure({super.key, required this.id, this.best = false, required this.height, this.clock, this.wave = false});
+  const VillagerFigure({super.key, required this.id, this.best = false, required this.height, this.clock, this.wave = false, this.look});
 
   final String id;
   final bool best;
+
+  /// Another look than their own, to try on.
+  final VillagerLook? look;
 
   /// How tall they are; the widget is a little taller, for the hop.
   final double height;
@@ -41,7 +44,11 @@ class VillagerFigure extends StatelessWidget {
 const kFigureClock = 90.0;
 
 class _FigurePainter extends CustomPainter {
-  _FigurePainter(this.who) : super(repaint: who.clock);
+  _FigurePainter(this.who)
+      : look = who.look ?? VillagerLook.of(who.id),
+        super(repaint: who.clock);
+
+  final VillagerLook look;
 
   final VillagerFigure who;
 
@@ -53,7 +60,7 @@ class _FigurePainter extends CustomPainter {
       canvas.save();
       canvas.translate(foot.dx, foot.dy);
       canvas.scale(who.height / 44);
-      paintVillager(canvas, Offset.zero, VillagerLook.of(who.id), best: who.best);
+      paintVillager(canvas, Offset.zero, look, best: who.best);
       canvas.restore();
       return;
     }
@@ -63,11 +70,11 @@ class _FigurePainter extends CustomPainter {
     final beat = (time + who.id.hashCode % 60 / 10) % _hopEvery;
     final hop = moving && beat < _hopFor ? 0.2 * math.sin(math.pi * beat / _hopFor) : 0.0;
     final pose = hop > 0 ? 'cheer_f2' : (who.wave ? (moving && (time * 3).floor().isOdd ? 'wave_f1' : 'wave_f0') : 'idle_f');
-    final walker = TownWalker.standing(TownFolk(id: who.id, name: '', best: who.best), pose: pose, hop: hop);
+    final walker = TownWalker.standing(TownFolk(id: who.id, name: '', best: who.best), pose: pose, hop: hop, look: look);
     paintTownPerson(canvas, sheet, walker, foot, who.height / 0.9, time);
   }
 
   @override
   bool shouldRepaint(_FigurePainter old) =>
-      old.who.id != who.id || old.who.best != who.best || old.who.height != who.height || old.who.wave != who.wave || old.who.clock != who.clock;
+      old.look.key != look.key || old.who.id != who.id || old.who.best != who.best || old.who.height != who.height || old.who.wave != who.wave || old.who.clock != who.clock;
 }

@@ -25,6 +25,7 @@ class FamilyLand {
     this.fog,
     this.buildings = const [],
     this.villagers = const [],
+    this.looks = const {},
     this.farm = false,
     this.well = false,
     this.updated = 0,
@@ -49,6 +50,9 @@ class FamilyLand {
   final List<LandBuilding> buildings;
   final List<LandVillager> villagers;
 
+  /// The looks given to some of them, by id (`VillagerLook.key`).
+  final Map<String, String> looks;
+
   /// Whether they have a Farm or a Well, shared along a road.
   final bool farm;
   final bool well;
@@ -65,6 +69,7 @@ class FamilyLand {
       fog: fog,
       buildings: buildings,
       villagers: villagers,
+      looks: looks,
       farm: farm,
       well: well,
       updated: ms,
@@ -79,6 +84,7 @@ class FamilyLand {
       other.well == well &&
       other.tile == tile &&
       mapEquals(other.letters, letters) &&
+      mapEquals(other.looks, looks) &&
       packBuildings(other.buildings) == packBuildings(buildings) &&
       setEquals(other.villagers.toSet(), villagers.toSet());
 
@@ -88,7 +94,7 @@ class FamilyLand {
         'fog': fog ?? '',
         'buildings': packBuildings(buildings),
         'villagers': [
-          for (final v in villagers.take(kMaxLandVillagers)) {'id': v.id, 'name': v.name},
+          for (final v in villagers.take(kMaxLandVillagers)) {'id': v.id, 'name': v.name, if (looks[v.id] case final look?) 'look': look},
         ],
         'bonuses': [if (farm) 'farm', if (well) 'well'],
         'updated': updated,
@@ -112,6 +118,10 @@ class FamilyLand {
         for (final v in (data['villagers'] as List? ?? const []))
           if (v is Map && v['id'] is String && v['name'] is String) (id: v['id'] as String, name: v['name'] as String),
       ],
+      looks: {
+        for (final v in (data['villagers'] as List? ?? const []))
+          if (v is Map && v['id'] is String && v['look'] is String) v['id'] as String: v['look'] as String,
+      },
       farm: bonuses.contains('farm'),
       well: bonuses.contains('well'),
       updated: (data['updated'] as num?)?.toInt() ?? 0,

@@ -40,6 +40,7 @@ import '../letterra/street.dart';
 import '../villagers/families.dart';
 import '../villagers/family_walkers.dart';
 import '../villagers/villager_scenes.dart' show TownNews;
+import '../villagers/villager_look.dart' show setVillagerLooks;
 import '../letterra/town_life.dart';
 import '../settings/settings_controller.dart';
 import '../online/family_online_controller.dart';
@@ -556,13 +557,14 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
       focus = visitFocus(letters, _structures);
       final villagers = saved.villagers.villagers;
       final homes = blockHomesOf(planet.villages.first);
+      setVillagerLooks(saved.villagers.looks, harbor: saved.planetSlot ?? 0);
       _livesIn = saved.villagers.homesIn(homes);
       _people = [
         for (final v in villagers) (id: v.id, name: v.name, best: v.bestFriend, harbor: saved.planetSlot ?? 0),
       ];
       _folk = [
         for (final v in villagers)
-          TownFolk(id: v.id, name: v.name, best: v.bestFriend, harbor: saved.planetSlot ?? 0, home: _livesIn[v.id], partner: v.partner),
+          TownFolk(id: v.id, name: v.name, best: v.bestFriend, harbor: saved.planetSlot ?? 0, home: _livesIn[v.id], partner: v.partner, look: v.look),
       ];
     }
     if (mounted) {

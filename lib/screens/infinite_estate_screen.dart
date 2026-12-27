@@ -1147,6 +1147,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 
   void _setBook(VillagerBook book) {
     if (!mounted) return;
+    setVillagerLooks(book.looks);
     setState(() => _bookNotifier.value = book);
     _houseVillagers();
     _handOutAsks();
@@ -1480,6 +1481,9 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   void renameVillager(String id, String name) => _setBook(_book.rename(id, name));
 
   @override
+  void dressVillager(String id, String look) => _setBook(_book.dress(id, look));
+
+  @override
   void openVillagerCard(String id) => showVillagerCard(context, this, id);
 
   // A villager tapped in the village: their card also leads to the others.
@@ -1512,7 +1516,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
               home: _livesIn[v.id],
               wish: v.wish?.describe(),
               hearts: v.hearts,
-              partner: v.partner),
+              partner: v.partner,
+              look: v.look),
       ];
 
   @override
@@ -1728,6 +1733,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       _shrineDays = {...migrated.shrineDays};
       _levelTreats = Set<int>.from(migrated.levelTreats);
       _bookNotifier.value = migrated.villagers;
+      setVillagerLooks(migrated.villagers.looks);
       _tidiedLoose = migrated.tidiedLoose;
       _joinRule = migrated.joinRule;
       _looseNote = migrated.looseNote;
@@ -4180,7 +4186,9 @@ class _FindOnSquare extends CustomPainter {
 }
 
 class _StandingVillager extends CustomPainter {
-  const _StandingVillager(this.id, this.best);
+  _StandingVillager(this.id, this.best) : look = VillagerLook.of(id).key;
+
+  final String look;
 
   final String id;
   final bool best;
@@ -4193,5 +4201,5 @@ class _StandingVillager extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_StandingVillager old) => old.id != id || old.best != best;
+  bool shouldRepaint(_StandingVillager old) => old.id != id || old.best != best || old.look != look;
 }
