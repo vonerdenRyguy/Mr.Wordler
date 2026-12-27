@@ -73,6 +73,8 @@ void main() {
         tidiedLoose: true,
         joinRule: true,
         homesPaid: paid,
+        // (Its gold chests are open already.)
+        builtChests: paid == null ? 0 : (2 + paid.first) ~/ 5,
         everUsed: letters.keys.toSet(),
         everWords: words,
         levelTreats: {for (var i = 1; i < 60; i++) i},

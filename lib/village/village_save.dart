@@ -203,6 +203,9 @@ class VillageSaveData {
   /// first visit pays for every home the village already had.
   final List<int>? homesPaid;
 
+  /// Gold chests opened for things built (`kBuiltPerChest`).
+  final int builtChests;
+
   static const int currentVersion = 10;
 
   /// The fixed seed for the spec-15 island map.
@@ -251,6 +254,7 @@ class VillageSaveData {
     this.swapUses = const [],
     this.turn = 0,
     this.homesPaid,
+    this.builtChests = 0,
   });
 
   VillageSaveData copyWith({
@@ -316,6 +320,7 @@ class VillageSaveData {
         swapUses: swapUses,
         turn: turn ?? this.turn,
         homesPaid: homesPaid,
+        builtChests: builtChests,
       );
 
   Map<String, dynamic> toJson() => {
@@ -377,6 +382,7 @@ class VillageSaveData {
         // spec-41
         if (turn != 0) 'turn': turn,
         if (homesPaid != null) 'homesPaid': homesPaid,
+        if (builtChests > 0) 'builtChests': builtChests,
       };
 
   factory VillageSaveData.fromJson(Map<String, dynamic> json) => VillageSaveData(
@@ -442,6 +448,7 @@ class VillageSaveData {
         },
         turn: json['turn'] as int? ?? 0,
         homesPaid: (json['homesPaid'] as List?)?.cast<int>(),
+        builtChests: json['builtChests'] as int? ?? 0,
       );
 
   static List<WordRun> _runs(Object? raw) => [

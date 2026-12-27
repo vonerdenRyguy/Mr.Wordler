@@ -24,6 +24,24 @@ Set<String> newDiscoveries(List<BoardStructure> structures, Set<String> discover
 /// Coins for building [words] for the first time.
 int coinsForDiscoveries(Set<String> words) => words.length * firstBuildingCoins;
 
+/// A gold chest comes with every this many things built: kinds of building, and
+/// houses (Ryan, 2026-12-26).
+const kBuiltPerChest = 5;
+const kChestCoins = 20;
+
+/// Everything ever built here: each building counts once, and so does each
+/// house of the most there have been at once, so nothing taken apart and built
+/// again counts twice.
+int builtSoFar(Set<String> discovered, List<int> homesReached) =>
+    discovered.length + (homesReached.isEmpty ? 0 : homesReached.first);
+
+/// Chests [built] has earned beyond the [opened] ones.
+int chestsWaiting(int built, int opened) => (built ~/ kBuiltPerChest - opened).clamp(0, 1000).toInt();
+
+/// "2 more to a gold chest."; null just as one comes.
+String? nextChestLine(int built) =>
+    built % kBuiltPerChest == 0 ? null : '${kBuiltPerChest - built % kBuiltPerChest} more to a gold chest.';
+
 /// The most free Swaps you can hold: 1 for everyone, one more with a Farm and one more
 /// with the Shrine of Wind.
 int maxFreeSwaps({required bool hasFarm, bool hasWind = false}) => 1 + (hasFarm ? 1 : 0) + (hasWind ? 1 : 0);

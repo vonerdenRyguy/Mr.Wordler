@@ -101,6 +101,7 @@ import '../ui/home_nav.dart';
 import '../shop/shop_controller.dart';
 import '../shop/shop_items.dart';
 import '../sound/sound_service.dart';
+import '../ui/gold_chest.dart';
 import '../ui/reward_moment.dart';
 import '../ui/tokens.dart';
 import '../ui/wordler_scaffold.dart';
@@ -395,6 +396,10 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   List<BlockHome> _homes = const [];
   Map<String, BlockHome> _livesIn = const {};
   List<int>? _homesPaid;
+
+  // Gold chests opened for things built, and how many things that is so far.
+  int _builtChests = 0;
+  int get _built => builtSoFar(_discoveredWords, _homesPaid ?? const []);
   Map<String, SpriteMeta> _spriteMeta = const {};
   // Every valid word on the board (repeats included), for tap cards.
   List<WordRun> _wordRuns = const [];
@@ -1215,6 +1220,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                     ? 'Letters this close remember being walls. The lamps are lit for someone.'
                     : '${nameList(who)} ${who.length == 1 ? 'has' : 'have'} a home again.',
               if (!old && nextHomeLine(home.kind) != null) nextHomeLine(home.kind)!,
+              if (nextChestLine(_built) case final next?) next,
             ].join('\n'),
             coins: coins,
             buttonLabel: 'Hooray!',
@@ -1728,6 +1734,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       _keptRuns = migrated.keptRuns;
       _keptBuildings = migrated.keptBuildings;
       _homesPaid = migrated.homesPaid;
+      _builtChests = migrated.builtChests;
       _regionsDone = migrated.regionsDone;
       _claimedRoads = migrated.claimedRoads;
       _wallSeen = migrated.wallSeen;
@@ -2003,6 +2010,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       keptRuns: _keptRuns,
       keptBuildings: _keptBuildings,
       homesPaid: _homesPaid,
+      builtChests: _builtChests,
       regionsDone: _regionsDone,
       planetSlot: _slot,
       turn: _turn,
@@ -2280,6 +2288,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       _handOutAsks();
       await _celebrateHomes(homesBefore);
       if (!mounted) return;
+      await _openBuiltChests();
+      if (!mounted) return;
       // A building word that just landed outside its region: say where it goes.
       if (wrongRegionNote(mine, placed, structures, houseCells: homeCellsOf(homes)) case final note? when mounted) {
         final messenger = ScaffoldMessenger.of(context);
@@ -2527,7 +2537,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                 'Me shows every word that builds.',
               ] else ...[
                 if (what != null) what,
-                'Tap ${names.length == 1 ? 'it' : 'them'} to see more.',
+                if (nextChestLine(_built) case final next?) next else 'Tap ${names.length == 1 ? 'it' : 'them'} to see more.',
               ],
             ].join('\n'),
             coins: coins,
@@ -2535,6 +2545,26 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
             sound: Sfx.building,
             lookThrough: true,
           ),
+        )));
+  }
+
+  // A gold chest for every five things built. A village from before chests opens
+  // all of its own at once.
+  Future<void> _openBuiltChests() async {
+    final built = _built, chests = chestsWaiting(built, _builtChests);
+    if (chests == 0 || _restoring) return;
+    _builtChests += chests;
+    final coins = chests * kChestCoins;
+    ref.read(portfolioProvider.notifier).addCurrency(coins); // paid first, as a moment requires
+    await _saveVillage();
+    if (!mounted) return;
+    unawaited(_inTurn(() => showRewardMoment(
+          context,
+          ribbon: chests == 1 ? 'Gold chest!' : '$chests gold chests!',
+          title: '$built things built',
+          message: 'Every $kBuiltPerChest buildings and houses bring a gold chest.',
+          coins: coins,
+          picture: const GoldChest(),
         )));
   }
 

@@ -1,3 +1,4 @@
+import 'package:namer_app/village/village_rewards.dart';
 import 'dart:io';
 
 // Villager homes on the planet and in the village: taps, going home, saving.
@@ -201,5 +202,15 @@ void main() {
     expect(find.text('A home grew!'), findsNothing);
     final again = ProviderScope.containerOf(tester.element(find.byType(HomeEdge).first));
     expect(again.read(portfolioProvider).currency, 10);
+  });
+
+  test('every five things built bring a gold chest, once', () {
+    expect(builtSoFar({'HUT', 'WELL'}, const [2, 1]), 4);
+    expect(chestsWaiting(4, 0), 0);
+    expect(chestsWaiting(5, 0), 1);
+    expect(chestsWaiting(9, 1), 0);
+    expect(chestsWaiting(23, 0), 4); // a village from before chests
+    expect(nextChestLine(3), '2 more to a gold chest.');
+    expect(nextChestLine(10), isNull);
   });
 }
