@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide ChangeNotifierProvider;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/dictionary/word_speaker.dart';
+import 'package:namer_app/game/grid_board_widget.dart' show GridTileWidget;
+import 'package:namer_app/game/held_tile.dart' show guideSpotProvider;
+import 'package:namer_app/game/letter_tile.dart';
 import 'package:namer_app/main.dart';
 import 'package:namer_app/players/players.dart';
 import 'package:namer_app/screens/word_level_screen.dart';
@@ -150,7 +153,7 @@ void main() {
     expect(find.byKey(const ValueKey('first-tip')), findsNothing);
   });
 
-  testWidgets('a new village: Mr. W says to start on the gold star, once', (tester) async {
+  testWidgets('a new village: Mr. W walks you through the first word', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -167,18 +170,21 @@ void main() {
     }
 
     await openVillage();
-    expect(find.text('Your village'), findsOneWidget);
-    expect(find.textContaining('gold star'), findsWidgets);
-    await tester.tap(find.byKey(const ValueKey('first-tip-ok')));
-    await tester.pumpAndSettle();
+    // The first word is walked through, one tap at a time: no card on top.
     expect(find.byKey(const ValueKey('first-tip')), findsNothing);
-    expect(find.byType(MrWNote), findsOneWidget); // the gold star note, in the same look
+    expect(find.byType(MrWNote), findsOneWidget);
+    for (final letter in ['H', 'U', 'T']) {
+      expect(find.textContaining('tap the $letter.'), findsOneWidget);
+      await tester.tap(find.widgetWithText(LetterTile, letter).first);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Now tap the'), findsOneWidget);
+      final c = ProviderScope.containerOf(tester.element(find.byType(MrWNote)));
+      final spot = c.read(guideSpotProvider)!;
+      await tester.tapAt(tester.getCenter(
+          find.byWidgetPredicate((w) => w is GridTileWidget && w.location == spot)));
+      await tester.pumpAndSettle();
+    }
     expect(tester.takeException(), isNull);
-
-    resetFirstTipTimer();
-    await tester.pumpWidget(const SizedBox());
-    await openVillage();
-    expect(find.byKey(const ValueKey('first-tip')), findsNothing);
   });
 
   testWidgets('the level pick says how each level plays and what it tunes', (tester) async {
@@ -190,8 +196,13 @@ void main() {
     await tester.pumpWidget(const ProviderScope(child: MaterialApp(home: WordLevelScreen(firstTime: true))));
     await tester.pumpAndSettle();
     expect(find.text('Pick your word level'), findsOneWidget);
-    expect(find.textContaining('your Daily puzzle and the words your villagers wish for'), findsOneWidget);
-    expect(find.text(WordLevelScreen.ownLevel), findsOneWidget);
+    // Someone new hears nothing yet about things they haven't met.
+    expect(find.text(WordLevelScreen.firstIntro), findsOneWidget);
+    expect(find.textContaining('villagers'), findsNothing);
+    expect(find.text('Short words, like CAT.'), findsOneWidget);
+    expect(find.text('Long words, like PENGUIN.'), findsOneWidget);
+    await tester.pumpWidget(const ProviderScope(child: MaterialApp(home: WordLevelScreen())));
+    await tester.pumpAndSettle();
     expect(find.text('Short words, with the meaning shown.'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Longer words. Use every letter, with 3 clues to help.'), 200);
     expect(find.text('Longer words. Use every letter, with 3 clues to help.'), findsOneWidget);

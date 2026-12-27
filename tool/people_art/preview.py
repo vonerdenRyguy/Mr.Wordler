@@ -1,6 +1,6 @@
 """Puts parts together the way the app does, to look at them (build/shots/people.png).
 
-    python tool/people_art/preview.py skin,hair,hairColour,face,beard,clothes,clothesColour,hat,hatColour,glasses[,wave] ...
+    python tool/people_art/preview.py skin,hair,hairColour,face,beard,clothes,clothesColour,hat,hatColour,glasses[,g or b[,eyeColour[,wave]]] ...
 """
 import json, os, sys
 import numpy as np
@@ -12,6 +12,7 @@ AT = json.load(open(RAW + 'at.json'))
 G0, G1 = .30, .90
 SKIN = [('#d9907a', '#ffe3d0'), ('#c97a5c', '#fcd2b0'), ('#b0643f', '#efb98a'), ('#8a4a2c', '#cf925f'), ('#6a3420', '#a86c43'), ('#40201a', '#7a4a33')]
 HAIR = [('#120d14', '#4a4048'), ('#2a1512', '#6e4634'), ('#4a2415', '#a56a3e'), ('#7a2f14', '#d6713a'), ('#a86a22', '#ffd98a'), ('#6d6878', '#d9d6dc'), ('#a7a0b4', '#ffffff'), ('#b03a6c', '#ff9cc0'), ('#23508f', '#6fb8f0'), ('#51328c', '#b08af0')]
+EYES = [('#2a130c', '#8a5230'), ('#4a2c08', '#c98a3a'), ('#1c4a22', '#6fc06a'), ('#123f7a', '#62b6f2'), ('#3a4452', '#a9bccb'), ('#3c2270', '#a984ee')]
 CLOTH = [('#b52a35', '#ff7a6b'), ('#c96a10', '#ffb84d'), ('#cf9512', '#ffe06a'), ('#2f7a3c', '#8bd66a'), ('#157a80', '#62d6cc'), ('#23559f', '#74b8f5'), ('#5a3a9c', '#b796f2'), ('#b83c78', '#ff9ec6'), ('#4a4450', '#a9a3b3'), ('#a99a86', '#fffaf0')]
 
 
@@ -34,7 +35,7 @@ def layer(out, name, tint=None):
 def person(spec, bg='#bfe3f0', letter='R'):
     f = spec.split(',')
     skin, hair, hc, face, beard, cl, cc, hat, tc, gl = f[:10]
-    wave = len(f) > 10
+    kind, eye, wave = f[10] if len(f) > 10 else 'b', EYES[int(f[11]) if len(f) > 11 else 0], len(f) > 12
     skin, hc, cc, tc = SKIN[int(skin)], HAIR[int(hc)], CLOTH[int(cc)], CLOTH[int(tc)]
     out = np.zeros((AT['h'], AT['w'], 3)) + rgb(bg)
     u = '_u' if hat not in ('none', 'crown', 'party', 'flowers', 'bow', 'headphones') else ''
@@ -49,7 +50,8 @@ def person(spec, bg='#bfe3f0', letter='R'):
         d.text((x * AT['w'], y * AT['h']), letter, fill='#3b2a1e', anchor='mm', font=ImageFont.truetype(ROOT + '/assets/fonts/LilitaOne-Regular.ttf', int(AT['w'] * .078)))
         out = np.asarray(im).astype(float) / 255
     layer(out, 'head', skin)
-    layer(out, f'face_{face}_plain'); layer(out, f'face_{face}_hair', hc)
+    layer(out, f'face_{face}_plain'); layer(out, f'face_{face}_iris', eye); layer(out, f'face_{face}_hair', hc)
+    if kind == 'g': layer(out, f'face_{face}_lash')
     if beard != 'none': layer(out, 'beard_' + beard, hc)
     if gl != 'none': layer(out, 'glasses_' + gl)
     if show:

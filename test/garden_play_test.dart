@@ -85,6 +85,7 @@ void main() {
         tidiedLoose: true,
         joinRule: true,
         homesPaid: const [9, 9, 9, 9, 9],
+        builtChests: 9,
         everUsed: used,
         everWords: words,
         levelTreats: {for (var i = 1; i < 60; i++) i},

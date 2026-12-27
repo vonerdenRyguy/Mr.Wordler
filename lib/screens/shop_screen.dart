@@ -34,7 +34,7 @@ class ShopScreen extends ConsumerWidget {
             ]),
           ),
           const SizedBox(height: WSize.gap3),
-          const Text('Tile colours', style: WText.heading),
+          const Text('Tile colors', style: WText.heading),
           const SizedBox(height: WSize.gap2),
           _classicRow(ref, shop),
           for (final item in kShopItems.where((i) => i.kind == ShopKind.unlock)) _row(context, ref, item, shop, coins),

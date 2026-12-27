@@ -79,7 +79,7 @@ for f in sorted(os.listdir(RAW)):
     if not box or sum(al.histogram()[40:]) < 12:
         continue
     cut = im.crop(box)
-    if n == 'head' or n.split('_')[-1] in ('tint', 'skin', 'hair', 'back', 'u') or n.startswith(('beard_', 'hair_')) and not n.endswith(('_p', '_backp')):
+    if n == 'head' or n.split('_')[-1] in ('tint', 'skin', 'hair', 'back', 'u', 'iris') or n.startswith(('beard_', 'hair_')) and not n.endswith(('_p', '_backp')):
         g = cut.convert('L')
         cut = Image.merge('RGBA', (g, g, g, cut.getchannel('A')))
     key = hashlib.md5(cut.tobytes() + str(box).encode()).hexdigest()

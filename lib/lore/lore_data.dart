@@ -79,7 +79,7 @@ const kLoreTablets = <LoreTablet>[
   LoreTablet('t12', 6, 'I am fluffy and I float, and I never fall.', 'CLOUD',
       'Clouds are where unspoken words go to wait.'),
   LoreTablet('t13', 6, 'I paint the sky after the rain.', 'RAINBOW',
-      'A rainbow is the Lantern\'s light, split into the colours of every word ever said.'),
+      'A rainbow is the Lantern\'s light, split into the colors of every word ever said.'),
 ];
 
 LoreTablet? loreTabletById(String id) {

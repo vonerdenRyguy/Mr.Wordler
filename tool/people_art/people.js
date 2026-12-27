@@ -62,11 +62,16 @@ const stroke=(pts,r,m,off=.012,taper=.5)=>{const c=new T.CatmullRomCurve3(pts.ma
 // A flat shape lying on the face: [f](u,v) gives a place on it.
 const decal=(f,m,off=.01,nu=36,nv=14,alpha)=>{const P2=[],N2=[],C=[],I=[];for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){const[x,y]=f(i/nu,j/nv),q=face(x,y,off);P2.push(...q.p.toArray());N2.push(...q.n.toArray());C.push(1,1,1,alpha?alpha(i/nu,j/nv):1)}for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const a=j*(nu+1)+i;I.push(a,a+1,a+nu+2,a,a+nu+2,a+nu+1)}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P2,3));g.setAttribute('normal',new T.Float32BufferAttribute(N2,3));g.setAttribute('color',new T.Float32BufferAttribute(C,4));g.setIndex(I);const k=mesh(g,m);k.castShadow=false;return k};
-const INK='#2b1c1a',eyeM=P(INK,{roughness:.18}),lightM=P('#ffffff',{emissive:'#ffffff',emissiveIntensity:.75}),lineM=P('#3a221d',{roughness:.6}),browM=HAIR;
+const INK='#2b1c1a',eyeM=P(INK,{roughness:.18}),lightM=P('#ffffff',{emissive:'#ffffff',emissiveIntensity:.75}),lineM=P('#3a221d',{roughness:.6}),browM=HAIR,IRIS=M('iris','#ffffff',{roughness:.25});
 const EX=.37,EY=-.03;
-const eye=(q,s=1)=>[stick(q*EX,EY,.118*s,.17*s,.05,eyeM),stick(q*EX-.035,EY+.065,.04*s,.05*s,.02,lightM,0,.045),stick(q*EX+.04,EY-.065,.02,.024,.014,lightM,0,.046)];
+const eye=(q,s=1)=>[stick(q*EX,EY,.118*s,.17*s,.05,eyeM),stick(q*EX,EY-.016,.09*s,.132*s,.026,IRIS,0,.034),stick(q*EX,EY-.006,.056*s,.088*s,.02,eyeM,0,.048),stick(q*EX-.035,EY+.065,.04*s,.05*s,.02,lightM,0,.06),stick(q*EX+.04,EY-.065,.02,.024,.014,lightM,0,.062)];
 const shut=(q,up=1)=>[stroke([-.13,-.07,0,.07,.13].map(x=>[q*EX+x,EY-.02+up*(.08-.085*(x/.13)**2)]),.027,lineM,.012,.45)];
 const lash=q=>[0,1,2].map(i=>stroke([[q*(EX+.07+.02*i),EY+.13-.05*i],[q*(EX+.13+.035*i),EY+.2-.075*i]],.017,lineM,.02,.6));
+// What girls' eyes wear on top of any face: a soft lid line and lashes.
+const lid=(q,s=1)=>[stroke([-1,-.6,0,.6,1].map(t=>[q*EX+t*.122*s,EY+(.05+.128*sqrt(max(0,1-t*t*.92)))*s]),.021,lineM,.03,.45),...[0,1,2].map(i=>stroke([[q*(EX+.075+.022*i),EY+.145-.045*i],[q*(EX+.15+.03*i),EY+.225-.08*i]],.019,lineM,.024,.6))];
+const lidShut=(q,up=1)=>[0,1,2].map(i=>stroke([[q*(EX+.06+.035*i),EY+up*(.045-.035*i)-.02],[q*(EX+.1+.055*i),EY+(up>0?.1-.055*i:-.12+.03*i)]],.017,lineM,.02,.6));
+const line2=P('#7a4a3c',{transparent:true,opacity:.6,roughness:.8,depthWrite:false}),crease=(pts,w=.012)=>stroke(pts,w,line2,.008,.7);
+const oh=(w=.075,d=.095,y=-.45)=>[decal((u,v)=>{const a=u*TAU;return[cos(a)*v*w,y+sin(a)*v*d]},P('#7c2430',{roughness:.7}),.014),decal((u,v)=>{const a=u*TAU;return[cos(a)*v*w*.6,y-d*.45+sin(a)*v*d*.38]},P('#f47c7c'),.02)];
 const brow=(q,y=.28,tilt=.025,w=.13)=>stroke([[q*(EX-w),EY+y+.0],[q*(EX-.01),EY+y+.045],[q*(EX+w),EY+y-tilt]],.031,browM,.014,.55);
 const blush=q=>{const m=P('#ff6f6a',{emissive:'#ff5a5a',emissiveIntensity:.55,transparent:true,opacity:.36,vertexColors:true,depthWrite:false,roughness:1});return decal((u,v)=>[q*.6+cos(u*TAU)*v*.19,-.29+sin(u*TAU)*v*.12],m,.006,36,12,(u,v)=>1-sm(.25,1,v))};
 const smile=(w=.21,d=.1,y=-.4,r=.022)=>stroke([-1,-.6,-.2,.2,.6,1].map(t=>[t*w,y-d*(1-t*t)]),r,lineM,.012,.4);
@@ -79,9 +84,18 @@ const FACES={
  smile:()=>({eyes:[-1,1].flatMap(q=>eye(q)),rest:[smile(),brow(-1),brow(1)]}),
  grin:()=>({eyes:[-1,1].flatMap(q=>eye(q,1.05)),rest:[...grin(),brow(-1,.3),brow(1,.3)]}),
  happy:()=>({eyes:[-1,1].flatMap(q=>shut(q)),rest:[...grin(.2,.16,-.38),brow(-1,.25),brow(1,.25)],same:1}),
- lashes:()=>({eyes:[-1,1].flatMap(q=>[...eye(q,1.05),...lash(q)]),rest:[smile(.16,.075),brow(-1,.3,.04,.11),brow(1,.3,.04,.11)]}),
+ lashes:()=>({own:1,eyes:[-1,1].flatMap(q=>[...eye(q,1.05),...lash(q)]),rest:[smile(.16,.075),brow(-1,.3,.04,.11),brow(1,.3,.04,.11)]}),
  wink:()=>({eyes:[...eye(-1),...shut(1)],rest:[smile(.2,.09),tongue(),brow(-1,.31),brow(1,.22)]}),
  freckles:()=>({eyes:[-1,1].flatMap(q=>eye(q)),rest:[...grin(.2,.15,-.38),...freckle(),brow(-1),brow(1)]}),
+ wow:()=>({s:1.12,eyes:[-1,1].flatMap(q=>eye(q,1.12)),rest:[...oh(),brow(-1,.36),brow(1,.36)]}),
+ calm:()=>({shut:-1,eyes:[-1,1].flatMap(q=>shut(q,-1)),rest:[smile(.17,.07),brow(-1,.24),brow(1,.24)],same:1}),
+ cheeky:()=>({eyes:[-1,1].flatMap(q=>eye(q)),rest:[stroke([[-.13,-.44],[-.02,-.47],[.1,-.45],[.22,-.36]],.023,lineM,.012,.4),crease([[.27,-.3],[.29,-.36],[.27,-.41]],.013),brow(-1,.22,.0),brow(1,.36,.03)]}),
+ gap:()=>({s:1.05,eyes:[-1,1].flatMap(q=>eye(q,1.05)),rest:[...grin(.23,.19,-.36),decal((u,v)=>[(u-.5)*.055,-.362-.058*v],P('#7c2430'),.026),...freckle(),brow(-1,.3),brow(1,.3)]}),
+ lips:()=>({s:1.03,eyes:[-1,1].flatMap(q=>eye(q,1.03)),rest:[
+  decal((u,v)=>{const t=u*2-1,k=1-t*t;return[t*.17,-.425+.055*t*t+mix(.05*sqrt(max(0,k))*(1-.35*exp(-t*t*40)),-.062*sqrt(max(0,k)),v)]},P('#d9405a',{roughness:.3}),.016),
+  stroke([-1,-.5,0,.5,1].map(t=>[t*.15,-.425+.05*t*t]),.01,P('#8a2438'),.024,.4),brow(-1,.3,.035,.12),brow(1,.3,.035,.12)]}),
+ kind:()=>({eyes:[-1,1].flatMap(q=>eye(q,.96)),s:.96,rest:[smile(.23,.11),...[-1,1].flatMap(q=>[crease([[q*.3,-.29],[q*.35,-.37],[q*.34,-.46]],.014),crease([[q*.55,.02],[q*.63,.06]]),crease([[q*.56,-.04],[q*.65,-.05]]),crease([[q*.27,-.24],[q*.37,-.265],[q*.46,-.24]],.011)]),crease([[-.2,.42],[0,.44],[.2,.42]],.011),brow(-1,.27),brow(1,.27)]}),
+ shy:()=>({eyes:[-1,1].flatMap(q=>eye(q,.95)),s:.95,rest:[stroke([[-.1,-.4],[-.05,-.435],[0,-.41],[.05,-.435],[.1,-.4]],.02,lineM,.012,.4),blush(-1),blush(1),brow(-1,.27,-.03),brow(1,.27,-.03)]}),
 };
 
 // ── Beards ────────────────────────────────────────────────────────────────
@@ -120,11 +134,28 @@ const HAIRS={
  pigtails:()=>join(.05,crown(.1,{line:.42,low:-.4,n:20,a:.015}),...[-1,1].flatMap(q=>[ball(q*1.0,HY+.42,-.2,.17),lock(rel([q*1.0,.42,-.2],[q*1.38,.5,-.1],[q*1.5,.02,.02],[q*1.3,-.52,.1]),.2,.03,1.5,14)]),...[-.55,-.2,.2,.55].map(x=>lock(rel([x*.4,.86,.5],[x*.9,.68,.82],[x*1.12,.34,.98-x*x*.36]),.16,.05))),
  braids:()=>join(.045,crown(.11,{line:.46,low:-.42,n:20,a:.015}),lock(rel([0,.92,.4],[-.36,.78,.74],[-.76,.42,.64],[-.96,-.05,.34]),.16,.06),lock(rel([0,.92,.4],[.36,.78,.74],[.76,.42,.64],[.96,-.05,.34]),.16,.06),...[-1,1].map(q=>many([...Array(8)].flatMap((_,i)=>[[q*(1.0-.05*i*(i>3?.8:.2))+.055*(i%2?1:-1),HY-.28-i*.155,.3+.05*sin(i*.6),.145-.006*i]]),.03)),...[-1,1].map(q=>lock(rel([q*.86,-1.52,.32],[q*.84,-1.66,.33],[q*.84,-1.8,.32]),.09,.03))),
  sides:()=>many(spots(170,(x,y,z)=>y>-.36&&y<.26&&z<.34&&(abs(x)>.6||z<0),1.01,.18),.06),
+
+ // 2026-12-27: more to choose from.
+ buzz:()=>crown(.05,{line:.5,low:-.3,a:.004,n:60}),
+ fade:()=>join(.05,crown(.045,{line:.5,low:-.24,a:0}),many(spots(230,(x,y,z)=>y>.5||(y>.38&&z>.2&&y>.5-.2*z),1.05,.135),.04)),
+ parted:()=>join(.05,crown(.1,{line:.47,low:-.3,n:24,a:.012}),lock(rel([.42,.88,.3],[-.05,1.08,.34],[-.6,.86,.26],[-.98,.3,.12]),.24,.12),lock(rel([.44,.84,.52],[0,.98,.7],[-.5,.78,.7],[-.93,.26,.42]),.2,.08),lock(rel([.42,.78,.66],[.02,.82,.86],[-.42,.66,.84],[-.84,.3,.6]),.13,.04),lock(rel([.5,.84,.5],[.76,.68,.5],[.95,.28,.32],[.97,-.08,.2]),.15,.06)),
+ quiff:()=>join(.06,crown(.06,{line:.47,low:-.27,n:30,a:.008}),...[-.58,-.3,0,.3,.58].map((x,i)=>lock(rel([x*.95,.62-.12*x*x,.74],[x*1.12-.03,.92,.92-.3*x*x],[x*1.05-.05,1.2-.35*x*x,.55],[x*.9,1.14-.3*x*x,-.05],[x*.8,.95,-.5]),.23,.07,1.08,12))),
+ mohawk:()=>join(.05,crown(.04,{line:.52,low:-.22,a:.003,n:60}),...[...Array(8)].map((_,i)=>{const a=(50+i*18)*PI/180,c=cos(a),n=sin(a);return lock(rel([0,n*.8,c*.8],[.02*(i%2?1:-1),n*1.14,c*1.14-.03],[0,n*1.42+.03,c*1.36-.14]),.23,.06,1.02)})),
+ locs:()=>join(.03,crown(.1,{line:.47,low:-.4,a:0}),...[...Array(17)].map((_,i)=>{const a=(52+i*16)*PI/180,x=sin(a),z=cos(a),l=-.52-.1*(i%3);return lock(rel([x*.35,.94,z*.35],[x*.92,.62,z*.88],[x*1.1,.05,z*1.02],[x*1.08+.03*(i%2?1:-1),l,z*1.0]),.125,.095,1.05,9)}),...[-.62,-.32,-.02,.28,.58].map((x,i)=>lock(rel([x*.4,.94,.35],[x*.95,.78,.72],[x*1.15+.08,.44-.04*(i%2),.97-x*x*.4]),.125,.085))),
+ pixie:()=>join(.05,crown(.1,{line:.42,low:-.36,n:22,a:.015}),lock(rel([.5,.8,.45],[.12,.94,.72],[-.42,.62,.9],[-.8,.2,.68]),.2,.03),lock(rel([.5,.84,.3],[-.1,1.06,.45],[-.7,.72,.5],[-1.0,.14,.3]),.22,.06),lock(rel([.52,.78,.5],[.78,.56,.56],[.95,.1,.4],[.9,-.2,.46]),.14,.02),lock(rel([-.95,.2,.3],[-1.0,-.12,.36],[-.88,-.36,.46]),.12,.02),lock(rel([.4,.76,.62],[.12,.74,.86],[-.2,.5,.96]),.12,.02)),
+ bangs:()=>join(.05,crown(.13,{line:.34,low:-.5}),...[-1,1].flatMap(q=>[lock(rel([q*.2,.88,.2],[q*.88,.55,.42],[q*1.02,-.1,.4],[q*1.0,-.8,.34],[q*.98,-1.4,.36]),.2,.15,1.1,14),lock(rel([q*.3,.84,.0],[q*.98,.45,.05],[q*1.1,-.4,-.05],[q*1.06,-1.4,-.05]),.22,.17,1.08,12)]),
+  both(ell(0,HY-.55,-.42,1.1,1.4,.62),(x,y,z)=>-1.46-(y-HY),.05),...[-.72,-.54,-.36,-.18,0,.18,.36,.54,.72].map(x=>lock(rel([x*.45,.88,.45],[x*.92,.7,.84],[x*1.02,.24,1.0-x*x*.42]),.15,.115))),
+ curlylong:()=>join(.045,crown(.13,{line:.42,low:-.5,a:0}),many([...spots(80,(x,y,z)=>y>-.4&&!(z>.3&&y<.44-.5*max(0,abs(x)-.55)),1.06,.25),...[-1,1].flatMap(q=>[...Array(24)].map((_,i)=>{const c=i%3,w=floor(i/3);return[q*(1.04+.2*sin(i*2.3+w)+.05*c),HY-.1-w*.165+.05*sin(i*5),.36-c*.32+.1*cos(i*1.7+w),.19+.06*sin(i*3.1)]})),...[...Array(30)].map((_,i)=>[(i%6-2.5)*.36,HY-.35-floor(i/6)*.24,-.6+.05*sin(i*3),.26])],.045)),
+ buns:()=>join(.045,crown(.09,{line:.46,low:-.42,n:22,a:.016}),...[-1,1].flatMap(q=>[(x,y,z)=>ell(q*.72,HY+.98,-.1,.37,.35,.36)(x,y,z)+.017*sin(atan2(x-q*.72,z+.1)*3*q+(y-HY)*22),lock(rel([0,.92,.42],[q*.36,.78,.74],[q*.76,.42,.64],[q*.96,-.02,.34]),.15,.03),lock(rel([q*.95,.05,.36],[q*1.02,-.2,.38],[q*.93,-.48,.42]),.055,.012)])),
+ puffs:()=>{const o=join(.05,crown(.09,{line:.47,low:-.4,a:.006,n:40}),...[-1,1].map(q=>lock(rel([0,.94,.4],[q*.36,.8,.72],[q*.74,.5,.62],[q*.9,.35,.2]),.12,.08))),b=[-1,1].map(q=>ell(q*1.08,HY+.68,-.18,.55,.54,.5));return(x,y,z)=>{const h=o(x,y,z);let d=min(b[0](x,y,z),b[1](x,y,z));if(d<.2)d-=.03*sin(x*17+1.3*sin(y*9))*sin(y*17+sin(z*8))*sin(z*17+cos(x*7))+.008*sin(x*32)*sin(y*31)*sin(z*33);return smin(h,d,.05)}},
+ halfup:()=>join(.06,crown(.12,{line:.44,low:-.5,n:22,a:.016}),(x,y,z)=>ell(0,HY+1.1,-.2,.33,.3,.32)(x,y,z)+.016*sin(atan2(x,z+.2)*3+y*24),...[-1,1].flatMap(q=>[lock(rel([q*.06,.9,.4],[q*.45,.78,.7],[q*.82,.42,.62],[q*.98,.1,.2]),.16,.08),lock(rel([q*.4,.7,-.1],[q*.98,.35,.12],[q*1.06,-.3,.2],[q*.98,-.9,.26],[q*1.08,-1.36,.3]),.2,.05,1.2,14)]),both(ell(0,HY-.52,-.42,1.06,1.3,.6),(x,y,z)=>-1.38-(y-HY)+.06*sin(x*12),.1)),
+ sidebraid:()=>join(.045,crown(.11,{line:.44,low:-.45,n:20,a:.015}),lock(rel([-.4,.88,.4],[.02,.88,.76],[.5,.62,.8],[.9,.12,.52],[.98,-.3,.4]),.18,.1),lock(rel([-.4,.88,.4],[-.66,.66,.62],[-.92,.2,.46],[-.96,-.2,.3]),.15,.06),lock(rel([.98,.1,-.1],[1.0,-.25,.2],[.95,-.45,.4]),.24,.16),many([...Array(8)].flatMap((_,i)=>[[.95-.035*i+.075*(i%2?1:-1),HY-.45-i*.15,.42+.03*i,.17-.008*i]]),.03),lock(rel([.7,-1.68,.64],[.68,-1.84,.65],[.67,-1.98,.64]),.1,.03)),
+ updo:()=>join(.05,crown(.17,{line:.46,low:-.36,n:16,a:.022}),(x,y,z)=>ell(0,HY+1.06,-.36,.52,.4,.46)(x,y,z)+.022*sin(atan2(x,z+.36)*2+y*17),...[-1,1].map(q=>lock(rel([q*.05,.92,.5],[q*.45,.86,.74],[q*.86,.5,.58],[q*1.04,.05,.24]),.2,.1)),lock(rel([-.3,.86,.62],[0,.84,.84],[.4,.66,.84]),.13,.05)),
  curls:()=>join(.05,crown(.13,{line:.44,low:-.3,a:0}),many(spots(74,(x,y,z)=>y>-.34&&!(z>.3&&y<.4-.6*max(0,abs(x)-.6)),1.1,.29),.045)),
 };
 // Under a hat only what comes out below its band is left.
 const band=(x,y,z)=>y-HY-.34-.16*z,under=f=>(x,y,z)=>smax(f(x,y,z),band(x,y,z)-.02,.12);
-const TIES={ponytail:()=>[mesh(new T.TorusGeometry(.17,.06,14,30),P('#ff6b5e'),m=>{m.position.set(.62,HY+.98,-.44);m.lookAt(2,HY+2.1,-.6)})],pigtails:()=>[-1,1].map(q=>mesh(new T.TorusGeometry(.15,.06,14,30),P('#ffc93c'),m=>{m.position.set(q*1.11,HY+.46,-.18);m.lookAt(q*3,HY+.7,.1)})),braids:()=>[-1,1].map(q=>mesh(new T.TorusGeometry(.075,.04,12,24),P('#ff6b5e'),m=>{m.position.set(q*.855,HY-1.5,.32);m.rotation.x=PI/2}))};
+const TIES={sidebraid:()=>[mesh(new T.TorusGeometry(.085,.045,12,24),P('#ffc93c'),m=>{m.position.set(.71,HY-1.66,.64);m.rotation.x=PI/2})],ponytail:()=>[mesh(new T.TorusGeometry(.17,.06,14,30),P('#ff6b5e'),m=>{m.position.set(.62,HY+.98,-.44);m.lookAt(2,HY+2.1,-.6)})],pigtails:()=>[-1,1].map(q=>mesh(new T.TorusGeometry(.15,.06,14,30),P('#ffc93c'),m=>{m.position.set(q*1.11,HY+.46,-.18);m.lookAt(q*3,HY+.7,.1)})),braids:()=>[-1,1].map(q=>mesh(new T.TorusGeometry(.075,.04,12,24),P('#ff6b5e'),m=>{m.position.set(q*.855,HY-1.5,.32);m.rotation.x=PI/2}))};
 
 // ── Hats ──────────────────────────────────────────────────────────────────
 // Made upright round the head's middle, then set on it leaning back a little.
@@ -218,6 +249,13 @@ const CLOTHES={
    ...[-1,1].map(q=>clay(box(q*.32,.82,.38,.13,.1,.06,.045),CLOTH,B.body,.018)),button(.2,1.02,.47,'#fff4de'),button(.2,.8,.49,'#fff4de'),pants('#8a6a4a'),...boots('#5a3b2c','#c79a63')],arm:{sleeve:.9,cuff:P('#fff4de'),puff:.02}}),
  raincoat:()=>{const c=(x,y,z)=>{const t=cl((1.3-y)/.8);return smax((hypot(x,z*1.13)-mix(.42,.62,t))*.9,smax(y-1.42,.46-y,.06),.12)};return{torso:[clay(join(.08,c,top(.8,.05)),M('tint','#ffffff',{roughness:.42})),clay(cut(ell(0,1.5,-.02,.5,.17,.45),ell(0,1.63,.12,.3,.22,.32),.05),M('tint','#ffffff',{roughness:.42}),B.body,.02),...[1.2,.96,.72].map((y,i)=>button(0,y,.45+i*.055,'#fff4de',.055)),
    ...[-1,1].map(q=>clay(box(q*.32,.72,.44,.13,.045,.05,.035),M('tint','#ffffff',{roughness:.42}),B.body,.018)),...legsS(),...boots('#ffc93c','#fff4de')],arm:{sleeve:.9,m:M('tint','#ffffff',{roughness:.42}),puff:.05}}},
+
+ skirt:()=>{const sk=(x,y,z)=>{const q=atan2(x,z),t=cl((.98-y)/.55),r=mix(.42,.72,pow(t,.8))+.03*t*sin(q*14);return max((hypot(x,z*1.12)-r)*.8,smax(y-.98,.46-y,.04))},m=P('#4a5f98',{roughness:.9});return{torso:[clay(top(.86,.045),CLOTH),neckline(.25,1.47,P('#fff4de'),.05),clay(sk,m),clay(both(grow(torsoF,.07),(x,y,z)=>abs(y-.95)-.045,.02),P('#ffc93c')),
+   (()=>{const h=new T.Shape();h.moveTo(0,-.12);h.bezierCurveTo(-.2,.02,-.11,.15,0,.06);h.bezierCurveTo(.11,.15,.2,.02,0,-.12);return mesh(new T.ExtrudeGeometry(h,{depth:.02,bevelEnabled:true,bevelSize:.018,bevelThickness:.018,bevelSegments:4}),P('#fff4de'),m=>{m.position.set(0,1.16,chest(1.16,.05));m.rotation.x=-.2})})(),...legsS(),...socks(),...shoes('#f1f4f7','#ff9ec0')],arm:{sleeve:.4,puff:.03}}},
+ shirt:()=>({torso:[clay(top(.6,.035),P('#fff4de',{roughness:.9})),clay(cut(top(.6,.075),(x,y,z)=>max(abs(x)-.02-.42*max(0,y-.98),-z),.03),CLOTH),neckline(.24,1.47,P('#fff4de'),.06),...[-1,1].map(q=>clay(ell(q*.13,1.36,chest(1.36,.13),.12,.085,.05),CLOTH,B.body,.014)),clay(ball(0,1.36,chest(1.36,.15),.05),CLOTH,B.body,.014),button(0,1.0,chest(1.0,.1),'#ffd257',.036),button(0,.84,chest(.84,.1),'#ffd257',.036),pants('#454a5e'),...shoes('#3b2f3a','#1f1a22')],arm:{sleeve:.93,m:P('#fff4de',{roughness:.9}),cuff:P('#ffe3b0')}}),
+ sport:()=>({torso:[clay(top(.6,.06),CLOTH),clay(both(both(grow(torsoF,.07),(x,y,z)=>abs(x)-.022,.01),(x,y,z)=>max(-z,.62-y),.01),P('#fff4de'),B.body,.016),neckline(.27,1.47,CLOTH,.085),mesh(new T.BoxGeometry(.045,.085,.03),P('#ffd257',{roughness:.3}),m=>m.position.set(0,1.34,chest(1.34,.085))),pants('tint',.27,.225),...[-1,1].map(q=>clay(both(leg(q,.66,.27,.255,.235),(x,y,z)=>max(abs(z-.02)-.045,(q>0?.3-x:x+.3)),.012),P('#fff4de'),B.body,.016)),...shoes('#f1f4f7','#ff6b5e')],arm:{sleeve:.93,cuff:P('#fff4de'),puff:.01}}),
+ cardigan:()=>{const sk=(x,y,z)=>{const q=atan2(x,z),t=cl((.95-y)/.7),r=mix(.45,.66,pow(t,.8))+.022*t*sin(q*10);return max((hypot(x,z*1.12)-r)*.85,smax(y-.95,.25-y,.05))};return{torso:[clay(top(.8,.03),P('#fff4de',{roughness:.9})),clay(sk,P('#7a5470',{roughness:.9})),clay(cut(top(.62,.085),(x,y,z)=>max(abs(x)-.15,-z),.05),CLOTH),neckline(.25,1.46,P('#fff4de'),.06),
+   ...[...Array(11)].map((_,i)=>{const t=(i-5)/5,y=1.3+.13*t*t;return button(t*.24,y,chest(y,.09)-.13*t*t,'#fffdf6',.038)}),...[1.05,.88,.72].map(y=>button(.21,y,chest(y,.09)-.03,'#ffd257',.04)),...shoes()],arm:{sleeve:.9,cuff:CLOTH,puff:.02}}},
  captain:()=>({torso:[clay(top(.58,.06),CLOTH),clay(both(both(grow(torsoF,.075),(x,y,z)=>max(abs(x)-.17-.22*max(0,y-1.1),-z),.03),(x,y,z)=>1.12-y-0,.03),P('#fff4de')),neckline(.27,1.47,P('#fff4de'),.07),clay(both(grow(torsoF,.08),(x,y,z)=>abs(y-.68)-.05,.02),P('#3b2a2a')),mesh(new T.TorusGeometry(.07,.02,10,24),P('#ffd257',{roughness:.3}),m=>{m.position.set(0,.68,.5)}),...[-1,1].flatMap(q=>[.86,1.0].map(y=>button(q*.15,y,.47,'#ffd257',.05))),...[-1,1].flatMap(q=>[clay(ell(q*.45,1.42,0,.17,.06,.15),P('#ffd257',{roughness:.4}),B.body,.018)]),pants('#fff4de'),...shoes('#3b2f3a','#1f1a22')],arm:{sleeve:.9,cuff:P('#ffd257',{roughness:.4})}}),
 };
 
@@ -250,7 +288,8 @@ const spot=(x,y,z)=>{const v=V(x,y,z);root.updateMatrixWorld(true);v.applyMatrix
 try{
  const head=()=>[clay(headF,SKIN,B.head,.026),clay(nose,SKIN,[-.2,HY-.35,.7,.2,HY,1.1],.012)],H1=head(),blob=clay(grow(torsoF,.02),SKIN);
  await shot('head',H1,'skin');
- for(const[n,f]of Object.entries(FACES)){if(!want('face_'+n))continue;const{eyes,rest,same}=f(),b=[-1,1].map(blush);for(const t of['plain','hair'])await shot(`face_${n}_${t}`,[...eyes,...rest,...b],t,H1);if(!same)await shot(`face_${n}_shut`,[...[-1,1].flatMap(q=>shut(q,-1)),...rest,...b],'plain',H1)}
+ for(const[n,f]of Object.entries(FACES)){if(!want('face_'+n))continue;const{eyes,rest,same,own,s=1,shut:up=1}=f(),b=[-1,1].map(blush);if(!own){await shot(`face_${n}_lash`,[-1,1].flatMap(q=>same||(n=='wink'&&q>0)?lidShut(q,up):lid(q,s)),'plain',H1)}for(const t of['plain','hair','iris'])await shot(`face_${n}_${t}`,[...eyes,...rest,...b],t,H1);if(!same)await shot(`face_${n}_shut`,[...[-1,1].flatMap(q=>shut(q,-1)),...rest,...b],'plain',H1)}
+ if(want('lash_shut'))await shot('lash_shut',[-1,1].flatMap(q=>lidShut(q,-1)),'plain',H1);
  for(const[n,f]of Object.entries(BEARDS))if(want('beard_'+n))await shot('beard_'+n,[f()],'hair',H1);
  for(const[n,f]of Object.entries(HAIRS)){if(!want('hair_'+n))continue;const F=f();for(const u of[0,1]){const m=[clay(u?under(F):F,HAIR,B.hair,.026),...(TIES[n]?.()??[]).filter(()=>!u||n!='ponytail')],k=`hair_${n}${u?'_u':''}`;await shot(k+'_back',m,'hair');await shot(k+'_backp',m,'plain');await shot(k,m,'hair',[...H1,blob]);await shot(k+'_p',m,'plain',[...H1,blob])}}
  for(const[n,f]of Object.entries(HATS)){if(!want('hat_'+n))continue;const m=f(),h=OPEN.has(n)&&n!='bow'?[...H1,clay(n=='headphones'?crown(.1,{a:0}):grow(hd,.13),SKIN,B.head,.03)]:H1;for(const t of['tint','plain'])await shot(`hat_${n}_${t}`,m,t,n=='party'?H1:h)}

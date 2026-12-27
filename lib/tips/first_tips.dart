@@ -21,6 +21,8 @@ import '../ui/tokens.dart';
 
 enum FirstTip {
   village,
+  planet,
+  swap,
   journey,
   villager,
   villagerHome,
@@ -56,8 +58,16 @@ extension FirstTipText on FirstTip {
   FirstTipInfo get info => switch (this) {
         FirstTip.village => const FirstTipInfo(
             title: 'Your village',
-            text: 'Start your first word on the gold star. Every word after it must touch your village.',
+            text: 'Tap a letter, then tap a square. Your first word goes on the gold star, and every word after it must touch your village.',
             icon: Icons.star_rounded),
+        FirstTip.planet => const FirstTipInfo(
+            title: 'Your planet, up close',
+            text: 'Drag to look around and pinch to zoom. Tap Build to go back to your letters.',
+            icon: Icons.public_rounded),
+        FirstTip.swap => const FirstTipInfo(
+            title: 'Stuck on your letters?',
+            text: 'Swap gives you new ones. One is free every hour.',
+            icon: Icons.swap_horiz_rounded),
         FirstTip.journey => const FirstTipInfo(
             title: 'What to build next',
             text: 'Every region has its own buildings. Your whole climb is on Me.',
@@ -88,7 +98,7 @@ extension FirstTipText on FirstTip {
             icon: Icons.auto_stories_rounded),
         FirstTip.shop => const FirstTipInfo(
             title: "Mr. W's Shop",
-            text: 'Spend your coins on streak freezes, tile colours and Swap packs. Tap something to buy it.',
+            text: 'Spend your coins on streak freezes, tile colors and Swap packs. Tap something to buy it.',
             icon: Icons.storefront_rounded),
         FirstTip.family => const FirstTipInfo(
             title: 'Your family',

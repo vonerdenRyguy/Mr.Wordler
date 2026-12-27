@@ -14,10 +14,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/daily/daily_seed.dart';
 import 'package:namer_app/daily/word_of_the_day.dart';
 import 'package:namer_app/main.dart';
+import 'package:namer_app/players/players.dart';
 import 'package:namer_app/screens/home_tips.dart';
 import 'package:namer_app/screens/infinite_estate_screen.dart';
 import 'package:namer_app/screens/me_climb.dart';
 import 'package:namer_app/settings/settings_controller.dart';
+import 'package:namer_app/tour/home_tour.dart';
 import 'package:namer_app/ui/home_nav.dart';
 import 'package:namer_app/util/theme_notifier.dart';
 import 'package:provider/provider.dart';
@@ -44,42 +46,61 @@ void main() {
 
   const playTip = 'Visit your village and spell HUT or BOAT on the Sunny Shore to raise your first building.';
 
-  testWidgets('the first time, a welcome walks through the game; Skip hides it for good', (tester) async {
+  testWidgets('the first time, a tour points at the real things; Skip hides it for good', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await pumpHome(tester);
-    expect(find.text('Welcome to Mr. Wordler!'), findsOneWidget);
+    expect(find.text('Welcome to Letterra!'), findsOneWidget);
     await tester.tap(find.text('Skip'));
     await tester.pumpAndSettle();
-    expect(find.text('Welcome to Mr. Wordler!'), findsNothing);
+    expect(find.byType(HomeTour), findsNothing);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool(SettingsController.homeIntroSeenKey), isTrue);
   });
 
-  testWidgets('the welcome ends on how to swipe around; Got it hides it', (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    await pumpHome(tester);
-    for (final title in ['Make words', 'Swipe to look around']) {
-      await tester.tap(find.text('Next').evaluate().isNotEmpty ? find.text('Next') : find.text('Got it'));
+  for (final (size, text) in [(const Size(390, 844), 1.0), (const Size(360, 640), 1.7)]) {
+    testWidgets('the tour goes through every page, then the level, who you are, and the village ($size)', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.platformDispatcher.textScaleFactorTestValue = text;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpHome(tester, size: size);
+      for (final title in [
+        'Your village', 'Today', 'The carnival', 'Coins', 'This is you', 'Your climb', 'Family', "That's everything!" //
+      ]) {
+        await tester.tap(find.byKey(const ValueKey('tour-next')));
+        await tester.pumpAndSettle();
+        expect(find.text(title), findsWidgets);
+        expect(tester.takeException(), isNull);
+        // The card keeps off what it talks about, and stays on the screen.
+        final card = tester.getRect(find.byKey(const ValueKey('tour-next')));
+        expect((Offset.zero & size).contains(card.center), isTrue);
+      }
+      expect(find.text('Skip'), findsNothing);
+      await tester.tap(find.text("Let's build!"));
       await tester.pumpAndSettle();
-      expect(find.text(title), findsOneWidget);
-    }
-    expect(find.text('Skip'), findsNothing);
 
-    await tester.tap(find.text('Got it'));
-    await tester.pumpAndSettle();
-    expect(find.text('Swipe to look around'), findsNothing);
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getBool(SettingsController.homeIntroSeenKey), isTrue);
+      expect(find.text('Pick your word level'), findsOneWidget);
+      await tester.ensureVisible(find.text('Sprout'));
+      await tester.tap(find.text('Sprout'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Use Sprout'));
+      await tester.pumpAndSettle();
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(SettingsController.wordLevelKey), 'sprout');
 
-    // A new player picks a word level straight after the story.
-    expect(find.text('Pick your word level'), findsOneWidget);
-    await tester.tap(find.text('Sprout'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Use Sprout'));
-    await tester.pumpAndSettle();
-    expect(find.text('Pick your word level'), findsNothing);
-    expect(prefs.getString(SettingsController.wordLevelKey), 'sprout');
-  });
+      expect(find.text('Who are you?'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('person-kind-girl')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text("That's me!"));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('me-name-field')), 'Ada');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      final me = (jsonDecode(prefs.getString(PlayersController.prefsKey)!) as Map)['players'][0] as Map;
+      expect(me['name'], 'Ada');
+      expect(me['look'], endsWith(',g,0'));
+      expect(find.byType(InfiniteEstateScreen), findsOneWidget);
+    });
+  }
 
   testWidgets('tapping the coins opens the Shop, and Me no longer has a Shop button', (tester) async {
     SharedPreferences.setMockInitialValues({});

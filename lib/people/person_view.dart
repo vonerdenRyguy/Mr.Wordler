@@ -107,9 +107,11 @@ List<PersonPart> partsOf(PersonLook look, {bool wave = false, bool blink = false
   clothes('_l');
   if (!wave) clothes('_r');
   add('head', skin);
-  final shut = 'face_${look.face}_shut';
-  add(blink && kPersonParts.containsKey(shut) ? shut : 'face_${look.face}_plain');
-  add('face_${look.face}_hair', hair);
+  final face = 'face_${look.face}', closed = blink && kPersonParts.containsKey('${face}_shut');
+  add(closed ? '${face}_shut' : '${face}_plain');
+  if (!closed) add('${face}_iris', kEyeShades[look.eyes]);
+  add('${face}_hair', hair);
+  if (look.kind == PersonKind.girl) add(closed ? 'lash_shut' : '${face}_lash');
   if (look.beard != 'none') add('beard_${look.beard}', hair);
   if (look.glasses != 'none') add('glasses_${look.glasses}');
   if (hairShows) {
@@ -332,7 +334,8 @@ class _FacePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     const w = 655.0, h = 756.0;
     final tall = const {'wizard', 'party', 'beanie', 'crown', 'cap'}.contains(look.hat);
-    final wide = tall || look.hair == 'afro' || look.hair == 'curls' || look.hair == 'spiky' || const {'straw', 'explorer'}.contains(look.hat);
+    final hair = kOpenHats.contains(look.hat) ? kPersonParts['hair_${look.hair}'] : null;
+    final wide = tall || (hair != null && (hair.$3 < 112 || hair.$4 > 440)) || const {'straw', 'explorer'}.contains(look.hat);
     final (Offset mid, double across) = switch (crop) {
       PersonCrop.body => (const Offset(0.5 * w, 0.745 * h), 330),
       _ => (Offset(kPersonHead.dx * w, kPersonHead.dy * h - (tall ? 48 : wide ? 22 : 6)), tall ? 500 : wide ? 480 : 420),

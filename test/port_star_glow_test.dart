@@ -216,7 +216,7 @@ void main() {
       (tester) async {
     await start(tester);
     await enter(tester);
-    expect(find.textContaining('Your first word must cover the gold star'), findsOneWidget);
+    expect(find.textContaining("Let's spell HUT!"), findsOneWidget);
     expect(find.byType(GoldStarMark), findsOneWidget);
     expect(box(tester).read(startCellProvider), isNotNull);
     final star = box(tester).read(startCellProvider)!;

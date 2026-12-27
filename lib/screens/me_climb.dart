@@ -162,6 +162,8 @@ class MeClimb extends ConsumerStatefulWidget {
     this.lanternLighter = false,
     this.waiting = 0,
     this.onRename,
+    this.dressKey,
+    this.nextKey,
     this.onVillagers,
     required this.onBuild,
   });
@@ -179,6 +181,9 @@ class MeClimb extends ConsumerStatefulWidget {
   final PersonLook look;
   final String letter;
   final VoidCallback? onRename;
+
+  /// Where you with your hanger and the Next bar are, for the first tour.
+  final GlobalKey? dressKey, nextKey;
 
   /// spec-19: you have lit the Great Lantern.
   final bool lanternLighter;
@@ -440,7 +445,7 @@ class _MeClimbState extends ConsumerState<MeClimb> {
                     valueListenable: _away,
                     builder: (_, away, __) => away
                         ? _BackBar(onTap: () => _goTo(_here), look: widget.look, letter: widget.letter)
-                        : _NextBar(text: climbNextLine(_stops), onTap: () => _tapped(_here)),
+                        : _NextBar(key: widget.nextKey, text: climbNextLine(_stops), onTap: () => _tapped(_here)),
                   ),
                 ),
               ]),
@@ -453,7 +458,7 @@ class _MeClimbState extends ConsumerState<MeClimb> {
   // From the top down, so the steps of one island lie over the island above.
   List<Widget> _everything(_Layout lay, int from, int to, {bool small = false}) {
     final tapsAt = <Widget>[], names = <Widget>[];
-    Widget? you;
+    Widget? you, hanger, spot;
     final out = <Widget>[];
     for (var i = to; i >= from; i--) {
       final stop = i < _peak ? _stops[i] : null;
@@ -587,10 +592,23 @@ class _MeClimbState extends ConsumerState<MeClimb> {
           height: tall * 1.06,
           child: _YouTap(name: widget.playerName ?? '', lanternLighter: widget.lanternLighter, onTap: widget.onRename!),
         );
+        hanger = Positioned(
+          left: foot.dx + tall * .36,
+          top: foot.dy - tall * .86,
+          child: _Hanger(onTap: widget.onRename!),
+        );
+        spot = Positioned(
+          key: widget.dressKey,
+          left: foot.dx - tall * .36,
+          top: foot.dy - tall,
+          width: tall * .72 + 52,
+          height: tall * 1.06,
+          child: const IgnorePointer(child: SizedBox.expand()),
+        );
       }
     }
     // Taps last: they lie over every picture.
-    return [...out, ...names, ...tapsAt, if (you != null) you];
+    return [...out, ...names, ...tapsAt, if (you != null) you, if (hanger != null) hanger, if (spot != null) spot];
   }
 
   bool _aheadAt(int i) => i == _peak ? !widget.lanternLighter : !_open(_stops[i]);
@@ -723,6 +741,36 @@ class _YouTap extends StatelessWidget {
       );
 }
 
+/// A clothes hanger beside you: change how you look.
+class _Hanger extends StatelessWidget {
+  const _Hanger({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        // (Tapping yourself says the same out loud.)
+        child: GestureDetector(
+          key: const ValueKey('me-hanger'),
+          onTap: () {
+            playSfx(context, Sfx.tap);
+            onTap();
+          },
+          child: Container(
+            width: 50,
+            height: 50,
+            decoration: BoxDecoration(
+              color: WColors.sun,
+              shape: BoxShape.circle,
+              border: Border.all(color: WColors.ink, width: WSize.outline),
+              boxShadow: wLip(WSize.lipSmall),
+            ),
+            child: const Icon(Icons.checkroom, size: 30, color: WColors.ink),
+          ),
+        ),
+      );
+}
+
 /// How tall you stand, against your island's width.
 const kYouTall = .285;
 
@@ -779,7 +827,7 @@ class _Label extends StatelessWidget {
 
 /// The cream bar: what comes next. A tap opens your island's list.
 class _NextBar extends StatelessWidget {
-  const _NextBar({required this.text, required this.onTap});
+  const _NextBar({super.key, required this.text, required this.onTap});
 
   final String text;
   final VoidCallback onTap;
