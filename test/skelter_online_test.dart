@@ -137,17 +137,13 @@ void main() {
     }
 
     Future<void> open(WidgetTester tester) async {
-      await openTent(tester, 'skelter', 'skelter-open');
-      await tester.ensureVisible(find.byKey(const ValueKey('skelter-open')));
-      await tester.tap(find.byKey(const ValueKey('skelter-open')));
-      await tester.pumpAndSettle();
+      await playCard(tester, 'skelter');
     }
 
     testWidgets("Sam steps, Nana steps, Sam finishes and collects 10 once; the slide is the family's", (tester) async {
       final (c, nana, fid) = await asSam(tester);
       expect(c.read(skelterTableProvider).mode, SkelterMode.online);
-      await lookAt(tester, 'skelter');
-      expect(onSheet('CAT to DOG, 3 steps to go. Your turn!'), findsOneWidget);
+      expect(onCard('skelter', 'Turn CAT into DOG.'), findsOneWidget);
       expect(c.read(slideWaitingProvider), 1);
       final nanaUid = nana.account!.uid;
 
@@ -162,8 +158,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('skelter-back-fair')));
       await tester.pumpAndSettle();
-      await lookAt(tester, 'skelter');
-      expect(onSheet("Sam added COT. Wait for someone else's step."), findsOneWidget);
+      expect(onCard('skelter', 'Sam added COT. Someone else is next.'), findsOneWidget);
 
       // Nana steps from her phone.
       await tester.runAsync(() async {
@@ -171,8 +166,7 @@ void main() {
         await _settle();
       });
       await tester.pumpAndSettle();
-      await lookAt(tester, 'skelter');
-      expect(onSheet('DOT to DOG, 1 step to go. Your turn!'), findsOneWidget);
+      expect(onCard('skelter', 'Turn DOT into DOG. Your turn!'), findsOneWidget);
       expect(c.read(slideWaitingProvider), 1);
 
       await c.read(portfolioProvider.notifier).ready;
@@ -181,7 +175,7 @@ void main() {
       await change(tester, 2, 'G');
       await tester.tap(find.byKey(const ValueKey('skelter-slide')));
       await tester.pumpAndSettle();
-      expect(find.text('Down together, on par!'), findsOneWidget);
+      expect(find.text('Down together!'), findsOneWidget);
       expect(find.text('Nana'), findsOneWidget);
       expect(find.text('+10 coins'), findsOneWidget);
       expect(c.read(portfolioProvider).currency, before + 10);
@@ -217,7 +211,7 @@ void main() {
         await _settle();
       });
       await tester.pumpAndSettle();
-      expect(find.text('Down together, on par!'), findsOneWidget);
+      expect(find.text('Down together!'), findsOneWidget);
       expect(find.text('+10 coins'), findsNothing, reason: 'Sam added no step');
       expect(c.read(fairProvider).slidesSeen, contains('s1'));
       expect(c.read(fairProvider).claimed, isEmpty);

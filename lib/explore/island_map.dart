@@ -204,7 +204,7 @@ class IslandMap {
   }
 
   /// The Letterra map for the person on harbor [slot] (spec-18). Only the
-  /// first villager, the Meadow path and the shrines depend on the slot;
+  /// villagers, the Meadow path and the shrines depend on the slot;
   /// everything else is the same for everyone with the same [seed].
   factory IslandMap.letterra({
     required int seed,
@@ -485,6 +485,7 @@ class IslandMap {
       _placeMeadowPath(result, used);
       _placeLoreTablets(result, used);
       _bringShrinesNear(result, used);
+      _bringVillagersNear(result, used);
     }
 
     return result;
@@ -560,6 +561,73 @@ class IslandMap {
       final cell = options.elementAt(rng.nextInt(options.length));
       used.add(cell);
       result[i] = SpecialTile(id: tile.id, kind: tile.kind, cell: cell, shrine: kind);
+    }
+  }
+
+  /// Where each villager is stuck on your own climb: how far from the Lantern
+  /// (your harbor is at $kHarborDistance), lowest first in each region. The
+  /// first four Woods villagers and those above them keep the region they had.
+  static const _villagerAt = {
+    'v15': 210.0, // the Shore
+    'v12': 193.0, 'v13': 183.0, 'v14': 172.0, // the Meadow
+    'v1': 161.0, 'v2': 152.0, 'v3': 142.0, 'v4': 133.0, 'v16': 125.0, // the Woods
+    'v5': 113.0, 'v6': 106.0, 'v7': 99.0, 'v8': 92.0, 'v17': 84.0, // the Hills
+    'v9': 75.0, 'v10': 69.0, 'v11': 62.0, 'v18': 53.0, 'v19': 45.0, // the Mountains
+  };
+
+  /// How far a villager keeps from every shrine, so no word finds both.
+  static const villagerShrineGap = 8;
+
+  /// Ryan, 2026-12-26: the shared spots mostly lay on land you can't build on
+  /// (one harbor could only ever find one villager), and one stood right next
+  /// to a shrine. So each of the others waits on your own climb, first on one
+  /// side of the way up and then the other. Last of all: nothing else moves,
+  /// and whoever has moved in already keeps the home square in their save.
+  void _bringVillagersNear(List<SpecialTile> result, Set<int> used) {
+    final rng = math.Random(seed ^ 0x26C ^ slot);
+    final everyone = {for (var s = 0; s < kHarborSlots; s++) s};
+    final a = slotAngle(slot), home = homes.first;
+    int apart(int a, int b) => math.max(
+        (a ~/ boardWidth - b ~/ boardWidth).abs(), (a % boardWidth - b % boardWidth).abs());
+    final shrines = [for (final t in result) if (t.kind == SpecialKind.shrine) t.cell];
+    final folk = [home];
+    var left = rng.nextBool();
+    for (final MapEntry(key: id, value: at) in _villagerAt.entries) {
+      final i = result.indexWhere((t) => t.id == id);
+      if (i < 0) continue;
+      left = !left;
+      final wide = math.min(20.0, at * .28);
+      final ring = ringForBand(bandAt(kLanternRow + at.round(), kLanternCol));
+      List<int> spots(int gap) {
+        final out = <int>{};
+        for (var along = at - 3; along <= at + 3; along++) {
+          for (var side = 4.0; side <= wide; side++) {
+            final s = left ? -side : side;
+            final r = (kLanternRow + along * math.cos(a) - s * math.sin(a)).round();
+            final c = (kLanternCol + along * math.sin(a) + s * math.cos(a)).round();
+            final cell = r * boardWidth + c;
+            if (ringAt(r, c) != ring) continue;
+            if (used.contains(cell) || isWater(r, c) || isBay(r, c, {slot}) || isReserved(r, c, {slot})) continue;
+            if (landOwner(r, c, slot, everyone) != null) continue;
+            if (shrines.any((s) => apart(s, cell) < villagerShrineGap)) continue;
+            if (folk.any((f) => apart(f, cell) < gap)) continue;
+            out.add(cell);
+          }
+        }
+        return out.toList();
+      }
+
+      var options = spots(8);
+      if (options.isEmpty) {
+        left = !left;
+        options = spots(8);
+      }
+      if (options.isEmpty) options = spots(4);
+      if (options.isEmpty) continue;
+      final cell = options[rng.nextInt(options.length)];
+      used.add(cell);
+      folk.add(cell);
+      result[i] = SpecialTile(id: id, kind: SpecialKind.villager, cell: cell);
     }
   }
 

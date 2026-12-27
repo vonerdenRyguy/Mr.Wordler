@@ -99,7 +99,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _SoundCard(
             icon: Icons.music_note,
             title: 'Music',
-            note: 'Soft tunes in your village, the Daily and the Letter Fair.',
+            note: 'Soft tunes in your village, the Daily and the carnival.',
             on: settings.musicOn,
             volume: settings.musicVolume,
             onOn: controller.setMusicOn,

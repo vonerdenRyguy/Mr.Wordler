@@ -1,8 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../letterra/globe_art.dart';
-import '../letterra/planet.dart' show Band;
+import '../letterra/planet.dart' show Band, kLanternCol, kLanternRow;
 import '../settings/settings_controller.dart';
 import '../sound/sound_service.dart';
 import '../ui/chunky_card.dart';
@@ -10,10 +12,11 @@ import '../ui/tokens.dart';
 import '../ui/wordler_scaffold.dart';
 import '../village/block_homes.dart' show HomeKind;
 import '../village/magic_word.dart' show whereToBuild;
+import '../villagers/families.dart';
 import '../villagers/village_book.dart';
 import '../villagers/villager_look.dart';
 import '../villagers/word_asks.dart';
-import 'home_screen.dart' show ambientMotionProvider;
+import '../ui/bob.dart' show ambientMotionProvider;
 import 'homes_screens.dart';
 import 'villager_figure.dart';
 import 'villagers_screens.dart' show VillagerHomes, VillagerHost;
@@ -62,11 +65,14 @@ class _VillagerAlbumPageState extends ConsumerState<VillagerAlbumPage> with Sing
         // Those who want something first, then everyone met, then the hidden.
         bool wants(Villager v) => asks.containsKey(v.id) || v.wish != null;
         final met = [...book.villagers]..sort((a, b) {
-            int rank(Villager v) => asks.containsKey(v.id) ? 0 : (v.wish != null ? 1 : 2);
+            int rank(Villager v) => asks.containsKey(v.id) ? 0 : (v.wish != null ? 1 : isKid(v.id) ? 3 : 2);
             final r = rank(a).compareTo(rank(b));
             return r != 0 ? r : a.id.compareTo(b.id);
           });
-        final hidden = [for (final s in slots) if (book.byId(s.id) == null) s];
+        // The nearest to the shore first: those can be reached soonest.
+        double far(int cell) => math.sqrt(math.pow(cell ~/ host.islandMap.boardWidth - kLanternRow, 2) + math.pow(cell % host.islandMap.boardWidth - kLanternCol, 2));
+        final hidden = [for (final s in slots) if (book.byId(s.id) == null) s]
+          ..sort((a, b) => far(b.cell).compareTo(far(a.cell)));
         final places = <Widget>[
           for (final v in met)
             _Met(
@@ -97,7 +103,8 @@ class _VillagerAlbumPageState extends ConsumerState<VillagerAlbumPage> with Sing
               Text(
                 book.count == 0
                     ? 'Nobody lives here yet. Spell a word over a faint outline to bring someone home.'
-                    : '${book.count} of ${slots.length} found. Tap one to say hello.',
+                    : '${book.grownUps.length} of ${slots.length} found'
+                        '${book.kids.isEmpty ? '' : ', and ${book.kids.length} little ${book.kids.length == 1 ? 'one' : 'ones'}'}. Tap one to say hello.',
                 style: WText.body,
               ),
               for (var i = 0; i < places.length; i += 3) _Shelf(places.skip(i).take(3).toList()),
@@ -198,7 +205,7 @@ class _Met extends StatelessWidget {
     final v = villager;
     return Semantics(
       button: true,
-      label: '${v.name}, ${v.hearts} of 5 hearts${v.bestFriend ? ', best friend' : ''}'
+      label: '${v.name}, ${isKid(v.id) ? 'a child' : '${v.hearts} of 5 hearts'}${v.bestFriend ? ', best friend' : ''}'
           '${ask != null ? ', waiting at the $ask' : (says != null ? ', has a wish' : '')}',
       excludeSemantics: true,
       child: GestureDetector(
@@ -238,7 +245,7 @@ class _Met extends StatelessWidget {
           const SizedBox(height: 18),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: _NameTag(v.name, gold: v.bestFriend)),
           const SizedBox(height: 4),
-          Hearts(filled: v.hearts, size: 14),
+          if (!isKid(v.id)) Hearts(filled: v.hearts, size: 14),
         ]),
       ),
     );

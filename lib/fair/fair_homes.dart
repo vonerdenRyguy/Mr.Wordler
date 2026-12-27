@@ -52,6 +52,13 @@ enum FairGame {
         FairGame.post => 'envelope',
       };
 
+  /// The picture on its carnival card.
+  String get art => switch (this) {
+        FairGame.tug => 'assets/fair/tug.webp',
+        FairGame.slide => 'assets/fair/tower.webp',
+        _ => 'assets/fair/pictures/$picture.png',
+      };
+
   /// The home building's name, as cards say it ("the Fort").
   String get homeName => magicWordFor(home)?.displayName ?? home;
 
@@ -70,7 +77,7 @@ enum FairGame {
   String get helpLine => 'Your $homeName helps: $helper';
 
   /// The line a building card shows.
-  String get cardLine => 'Helps at the Letter Fair: $title. $helper';
+  String get cardLine => 'Helps at the carnival: $title. $helper';
 }
 
 /// The open Fair game this building word is the home of, if any.

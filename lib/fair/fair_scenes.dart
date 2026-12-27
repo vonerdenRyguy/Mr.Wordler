@@ -7,7 +7,7 @@ import '../ui/tokens.dart';
 // spec-37: the game pictures, drawn in code in the same soft, flat style as
 // the island, villagers and planet (they replace four generated JPGs).
 
-enum FairScene { pond, balloon, slide, bottle }
+enum FairScene { pond, balloon, bottle }
 
 /// A duck afloat, looking left (or right when [flip]), with room on its back
 /// for the letter it carries, whose middle is the middle of the box.
@@ -89,8 +89,6 @@ class FairScenePainter extends CustomPainter {
         _pond(canvas, size);
       case FairScene.balloon:
         _balloon(canvas, size);
-      case FairScene.slide:
-        _slide(canvas, size);
       case FairScene.bottle:
         _bottle(canvas, size);
     }
@@ -179,38 +177,6 @@ class FairScenePainter extends CustomPainter {
     canvas.drawRRect(rr, _outline(WColors.ink, 3));
     canvas.drawLine(Offset(basket.left + 4, basket.top + basket.height * 0.35),
         Offset(basket.right - 4, basket.top + basket.height * 0.35), _outline(const Color(0xFF8B5A2B), 2));
-  }
-
-  // ── Helter Skelter: a green hill with a tall painted slide ──────────────
-  void _slide(Canvas canvas, Size s) {
-    _sky(canvas, s, const Color(0xFF8ED4F5), const Color(0xFFD9F1FB));
-    _cloud(canvas, Offset(s.width * 0.82, s.height * 0.16), s.width * 0.05);
-    final hill = Path()
-      ..moveTo(0, s.height * 0.78)
-      ..quadraticBezierTo(s.width * 0.5, s.height * 0.55, s.width, s.height * 0.8)
-      ..lineTo(s.width, s.height)
-      ..lineTo(0, s.height)
-      ..close();
-    canvas.drawPath(hill, _p(const Color(0xFF8CCB5E)));
-    // The tower and its spiral slide.
-    final x0 = s.width * 0.36, x1 = s.width * 0.64;
-    final tower = Rect.fromLTRB(x0, s.height * 0.1, x1, s.height * 0.88);
-    canvas.drawRRect(RRect.fromRectAndRadius(tower, const Radius.circular(10)), _p(const Color(0xFFF3E3C3)));
-    for (var i = 0; i < 4; i++) {
-      final y = tower.top + i * tower.height / 4;
-      final path = Path()
-        ..moveTo(i.isEven ? x0 : x1, y + 6)
-        ..lineTo(i.isEven ? x1 : x0, y + tower.height / 4 - 6);
-      canvas.drawPath(path, _outline(i.isEven ? const Color(0xFFE9573F) : const Color(0xFF3F8AD9), 14));
-    }
-    canvas.drawRRect(RRect.fromRectAndRadius(tower, const Radius.circular(10)), _outline(WColors.ink, 3));
-    final flag = Path()
-      ..moveTo(s.width * 0.5, tower.top)
-      ..lineTo(s.width * 0.5, tower.top - 26)
-      ..lineTo(s.width * 0.58, tower.top - 20)
-      ..lineTo(s.width * 0.5, tower.top - 14);
-    canvas.drawPath(flag, _p(const Color(0xFFF6B93B)));
-    canvas.drawLine(Offset(s.width * 0.5, tower.top), Offset(s.width * 0.5, tower.top - 28), _outline(WColors.ink, 2));
   }
 
   // ── Bottle Words: a strip of sea with a bobbing-ready bottle ────────────

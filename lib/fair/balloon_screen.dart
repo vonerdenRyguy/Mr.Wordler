@@ -688,7 +688,7 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
           ] else
             ChunkyButton(
               key: const ValueKey('balloon-back-fair'),
-              label: 'Back to the fair',
+              label: 'Done',
               expand: true,
               onPressed: () => Navigator.of(context).pop(),
             ),
@@ -785,7 +785,7 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
           const SizedBox(height: WSize.gap2),
           ChunkyButton(
             key: const ValueKey('balloon-back-fair'),
-            label: 'Back to the fair',
+            label: 'Done',
             expand: true,
             onPressed: () => Navigator.of(context).pop(),
           ),

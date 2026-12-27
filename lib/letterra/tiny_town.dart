@@ -225,29 +225,60 @@ class TinyTown {
     for (final t in things) {
       plain.removeAll(t.cells);
     }
+    // Building words first in the order they stand, each where it hides the
+    // fewest letters of plain words (Ryan, 2026-12-26: the well stood on NAME).
     for (final (i, run) in v.buildingRuns.indexed) {
       if (run.cells.isEmpty) continue;
       sail(run.word);
       final n = run.cells.length;
       final across = n > 1 && (run.cells[1] - run.cells[0]).abs() != down.abs();
       // In the middle of its word, the road running past its door.
-      final door = (spot(run.cells.first) + spot(run.cells.last)) / 2;
+      final mid = (spot(run.cells.first) + spot(run.cells.last)) / 2;
+      final ahead = n > 1 ? (spot(run.cells.last) - spot(run.cells.first)) / (n - 1.0) : right;
       final pic = picFor(run.word);
       final full = across ? (n * 0.31).clamp(0.95, pic == 'garden' ? 1.15 : 1.3).toDouble() : 0.95;
-      // Smaller when that uncovers a plain word behind it.
-      int hides(double s) => plain.where((c) {
-            final p = spot(c) - door;
-            final back = -dot(p, front), side = dot(p, right).abs();
-            return side < 1.35 * s + 0.45 && back > 0.6 && back < _back(pic, s) + 1.75 * s + 0.2;
-          }).length;
-      var size = full;
-      if (!flat.contains(pic)) {
-        for (final s in [full * 0.88, full * 0.77]) {
-          if (hides(s) < hides(size)) size = s;
+      // How much is wrong with it standing [back] behind [door] at size [s]:
+      // the letters it hides, then being too near another building, then every
+      // step away from the middle and the full size.
+      final depth = kTownGround[pic]?.front ?? 0.15;
+      double trouble(Offset door, double back, double s) {
+        final wide = kTownHalf[pic] ?? 1.1;
+        var k = 0.0;
+        for (final c in plain) {
+          final p = spot(c) - door + front * back;
+          final up = -dot(p, front), side = dot(p, right).abs();
+          if (side >= wide * s + 0.42 || up <= -(depth * s + 0.4)) continue;
+          final tall = (kTownTall[pic] ?? 3.0) * s;
+          // The one row a building may stand on is its own word's.
+          if (up < tall + 0.25) k += 10;
+        }
+        for (final t in things) {
+          final d = t.far - door + front * back;
+          final x = dot(d, right).abs(), y = dot(d, front).abs();
+          if (x < (s + t.size) * 0.95 && y < 1.5) k += 14;
+        }
+        return k;
+      }
+
+      var best = (at: mid, back: _back(pic, full), size: full), least = double.infinity;
+      final spare = math.max(0.0, n / 2 - (across ? 1.3 : 0.8));
+      for (final (step, s) in [for (final z in pic == 'garden' || pic == 'bridge' ? const [1.0] : const [1.0, 0.88, 0.76]) (1 - z, full * z)]) {
+        final behind = _back(pic, s);
+        for (final back in pic == 'garden' || pic == 'bridge' ? [behind] : pic == 'shell' ? [behind, 0.0] : [behind, 0.0, -0.45]) {
+          for (var far = 0.0; far <= spare; far += 0.5) {
+            for (final by in far == 0 ? const [0.0] : [-far, far]) {
+              final at = mid + ahead * by;
+              final k = trouble(at, back, s) + far * 1.2 + step * 12 + (behind - back) * 2;
+              if (k < least - 1e-6) {
+                least = k;
+                best = (at: at, back: back, size: s);
+              }
+            }
+          }
         }
       }
-      things.add(TinyThing._(
-          pic, door - front * _back(pic, size), door, size, run.cells, i, null, [(pic: pic, at: Offset.zero, size: size)]));
+      things.add(TinyThing._(pic, best.at - front * best.back, best.at, best.size, run.cells, i, null,
+          [(pic: pic, at: Offset.zero, size: best.size)]));
     }
     // A shrine stands beside the square it was found on: behind it if that is
     // open grass, else wherever it covers the fewest letters.
@@ -463,6 +494,18 @@ const kTownGround = <String, ({double left, double right, double back, double fr
   'bell': (left: -0.9, right: 0.9, back: -0.85, front: 0.15),
   'kite': (left: -1.05, right: 1.05, back: -1, front: 0.25),
   'balloon': (left: -1.05, right: 1.05, back: -0.95, front: 0.3),
+};
+
+/// How many squares of ground behind its foot a building of size 1 hides, and
+/// how many to each side of it, for those that aren't about as big as a house
+/// (3.0 and 1.1).
+const kTownTall = <String, double>{
+  'well': 2.2, 'boat': 2.7, 'canoe': 1.3, 'dam': 1.5, 'den': 2.2, 'igloo': 2.2, 'cave': 2.5, 'swing': 3.0,
+  'tower': 4.2, 'windmill': 4.0, 'balloon': 3.8, 'kite': 2.2, 'statue': 3.0, 'bridge': 1.5, 'mill': 3.3,
+  'shell': 1.5, 'garden': 1.3, 'hut': 2.7, 'dock': 2.6, //
+};
+const kTownHalf = <String, double>{
+  'well': 0.62, 'boat': 1.2, 'canoe': 1.15, 'swing': 0.95, 'tower': 0.8, 'statue': 0.7, 'bell': 0.8, 'kite': 0.8, //
 };
 
 /// A house or building of a [TinyTown]. Offsets are (col, row) on the board.

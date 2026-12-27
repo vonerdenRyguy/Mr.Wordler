@@ -92,9 +92,10 @@ class GridGameController extends StateNotifier<GridGameState> {
         from.index < state.config.rackSize &&
         rack.whereType<String>().length < state.config.rackSize &&
         (state.bag.isNotEmpty || state.pool.isNotEmpty)) {
-      // The bag keeps its letters for the player to use; only with nothing
-      // left to deal does the rack fill up from it.
-      if (state.pool.isEmpty) {
+      // The bag keeps its letters for the player to use; the rack fills up
+      // from it only with nothing left to deal, or while it holds more than it
+      // should (unused letters that came back to a full bag).
+      if (state.pool.isEmpty || state.bag.length > kBagSize) {
         final newBag = List<String>.from(state.bag);
         rack = List<String?>.from(rack);
         rack[from.index] = newBag.removeAt(0);
@@ -343,19 +344,12 @@ class GridGameController extends StateNotifier<GridGameState> {
   // from the pool. It takes an empty rack slot if there is one; otherwise
   // it waits in the letter bag (spec-17), so the rack never grows. Returns
   // the rack index it went to, or -1 when it went to the bag. A gift always
-  // arrives: a full bag's oldest letter goes back to the pool to make room.
+  // arrives, even to a full bag.
   int addGiftLetter(String letter) {
     final rack = List<String?>.from(state.rackCells);
     final slot = _firstEmptyBaseSlot(rack);
     if (slot == -1) {
-      final bag = [...state.bag, letter], dealt = [...state.dealtLetters, letter];
-      if (state.bag.length >= kBagSize) {
-        final oldest = bag.removeAt(0);
-        dealt.remove(oldest);
-        state = state.copyWith(bag: bag, pool: [...state.pool, oldest], dealtLetters: dealt);
-      } else {
-        state = state.copyWith(bag: bag, dealtLetters: dealt);
-      }
+      state = state.copyWith(bag: [...state.bag, letter], dealtLetters: [...state.dealtLetters, letter]);
       return -1;
     }
     rack[slot] = letter;
@@ -478,16 +472,11 @@ class GridGameController extends StateNotifier<GridGameState> {
     return moved.count;
   }
 
-  // Letters a full bag had no room for go back to the pool.
-  void _takeBack(({List<String?> board, List<String?> rack, List<String> bag, List<String> back, int count}) moved) {
-    final dealt = List<String>.from(state.dealtLetters);
-    moved.back.forEach(dealt.remove);
+  void _takeBack(({List<String?> board, List<String?> rack, List<String> bag, int count}) moved) {
     state = state.copyWith(
       boardCells: moved.board,
       rackCells: moved.rack,
       bag: moved.bag,
-      pool: [...state.pool, ...moved.back],
-      dealtLetters: dealt,
     );
   }
 

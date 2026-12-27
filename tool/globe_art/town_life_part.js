@@ -137,6 +137,7 @@ function folk(){ // as town_preview_part.js's person(), with its parts told apar
  g.scale.setScalar(1.25*.75);S.add(g);return{g,body,legs,arms,hands,head,tops,shades}}
 
 try{
+ if(RAFT){await raftShot();await fetch('/done',{method:'POST',body:JSON.stringify(out)});throw 'only the raft'}
  if(FINDS){await findShots();await fetch('/done',{method:'POST',body:JSON.stringify(out)});throw 'only the finds'}
  if(LANDS){for(const[n,f,sh]of LAND){gp.visible=!!sh;const o=f();S.add(o);await shot('land_'+n,3.6,n=='lantern'?4.8:3.2,n=='port'?1.6:.8);S.remove(o)}await fetch('/done',{method:'POST',body:JSON.stringify(out)});throw 'only the land'}
  if(!HEADS&&!SHRINES){for(const l of[lamp1,lamp2]){Object.assign(l.shadow.camera,{left:-6,right:6,top:6,bottom:-6});l.shadow.mapSize.set(4096,4096);l.shadow.camera.updateProjectionMatrix()}

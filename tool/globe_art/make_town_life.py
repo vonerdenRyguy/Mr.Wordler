@@ -8,8 +8,9 @@ in lib/letterra/life_sheet.dart. Needs Edge, Pillow and the internet (three.js).
     python tool/globe_art/make_town_life.py --shrines (only the shrines; the rest is kept)
     python tool/globe_art/make_town_life.py --finds   (only what waits to be found; the rest is kept)
     python tool/globe_art/make_town_life.py --land    (peaks, rocks, clouds and the harbor, for leafy_sprites.py)
+    python tool/globe_art/make_town_life.py --raft    (the carnival raft, into assets/fair: raft, tower and tug)
 """
-import http.server, io, json, os, re, subprocess, sys, tempfile, threading
+import http.server, io, json, os, re, subprocess, sys, tempfile, threading, time
 
 from PIL import Image, ImageChops, ImageEnhance
 
@@ -21,6 +22,7 @@ HEADS = '--heads' in sys.argv
 SHRINES = '--shrines' in sys.argv
 LAND = '--land' in sys.argv
 FINDS = '--finds' in sys.argv
+RAFT = '--raft' in sys.argv
 TRY = sys.argv[sys.argv.index('--try') + 1].split(',') if '--try' in sys.argv else []
 
 
@@ -52,7 +54,7 @@ garden = block(show, '{const g=new T.Group(),w=3.5,d=2.7;put(g,...GA);').replace
 models.append('function gardenG()' + garden[:-1] + ';return g}')
 well = block(show, '{const g=new T.Group();add(g,cyl(.46,.5,.5,26)').replace('put(g,-1.85,.35,0,.95)', '')
 models.append('function wellG()' + well[:-1] + ';return g}')
-page = sprites[:sprites.index('const cam=new T.Perspective')] + town + block(sprites, 'function ruin(') + '\n' + '\n'.join(models) + '\n' + read('town_buildings_part.js') + '\n' + read('harbor_part.js') + '\n' + read('shrines_part.js') + '\n' + read('finds_part.js') + f'\nconst HEADS={str(HEADS).lower()},SHRINES={str(SHRINES).lower()},LANDS={str(LAND).lower()},FINDS={str(FINDS).lower()},TRY={json.dumps(TRY)};\n' + read('town_life_part.js').replace('__UNIT__', str(UNIT))
+page = sprites[:sprites.index('const cam=new T.Perspective')] + town + block(sprites, 'function ruin(') + '\n' + '\n'.join(models) + '\n' + read('town_buildings_part.js') + '\n' + read('harbor_part.js') + '\n' + read('shrines_part.js') + '\n' + read('finds_part.js') + '\n' + read('raft_part.js') + f'\nconst RAFT={str(RAFT).lower()},HEADS={str(HEADS).lower()},SHRINES={str(SHRINES).lower()},LANDS={str(LAND).lower()},FINDS={str(FINDS).lower()},TRY={json.dumps(TRY)};\n' + read('town_life_part.js').replace('__UNIT__', str(UNIT))
 page = (page + '\n</script></body></html>').replace('../../assets/', '/assets/')
 pics, info, done = {}, [], threading.Event()
 
@@ -91,10 +93,20 @@ edge = subprocess.Popen(['C:/Program Files (x86)/Microsoft/Edge/Application/msed
                          '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--hide-scrollbars', '--window-size=800,800',
                          '--disable-background-timer-throttling', '--user-data-dir=' + tempfile.mkdtemp(),
                          f'http://127.0.0.1:{srv.server_port}/'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-done.wait(100 if HEADS or SHRINES or FINDS or TRY else 900)
+done.wait(100 if HEADS or SHRINES or FINDS or RAFT or TRY else 900)
 edge.terminate()
+for _ in range(100):  # (the last picture may still be on its way in)
+    if all(i['name'] in pics for i in info):
+        break
+    time.sleep(.1)
 if not info:
     sys.exit('nothing came back')
+if RAFT:
+    for name, im in pics.items():
+        im = im.crop(im.getchannel('A').point(lambda a: 255 if a > 12 else 0).getbbox())
+        print(name, im.size)
+        im.save(f'{ROOT}/assets/fair/{name}.webp', quality=90, method=6)
+    sys.exit()
 if LAND:
     os.makedirs(ROOT + '/build/land', exist_ok=True)
     for name, im in pics.items():

@@ -17,6 +17,7 @@ import '../sound/sound_service.dart';
 import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
 import '../ui/tokens.dart';
+import 'carnival.dart';
 import 'fair_homes.dart';
 import '../ui/wordler_dialog.dart';
 import '../ui/wordler_scaffold.dart';
@@ -107,21 +108,14 @@ Future<String?> startTugOnline(WidgetRef ref, OnlineMember partner, {bool theySt
   return tug?.id;
 }
 
-Future<void> openTug(BuildContext context, String id, [TugWith kind = TugWith.mrW]) => Navigator.of(context)
-    .push(MaterialPageRoute<void>(builder: (_) => TugScreen(tugId: id, kind: kind)));
+Future<void> openTug(BuildContext context, String id, [TugWith kind = TugWith.mrW]) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TugScreen(tugId: id, kind: kind)));
 
 /// "1 pull", "2 pulls".
 String _pulls(int n) => n == 1 ? '1 pull' : '$n pulls';
 
 /// "1:05".
 String _clock(int seconds) => '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
-
-/// How long a word has to be to pull 1, 2 or 3.
-String pullTable(WordLevel level) {
-  final n = normalLengthFor(level);
-  final short = n - 1 == 2 ? '2 letters' : 'up to ${n - 1} letters';
-  return '$short 1 pull · $n letters 2 · ${n + 1} or more 3';
-}
 
 enum _Phase { ready, running, paused }
 
@@ -314,9 +308,8 @@ class _TugScreenState extends ConsumerState<TugScreen> with WidgetsBindingObserv
         _note = 'No more words in these letters.';
         return;
       }
-      final what = h.meaning != null
-          ? 'A word you can make: "${h.meaning}"'
-          : 'You can make a word of ${word.length} letters.';
+      final what =
+          h.meaning != null ? 'A word you can make: "${h.meaning}"' : 'You can make a word of ${word.length} letters.';
       _note = step == 1 ? what : '$what It starts with ${word[0]}.';
       if (step == 2) {
         _picked.clear();
@@ -443,7 +436,8 @@ class _TugScreenState extends ConsumerState<TugScreen> with WidgetsBindingObserv
       TugWith.mrW => WColors.sun,
       TugWith.phone => ref.read(playersProvider).byId(id)?.color ?? WColors.sun,
       TugWith.online =>
-        Player(id: id, name: name, colorIndex: ref.read(familyOnlineProvider).family?.member(id)?.colorIndex ?? 1).color,
+        Player(id: id, name: name, colorIndex: ref.read(familyOnlineProvider).family?.member(id)?.colorIndex ?? 1)
+            .color,
     };
     final look = switch (_kind) {
       TugWith.mrW => null,
@@ -496,120 +490,140 @@ class _TugScreenState extends ConsumerState<TugScreen> with WidgetsBindingObserv
       child: WordlerScaffold(
         title: 'Tug of Words',
         fair: true,
-        body: rules == null || g == null
-            ? const WordlerLoading()
-            : SafeArea(
-                top: false,
-                child: SingleChildScrollView(
-                  key: const ValueKey('tug-scroll'),
-                  padding: const EdgeInsets.all(WSize.gamePadding),
-                  child: _body(rules, g),
-                ),
-              ),
+        behind: const CarnivalSea(horizon: 0.24),
+        body: rules == null || g == null ? const WordlerLoading() : _body(rules, g),
       ),
     );
   }
 
+  /// The page of the moment, and its buttons, which stay put at the bottom.
   Widget _body(TugRules rules, TugGame g) {
     final seat = _seat;
     final partner = _partnerName(g);
-    final List<Widget> children;
-    if (g.done) {
-      children = _end(g, seat, partner);
-    } else if (g.finished[seat] || g.roundOf != seat) {
-      children = _over(rules, g, partner);
-    } else if (_phase == _Phase.ready) {
-      children = _ready(g, partner);
-    } else {
-      children = _round(rules, g, partner);
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(height: 10), children[i]],
-      ],
-    );
+    return LayoutBuilder(builder: (context, box) {
+      final (List<Widget> children, List<Widget> buttons) = g.done
+          ? (_end(g, seat, partner), _endButtons())
+          : g.finished[seat] || g.roundOf != seat
+              ? (_over(g, partner), _overButtons(rules, g, partner))
+              : _phase == _Phase.ready
+                  ? (_ready(g, partner), _readyButtons(g))
+                  : (_round(g, partner, box.maxHeight), _roundButtons(rules, g));
+      final middle = !g.done && (_phase == _Phase.ready);
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, room) => SingleChildScrollView(
+              key: const ValueKey('tug-scroll'),
+              padding: const EdgeInsets.symmetric(horizontal: WSize.gamePadding),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: room.maxHeight),
+                child: Column(
+                  mainAxisAlignment: middle ? MainAxisAlignment.center : MainAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < children.length; i++) ...[
+                      if (i > 0) const SizedBox(height: _gap),
+                      children[i],
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(WSize.gamePadding, WSize.gap1, WSize.gamePadding, WSize.gap2),
+          child: Row(children: [
+            for (final (i, b) in buttons.indexed) ...[if (i > 0) const SizedBox(width: _gap), b],
+          ]),
+        ),
+      ]);
+    });
   }
+
+  static const double _gap = 10;
+
+  bool get _short => MediaQuery.sizeOf(context).height < 700;
+
+  double get _scale => MediaQuery.textScalerOf(context).scale(1);
 
   // ---- 1. Ready ----
 
   List<Widget> _ready(TugGame g, String partner) {
-    final seat = _seat;
-    final level = g.seats[seat].level;
-    final theyPlayed = g.finished[1 - seat];
-    final line = WText.body.copyWith(fontSize: 15, height: 1.25);
+    final theyPlayed = _kind != TugWith.mrW && g.finished[1 - _seat];
     return [
-      _PlainCard(center: false, children: [
-        Text('Your round: ${g.clockFor(seat)} seconds', style: WText.heading.copyWith(fontSize: 19)),
-        const SizedBox(height: 3),
-        Text('Spell as many words as you can from 7 letters. $partner gets the same letters.', style: line),
-      ]),
-      _PlainCard(label: 'YOUR PULLS', center: false, children: [Text(pullTable(level), style: line)]),
-      _PlainCard(color: WColors.sunTint, center: false, children: [
+      _RopeCard(partner: partner, them: _them(g, partner), me: _me, mine: 0, theirs: 0, showTheirs: false, height: 150),
+      _PlainCard(children: [
+        Text('Spell words to pull the rope!', style: WText.heading.copyWith(fontSize: 24), textAlign: TextAlign.center),
         Text(
-          _kind == TugWith.mrW
-              ? '$partner plays with you. You will see his pulls on the rope.'
-              : theyPlayed
-                  ? "$partner has played. You'll see $partner's pulls on the rope as you play."
-                  : "$partner hasn't played yet. You pull the rope alone.",
-          key: const ValueKey('tug-ready-note'),
-          style: line,
+          'Long words pull harder. You have ${g.clockFor(_seat)} seconds.',
+          style: WText.body,
+          textAlign: TextAlign.center,
         ),
+        if (theyPlayed)
+          Text(
+            '$partner has pulled already. Beat them!',
+            key: const ValueKey('tug-ready-note'),
+            style: WText.bodyBold,
+            textAlign: TextAlign.center,
+          ),
       ]),
-      ChunkyButton(
-        key: const ValueKey('tug-start'),
-        label: 'Start',
-        size: ChunkySize.big,
-        expand: true,
-        onPressed: _saving ? null : () => _start(g),
-      ),
-      ChunkyButton(
-        key: const ValueKey('tug-back'),
-        label: 'Back to the fair',
-        kind: ChunkyKind.secondary,
-        expand: true,
-        onPressed: () => Navigator.of(context).pop(),
-      ),
     ];
   }
 
+  List<Widget> _readyButtons(TugGame g) => [
+        Expanded(
+          child: ChunkyButton(
+            key: const ValueKey('tug-start'),
+            label: 'Start',
+            size: ChunkySize.big,
+            expand: true,
+            onPressed: _saving ? null : () => _start(g),
+          ),
+        ),
+      ];
+
   // ---- 2. Racing ----
 
-  List<Widget> _round(TugRules rules, TugGame g, String partner) {
+  List<Widget> _round(TugGame g, String partner, double height) {
     final seat = _seat;
-    final level = g.seats[seat].level;
     final total = g.clockFor(seat);
     final left = max(0, total - (_ms + 999) ~/ 1000);
     final mine = _plays.fold(0, (sum, p) => sum + p.pulls);
     final theirs = g.pullsAt(1 - seat, _ms ~/ 1000);
     final paused = _phase == _Phase.paused;
-    final pulls = stepsFor(level, _picked.length);
     final letters = g.letters;
+    // Nothing scrolls while the clock runs: the letters take two rows, and the
+    // rope grows, only where there is room.
+    final text = 78 * _scale;
+    final spare = height - 72 - 48 - text - 4 * 62 - 3 * _gap - 44;
+    final twoRows = spare > 100;
+    final rope = (twoRows ? spare : spare + 62).clamp(84.0, 190.0);
     return [
-      _PlainCard(center: false, children: [
-        Row(children: [
-          Text(_clock(left), key: const ValueKey('tug-clock'), style: WText.title.copyWith(fontSize: 30)),
-          const SizedBox(width: 10),
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: LinearProgressIndicator(
-                value: 1 - _ms / (total * 1000),
-                minHeight: 12,
-                color: WColors.grass,
-                backgroundColor: WColors.boardCell,
-              ),
+      Row(children: [
+        Text(_clock(left),
+            key: const ValueKey('tug-clock'),
+            textScaler: TextScaler.noScaling,
+            style: WText.title.copyWith(fontSize: 32)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: LinearProgressIndicator(
+              value: 1 - _ms / (total * 1000),
+              minHeight: 16,
+              color: left <= 10 ? WColors.brick : WColors.grass,
+              backgroundColor: WColors.card,
             ),
           ),
-          const SizedBox(width: 10),
-          ChunkyButton(
-            key: const ValueKey('tug-pause'),
-            label: paused ? 'Resume' : 'Pause',
-            size: ChunkySize.small,
-            kind: ChunkyKind.secondary,
-            onPressed: _togglePause,
-          ),
-        ]),
+        ),
+        const SizedBox(width: 10),
+        ChunkyIconButton(
+          key: const ValueKey('tug-pause'),
+          icon: paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+          tooltip: paused ? 'Carry on' : 'Pause',
+          onPressed: _togglePause,
+        ),
       ]),
       _RopeCard(
         partner: partner,
@@ -619,14 +633,16 @@ class _TugScreenState extends ConsumerState<TugScreen> with WidgetsBindingObserv
         theirs: theirs,
         flash: _flash,
         showTheirs: g.finished[1 - seat],
+        height: rope,
       ),
       if (paused)
-        _PlainCard(center: false, children: [
-          Text('Paused', style: WText.heading.copyWith(fontSize: 19)),
-          Text('The clock is stopped. Tap Resume to carry on.', style: WText.body.copyWith(fontSize: 15)),
+        _PlainCard(children: [
+          Text('Paused', style: WText.heading.copyWith(fontSize: 22), textAlign: TextAlign.center),
+          const SizedBox(height: WSize.gap2),
+          ChunkyButton(label: 'Carry on', expand: true, onPressed: _togglePause),
         ])
-      else ...[
-        _PlainCard(label: 'YOUR WORD', children: [
+      else
+        _PlainCard(children: [
           _Tiles(
             count: max(_picked.length, 1),
             builder: (k) => k >= _picked.length
@@ -637,17 +653,15 @@ class _TugScreenState extends ConsumerState<TugScreen> with WidgetsBindingObserv
                     onTap: () => setState(() => _picked.removeAt(k)),
                   ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            _note ?? (_picked.isEmpty ? 'Tap your letters to spell a word.' : 'Tap a letter to take it back.'),
+          // Always two lines tall, so nothing jumps; a long hint shrinks to fit.
+          FitLines(
+            _note ?? (_picked.isEmpty ? 'Tap letters to spell a word.' : ''),
             key: const ValueKey('tug-note'),
-            style: WText.body.copyWith(fontSize: 15, height: 1.25),
-            textAlign: TextAlign.center,
+            style: WText.body.copyWith(fontSize: 16, height: 1.2),
           ),
-        ]),
-        _PlainCard(label: 'YOUR LETTERS', children: [
           _Tiles(
             count: letters.length,
+            rows: twoRows ? 2 : 1,
             builder: (pos) {
               final i = _order[pos];
               return _picked.contains(i)
@@ -667,113 +681,113 @@ class _TugScreenState extends ConsumerState<TugScreen> with WidgetsBindingObserv
             },
           ),
         ]),
-      ],
-      ChunkyButton(
-        key: const ValueKey('tug-pull'),
-        label: pulls == 0 ? 'Pull!' : 'Pull +$pulls',
-        size: ChunkySize.big,
-        expand: true,
-        onPressed: pulls == 0 || paused ? null : () => _pull(rules, g),
+    ];
+  }
+
+  List<Widget> _roundButtons(TugRules rules, TugGame g) {
+    final paused = _phase == _Phase.paused;
+    final pulls = stepsFor(g.seats[_seat].level, _picked.length);
+    return [
+      ChunkyIconButton(
+        key: const ValueKey('tug-hint'),
+        icon: Icons.lightbulb,
+        tooltip: 'Hint',
+        onPressed: paused ? null : () => _hint(rules, g),
       ),
-      Row(children: [
-        Expanded(
-          child: ChunkyButton(
-            key: const ValueKey('tug-hint'),
-            label: 'Hint',
-            icon: Icons.lightbulb,
-            kind: ChunkyKind.secondary,
-            expand: true,
-            onPressed: paused ? null : () => _hint(rules, g),
-          ),
+      Expanded(
+        child: ChunkyButton(
+          key: const ValueKey('tug-pull'),
+          label: pulls == 0 ? 'Pull!' : 'Pull +$pulls',
+          size: ChunkySize.big,
+          expand: true,
+          onPressed: pulls == 0 || paused ? null : () => _pull(rules, g),
         ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: ChunkyButton(
-            key: const ValueKey('tug-shuffle'),
-            label: 'Shuffle',
-            kind: ChunkyKind.mode,
-            modeColor: WColors.sun,
-            expand: true,
-            onPressed: paused ? null : _shuffle,
-          ),
-        ),
-      ]),
+      ),
+      ChunkyIconButton(
+        key: const ValueKey('tug-shuffle'),
+        icon: Icons.shuffle_rounded,
+        tooltip: 'Mix the letters',
+        onPressed: paused ? null : _shuffle,
+      ),
     ];
   }
 
   // ---- 3. Your round is over ----
 
-  List<Widget> _over(TugRules rules, TugGame g, String partner) {
-    final seat = _seat;
-    final mine = g.totalOf(seat);
+  /// Mr. W may play for a partner who has been away a day.
+  bool _canAskMrW() {
     final tug = _kind == TugWith.online ? ref.read(familyOnlineProvider.notifier).tug(widget.tugId) : null;
     final uid = ref.read(familyOnlineProvider).account?.uid;
-    final canAskMrW = tug != null &&
+    return tug != null &&
         uid != null &&
         tug.mrWCanHelp(uid, DateTime.now(), kMrWHelpsAfter, partnerInFamily: _partnerInFamily);
-    final line = WText.body.copyWith(fontSize: 15, height: 1.25);
-    final count = g.plays[seat].length;
-    final played = g.finished[seat];
+  }
+
+  List<Widget> _over(TugGame g, String partner) {
+    final mine = g.totalOf(_seat);
+    final played = g.finished[_seat];
     return [
-      _PlainCard(center: false, children: [
-        if (played) ...[
-          Text(_justEnded ? "Time's up! ${_pulls(mine)}" : 'Your round: ${_pulls(mine)}',
-              key: const ValueKey('tug-over'), style: WText.heading.copyWith(fontSize: 19)),
-          Text('You spelled $count ${count == 1 ? 'word' : 'words'}.', style: line),
-        ] else ...[
-          Text('$partner plays first', key: const ValueKey('tug-over'), style: WText.heading.copyWith(fontSize: 19)),
-          Text("Then it's your round, and you'll race $partner's pulls.", style: line),
-        ],
+      _RopeCard(
+        partner: partner,
+        them: _them(g, partner),
+        me: _me,
+        mine: mine,
+        theirs: 0,
+        showTheirs: false,
+        height: _short ? 96 : 140,
+        headline:
+            played ? (_justEnded ? "Time's up! ${_pulls(mine)}" : 'You made ${_pulls(mine)}') : '$partner pulls first',
+      ),
+      _PlainCard(children: [
+        Text(
+          _note ?? (played ? "Now it's $partner's turn." : "Then it's your turn."),
+          key: const ValueKey('tug-note'),
+          style: WText.bodyBold,
+          textAlign: TextAlign.center,
+        )
       ]),
-      _PlainCard(center: false, children: [
-        Text(played ? '$partner is next' : 'Waiting for $partner', style: WText.heading.copyWith(fontSize: 17)),
-        if (_note != null)
-          Text(_note!, key: const ValueKey('tug-note'), style: line)
-        else if (_kind == TugWith.online && !canAskMrW)
-          Text("We'll show a red number on Games when $partner has played.", style: line),
-      ]),
-      if (played) _WordsCard(label: 'YOUR WORDS', plays: g.plays[seat], onWord: _meaning, tapNote: true),
-      if (canAskMrW)
-        ChunkyButton(
-          key: const ValueKey('tug-ask-mrw'),
-          label: 'Ask Mr. W to help',
-          kind: ChunkyKind.mode,
-          modeColor: WColors.sun,
-          expand: true,
-          onPressed: _saving ? null : () => _askMrW(rules, g),
-        ),
-      ..._wayOn(g, partner),
+      if (played) _WordsCard(plays: g.plays[_seat], onWord: _meaning),
     ];
   }
 
-  /// On one phone, pass it or leave it for later; otherwise back to the fair.
-  List<Widget> _wayOn(TugGame g, String partner) {
+  /// On one phone, pass it or leave it for later.
+  List<Widget> _overButtons(TugRules rules, TugGame g, String partner) {
     final next = _kind == TugWith.phone ? ref.read(playersProvider).byId(g.seats[1 - _seat].id) : null;
-    if (next != null) {
-      return [
-        ChunkyButton(
-          key: const ValueKey('tug-pass'),
-          label: 'Pass to $partner',
-          expand: true,
-          onPressed: () =>
-              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PassPhoneScreen(player: next))),
-        ),
-        ChunkyButton(
-          key: const ValueKey('tug-later'),
-          label: 'Later',
-          kind: ChunkyKind.secondary,
-          expand: true,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-      ];
-    }
+    final ask = _canAskMrW();
+    Widget done(String key, String label, {bool main = false}) => Expanded(
+          child: ChunkyButton(
+            key: ValueKey(key),
+            label: label,
+            kind: main ? ChunkyKind.primary : ChunkyKind.secondary,
+            expand: true,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        );
     return [
-      ChunkyButton(
-        key: const ValueKey('tug-back'),
-        label: 'Back to the fair',
-        expand: true,
-        onPressed: () => Navigator.of(context).pop(),
-      ),
+      if (next != null) ...[
+        done('tug-later', 'Later'),
+        Expanded(
+          flex: 2,
+          child: ChunkyButton(
+            key: const ValueKey('tug-pass'),
+            label: 'Pass to $partner',
+            expand: true,
+            onPressed: () =>
+                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PassPhoneScreen(player: next))),
+          ),
+        ),
+      ] else
+        done('tug-back', 'Done', main: !ask),
+      if (ask)
+        Expanded(
+          flex: 2,
+          child: ChunkyButton(
+            key: const ValueKey('tug-ask-mrw'),
+            label: 'Ask Mr. W to help',
+            expand: true,
+            onPressed: _saving ? null : () => _askMrW(rules, g),
+          ),
+        ),
     ];
   }
 
@@ -789,74 +803,62 @@ class _TugScreenState extends ConsumerState<TugScreen> with WidgetsBindingObserv
         mine: g.totalOf(seat),
         theirs: g.totalOf(1 - seat),
         showTheirs: true,
+        height: _short ? 96 : 140,
+        fromMiddle: true,
         headline: g.winner == null
-            ? 'Dead even! What a match.'
+            ? 'Dead even!'
             : g.winner == seat
-                ? 'You won this one!'
-                : '$partner won this one!',
+                ? 'You won!'
+                : '$partner won!',
       ),
-      _PlainCard(color: WColors.sunTint, center: false, children: [
-        Text('A good match, both of you', style: WText.heading.copyWith(fontSize: 19)),
-        if (coins != null)
+      if (coins != null)
+        _PlainCard(children: [
           Text(
             coins == 0
-                ? 'Just for fun.'
+                ? 'Good match! Just for fun.'
                 : _kind == TugWith.mrW
-                    ? '+$coins coins for you.'
-                    : '+$coins coins for you, +$coins for $partner.',
-            style: WText.body.copyWith(fontSize: 15),
-          ),
-      ]),
-      _WordsCard(
-        label: 'ALL THE WORDS',
-        plays: g.plays[seat],
-        others: g.plays[1 - seat],
-        partner: partner,
-        onWord: _meaning,
-        tapNote: true,
-      ),
-      ChunkyButton(key: const ValueKey('tug-again'), label: 'Play again', expand: true, onPressed: _again),
-      ChunkyButton(
-        key: const ValueKey('tug-back'),
-        label: 'Back to the fair',
-        kind: ChunkyKind.mode,
-        modeColor: WColors.sun,
-        expand: true,
-        onPressed: () => Navigator.of(context).pop(),
-      ),
+                    ? 'Good match! +$coins coins'
+                    : 'Good match! +$coins coins each',
+            key: const ValueKey('tug-coins'),
+            style: WText.bodyBold,
+            textAlign: TextAlign.center,
+          )
+        ]),
+      _WordsCard(plays: g.plays[seat], others: g.plays[1 - seat], partner: partner, onWord: _meaning),
     ];
   }
+
+  List<Widget> _endButtons() => [
+        Expanded(
+          child: ChunkyButton(
+            key: const ValueKey('tug-back'),
+            label: 'Done',
+            kind: ChunkyKind.secondary,
+            expand: true,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ),
+        Expanded(
+          child: ChunkyButton(key: const ValueKey('tug-again'), label: 'Play again', expand: true, onPressed: _again),
+        ),
+      ];
 }
 
-/// A card with an optional small-capitals label.
 class _PlainCard extends StatelessWidget {
-  const _PlainCard({required this.children, this.label, this.color = WColors.card, this.center = true});
+  const _PlainCard({required this.children});
 
   final List<Widget> children;
-  final String? label;
-  final Color color;
-  final bool center;
 
   @override
   Widget build(BuildContext context) => ChunkyCard(
-        color: color,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-        child: Column(
-          crossAxisAlignment: center ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
-          children: [
-            if (label != null) ...[
-              Text(label!, style: WText.label, textAlign: center ? TextAlign.center : TextAlign.start),
-              const SizedBox(height: 6),
-            ],
-            ...children,
-          ],
-        ),
+        padding: const EdgeInsets.all(10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
       );
 }
 
-/// The totals, the rope with its marker where the lead is, and whose end is
-/// whose. [showTheirs] is false when the partner hasn't played, so you pull
-/// the rope alone.
+/// The rope with its flag where the lead is, and each side's pulls over its own
+/// end: them on the left, you on the right. [showTheirs] is false when the
+/// partner hasn't played, so you pull the rope alone.
 class _RopeCard extends StatelessWidget {
   const _RopeCard({
     required this.partner,
@@ -865,8 +867,10 @@ class _RopeCard extends StatelessWidget {
     required this.mine,
     required this.theirs,
     required this.showTheirs,
+    required this.height,
     this.flash,
     this.headline,
+    this.fromMiddle = false,
   });
 
   final String partner;
@@ -874,71 +878,75 @@ class _RopeCard extends StatelessWidget {
   final int mine;
   final int theirs;
   final bool showTheirs;
+  final double height;
   final String? flash;
   final String? headline;
+  final bool fromMiddle;
 
   @override
   Widget build(BuildContext context) {
     final position = ropeSquares(mine - theirs);
     final where = position == 0
-        ? 'The marker is in the middle'
-        : 'The marker is ${position.abs()} ${position.abs() == 1 ? 'square' : 'squares'} toward ${position > 0 ? 'you' : partner}';
-    final end = WText.label.copyWith(color: WColors.ink);
-    final total = WText.heading.copyWith(fontSize: 16);
-    return _PlainCard(center: false, children: [
+        ? 'The flag is in the middle'
+        : 'The flag is ${position.abs()} ${position.abs() == 1 ? 'square' : 'squares'} toward ${position > 0 ? 'you' : partner}';
+    final total = WText.heading.copyWith(fontSize: 18);
+    return _PlainCard(children: [
       if (headline != null) ...[
-        Text(headline!, key: const ValueKey('tug-headline'), style: WText.heading.copyWith(fontSize: 19)),
+        Text(headline!,
+            key: const ValueKey('tug-headline'),
+            style: WText.heading.copyWith(fontSize: 24),
+            textAlign: TextAlign.center),
         const SizedBox(height: 4),
       ],
       Row(children: [
-        Text('You $mine', key: const ValueKey('tug-mine'), style: total),
-        const Spacer(),
+        Expanded(
+          child: Text(showTheirs ? '$partner $theirs' : partner,
+              key: const ValueKey('tug-theirs'), style: total, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
         if (flash != null) ...[
-          Text('$partner $flash', key: const ValueKey('tug-flash'), style: WText.label.copyWith(color: WColors.ink)),
           const SizedBox(width: 8),
+          Text(flash!, key: const ValueKey('tug-flash'), style: total.copyWith(color: WColors.brick)),
         ],
-        if (showTheirs) Text('$partner $theirs', key: const ValueKey('tug-theirs'), style: total),
+        const SizedBox(width: 8),
+        Text('You $mine', key: const ValueKey('tug-mine'), style: total),
       ]),
-      const SizedBox(height: 6),
+      const SizedBox(height: 4),
       Semantics(
         label: where,
-        child: TugRopeScene(position: position, goal: kTugGoal, them: them, me: me, fromMiddle: headline != null),
+        child: TugRopeScene(
+            position: position, goal: kTugGoal, them: them, me: me, fromMiddle: fromMiddle, height: height),
       ),
-      const SizedBox(height: 6),
-      // The arrows are icons: the game's font has none.
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Icon(Icons.arrow_back, size: 16, color: WColors.ink),
-        const SizedBox(width: 2),
-        Expanded(child: Text('$partner wins here', style: end)),
-        const SizedBox(width: WSize.gap2),
-        Expanded(child: Text('You win here', style: end, textAlign: TextAlign.end)),
-        const SizedBox(width: 2),
-        const Icon(Icons.arrow_forward, size: 16, color: WColors.ink),
-      ]),
     ]);
   }
 }
 
-/// Up to seven tile places in a row, as wide as fits.
+/// Up to seven tile places, in one row or (bigger) in two.
 class _Tiles extends StatelessWidget {
-  const _Tiles({required this.count, required this.builder});
+  const _Tiles({required this.count, required this.builder, this.rows = 1});
 
-  final int count;
+  final int count, rows;
   final Widget Function(int i) builder;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         const gap = 4.0;
-        final side = min(52.0, (box.maxWidth - gap * (kTugHand - 1)) / kTugHand);
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (var i = 0; i < count; i++) ...[
-              if (i > 0) const SizedBox(width: gap),
-              SizedBox(width: side, height: side + 4, child: builder(i)),
-            ],
-          ],
-        );
+        final across = rows == 1 ? kTugHand : (kTugHand + 1) ~/ 2;
+        final side = min(rows == 1 ? 54.0 : 58.0, (box.maxWidth - gap * (across - 1)) / across);
+        return Column(children: [
+          for (var r = 0; r < rows; r++)
+            Padding(
+              padding: EdgeInsets.only(top: r == 0 ? 0 : gap),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = r * across; i < min(count, (r + 1) * across); i++) ...[
+                    if (i > r * across) SizedBox(width: rows == 1 ? gap : gap * 2),
+                    SizedBox(width: side, height: side + 4, child: builder(i)),
+                  ],
+                ],
+              ),
+            ),
+        ]);
       });
 }
 
@@ -981,20 +989,16 @@ class _EmptySlot extends StatelessWidget {
 /// Your words (and, once it's over, your partner's); tap one for its meaning.
 class _WordsCard extends StatelessWidget {
   const _WordsCard({
-    required this.label,
     required this.plays,
     required this.onWord,
     this.others,
     this.partner,
-    this.tapNote = false,
   });
 
-  final String label;
   final List<TugPlay> plays;
   final List<TugPlay>? others;
   final String? partner;
   final ValueChanged<String> onWord;
-  final bool tapNote;
 
   Widget _line(String? who, List<TugPlay> words) {
     final style = WText.body.copyWith(fontSize: 15);
@@ -1029,9 +1033,9 @@ class _WordsCard extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => _PlainCard(label: label, center: false, children: [
+  Widget build(BuildContext context) => _PlainCard(children: [
         _line(others == null ? null : 'You', plays),
         if (others != null) _line(partner, others!),
-        if (tapNote) const Text('Tap a word to see what it means.', style: WText.label),
+        const Text('Tap a word to see what it means.', style: WText.label),
       ]);
 }

@@ -2,6 +2,7 @@ import 'dart:async' show Timer, unawaited;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'villager_figure.dart';
 import '../components/bananagramsTiles.dart';
 import '../components/valid_word_check.dart' show initSpellCheck;
 import '../daily/daily_seed.dart';
@@ -76,13 +77,15 @@ import '../villagers/garden_job.dart';
 import '../villagers/word_asks.dart';
 import '../villagers/word_jobs.dart';
 import 'word_job_card.dart';
+import '../villagers/families.dart';
 import '../villagers/village_book.dart';
+import '../villagers/villager_scenes.dart' show TownNews;
 import 'garden_job_screen.dart';
 import '../villagers/villager_look.dart';
 import '../villagers/family_walkers.dart';
 import '../letterra/town_life.dart';
 import 'homes_screens.dart';
-import '../letterra/town_layer.dart' show BuildingPicture, paintFind;
+import '../letterra/town_layer.dart' show BuildingPicture, paintFind, paintTownPerson;
 import 'island_sheet.dart';
 import 'shrine_card.dart';
 import 'journey_screen.dart';
@@ -99,6 +102,7 @@ import '../ui/home_nav.dart';
 import '../shop/shop_controller.dart';
 import '../shop/shop_items.dart';
 import '../sound/sound_service.dart';
+import '../ui/gold_chest.dart';
 import '../ui/reward_moment.dart';
 import '../ui/tokens.dart';
 import '../ui/wordler_scaffold.dart';
@@ -243,7 +247,7 @@ class _InfiniteEstateBody extends ConsumerStatefulWidget {
 
 class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     with WidgetsBindingObserver, TickerProviderStateMixin
-    implements VillagerHost, VillagerHomes {
+    implements VillagerHost, VillagerHomes, VillagerNews {
   int _score = 0;
   // Score value already paid out as currency/XP -- End Session only
   // rewards growth past this, so re-visiting an unchanged village and
@@ -393,6 +397,10 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   List<BlockHome> _homes = const [];
   Map<String, BlockHome> _livesIn = const {};
   List<int>? _homesPaid;
+
+  // Gold chests opened for things built, and how many things that is so far.
+  int _builtChests = 0;
+  int get _built => builtSoFar(_discoveredWords, _homesPaid ?? const []);
   Map<String, SpriteMeta> _spriteMeta = const {};
   // Every valid word on the board (repeats included), for tap cards.
   List<WordRun> _wordRuns = const [];
@@ -1140,6 +1148,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 
   void _setBook(VillagerBook book) {
     if (!mounted) return;
+    setVillagerLooks(book.looks);
     setState(() => _bookNotifier.value = book);
     _houseVillagers();
     _handOutAsks();
@@ -1151,7 +1160,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     if (!mounted) return;
     // Only this village's own villagers walk here: a neighbour's never
     // visit (Ryan, 2026-12-10: every village looked like it had a double).
-    _livesIn = whoLivesWhere(_homes, [for (final v in _book.villagers) (id: v.id, cell: v.cell)]);
+    _livesIn = _book.homesIn(_homes);
   }
 
   // ── Villager homes (blocks of letters) ───────────────────────────────────
@@ -1213,6 +1222,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                     ? 'Letters this close remember being walls. The lamps are lit for someone.'
                     : '${nameList(who)} ${who.length == 1 ? 'has' : 'have'} a home again.',
               if (!old && nextHomeLine(home.kind) != null) nextHomeLine(home.kind)!,
+              if (nextChestLine(_built) case final next?) next,
             ].join('\n'),
             coins: coins,
             buttonLabel: 'Hooray!',
@@ -1408,7 +1418,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       // Someone with a home of their own is a little more generous.
       granted: [for (final g in checked.granted) g.withHome(_livesIn[g.villager.id]?.kind.wishBonus ?? 0)],
     );
-    if (result.granted.isEmpty) return;
+    if (result.granted.isEmpty) return _familyNews();
     _setBook(result.book);
     final portfolio = ref.read(portfolioProvider.notifier);
     for (final g in result.granted) {
@@ -1421,7 +1431,35 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     for (final g in result.granted) {
       await _giveXp(g.xp);
     }
+    await _familyNews();
   }
+
+  // Two friends move in together, or a child comes to an empty house: one such
+  // thing a visit, as you arrive (never in the middle of building).
+  Future<void> _familyNews() async {
+    if (_familyNewsRead || _restoring || _homes.isEmpty) return;
+    _familyNewsRead = true;
+    final now = DateTime.now(), empty = emptyHomes(_homes, _livesIn);
+    if (empty.isNotEmpty) {
+      if (_book.nextKid(now) case (final a, final b, final id)) {
+        final names = nameChoicesFor(id, taken: _book.names);
+        _setBook(_book.addKid(id, names.first, now));
+        final home = _livesIn[id] ?? empty.first;
+        final name = await _inTurn(() => showLittleOne(context, a, b, _book.byId(id)!,
+            home: homeName(home, _wordRuns), nameChoices: names));
+        if (mounted && name != null) _setBook(_book.rename(id, name));
+        return;
+      }
+    }
+    if (_book.nextCouple case (final a, final b)) {
+      _setBook(_book.pair(a.id, b.id, now));
+      final home = _livesIn[a.id];
+      await _inTurn(
+          () => showMovedInTogether(context, a, b, home: home == null ? null : homeName(home, _wordRuns)));
+    }
+  }
+
+  bool _familyNewsRead = false;
 
   // XP outside a word (a wish), with the same level-up treats.
   Future<void> _giveXp(int xp) async {
@@ -1442,6 +1480,9 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 
   @override
   void renameVillager(String id, String name) => _setBook(_book.rename(id, name));
+
+  @override
+  void dressVillager(String id, String look) => _setBook(_book.dress(id, look));
 
   @override
   void openVillagerCard(String id) => showVillagerCard(context, this, id);
@@ -1475,8 +1516,23 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
               best: v.bestFriend,
               home: _livesIn[v.id],
               wish: v.wish?.describe(),
-              hearts: v.hearts),
+              hearts: v.hearts,
+              partner: v.partner,
+              look: v.look),
       ];
+
+  @override
+  TownNews get townNews {
+    final words = _everWords;
+    if (!identical(words, _newsFrom)) {
+      _newsFrom = words;
+      _news = TownNews(spelled: words, me: ref.read(playersProvider).current.name);
+    }
+    return _news;
+  }
+
+  Set<String>? _newsFrom;
+  TownNews _news = TownNews();
 
   // Words view: a villager stands still on an empty square beside their word.
   Map<int, String> _standCells() {
@@ -1584,7 +1640,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         onTap: () => _meetVillager(id),
         child: Semantics(
           button: true,
-          label: '${v.name}, villager. Tap for their wish.',
+          label: '${v.name}, ${isKid(id) ? 'a child. Tap to say hello.' : 'villager. Tap for their wish.'}',
           child: _sceneOn
               ? CustomPaint(painter: _StandingVillager(v.id, v.bestFriend))
               : FittedBox(child: Padding(padding: const EdgeInsets.all(4), child: VillagerFace(id: v.id, name: v.name, size: 44, happy: v.bestFriend))),
@@ -1678,12 +1734,14 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       _shrineDays = {...migrated.shrineDays};
       _levelTreats = Set<int>.from(migrated.levelTreats);
       _bookNotifier.value = migrated.villagers;
+      setVillagerLooks(migrated.villagers.looks);
       _tidiedLoose = migrated.tidiedLoose;
       _joinRule = migrated.joinRule;
       _looseNote = migrated.looseNote;
       _keptRuns = migrated.keptRuns;
       _keptBuildings = migrated.keptBuildings;
       _homesPaid = migrated.homesPaid;
+      _builtChests = migrated.builtChests;
       _regionsDone = migrated.regionsDone;
       _claimedRoads = migrated.claimedRoads;
       _wallSeen = migrated.wallSeen;
@@ -1823,7 +1881,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     final lines = <String>[];
     var present = 0;
     for (final g in games) {
-      final who = _book.villagers[(dayNumber(DateTime.now()) + g.index + 3) % _book.count];
+      final who = _book.grownUps[(dayNumber(DateTime.now()) + g.index + 3) % _book.grownUps.length];
       final thanks = _book.thank(who.id);
       if (!thanks.gained) continue;
       _setBook(thanks.book);
@@ -1899,10 +1957,30 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     final stray = {..._strayCells}..removeAll(_protectedCells());
     if (_restoring || stray.isEmpty) return;
     final g = _lastGrid;
-    if (g == null) return;
+    // (A letter put down this very moment may have finished a word.)
+    if (g == null || !identical(g.boardCells, _scannedBoard)) return;
     final moved = returnLoose(g.boardCells, g.rackCells, g.bag, stray, rackSize: InfiniteEstateScreen.rackSize);
     if (moved.count == 0) return;
-    _saveController.save(_snapshot(g, board: moved.board, rack: moved.rack, bag: moved.bag, back: moved.back, note: _looseNote + moved.count));
+    _saveController.save(_snapshot(g, board: moved.board, rack: moved.rack, bag: moved.bag, note: _looseNote + moved.count));
+  }
+
+  /// Leaving the build area: letters in no word go back to the player, here
+  /// and now. Returns how many.
+  Future<int> _takeBackUnused() async {
+    if (_restoring) return 0;
+    bool read() =>
+        !_computingStructures && identical(ref.read(gridGameControllerProvider).boardCells, _scannedBoard);
+    // The last letter put down may just have finished a word: read it first.
+    for (var i = 0; i < 20 && !read(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 25));
+      if (!mounted) return 0;
+    }
+    if (!read()) return 0;
+    final n = ref
+        .read(gridGameControllerProvider.notifier)
+        .returnCellsToBag({..._strayCells}..removeAll(_protectedCells()));
+    _strayCells = const {};
+    return n;
   }
 
   // Squares the tidy-up never touches: found specials, the squares villagers
@@ -1926,12 +2004,12 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   }
 
   VillageSaveData _snapshot(GridGameState gridState,
-      {List<String?>? board, List<String?>? rack, List<String>? bag, List<String> back = const [], int? note}) {
+      {List<String?>? board, List<String?>? rack, List<String>? bag, int? note}) {
     _lastGrid = gridState;
     return (VillageSaveData(
       boardCells: board ?? gridState.boardCells,
       rackCells: rack ?? gridState.rackCells,
-      pool: [...gridState.pool, ...back],
+      pool: gridState.pool,
       dealtLetters: gridState.dealtLetters,
       lastCashedOutScore: _lastCashedOutScore,
       reachedLandmarks: _reachedLandmarks,
@@ -1959,6 +2037,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       keptRuns: _keptRuns,
       keptBuildings: _keptBuildings,
       homesPaid: _homesPaid,
+      builtChests: _builtChests,
       regionsDone: _regionsDone,
       planetSlot: _slot,
       turn: _turn,
@@ -2236,6 +2315,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       _handOutAsks();
       await _celebrateHomes(homesBefore);
       if (!mounted) return;
+      await _openBuiltChests();
+      if (!mounted) return;
       // A building word that just landed outside its region: say where it goes.
       if (wrongRegionNote(mine, placed, structures, houseCells: homeCellsOf(homes)) case final note? when mounted) {
         final messenger = ScaffoldMessenger.of(context);
@@ -2483,7 +2564,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                 'Me shows every word that builds.',
               ] else ...[
                 if (what != null) what,
-                'Tap ${names.length == 1 ? 'it' : 'them'} to see more.',
+                if (nextChestLine(_built) case final next?) next else 'Tap ${names.length == 1 ? 'it' : 'them'} to see more.',
               ],
             ].join('\n'),
             coins: coins,
@@ -2491,6 +2572,26 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
             sound: Sfx.building,
             lookThrough: true,
           ),
+        )));
+  }
+
+  // A gold chest for every five things built. A village from before chests opens
+  // all of its own at once.
+  Future<void> _openBuiltChests() async {
+    final built = _built, chests = chestsWaiting(built, _builtChests);
+    if (chests == 0 || _restoring) return;
+    _builtChests += chests;
+    final coins = chests * kChestCoins;
+    ref.read(portfolioProvider.notifier).addCurrency(coins); // paid first, as a moment requires
+    await _saveVillage();
+    if (!mounted) return;
+    unawaited(_inTurn(() => showRewardMoment(
+          context,
+          ribbon: chests == 1 ? 'Gold chest!' : '$chests gold chests!',
+          title: '$built things built',
+          message: 'Every $kBuiltPerChest buildings and houses bring a gold chest.',
+          coins: coins,
+          picture: const GoldChest(),
         )));
   }
 
@@ -2721,7 +2822,14 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   }
 
   // Words' Planet button: down in your streets, at the same spot.
-  void _openPlanet() {
+  Future<void> _openPlanet() async {
+    final back = await _takeBackUnused();
+    if (!mounted) return;
+    if (back > 0) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(unusedLettersNote(back))));
+    }
     final viewport = _boardViewportSize;
     var cell = _harborIndex;
     if (viewport != null) {
@@ -2886,7 +2994,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     final friend = kind != ShrineKind.songs
         ? null
         : ([
-            for (final v in _book.villagers)
+            for (final v in _book.grownUps)
               if (!v.bestFriend) v,
           ]..sort((a, b) => b.hearts.compareTo(a.hearts)))
             .firstOrNull;
@@ -3077,6 +3185,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                 onEmptyHarborTap: _restoring ? null : (_) => _roomForFamily(),
                 onStreetTap: _restoring ? (_) {} : _onStreetTap,
                 helper: _helper,
+                news: _restoring ? null : townNews,
                 needs: [
                   if (!_planetBusy)
                     for (final a in _openAsks())
@@ -3329,7 +3438,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     if (!mounted || _restoring || _structures.isEmpty) return;
     unawaited(ref.read(presentsProvider.notifier).tidy({for (final b in _structures) b.def.word}));
     unawaited(ref.read(wordAsksProvider.notifier).handOutToday(
-        [for (final v in _book.villagers) v.id], [for (final b in _structures) b.def.word], DateTime.now()));
+        [for (final v in _book.grownUps) v.id], [for (final b in _structures) b.def.word], DateTime.now()));
   }
 
   void _openAsk(String word) {
@@ -3602,6 +3711,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   Future<void> _leaveVillage() async {
     if (_cashingOut) return;
     _cashingOut = true;
+    final back = await _takeBackUnused();
+    if (!mounted) return;
     final coins = _restoring ? 0 : (_score - _lastCashedOutScore).clamp(0, 1 << 30) ~/ 20;
     ref.read(modeStatsProvider.notifier).reportInfiniteEstateScore(_score);
     if (coins > 0) {
@@ -3611,10 +3722,14 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       await _saveVillage();
     }
     if (!mounted) return;
-    if (coins > 0) {
+    if (coins > 0 || back > 0) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('+$coins coins for growing your village')));
+        ..showSnackBar(SnackBar(
+            content: Text([
+          if (coins > 0) '+$coins coins for growing your village.',
+          if (back > 0) unusedLettersNote(back),
+        ].join(' '))));
     }
     _cashingOut = false;
     Navigator.of(context).pop();
@@ -4105,18 +4220,25 @@ class _FindOnSquare extends CustomPainter {
 }
 
 class _StandingVillager extends CustomPainter {
-  const _StandingVillager(this.id, this.best);
+  _StandingVillager(this.id, this.best) : look = VillagerLook.of(id).key;
+
+  final String look;
 
   final String id;
   final bool best;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final sheet = GlobeArt.loaded?.life;
+    if (sheet != null) {
+      final walker = TownWalker.standing(TownFolk(id: id, name: '', best: best));
+      return paintTownPerson(canvas, sheet, walker, Offset(size.width / 2, size.height * 0.92), size.width * 1.15, 0);
+    }
     canvas.translate(size.width / 2, size.height * 0.92);
-    canvas.scale(size.width / 40);
+    canvas.scale(size.width / (isKid(id) ? 56 : 40));
     paintVillagerFigure(canvas, Offset.zero, id, '', best: best);
   }
 
   @override
-  bool shouldRepaint(_StandingVillager old) => old.id != id || old.best != best;
+  bool shouldRepaint(_StandingVillager old) => old.id != id || old.best != best || old.look != look;
 }

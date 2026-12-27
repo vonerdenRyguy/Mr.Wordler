@@ -4,7 +4,9 @@ import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 
 import '../village/block_homes.dart';
+import '../villagers/families.dart';
 import '../villagers/villager_look.dart';
+import '../villagers/villager_scenes.dart';
 import '../villagers/villager_talk.dart';
 import 'planet.dart' show kPlanetBoard;
 import 'tiny_town.dart';
@@ -14,13 +16,19 @@ import 'tiny_town.dart';
 @immutable
 class TownFolk {
   const TownFolk(
-      {required this.id, required this.name, this.harbor, this.best = false, this.home, this.wish, this.hearts = 0});
+      {required this.id, required this.name, this.harbor, this.best = false, this.home, this.wish, this.hearts = 0, this.partner, this.look});
   final String id, name;
 
   /// What they wish for, as it reads after "wishes for", and their hearts: for
   /// what they say about town (villager_talk.dart).
   final String? wish;
   final int hearts;
+
+  /// Who they live with (families.dart).
+  final String? partner;
+
+  /// The look they were given, so a town is drawn anew when it changes.
+  final String? look;
 
   /// Whose village they live in, by harbor; null for your own.
   final int? harbor;
@@ -36,10 +44,12 @@ class TownFolk {
       other.best == best &&
       other.wish == wish &&
       other.hearts == hearts &&
+      other.partner == partner &&
+      other.look == look &&
       other.home?.cell == home?.cell;
 
   @override
-  int get hashCode => Object.hash(id, name, harbor, best, home?.cell, wish, hearts);
+  int get hashCode => Object.hash(id, name, harbor, best, home?.cell, wish, hearts, partner, look);
 }
 
 /// A door of one of the town's houses: [side] 0 is the front door, -1 and 1 the
@@ -120,8 +130,8 @@ class TownWalker {
 
   /// Someone standing in a picture outside the town (Me's islands, the
   /// Villagers page).
-  TownWalker.standing(this.folk, {this.pose = 'idle_f', this.hop = 0})
-      : look = VillagerLook.of(folk.id, harbor: folk.harbor),
+  TownWalker.standing(this.folk, {this.pose = 'idle_f', this.hop = 0, VillagerLook? look})
+      : look = look ?? VillagerLook.of(folk.id, harbor: folk.harbor),
         _home = -1,
         _lane = 0,
         _rnd = math.Random(0);
@@ -163,6 +173,9 @@ class TownWalker {
 
   /// Units off the ground (a happy hop).
   double hop = 0;
+
+  /// A child is this much of a grown-up's size.
+  late final double size = isKid(folk.id) ? 0.68 : 1;
 
   final _steps = <_Step>[];
   int _where = 0, _visits = 0, _sits = -1;
@@ -206,7 +219,9 @@ class TownLife {
     for (final (n, f) in who.indexed) {
       final seed = f.id.codeUnits.fold((f.harbor ?? 0) * 7919 + 17, (a, b) => (a * 31 + b) & 0x3fffffff);
       final home = f.home == null ? -1 : town.things.indexWhere((t) => t.block?.cell == f.home!.cell);
-      final w = TownWalker._(f, VillagerLook.of(f.id, harbor: f.harbor), home, (n % 3 - 1) * 0.16, math.Random(seed));
+      final w = TownWalker._(f, VillagerLook.of(f.id, harbor: f.harbor), home,
+          // (A child skips along the edge of the road.)
+          isKid(f.id) ? (n.isEven ? 0.3 : -0.3) : (n % 3 - 1) * 0.16, math.Random(seed));
       // They are out and about already when you look.
       w._where = home >= 0 ? home : _places.keys.elementAt(seed % _places.length);
       w._where = _pickPlace(w, first: true);
@@ -353,8 +368,10 @@ class TownLife {
       _posed += dt;
       return _strike();
     }
+    final scene = _scene;
     for (final w in walkers) {
-      _step(w, dt);
+      // Whoever is in a talk stands still for it.
+      if (scene == null || !identical(w, scene.a) && !identical(w, scene.b)) _step(w, dt);
     }
     _chat(dt);
     for (final w in walkers) {
@@ -377,11 +394,21 @@ class TownLife {
     }
   }
 
-  /// Who is saying something right now, what, and for how long already.
-  ({TownWalker who, String text, double t})? talk;
+  /// Who is saying something right now, what, for how long already and how long
+  /// it stays.
+  ({TownWalker who, String text, double t, double stays})? talk;
 
-  /// Seconds a line shows for.
+  /// Seconds the longest line shows for.
   static const talkFor = 4.8;
+
+  /// What this town has to talk about: words you have spelled, your name.
+  TownNews news = TownNews();
+
+  // Two of them talking: what is still to be said, after a breath.
+  ({TownWalker a, TownWalker b, List<(TownWalker, String)> rest, double pause})? _scene;
+
+  /// The two who are in a talk right now.
+  (TownWalker, TownWalker)? get talking => _scene == null ? null : (_scene!.a, _scene!.b);
 
   /// Whether anyone talks here (off for other people's towns far off).
   bool talks = true;
@@ -391,61 +418,160 @@ class TownLife {
 
   // Quiet until the next line, and every line said this visit.
   double _quiet = 3.5;
-  final _said = <String>{};
+  final _said = <String>{}, _scenes = <String>{};
   final _talkRnd = math.Random();
 
-  // Now and then one villager standing about says one line (never two at
-  // once, never the same twice in a visit).
+  void _say(TownWalker who, String text) =>
+      talk = (who: who, text: text, t: 0, stays: math.min(talkFor, 2.2 + text.length * 0.045));
+
+  // Seconds nobody has met anyone.
+  double _alone = 0;
+
+  // On the road or standing about, not at a door or in the middle of something.
+  bool _free(TownWalker w) {
+    final s = w._steps.firstOrNull;
+    return !w.hidden && w.perch == null && w.put == null && s?.door == null && (s?.use ?? -1) < 0;
+  }
+
+  bool _idle(TownWalker w) => !w.hidden && w.perch == null && w._steps.firstOrNull?.path == null;
+
+  // The two of a talk look at each other; whoever speaks gives a little hop.
+  void _face(({TownWalker a, TownWalker b, List<(TownWalker, String)> rest, double pause}) s) {
+    for (final (w, o) in [(s.a, s.b), (s.b, s.a)]) {
+      final d = o.at - w.at, now = talk;
+      final speaks = now != null && identical(now.who, w), kid = w.size < 1;
+      w
+        ..pose = 'idle_q'
+        ..mirror = d.dx * town.right.dx + d.dy * town.right.dy < 0
+        ..bubble = null
+        ..hop = speaks && now.t < (kid ? 1.4 : 0.45) ? 0.09 * math.sin(now.t * 7).abs() : 0;
+    }
+  }
+
+  void _endScene() {
+    _scene = null;
+    _quiet = 12 + _talkRnd.nextDouble() * 8;
+  }
+
+  // Now and then somebody standing about says a line, or two of them have a
+  // little talk (never two at once, never the same twice in a visit).
   void _chat(double dt) {
+    final scene = _scene;
+    if (scene != null && (_waits.containsKey(scene.a.folk.id) || _waits.containsKey(scene.b.folk.id))) {
+      talk = null;
+      return _endScene();
+    }
     if (talk case final now?) {
       final t = now.t + dt;
-      if (t > talkFor || now.who.hidden || !walkers.contains(now.who)) {
+      if (t > now.stays || now.who.hidden || !walkers.contains(now.who)) {
         talk = null;
-        _quiet = 14 + _talkRnd.nextDouble() * 10;
+        if (scene == null) _quiet = 14 + _talkRnd.nextDouble() * 10;
       } else {
-        talk = (who: now.who, text: now.text, t: t);
+        talk = (who: now.who, text: now.text, t: t, stays: now.stays);
       }
+      if (scene != null) _face(scene);
       return;
+    }
+    if (scene != null) {
+      _face(scene);
+      if (scene.rest.isEmpty) return _endScene();
+      final pause = scene.pause - dt;
+      if (pause > 0) {
+        _scene = (a: scene.a, b: scene.b, rest: scene.rest, pause: pause);
+        return;
+      }
+      final (who, text) = scene.rest.first;
+      _scene = (a: scene.a, b: scene.b, rest: scene.rest.sublist(1), pause: 0.35);
+      return _say(who, text);
     }
     if (!talks) return;
     _quiet -= dt;
     if (_quiet > 0) return;
-    final ready = [
-      for (final w in walkers)
-        if (!w.hidden && w.perch == null && w._steps.firstOrNull?.path == null) w,
-    ];
+    final ready = [for (final w in walkers) if (_idle(w)) w];
     if (ready.isEmpty) {
       _quiet = 2;
       return;
     }
+    // Two who meet stop for a talk. Give them a little while to meet before
+    // somebody talks to themselves instead.
+    if (_startScene([for (final w in walkers) if (_free(w)) w])) {
+      _alone = 0;
+      return;
+    }
+    if (walkers.length > 1 && _alone < 7) {
+      _alone += 0.4;
+      _quiet = 0.4;
+      return;
+    }
+    _alone = 0;
     final w = ready[_talkRnd.nextInt(ready.length)];
     final t = _thing(w._where);
     final near = t != null && (w.at - _standAt(w, w._where)).distance < 2.2;
-    final friends = [
-      for (final o in walkers)
-        if (!identical(o, w) && o.folk.harbor == w.folk.harbor && o.folk.name.isNotEmpty) o.folk.name,
-    ];
-    final line = pickLine(
-      TalkFacts(
-        name: w.folk.name,
-        id: w.folk.id,
-        place: near ? (t.block != null ? 'house' : t.pic) : null,
-        hour: hourNow(),
-        wish: w.folk.wish,
-        best: w.folk.best,
-        visitor: w.folk.harbor != null,
-        hearts: w.folk.hearts,
-        friend: friends.isEmpty ? null : friends[_talkRnd.nextInt(friends.length)],
-      ),
-      _said,
-      _talkRnd,
-    );
-    if (line == null) {
+    final others = _others(w);
+    final line = _talkRnd.nextBool() || isKid(w.folk.id)
+        ? pickMusing(_as(w), _scenes, _talkRnd, news: news, others: others, places: _sights)
+        : null;
+    final text = line ??
+        pickLine(
+          TalkFacts(
+            name: w.folk.name,
+            id: w.folk.id,
+            place: near ? (t.block != null ? 'house' : t.pic) : null,
+            hour: hourNow(),
+            wish: w.folk.wish,
+            best: w.folk.best,
+            visitor: w.folk.harbor != null,
+            hearts: w.folk.hearts,
+            friend: others.isEmpty ? null : others[_talkRnd.nextInt(others.length)].name,
+          ),
+          _said,
+          _talkRnd,
+        );
+    if (text == null) {
       _quiet = 10;
       return;
     }
-    _said.add(line);
-    talk = (who: w, text: line, t: 0);
+    _said.add(text);
+    _say(w, text);
+  }
+
+  static Speaker _as(TownWalker w) => Speaker(id: w.folk.id, name: w.folk.name);
+
+  List<Speaker> _others(TownWalker w, [TownWalker? and]) => [
+        for (final o in walkers)
+          if (!identical(o, w) && !identical(o, and) && o.folk.harbor == w.folk.harbor && o.folk.name.isNotEmpty) _as(o),
+      ];
+
+  // The buildings to talk about, as one says them.
+  late final List<String> _sights = [
+    for (final t in town.things)
+      if (t.run != null && !t.pic.startsWith('shrine')) t.pic,
+  ];
+
+  // Two who stand near each other fall to talking: family before friends.
+  bool _startScene(List<TownWalker> ready) {
+    final pairs = <(double, TownWalker, TownWalker, Tie)>[];
+    for (final (i, a) in ready.indexed) {
+      for (final b in ready.skip(i + 1)) {
+        if (a.folk.harbor != b.folk.harbor || a.folk.name.isEmpty || b.folk.name.isEmpty) continue;
+        final d = (a.at - b.at).distance;
+        if (d > 3 || d < 0.7 || _waits.containsKey(a.folk.id) || _waits.containsKey(b.folk.id)) continue;
+        final tie = tieOf(a.folk.id, b.folk.id, partners: a.folk.partner == b.folk.id);
+        pairs.add((_talkRnd.nextDouble() + (tie == Tie.friends ? 0 : 0.7), a, b, tie));
+      }
+    }
+    pairs.sort((x, y) => y.$1.compareTo(x.$1));
+    for (final (_, a, b, tie) in pairs) {
+      final lines = pickScene(_as(a), _as(b), tie, _scenes, _talkRnd,
+          news: news,
+          others: _others(a, b),
+          places: _sights,
+          childless: !walkers.any((w) => isParentAndKid(w.folk.id, a.folk.id)));
+      if (lines == null) continue;
+      _scene = (a: a, b: b, rest: [for (final (s, text) in lines) (s.id == a.folk.id ? a : b, text)], pause: 0.3);
+      return true;
+    }
+    return false;
   }
 
   void _step(TownWalker w, double dt) {
@@ -469,7 +595,7 @@ class TownLife {
         final side = p.ahead.dx * town.right.dx + p.ahead.dy * town.right.dy;
         final down = p.ahead.dx * town.front.dx + p.ahead.dy * town.front.dy;
         if (side.abs() > 0.6) w.mirror = side < 0;
-        final frame = ((w._walked + w._t * speed) / cycle * 12).floor() % 12;
+        final frame = ((w._walked + w._t * speed) / (cycle * w.size) * 12).floor() % 12;
         w.pose = 'walk_${side.abs() > 0.6 ? 's' : down < 0 ? 'b' : 'f'}$frame';
       }
       w.at = p.at;
@@ -496,7 +622,7 @@ class TownLife {
     }
     switch (s.pose) {
       case 'walk':
-        w.pose = 'walk_s${(w._t * speed / cycle * 12).floor() % 12}';
+        w.pose = 'walk_s${(w._t * speed / (cycle * w.size) * 12).floor() % 12}';
       case 'sit':
         // Legs out on the way forward, tucked in on the way back.
         w.pose = 'sit_s${(1 + 1.4 * math.sin(w._t * swinging)).round().clamp(0, 2)}';
@@ -567,7 +693,9 @@ class TownLife {
                   : 3.0;
       // Room for everyone: less likely where somebody already is.
       for (final o in walkers) {
-        if (!identical(o, w) && o._where == i) k *= 0.35;
+        if (identical(o, w) || o._where != i) continue;
+        // But whoever they live with is good company.
+        k *= isParentAndKid(o.folk.id, w.folk.id) || o.folk.id == w.folk.partner ? 4 : 0.35;
       }
       return k;
     }

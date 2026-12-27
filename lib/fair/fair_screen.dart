@@ -12,6 +12,7 @@ import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
 import '../reminders/game_notes_watch.dart' show FairOpen;
 import '../ui/reward_moment.dart';
+import '../ui/sheet_bars.dart';
 import '../ui/tokens.dart';
 import 'bottle_screen.dart';
 import 'duck_pond.dart';
@@ -28,11 +29,10 @@ import 'tug_of_words.dart';
 import 'tug_screen.dart';
 import 'word_bridge.dart';
 import 'word_bridge_screen.dart';
-import '../tips/first_tips.dart';
 
-// The Letter Fair (spec-21 K332): the fair picture fills the page; Back, the
-// title, and at the bottom the games going on, then a card for each open game
-// (kOpenFairGames: two of them since 2026-12-25).
+// The carnival (once the Letter Fair, spec-21): the raft, and a card for each
+// open game (kOpenFairGames). A tap plays. Tug of Words asks who with, when
+// there is anyone to ask; matches going on are in that same list.
 
 class FairScreen extends ConsumerStatefulWidget {
   const FairScreen({super.key, this.open});
@@ -64,31 +64,33 @@ class _FairScreenState extends ConsumerState<FairScreen> {
         ref.invalidate(fairHomesProvider);
         unawaited(ref.read(fairHomesProvider.future));
       }
-      // Mr. W's first-visit card (spec-37's tour, now a first tip).
-      if (mounted) unawaited(showFirstTip(context, ref, FirstTip.fair));
       await ref.read(fairProvider.notifier).ready;
       if (mounted) await receiveOnlineBottles(ref);
       if (mounted) unawaited(ensureMrWPosts(ref));
       if (mounted) {
-      _closeSheet();
-      await _collect();
-    }
+        _closeSheet();
+        await _collect();
+      }
       await _openAsked();
     });
   }
 
   Map<String, _TentTile> _tents = const {};
 
+  /// The matches going on.
+  List<_Row> _rows = const [];
+
   /// Opens the match already going, by game.
   Map<String, VoidCallback> _going = const {};
 
-  /// Opens the card of the game asked for. When a match is already open there
-  /// is nothing to start: it waits at the bottom of the page.
+  /// Opens the game asked for.
   Future<void> _openAsked() async {
     final id = _homeOf.entries.where((e) => e.value == widget.open).firstOrNull?.key;
     if (id == null || !mounted || !_onTop) return;
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted || !_onTop) return;
+    if (id == 'tug') return _playTug();
+    if (id == 'skelter') return _open(const SkelterScreen());
     final tent = _tents[id];
     if (tent != null && tent.start != null && !tent.full) await _showSheet(id, tent);
   }
@@ -185,24 +187,20 @@ class _FairScreenState extends ConsumerState<FairScreen> {
   static bool _inOnlineFamily(FamilyOnlineState s) =>
       s.stage == OnlineStage.member && s.account != null && s.family != null;
 
-  /// Online family members, else the other players here, with no open match
-  /// with you.
+  /// Online family members, else the other players here.
   List<Player> _tugPartners() {
     final online = ref.read(familyOnlineProvider);
     final uid = online.account?.uid;
     if (_inOnlineFamily(online)) {
       return [
         for (final m in online.family!.members)
-          if (m.uid != uid && !online.tugs.any((t) => !t.game.done && t.has(m.uid)))
-            Player(id: m.uid, name: m.name, colorIndex: m.colorIndex, look: m.look),
+          if (m.uid != uid) _asPlayer(m),
       ];
     }
     final players = ref.read(playersProvider);
-    final me = players.currentId;
-    final tugs = ref.read(fairPhoneTugProvider.notifier);
     return [
       for (final p in players.players)
-        if (p.id != me && tugs.openBetween(me, p.id) == null) p,
+        if (p.id != players.currentId) p,
     ];
   }
 
@@ -245,14 +243,76 @@ class _FairScreenState extends ConsumerState<FairScreen> {
         ),
       );
 
-  Future<void> _startTug() async {
-    final choice = await _choose('Play Tug of Words with', 'tug-start', _tugPartners(),
-        mrW: ref.read(fairProvider).mrWTugs.every((g) => g.done));
-    if (choice == null || !mounted) return;
-    if (choice.id.isEmpty) return _startTugWithMrW();
-    final member = ref.read(familyOnlineProvider).family?.member(choice.id);
+  /// Tug of Words: with nobody else about, straight to a match with Mr. W.
+  /// Otherwise one list of everyone, with whose turn it is; a match going on
+  /// opens, and anyone else starts one.
+  Future<void> _playTug() async {
+    if (_sheetUp) return;
+    final rows = [
+      for (final r in _rows)
+        if (r.game == 'tug') r
+    ];
+    final others = _tugPartners();
+    final mrW = rows.where((r) => r.partner == null).firstOrNull;
+    if (others.isEmpty && rows.every((r) => r.partner == null)) return mrW == null ? _startTugWithMrW() : mrW.open();
+    final open = {
+      for (final r in rows)
+        if (r.partner != null) r.partner!.id: r
+    };
+    final people = [
+      ...others,
+      // (Someone who has left the family since.)
+      for (final r in open.values)
+        if (!others.any((p) => p.id == r.partner!.id)) r.partner!,
+    ];
+    final full = _rows.length >= kMaxOpenFairGames;
+    _sheetUp = true;
+    final go = await showModalBottomSheet<VoidCallback>(
+      context: context,
+      backgroundColor: WColors.paper,
+      isScrollControlled: true,
+      builder: (sheet) {
+        Widget who(String id, String name, _Row? row, VoidCallback start) => Padding(
+              padding: const EdgeInsets.only(bottom: WSize.gap2),
+              child: ChunkyButton(
+                key: ValueKey('tug-start-$id'),
+                label: row == null ? name : '$name: ${row.yourTurn ? 'your turn!' : 'waiting'}',
+                kind: row?.yourTurn ?? false ? ChunkyKind.primary : ChunkyKind.secondary,
+                expand: true,
+                onPressed: row == null && full ? null : () => Navigator.of(sheet).pop(row?.open ?? start),
+              ),
+            );
+        return SheetBars(
+          child: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(WSize.screenPadding),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Who do you want to pull against?',
+                      style: WText.heading.copyWith(fontSize: 22), textAlign: TextAlign.center),
+                  const SizedBox(height: WSize.gap3),
+                  for (final p in people) who(p.id, p.name, open[p.id], () => _startTug(p)),
+                  who('mrw', 'Mr. W', mrW, _startTugWithMrW),
+                  if (full)
+                    Text('Six games are going. Finish one to start another.',
+                        style: WText.label, textAlign: TextAlign.center),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    _sheetUp = false;
+    if (mounted) go?.call();
+  }
+
+  Future<void> _startTug(Player partner) async {
+    final member = ref.read(familyOnlineProvider).family?.member(partner.id);
     final kind = member == null ? TugWith.phone : TugWith.online;
-    final id = member == null ? await startTugWithPlayer(ref, choice) : await startTugOnline(ref, member);
+    final id = member == null ? await startTugWithPlayer(ref, partner) : await startTugOnline(ref, member);
     if (!mounted) return;
     if (id == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -261,20 +321,14 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       return;
     }
     await openTug(context, id, kind);
-    if (mounted) {
-      _closeSheet();
-      await _collect();
-    }
+    if (mounted) await _collect();
   }
 
   Future<void> _startTugWithMrW() async {
     final id = await startTugWithMrW(ref);
     if (!mounted) return;
     await openTug(context, id);
-    if (mounted) {
-      _closeSheet();
-      await _collect();
-    }
+    if (mounted) await _collect();
   }
 
   Future<void> _start() async {
@@ -301,7 +355,8 @@ class _FairScreenState extends ConsumerState<FairScreen> {
 
   /// One tent's tile: a picture, its name, what it is, and the way to start.
   /// Two to a row (2026-12-07); a tile is as tall as its neighbour.
-  _TentTile _tent(String title, String line, {required bool full, ChunkyButton? start, Widget? quick, String? foot}) => _TentTile(
+  _TentTile _tent(String title, String line, {required bool full, ChunkyButton? start, Widget? quick, String? foot}) =>
+      _TentTile(
         title: title,
         quick: quick,
         line: line,
@@ -335,53 +390,21 @@ class _FairScreenState extends ConsumerState<FairScreen> {
     );
   }
 
-  /// The Helter Skelter card: your turn, who stepped last, or a finished slide.
-  _TentTile _slideTent(FairData fair) {
+  /// Where the Helter Skelter stands: your turn, who stepped last, or a
+  /// finished slide.
+  (String, String) _slideLine(FairData fair) {
     final table = ref.watch(skelterTableProvider);
     final slide = table.slide;
-    final String line;
-    final String button;
-    var kind = ChunkyKind.primary;
-    if (slide == null) {
-      line = 'A new slide is ready.';
-      button = 'Play';
-    } else if (slide.done) {
-      final seen = fair.slidesSeen.contains(slide.id);
-      line = seen ? 'Down together in ${slide.steps.length}. Start the next one!' : 'Down together! See the slide.';
-      button = seen ? 'Next slide' : 'See the slide';
-      kind = seen ? ChunkyKind.secondary : ChunkyKind.primary;
-    } else {
-      final graph = ref.watch(skelterDataProvider).valueOrNull?.graphs[slide.letters];
-      final to = graph?.stepsTo(slide.lastWord, slide.bottom);
-      final yours = slide.canStep(table.me, DateTime.now());
-      final last = slide.steps.isEmpty ? null : slide.steps.last;
-      line = yours
-          ? '${slide.lastWord} to ${slide.bottom}${to == null ? '' : ', $to ${to == 1 ? 'step' : 'steps'} to go'}. Your turn!'
-          : "${table.nameOf(last!.by)} added ${last.word}. Wait for someone else's step.";
-      button = yours ? (slide.steps.isEmpty ? 'Play' : 'Keep going') : 'Look';
-      kind = yours ? ChunkyKind.primary : ChunkyKind.secondary;
+    if (slide == null) return ('Change one letter at a time.', 'Play');
+    if (slide.done) {
+      return fair.slidesSeen.contains(slide.id)
+          ? ('Change one letter at a time.', 'Play')
+          : ('Down together! See the slide.', 'Play');
     }
-    return _tent(
-      'Helter Skelter',
-      line,
-      full: false,
-      quick: (slide == null || slide.done) && table.mode == SkelterMode.mrW
-          ? ChunkyButton(
-              key: const ValueKey('skelter-quick'),
-              label: 'Quick slide (3 letters)',
-              kind: ChunkyKind.secondary,
-              expand: true,
-              onPressed: () => _open(const SkelterScreen(quick: true)),
-            )
-          : null,
-      start: ChunkyButton(
-        key: const ValueKey('skelter-open'),
-        label: button,
-        kind: kind,
-        expand: true,
-        onPressed: () => _open(const SkelterScreen()),
-      ),
-    );
+    if (!slide.canStep(table.me, DateTime.now())) {
+      return ('${table.nameOf(slide.steps.last.by)} added ${slide.lastWord}. Someone else is next.', 'Look');
+    }
+    return ('Turn ${slide.lastWord} into ${slide.bottom}.${slide.steps.isEmpty ? '' : ' Your turn!'}', 'Play');
   }
 
   /// The Big Balloon card: sandbags so far, or a lift-off to see.
@@ -477,7 +500,10 @@ class _FairScreenState extends ConsumerState<FairScreen> {
           final choice = await _choose(
             'Send a post to',
             'post-start',
-            [for (final who in free) if (who != kPostMrW) Player(id: who, name: table.nameOf(who), colorIndex: 0)],
+            [
+              for (final who in free)
+                if (who != kPostMrW) Player(id: who, name: table.nameOf(who), colorIndex: 0)
+            ],
             mrW: free.contains(kPostMrW),
           );
           if (choice == null || !mounted) return;
@@ -632,9 +658,8 @@ class _FairScreenState extends ConsumerState<FairScreen> {
     final anyOther = _bridgePartners().isNotEmpty;
     final canStartMrW = mrW.isEmpty;
     final choosing = players.isFamily || _inOnlineFamily(online);
-    final anyTugOther = _tugPartners().isNotEmpty;
-    final canStartTugMrW = mrWTugs.isEmpty;
     final now = DateTime.now();
+    final (slideLine, slideButton) = _slideLine(fair);
     final tents = <String, _TentTile>{
       'bridge': _tent(
         'Word Bridge',
@@ -679,31 +704,20 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       ),
       'tug': _tent(
         'Tug of Words',
-        'Race the clock: your words pull the rope.',
-        full: full,
-        start: choosing && (anyTugOther || canStartTugMrW)
-            ? ChunkyButton(
-                key: const ValueKey('tug-start'),
-                label: 'Start a match',
-                expand: true,
-                onPressed: _startTug,
-              )
-            : canStartTugMrW
-                ? ChunkyButton(
-                    key: const ValueKey('tug-start-mrw'),
-                    label: 'Start a match with Mr. W',
-                    expand: true,
-                    onPressed: _startTugWithMrW,
-                  )
-                : null,
+        switch (rows.where((r) => r.game == 'tug' && r.yourTurn).firstOrNull) {
+          final r? => '${r.partner?.name ?? 'Mr. W'} is waiting. Your turn!',
+          null => 'Spell words to pull the rope.',
+        },
+        full: false,
       ),
       'pond': _pondTent(fair),
-      'skelter': _slideTent(fair),
+      'skelter': _tent('Helter Skelter', slideLine, full: false),
       'balloon': _balloonTent(fair),
       'post': _postTent(fair),
       'bottle': _bottleTent(fair),
     };
     _tents = tents;
+    _rows = rows;
     _going = {for (final r in rows.reversed) r.game: r.open}; // yours to play wins
     int yourTurns(String game) => rows.where((r) => r.game == game && r.yourTurn).length;
     final waiting = <String, int>{
@@ -727,63 +741,65 @@ class _FairScreenState extends ConsumerState<FairScreen> {
     final used = fair.coinsDay == utcDayKey(now) ? fair.coinsCount : 0;
     final left = ref.watch(fairLeftoversProvider);
     final going = <Widget>[
-                for (final r in rows)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: WSize.gap2),
-                    child: _GameRow(
-                      partner: r.partner?.name ?? 'Mr. W',
-                      line: r.line,
-                      yourTurn: r.yourTurn,
-                      onPlay: r.open,
-                      onLook: !r.canLook || r.yourTurn ? null : r.open,
-                      onPass: !r.canPass || r.yourTurn
-                          ? null
-                          : () => Navigator.of(context)
-                              .push(MaterialPageRoute<void>(builder: (_) => PassPhoneScreen(player: r.partner!))),
-                    ),
-                  ),
-                for (final b in fair.fromFamily)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: WSize.gap2),
-                    child: ChunkyCard(
-                      key: ValueKey('bottle-from-${b.id}'),
-                      color: WColors.sunTint,
-                      child: Row(children: [
-                        Expanded(
-                          child: Text('A bottle from ${b.fromName}', style: WText.bodyBold),
-                        ),
-                        ChunkyButton(
-                          label: 'Open',
-                          size: ChunkySize.small,
-                          onPressed: () => _open(BottleScreen(familyId: b.id)),
-                        ),
-                      ]),
-                    ),
-                  ),
-                // A hidden game still going, until it is finished.
-                for (final e in tents.entries)
-                  if (left.contains(_homeOf[e.key]))
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: WSize.gap2),
-                      child: ChunkyCard(
-                        key: ValueKey('left-${e.key}'),
-                        child: Row(children: [
-                          Expanded(
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(e.value.title, style: WText.bodyBold),
-                              Text(e.value.line, style: WText.body),
-                            ]),
-                          ),
-                          const SizedBox(width: WSize.gap2),
-                          ChunkyButton(
-                            key: ValueKey('left-open-${e.key}'),
-                            label: 'Open',
-                            size: ChunkySize.small,
-                            onPressed: e.value.start?.onPressed,
-                          ),
-                        ]),
-                      ),
-                    ),
+      // (Matches of Tug of Words are in its own list.)
+      for (final r in rows)
+        if (r.game != 'tug')
+          Padding(
+            padding: const EdgeInsets.only(bottom: WSize.gap2),
+            child: _GameRow(
+              partner: r.partner?.name ?? 'Mr. W',
+              line: r.line,
+              yourTurn: r.yourTurn,
+              onPlay: r.open,
+              onLook: !r.canLook || r.yourTurn ? null : r.open,
+              onPass: !r.canPass || r.yourTurn
+                  ? null
+                  : () => Navigator.of(context)
+                      .push(MaterialPageRoute<void>(builder: (_) => PassPhoneScreen(player: r.partner!))),
+            ),
+          ),
+      for (final b in fair.fromFamily)
+        Padding(
+          padding: const EdgeInsets.only(bottom: WSize.gap2),
+          child: ChunkyCard(
+            key: ValueKey('bottle-from-${b.id}'),
+            color: WColors.sunTint,
+            child: Row(children: [
+              Expanded(
+                child: Text('A bottle from ${b.fromName}', style: WText.bodyBold),
+              ),
+              ChunkyButton(
+                label: 'Open',
+                size: ChunkySize.small,
+                onPressed: () => _open(BottleScreen(familyId: b.id)),
+              ),
+            ]),
+          ),
+        ),
+      // A hidden game still going, until it is finished.
+      for (final e in tents.entries)
+        if (left.contains(_homeOf[e.key]))
+          Padding(
+            padding: const EdgeInsets.only(bottom: WSize.gap2),
+            child: ChunkyCard(
+              key: ValueKey('left-${e.key}'),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(e.value.title, style: WText.bodyBold),
+                    Text(e.value.line, style: WText.body),
+                  ]),
+                ),
+                const SizedBox(width: WSize.gap2),
+                ChunkyButton(
+                  key: ValueKey('left-open-${e.key}'),
+                  label: 'Open',
+                  size: ChunkySize.small,
+                  onPressed: e.value.start?.onPressed,
+                ),
+              ]),
+            ),
+          ),
     ];
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: wordlerOverlayStyle,
@@ -796,6 +812,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
               prizesUsed: used,
               prizesPerDay: kPaidBridgesPerDay,
               going: going,
+              onGame: (g) => g == FairGame.tug ? _playTug() : _open(const SkelterScreen()),
               cards: [
                 for (final e in tents.entries)
                   if (_homeOf[e.key]!.isOpen)
@@ -803,12 +820,12 @@ class _FairScreenState extends ConsumerState<FairScreen> {
                       id: e.key,
                       title: e.value.title,
                       line: e.value.line,
-                      picture: _homeOf[e.key]!.picture,
+                      picture: _homeOf[e.key]!.art,
                       color: cardColors[e.key]!,
                       waiting: waiting[e.key] ?? 0,
-                      button: e.value.start?.label == 'Look' ? 'Look' : 'Play',
+                      button: e.key == 'skelter' ? slideButton : (e.value.start?.label == 'Look' ? 'Look' : 'Play'),
                       onPlay: () => _play(e.key, e.value),
-                      onTap: () => _showSheet(e.key, e.value),
+                      onTap: () => _kPlainGames.contains(e.key) ? _play(e.key, e.value) : _showSheet(e.key, e.value),
                     ),
               ],
             ),
@@ -828,7 +845,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
                     ),
                     Expanded(
                       child: Text(
-                        'Letter Fair',
+                        'Carnival',
                         textAlign: TextAlign.center,
                         maxLines: 1,
                         style: WText.heading.copyWith(fontSize: 28, color: WColors.ink),
@@ -855,9 +872,11 @@ class _FairScreenState extends ConsumerState<FairScreen> {
     Navigator.of(context).popUntil((r) => r == ModalRoute.of(context));
   }
 
-  /// Play goes straight on. The sheet comes first the first time (how to play),
+  /// The two open games go straight on. For the others the sheet comes first the first time (how to play),
   /// and when there is a choice to make or nothing to start.
   Future<void> _play(String id, _TentTile t) async {
+    if (id == 'tug') return _playTug();
+    if (id == 'skelter') return _open(const SkelterScreen());
     // Nothing to start (one match with Mr. W at a time): the one going on.
     if (t.start == null && _going[id] != null) return _going[id]!();
     final go = t.start?.onPressed;
@@ -892,7 +911,9 @@ class _FairScreenState extends ConsumerState<FairScreen> {
               expand: true,
               onPressed: _going[id],
             ),
-          if (!t.full && t.start != null) t.start!, if (!t.full && t.quick != null) t.quick!],
+          if (!t.full && t.start != null) t.start!,
+          if (!t.full && t.quick != null) t.quick!
+        ],
       ),
     );
     _sheetUp = false;
@@ -910,11 +931,12 @@ const _homeOf = <String, FairGame>{
   'bottle': FairGame.bottle,
 };
 
+/// Played with one tap, with no sheet in between.
+const _kPlainGames = {'tug', 'skelter'};
+
 const _howTo = <String, List<String>>{
   'bridge': ['You share one secret word.', 'Take turns laying 1 to 3 letters.', 'Any real word that fits wins.'],
-  'tug': ['You both get the same 7 letters.', 'Every word pulls the rope.', 'Most pulls wins.'],
   'pond': ['Tap ducks to spell a word.', 'Keep three words.', 'A word only you found is gold.'],
-  'skelter': ['Get from the top word to the bottom one.', 'Change one letter at a time.', 'Every step is a real word.'],
   'balloon': ['Add one word a day.', 'It starts with the last letter.', 'Enough words and it lifts off.'],
   'post': ['Send pictures as a clue.', 'Your friend spells the word.'],
   'bottle': ['Guess the secret word.', 'Green: right. Yellow: wrong place.'],
@@ -922,9 +944,7 @@ const _howTo = <String, List<String>>{
 
 const _prize = <String, String>{
   'bridge': '10 coins, or 5 with Mr. W',
-  'tug': '10 coins, or 5 with Mr. W',
   'pond': '10 coins, once a day',
-  'skelter': '10 coins, or 5 with Mr. W',
   'balloon': '15 coins each at lift-off',
   'post': 'Up to 3 stars',
   'bottle': '10 coins, once a day',

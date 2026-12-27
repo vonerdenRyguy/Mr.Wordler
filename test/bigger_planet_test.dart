@@ -146,7 +146,7 @@ void main() {
   });
 
   group('more to find (commit 3)', () {
-    test('20 villagers: the first 12 as before, 8 more in the Hills and Mountains', () {
+    test('20 villagers: five by the end of the Meadow, five in each region above', () {
       final map = IslandMap.letterra(seed: VillageSaveData.kDefaultMapSeed);
       final v = map.villagers;
       expect([for (final s in v) s.id], [for (var i = 0; i < 20; i++) 'v$i']);
@@ -158,8 +158,7 @@ void main() {
         return out;
       }
 
-      expect(rings(v.take(12)), {Ring.meadow: 1, Ring.forest: 4, Ring.hills: 4, Ring.mountains: 3});
-      expect(rings(v.skip(12)), {Ring.hills: 4, Ring.mountains: 4});
+      expect(rings(v), {Ring.meadow: 5, Ring.forest: 5, Ring.hills: 5, Ring.mountains: 5});
     });
 
     test('old ids keep their kinds, so whatever was found stays found as the same thing', () {

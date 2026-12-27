@@ -40,3 +40,16 @@ Future<void> lookAt(WidgetTester tester, String game) async {
 
 /// [text] on the open sheet (the card behind it may say it too).
 Finder onSheet(String text) => find.descendant(of: find.byType(FairGameSheet), matching: find.text(text));
+
+/// [text] on the card of [game].
+Finder onCard(String game, String text) =>
+    find.descendant(of: find.byKey(ValueKey('fair-card-$game')), matching: find.text(text));
+
+/// Taps Play on [game]'s card.
+Future<void> playCard(WidgetTester tester, String game) async {
+  final play = find.byKey(ValueKey('fair-play-$game'));
+  await tester.ensureVisible(play);
+  await tester.pumpAndSettle();
+  await tester.tap(play);
+  await tester.pumpAndSettle();
+}

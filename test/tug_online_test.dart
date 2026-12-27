@@ -241,32 +241,30 @@ void main() {
     });
     final container = await pumpFair(tester, samB, fid);
     expect(container.read(fairWaitingGamesProvider).length, 1);
-    expect(find.text('Tug with Nana · Nana has played'), findsOneWidget);
+    expect(onCard('tug', 'Nana is waiting. Your turn!'), findsOneWidget);
     await container.read(portfolioProvider.notifier).ready;
     final before = container.read(portfolioProvider).currency;
 
-    await tester.ensureVisible(find.text('Play').first);
-
-    await tester.tap(find.text('Play').first);
+    await playCard(tester, 'tug');
+    await tester.tap(find.text('Nana: your turn!'));
     await tester.pumpAndSettle();
-    expect(find.text('Your round: 90 seconds'), findsOneWidget);
-    expect(find.text("Nana has played. You'll see Nana's pulls on the rope as you play."), findsOneWidget);
+    expect(find.text('Long words pull harder. You have 90 seconds.'), findsOneWidget);
+    expect(find.text('Nana has pulled already. Beat them!'), findsOneWidget);
     fitsOneScreen(tester, 'online, ready');
-    await openTent(tester, 'tug', 'tug-start');
     await tester.tap(find.byKey(const ValueKey('tug-start')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Nana 0'), findsOneWidget);
     await pullWord(tester, 'RAT'); // sprout: 3 letters pull 2
     await pullWord(tester, 'ART');
     await tester.pump(const Duration(seconds: 6));
-    expect(find.text('Nana +1'), findsOneWidget, reason: "her AT lands at 5 seconds");
+    expect(find.text('+1'), findsOneWidget, reason: "her AT lands at 5 seconds");
     fitsOneScreen(tester, 'online, racing');
     await tester.pump(const Duration(seconds: 90));
     await pumps(tester);
-    expect(find.text('You won this one!'), findsOneWidget);
+    expect(find.text('You won!'), findsOneWidget);
     expect(find.text('You 4'), findsOneWidget);
     expect(find.text('Nana 1'), findsOneWidget);
-    expect(find.text('+10 coins for you, +10 for Nana.'), findsOneWidget);
+    expect(find.text('Good match! +10 coins each'), findsOneWidget);
     expect(container.read(portfolioProvider).currency, before + kBridgeCoins);
     fitsOneScreen(tester, 'online, the end');
     await tester.tap(find.byKey(const ValueKey('tug-back')));
@@ -289,24 +287,23 @@ void main() {
     }, ago: const Duration(hours: 21));
     final container = await pumpFair(tester, samB, fid);
     expect(container.read(fairWaitingGamesProvider).length, 0);
-    expect(find.text("Tug with Nana · Nana's round"), findsOneWidget);
-    await tester.ensureVisible(find.text('Look'));
-    await tester.tap(find.text('Look'));
+    await playCard(tester, 'tug');
+    await tester.tap(find.text('Nana: waiting'));
     await tester.pumpAndSettle();
-    expect(find.text('Nana is next'), findsOneWidget);
-    expect(find.text('Your round: 1 pull'), findsOneWidget);
+    expect(find.text("Now it's Nana's turn."), findsOneWidget);
+    expect(find.text('You made 1 pull'), findsOneWidget);
     fitsOneScreen(tester, 'online, waiting with help');
     await tester.tap(find.byKey(const ValueKey('tug-ask-mrw')));
     await pumps(tester);
     expect(find.textContaining('Mr. W played'), findsNothing, reason: 'the match is over, so the end card shows');
     expect(container.read(familyOnlineProvider).tugs.single.game.done, isTrue);
-    expect(find.text('A good match, both of you'), findsOneWidget);
-    expect(find.textContaining('coins for you'), findsOneWidget);
+    expect(find.textContaining('Good match!'), findsOneWidget);
+    expect(find.textContaining('coins each'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('before the day is up you just wait, with the red number promised', (tester) async {
+  testWidgets('before the day is up you just wait', (tester) async {
     tugPhone(tester);
     final (_, samB, fid) = await widgetFamily(tester, (nana, sam, fid) async {
       final n = nana.account!.uid, s = sam.account!.uid;
@@ -314,10 +311,10 @@ void main() {
       await sam.changeTug(fid, t.id, (x) => x.withGame(x.game.withRound(0, const [TugPlay(5, 'AT', 1)])));
     });
     await pumpFair(tester, samB, fid);
-    await tester.ensureVisible(find.text('Look'));
-    await tester.tap(find.text('Look'));
+    await playCard(tester, 'tug');
+    await tester.tap(find.text('Nana: waiting'));
     await tester.pumpAndSettle();
-    expect(find.text("We'll show a red number on Games when Nana has played."), findsOneWidget);
+    expect(find.text("Now it's Nana's turn."), findsOneWidget);
     expect(find.byKey(const ValueKey('tug-ask-mrw')), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());

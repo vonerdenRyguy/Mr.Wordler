@@ -25,6 +25,10 @@ String? refusedDropReason({
   return null;
 }
 
+/// What leaving the build area says when letters in no word came back.
+String unusedLettersNote(int n) =>
+    n == 1 ? '1 unused letter is back in your bag.' : '$n unused letters are back in your bag.';
+
 /// The note on the next visit after loose letters were tidied into the bag
 /// (spec-17): what happened and why, in one line. Only letters in no real
 /// word at all are tidied; a real word standing apart stays on the board.

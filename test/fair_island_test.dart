@@ -1,4 +1,4 @@
-// spec-37: the Letter Fair island is the menu.
+// The carnival raft is the menu.
 
 import 'dart:convert';
 
@@ -15,7 +15,6 @@ import 'package:namer_app/fair/word_bridge_screen.dart';
 import 'package:namer_app/fair/tug_screen.dart';
 import 'package:namer_app/fair/big_balloon.dart';
 import 'package:namer_app/fair/duck_pond.dart';
-import 'package:namer_app/tips/first_tips.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'tug_helpers.dart';
@@ -52,21 +51,22 @@ void main() {
       expect(find.text(g.title), findsNothing, reason: g.title);
     }
     expect(find.byKey(const ValueKey('fair-tickets')), findsOneWidget);
-    expect(find.byKey(const ValueKey('tug-start-mrw')), findsNothing, reason: 'buttons live in the sheet');
+    expect(find.byKey(const ValueKey('tug-start-mrw')), findsNothing, reason: 'nothing to choose');
   });
 
-  testWidgets('Play shows how to play the first time, then goes straight on', (tester) async {
-    await pump(tester);
-    await tester.tap(find.byKey(const ValueKey('fair-play-tug')));
-    await tester.pumpAndSettle();
-    expect(find.byType(FairGameSheet), findsOneWidget);
-    await tester.tapAt(const Offset(4, 4));
-    await tester.pumpAndSettle();
-    await recordFairPlay(FairGame.tug);
-    await tester.tap(find.byKey(const ValueKey('fair-play-tug')));
-    await tester.pumpAndSettle();
-    expect(find.byType(FairGameSheet), findsNothing);
-    expect(find.byType(TugScreen), findsOneWidget);
+  testWidgets('one tap plays: the button, the card, and the tent on the raft', (tester) async {
+    for (final tap in <Future<void> Function()>[
+      () => tester.tap(find.byKey(const ValueKey('fair-play-tug'))),
+      () => tapCard(tester),
+      () => tester.tapAt(tester.getBottomRight(find.byKey(const ValueKey('raft-tug'))) - const Offset(20, 20)),
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester);
+      await tap();
+      await tester.pumpAndSettle();
+      expect(find.byType(FairGameSheet), findsNothing);
+      expect(find.byType(TugScreen), findsOneWidget);
+    }
   });
 
   testWidgets('hidden games: only what is still going shows and counts', (tester) async {
@@ -74,7 +74,7 @@ void main() {
     ProviderContainer box() => ProviderScope.containerOf(tester.element(find.byType(FairScreen)));
     await pump(tester);
     expect(box().read(fairLeftoversProvider), isEmpty);
-    expect(box().read(fairWaitingProvider), 1, reason: 'only the slide to start');
+    expect(box().read(fairWaitingProvider), 0, reason: 'nothing is waiting yet');
 
     // A pond begun today, a balloon with a link on it and an unopened bottle.
     await tester.pumpWidget(const SizedBox());
@@ -97,7 +97,7 @@ void main() {
     expect(find.byKey(const ValueKey('left-pond')), findsOneWidget);
     expect(find.byKey(const ValueKey('left-balloon')), findsOneWidget);
     expect(find.byKey(const ValueKey('left-bottle')), findsNothing);
-    expect(box().read(fairWaitingProvider), 3);
+    expect(box().read(fairWaitingProvider), 2);
     expect(tester.takeException(), isNull);
   });
 
@@ -147,65 +147,4 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
-
-  testWidgets('a card opens one sheet with how to play, the prize line and the buttons', (tester) async {
-    await pump(tester);
-    await tapCard(tester);
-    await tester.pumpAndSettle();
-    expect(find.byType(FairGameSheet), findsOneWidget);
-    expect(find.textContaining('1. You both get the same 7 letters.'), findsOneWidget);
-    expect(find.textContaining('10 coins, or 5 with Mr. W'), findsOneWidget);
-    expect(find.byKey(const ValueKey('tug-start-mrw')), findsOneWidget);
-
-    // Once played, the steps wait behind the question mark.
-    await tester.tap(find.byKey(const ValueKey('fair-how-to')));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('1. You both'), findsNothing);
-    await tester.tapAt(const Offset(4, 4));
-    await tester.pumpAndSettle();
-    await recordFairPlay(FairGame.tug);
-    await tapCard(tester);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('1. You both'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('fair-how-to')));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('1. You both'), findsOneWidget);
-  });
-
-  testWidgets('Mr. W greets a first visit once, as a first tip', (tester) async {
-    tugPhone(tester);
-    SharedPreferences.setMockInitialValues({});
-    resetFirstTipTimer();
-    Widget app() => ProviderScope(
-          overrides: [
-            firstTipsOnProvider.overrideWithValue(true),
-            tugRulesProvider.overrideWith((ref) async => tugRules),
-            bridgeRulesProvider.overrideWith((ref) async => BridgeRules(BridgeWords(['CATS']))),
-            definitionServiceProvider.overrideWithValue(tugMeanings),
-          ],
-          child: const MaterialApp(home: FairScreen()),
-        );
-    await tester.pumpWidget(app());
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('first-tip')), findsOneWidget);
-    expect(find.text('The Letter Fair'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('first-tip-ok')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('first-tip')), findsNothing);
-    expect((await SharedPreferences.getInstance()).getStringList('firstTipsSeen'), contains('fair'));
-
-    resetFirstTipTimer();
-    await tester.pumpWidget(const SizedBox());
-    await tester.pumpWidget(app());
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('first-tip')), findsNothing);
-  });
-
-  test('the picture fills a phone and never crops a wide box', () {
-    final phone = islandRect(const Size(411, 891));
-    expect(phone.top, 0);
-    expect(phone.width, greaterThanOrEqualTo(411 - 1));
-    final wide = islandRect(const Size(800, 600));
-    expect(wide.height, 600);
-  });
 }

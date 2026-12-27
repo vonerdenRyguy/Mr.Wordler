@@ -14,6 +14,7 @@ import 'package:namer_app/fair/tug_screen.dart';
 import 'package:namer_app/fair/word_bridge.dart';
 import 'package:namer_app/portfolio/portfolio_controller.dart';
 import 'package:namer_app/settings/word_level.dart';
+import 'package:namer_app/ui/chunky_button.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'tug_helpers.dart';
@@ -39,33 +40,22 @@ void main() {
     return ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
   }
 
-  testWidgets('the Tug of Words card starts a match with Mr. W, then lists it', (tester) async {
+  testWidgets('the Tug of Words card starts a match with Mr. W, then opens it again', (tester) async {
     final container = await pump(tester, {});
     expect(find.text('Tug of Words'), findsOneWidget);
-    await lookAt(tester, 'tug');
-    expect(onSheet('Race the clock: your words pull the rope.'), findsOneWidget);
+    expect(onCard('tug', 'Spell words to pull the rope.'), findsOneWidget);
     expect(container.read(fairWaitingGamesProvider).length, 0);
-    await openTent(tester, 'tug', 'tug-start-mrw');
-    await tester.ensureVisible(find.byKey(const ValueKey('tug-start-mrw')));
-    await tester.tap(find.byKey(const ValueKey('tug-start-mrw')));
-    await tester.pumpAndSettle();
+    await playCard(tester, 'tug');
     expect(find.byType(TugScreen), findsOneWidget);
-    expect(find.text('Your round: 60 seconds'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('tug-back')));
+    expect(find.text('Long words pull harder. You have 60 seconds.'), findsOneWidget);
+    final id = container.read(fairProvider).mrWTugs.single.id;
+    await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('Your turn'), findsOneWidget);
-    expect(find.text('Tug with Mr. W · your round'), findsOneWidget);
-    await lookAt(tester, 'tug');
-    expect(find.byKey(const ValueKey('tug-start-mrw')), findsNothing, reason: 'one match with Mr. W at a time');
-    expect(find.text('Go to your match'), findsOneWidget);
     expect(container.read(fairWaitingGamesProvider).length, 0, reason: 'started, not played');
-    // Open it again from the list.
-    await tester.tapAt(const Offset(4, 4)); // close the sheet
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Play').first);
-    await tester.tap(find.text('Play').first);
-    await tester.pumpAndSettle();
+    // Play again opens the same match.
+    await playCard(tester, 'tug');
     expect(find.byKey(const ValueKey('tug-start')), findsOneWidget);
+    expect(container.read(fairProvider).mrWTugs.single.id, id, reason: 'one match with Mr. W at a time');
     expect(tester.takeException(), isNull);
   });
 
@@ -80,8 +70,8 @@ void main() {
       'fairData': jsonEncode(FairData(mrWTugs: [done]).toJson()),
     });
     expect(find.byType(TugScreen), findsOneWidget);
-    expect(find.text('You won this one!'), findsOneWidget);
-    expect(find.text('+5 coins for you.'), findsOneWidget);
+    expect(find.text('You won!'), findsOneWidget);
+    expect(find.text('Good match! +5 coins'), findsOneWidget);
     await container.read(portfolioProvider.notifier).ready;
     final coins = container.read(portfolioProvider).currency;
     await tester.tap(find.byKey(const ValueKey('tug-back')));
@@ -109,10 +99,11 @@ void main() {
       }),
     });
     await tester.pumpAndSettle();
-    await lookAt(tester, 'tug');
-    expect(find.text('Six games going. Finish one to start another.'), findsOneWidget);
-    expect(find.byKey(const ValueKey('tug-start')), findsNothing);
-    expect(find.byKey(const ValueKey('fair-start')), findsNothing);
+    await playCard(tester, 'tug');
+    expect(find.text('Six games are going. Finish one to start another.'), findsOneWidget);
+    ChunkyButton button(String id) => tester.widget(find.byKey(ValueKey('tug-start-$id')));
+    expect(button('p2').onPressed, isNull);
+    expect(button('mrw').onPressed, isNotNull, reason: 'that match is one of the six');
     expect(tester.takeException(), isNull);
   });
 
@@ -139,10 +130,10 @@ void main() {
         ],
       }),
     });
-    expect(find.text('Letter Fair'), findsOneWidget);
+    expect(find.text('Carnival'), findsOneWidget);
     expect(find.textContaining('Tug with'), findsNothing);
-    await lookAt(tester, 'tug');
-    expect(find.byKey(const ValueKey('tug-start-mrw')), findsOneWidget);
+    await playCard(tester, 'tug');
+    expect(find.byKey(const ValueKey('tug-start')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

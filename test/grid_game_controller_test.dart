@@ -306,7 +306,7 @@ void main() {
     expect(state.bag, ['Q']);
   });
 
-  test('the bag stops at 20: the Well waits, a gift swaps out the oldest, board letters go back to the pool', () {
+  test('a full bag of 20: the Well waits, but gifts and your own letters always come back, and the extra ones are dealt first', () {
     final container = buildContainer();
     final controller = container.read(gridGameControllerProvider.notifier);
     GridGameState now() => container.read(gridGameControllerProvider);
@@ -325,14 +325,13 @@ void main() {
     expect(now().pool, ['P']);
 
     expect(controller.addGiftLetter('Q'), -1);
-    expect(now().bag, [...List.filled(kBagSize - 1, 'E'), 'Q']);
-    expect(now().pool, ['P', 'A']);
+    expect(now().bag, [...full, 'Q']);
+    expect(now().pool, ['P']);
 
     fill(['X', 'Y', null], full.sublist(1));
     expect(controller.returnCellsToBag({0, 1}), 2);
-    expect(now().bag, hasLength(kBagSize));
-    expect(now().bag.last, 'X');
-    expect(now().pool, ['P', 'Y']);
+    expect(now().bag, [...full.sublist(1), 'X', 'Y']);
+    expect(now().pool, ['P']);
 
     // An older, fuller bag loses nothing.
     fill([null, null, null], List.filled(23, 'E'));

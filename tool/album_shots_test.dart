@@ -24,6 +24,9 @@ class _Host implements VillagerHost {
   @override
   WordLevel get wordLevel => WordLevel.wordsmith;
   @override
+  void dressVillager(String id, String look) {}
+
+  @override
   void openVillagerCard(String id) {}
   @override
   dynamic noSuchMethod(Invocation i) => null;

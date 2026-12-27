@@ -164,7 +164,7 @@ void main() {
     await wait(tester, 20);
     await shot(tester, 'home');
     expect(k('turn-scene'), findsNothing);
-    expect(find.bySemanticsLabel(RegExp('^Games, [1-9]')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Carnival games, [1-9]')), findsOneWidget);
     // The bars are back, and the turn still waits.
     await tester.tap(find.text('Me').last);
     await wait(tester);
@@ -186,7 +186,7 @@ void main() {
     await tester.tap(k('turn-scene-now'));
     await wait(tester);
     expect(find.byType(TugScreen), findsOneWidget);
-    expect(find.text('Your round: 90 seconds'), findsOneWidget);
+    expect(find.text('Long words pull harder. You have 90 seconds.'), findsOneWidget);
     Navigator.of(tester.element(find.byType(TugScreen))).pop();
     await wait(tester);
     expect(k('turn-scene'), findsNothing);

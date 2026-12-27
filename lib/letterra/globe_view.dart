@@ -13,6 +13,7 @@ import 'street.dart';
 import 'tiny_town.dart';
 import 'town_layer.dart';
 import 'town_life.dart';
+import '../villagers/villager_scenes.dart' show TownNews;
 
 /// The sky behind the planet.
 const kGlobeSky = Color(0xFFBFE6F5);
@@ -54,6 +55,7 @@ class GlobeView extends StatefulWidget {
     this.drop,
     this.onStreetTap,
     this.folk = const {},
+    this.news,
     this.overlay,
     this.zoomButtonsBottomFor,
     this.onEmptyHarborTap,
@@ -91,6 +93,9 @@ class GlobeView extends StatefulWidget {
   /// Who lives in each village (by its harbor). They walk about its town once
   /// you are near enough to see them.
   final Map<int, List<TownFolk>> folk;
+
+  /// What the people of the harbor facing you have to talk about.
+  final TownNews? news;
 
   /// What stands over the planet, rebuilt as the camera moves: the zoom and
   /// the board square in the middle of the view.
@@ -588,6 +593,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
     final town = TinyTown.of(v), had = _lives[v.slot];
     if (had != null && identical(had.$1, town) && listEquals(had.$2, who)) return had.$3;
     final life = TownLife(town, who);
+    if (v.slot == widget.focusSlot) life.news = widget.news ?? life.news;
     _lives[v.slot] = (town, who, life);
     return life;
   }

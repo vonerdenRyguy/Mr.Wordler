@@ -58,10 +58,12 @@ void main() {
     var gaps = 0, talking = false;
     for (var i = 0; i < 20 * 240; i++) {
       life.tick(0.05);
-      final t = life.talk;
-      if (t != null && !talking) lines.add(t.text);
-      if (t == null && talking) gaps++;
-      talking = t != null;
+      // (Two who meet have a talk of a few lines: that counts as one.)
+      final t = life.talk, now = t != null || life.talking != null;
+      if (now && !talking) lines.add('');
+      if (t != null && lines.last.isEmpty) lines.last = t.text;
+      if (!now && talking) gaps++;
+      talking = now;
     }
     // 4 minutes: lines come, but with quiet in between (not more than one
     // every 14 seconds or so)

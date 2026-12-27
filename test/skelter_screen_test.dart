@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/dictionary/definition_service.dart';
 import 'package:namer_app/fair/fair_controller.dart';
 import 'package:namer_app/fair/fair_screen.dart';
+import 'package:namer_app/fair/fair_widgets.dart';
 import 'package:namer_app/fair/helter_skelter.dart';
 import 'package:namer_app/fair/skelter_screen.dart';
 import 'package:namer_app/portfolio/portfolio_controller.dart';
@@ -80,10 +81,7 @@ void main() {
   }
 
   Future<void> open(WidgetTester tester) async {
-    await openTent(tester, 'skelter', 'skelter-open');
-    await tester.ensureVisible(find.byKey(const ValueKey('skelter-open')));
-    await tester.tap(find.byKey(const ValueKey('skelter-open')));
-    await tester.pumpAndSettle();
+    await playCard(tester, 'skelter');
   }
 
   Future<void> change(WidgetTester tester, int tile, String letter) async {
@@ -93,7 +91,7 @@ void main() {
     await tester.pump();
   }
 
-  String? message(WidgetTester tester) => tester.widget<Text>(find.byKey(const ValueKey('skelter-message'))).data;
+  String? message(WidgetTester tester) => tester.widget<FitLines>(find.byKey(const ValueKey('skelter-message'))).text;
 
   Finder scroll() => find.byKey(const ValueKey('skelter-scroll'));
   double extent(WidgetTester tester) =>
@@ -102,12 +100,11 @@ void main() {
   testWidgets('a whole slide with Mr. W: steps, refusals, hints, the end, coins once', (tester) async {
     final container = await pump(tester, _saved(slide: _slide()));
     expect(find.text('Helter Skelter'), findsOneWidget);
-    await lookAt(tester, 'skelter');
-    expect(onSheet('CAT to DOG, 3 steps to go. Your turn!'), findsOneWidget);
+    expect(onCard('skelter', 'Turn CAT into DOG.'), findsOneWidget);
     expect(container.read(slideWaitingProvider), 1);
     await open(tester);
     expect(find.byType(SkelterScreen), findsOneWidget);
-    expect(find.text('Change one letter of CAT. Par: DOG in 3 steps.'), findsOneWidget);
+    expect(find.text('Turn CAT into DOG'), findsOneWidget);
 
     // Keys do nothing until a tile is lifted.
     await tester.tap(find.byKey(const ValueKey('skelter-key-O')));
@@ -124,10 +121,10 @@ void main() {
 
     // A real word that is further, then a closer one.
     await change(tester, 2, 'B');
-    expect(message(tester), 'CAB: 4 steps from DOG. One more step away.');
+    expect(message(tester), 'A bit farther away. 4 steps to go.');
     await change(tester, 1, 'O');
-    expect(message(tester), 'COT: 2 steps from DOG. Closer!');
-    expect(find.text('Slide down with COT'), findsOneWidget);
+    expect(message(tester), 'Closer! 2 steps to go.');
+    expect(find.text('Slide down'), findsOneWidget);
 
     await container.read(portfolioProvider.notifier).ready;
     final before = container.read(portfolioProvider).currency;
@@ -154,12 +151,12 @@ void main() {
 
     // Down.
     await change(tester, 2, 'G');
-    expect(message(tester), 'DOG is the bottom word. Slide down!');
+    expect(message(tester), 'That is the last word. Slide down!');
     await tester.tap(find.byKey(const ValueKey('skelter-slide')));
     await tester.pumpAndSettle();
-    expect(find.text('Down together, on par!'), findsOneWidget);
+    expect(find.text('Down together!'), findsOneWidget);
     expect(find.descendant(of: find.byKey(const ValueKey('skelter-stars')), matching: find.byIcon(Icons.star)), findsNWidgets(3));
-    expect(find.text('3 steps, par 3.'), findsOneWidget);
+    expect(find.text('3 steps. That is the best there is!'), findsOneWidget);
     expect(find.text('A to O'), findsOneWidget);
     expect(find.text('+5 coins'), findsOneWidget);
     expect(container.read(portfolioProvider).currency, before + 5);
@@ -179,11 +176,8 @@ void main() {
     // Back at the fair: the card; the same page again pays nothing more.
     await tester.tap(find.byKey(const ValueKey('skelter-back')));
     await tester.pumpAndSettle();
-    await lookAt(tester, 'skelter');
-    expect(find.text('Next slide'), findsOneWidget);
-    await openTent(tester, 'skelter', 'skelter-open');
-    await tester.tap(find.byKey(const ValueKey('skelter-open')));
-    await tester.pumpAndSettle();
+    expect(onCard('skelter', 'Change one letter at a time.'), findsOneWidget);
+    await playCard(tester, 'skelter');
     expect(find.text('+5 coins'), findsNothing);
     expect(container.read(portfolioProvider).currency, before + 5);
 
@@ -211,9 +205,8 @@ void main() {
       'wordLevel': 'sprout',
     });
     expect(container.read(fairProvider).mrWSlide, isNull);
-    expect(container.read(slideWaitingProvider), 1, reason: 'a slide to start');
-    await lookAt(tester, 'skelter');
-    expect(onSheet('A new slide is ready.'), findsOneWidget);
+    expect(container.read(slideWaitingProvider), 0, reason: 'nobody waits on a slide not started');
+    expect(onCard('skelter', 'Change one letter at a time.'), findsOneWidget);
     await open(tester);
     final started = container.read(fairProvider).mrWSlide!;
     expect(started.letters, 3, reason: 'a Sprout: 3 letters');
@@ -231,10 +224,9 @@ void main() {
     final done = _slide(steps: [('COT', 'p1'), ('DOT', _mrw), ('DOG', 'p1')]);
     final container = await pump(tester, _saved(slide: done));
     expect(container.read(slideWaitingProvider), 1);
-    await lookAt(tester, 'skelter');
-    expect(onSheet('Down together! See the slide.'), findsOneWidget);
+    expect(onCard('skelter', 'Down together! See the slide.'), findsOneWidget);
     await open(tester);
-    expect(find.text('Down together, on par!'), findsOneWidget);
+    expect(find.text('Down together!'), findsOneWidget);
     expect(container.read(slideWaitingProvider), 0);
   });
 

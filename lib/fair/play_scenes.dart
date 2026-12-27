@@ -56,6 +56,7 @@ class TugRopeScene extends StatelessWidget {
     required this.them,
     required this.me,
     this.fromMiddle = false,
+    this.height = 116,
   });
 
   /// Squares toward you (minus: toward them), up to [goal] either way.
@@ -66,15 +67,17 @@ class TugRopeScene extends StatelessWidget {
   /// The end of a match: the flag starts in the middle and goes to where it
   /// finished.
   final bool fromMiddle;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
     final still = MediaQuery.of(context).disableAnimations;
+    final side = (height * 0.4).clamp(38.0, 76.0);
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: SizedBox(
         width: double.infinity,
-        height: 116,
+        height: height,
         child: TweenAnimationBuilder<double>(
           tween: Tween(begin: fromMiddle ? 0 : position.toDouble(), end: position.toDouble()),
           duration: still ? Duration.zero : Duration(milliseconds: fromMiddle ? 1100 : 450),
@@ -83,11 +86,11 @@ class TugRopeScene extends StatelessWidget {
             // Whoever is being pulled leans in with the rope.
             final lean = at / goal * 9;
             return CustomPaint(
-              painter: _TugPainter(at: at, goal: goal, them: them.color, me: me.color, lean: lean),
+              painter: _TugPainter(at: at, goal: goal, them: them.color, me: me.color, lean: lean, side: side),
               child: Stack(children: [
                 SizedBox.shrink(key: ValueKey('tug-marker-$position')),
-                Positioned(left: 8 + lean, top: 36, child: PlayerAvatar(player: them, size: 42)),
-                Positioned(right: 8 - lean, top: 36, child: PlayerAvatar(player: me, size: 42)),
+                Positioned(left: 8 + lean, top: height * 0.5 - side / 2, child: PlayerAvatar(player: them, size: side)),
+                Positioned(right: 8 - lean, top: height * 0.5 - side / 2, child: PlayerAvatar(player: me, size: side)),
               ]),
             );
           },
@@ -99,9 +102,9 @@ class TugRopeScene extends StatelessWidget {
 
 class _TugPainter extends CustomPainter {
   const _TugPainter(
-      {required this.at, required this.goal, required this.them, required this.me, required this.lean});
+      {required this.at, required this.goal, required this.them, required this.me, required this.lean, required this.side});
 
-  final double at, lean;
+  final double at, lean, side;
   final int goal;
   final Color them, me;
 
@@ -114,7 +117,7 @@ class _TugPainter extends CustomPainter {
       ..drawOval(Rect.fromLTWH(w * 0.35, h * 0.55, w * 0.95, h), _fill(_hill))
       ..drawRect(Rect.fromLTRB(0, h * 0.68, w, h), _fill(_grass));
     // The mud between you, a peg at each end and one in the middle.
-    final mid = w / 2, reach = w / 2 - 74, y = 57.0;
+    final mid = w / 2, reach = w / 2 - side - 32, y = h * 0.5;
     canvas.drawOval(
         Rect.fromCenter(center: Offset(mid, h * 0.86), width: reach * 1.25, height: 18), _fill(const Color(0xFFB98A56)));
     void peg(double x, Color c, double top) {
@@ -127,7 +130,7 @@ class _TugPainter extends CustomPainter {
     peg(mid + reach, me, 20);
     peg(mid, WColors.white, 12);
     // The rope, from hand to hand.
-    final a = Offset(42 + lean, y), b = Offset(w - 42 + lean, y);
+    final a = Offset(side + lean, y), b = Offset(w - side + lean, y);
     canvas
       ..drawLine(a.translate(0, h * 0.3), b.translate(0, h * 0.3), _line(const Color(0x221B3A4A), 6))
       ..drawLine(a, b, _line(WColors.ink, 12))
@@ -157,7 +160,7 @@ class _TugPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_TugPainter o) => o.at != at || o.them != them || o.me != me || o.lean != lean;
+  bool shouldRepaint(_TugPainter o) => o.at != at || o.them != them || o.me != me || o.lean != lean || o.side != side;
 }
 
 /// The river of Word Bridge: a bank on each side with one of you on it, and a

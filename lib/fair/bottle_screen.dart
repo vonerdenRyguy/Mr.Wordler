@@ -425,7 +425,7 @@ class _BottleScreenState extends ConsumerState<BottleScreen> with SingleTickerPr
               const SizedBox(height: WSize.gap3),
               ChunkyButton(
                 key: const ValueKey('bottle-back'),
-                label: 'Back to the fair',
+                label: 'Done',
                 kind: ChunkyKind.secondary,
                 expand: true,
                 onPressed: () => Navigator.of(context).pop(),

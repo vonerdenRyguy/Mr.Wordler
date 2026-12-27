@@ -1,3 +1,4 @@
+import '../villagers/families.dart' show isKid, parentsOf;
 import '../game/word_runs.dart';
 import '../letterra/planet.dart';
 
@@ -193,28 +194,62 @@ int newHomeCoins(List<int> before, List<BlockHome> homes) {
   return coins;
 }
 
-/// Who lives where: villagers pick in the order they moved in, each the
-/// nearest home with room. Someone without a home isn't in the map.
-Map<String, BlockHome> whoLivesWhere(List<BlockHome> homes, Iterable<({String id, int cell})> villagers) {
+/// Who lives where. Villagers pick in the order they moved in, whoever lives
+/// together ([partners]) as one: the nearest empty home, and only when none is
+/// left one with room. Then the children: an empty home near their parents for a
+/// playhouse, or a bed at their parents'. Someone without a home isn't in the
+/// map.
+Map<String, BlockHome> whoLivesWhere(List<BlockHome> homes, Iterable<({String id, int cell})> villagers,
+    {Map<String, String> partners = const {}}) {
   final room = {for (final h in homes) h: h.kind.room};
   final out = <String, BlockHome>{};
-  for (final v in villagers) {
+  BlockHome? nearest(double row, double col, bool Function(BlockHome) ok) {
     BlockHome? best;
-    var bestD = 1 << 30;
+    var bestD = double.infinity;
     for (final h in homes) {
-      if (room[h]! <= 0) continue;
-      final dr = h.row - v.cell ~/ h.boardWidth, dc = h.col - v.cell % h.boardWidth;
-      final d = dr * dr + dc * dc;
+      if (!ok(h)) continue;
+      final dr = h.row - row, dc = h.col - col, d = dr * dr + dc * dc;
       if (d < bestD) {
         bestD = d;
         best = h;
       }
     }
-    if (best == null) break;
-    out[v.id] = best;
-    room[best] = room[best]! - 1;
+    return best;
+  }
+
+  bool empty(BlockHome h) => room[h] == h.kind.room;
+  void moveIn(String id, BlockHome h) {
+    out[id] = h;
+    room[h] = room[h]! - 1;
+  }
+
+  final all = villagers.toList(), here = {for (final v in all) v.id};
+  for (final v in all) {
+    if (out.containsKey(v.id) || isKid(v.id)) continue;
+    final other = switch (partners[v.id]) { final p? when here.contains(p) && !out.containsKey(p) => p, _ => null };
+    final need = other == null ? 1 : 2;
+    if (homes.isEmpty) return out;
+    final row = (v.cell ~/ homes.first.boardWidth).toDouble(), col = (v.cell % homes.first.boardWidth).toDouble();
+    final home = nearest(row, col, empty) ?? nearest(row, col, (h) => room[h]! >= need);
+    if (home == null) continue;
+    moveIn(v.id, home);
+    if (other != null) moveIn(other, home);
+  }
+  for (final v in all) {
+    if (parentsOf(v.id) case (final a, final b)) {
+      final parents = out[a] ?? out[b];
+      if (parents == null) continue;
+      final own = nearest(parents.row.toDouble(), parents.col.toDouble(), empty);
+      moveIn(v.id, own ?? parents); // (always a bed at their parents')
+    }
   }
   return out;
+}
+
+/// The homes nobody lives in yet.
+List<BlockHome> emptyHomes(List<BlockHome> homes, Map<String, BlockHome> livesIn) {
+  final taken = {for (final h in livesIn.values) h.cell};
+  return [for (final h in homes) if (!taken.contains(h.cell)) h];
 }
 
 /// A home's own name, from the longest word that runs through its block:

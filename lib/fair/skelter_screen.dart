@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'fair_scenes.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -17,6 +16,7 @@ import '../sound/sound_service.dart';
 import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
 import '../ui/tokens.dart';
+import 'carnival.dart';
 import 'fair_homes.dart';
 import 'fair_controller.dart';
 import 'fair_widgets.dart';
@@ -27,8 +27,6 @@ import '../ui/loading_screen.dart';
 // Tap a letter of the last word, tap a new letter, and slide down with the new
 // word. Every step changes exactly one letter and must be a real word. No timer;
 // nothing is typed; a refused word costs nothing.
-
-/// The slide picture (look A, cropped).
 
 const String _kAZ = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
@@ -49,10 +47,7 @@ String changeNote(String before, String after) {
 
 /// The slide in play, or [Slide] finished and its end page.
 class SkelterScreen extends ConsumerStatefulWidget {
-  const SkelterScreen({super.key, this.quick = false});
-
-  /// A short 3-letter slide with Mr. W (spec-37).
-  final bool quick;
+  const SkelterScreen({super.key});
 
   @override
   ConsumerState<SkelterScreen> createState() => _SkelterScreenState();
@@ -105,7 +100,7 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
   Future<void> _startNext() async {
     final data = _data!;
     final table = ref.read(skelterTableProvider);
-    final size = widget.quick && table.mode == SkelterMode.mrW ? const SlideSize(3, 3) : slideSizeFor(await _levelsFor(table));
+    final size = slideSizeFor(await _levelsFor(table));
     final graph = data.graph(size.letters);
     final rng = Random();
     final id = ref.read(skelterActionsProvider).newId();
@@ -196,14 +191,14 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
     if (!g.all.contains(w)) return (text: "That isn't a word we know.", good: false, ok: false);
     if (slide.used.contains(w)) return (text: '$w is already on the slide.', good: false, ok: false);
     final n = g.stepsTo(w, slide.bottom);
-    if (n == null) return (text: '$w is a word, but a long way from ${slide.bottom}.', good: false, ok: true);
-    if (n == 0) return (text: '$w is the bottom word. Slide down!', good: true, ok: true);
+    if (n == null) return (text: '$w is a long way from ${slide.bottom}.', good: false, ok: true);
+    if (n == 0) return (text: 'That is the last word. Slide down!', good: true, ok: true);
     final before = g.stepsTo(slide.lastWord, slide.bottom) ?? n;
-    final from = '$w: $n ${n == 1 ? 'step' : 'steps'} from ${slide.bottom}.';
+    final left = '$n ${n == 1 ? 'step' : 'steps'} to go.';
     return switch (feelOf(before, n)) {
-      SkelterFeel.closer => (text: '$from Closer!', good: true, ok: true),
-      SkelterFeel.same => (text: '$from The same as before.', good: true, ok: true),
-      SkelterFeel.farther => (text: '$from ${n - before == 1 ? 'One more step away' : 'Farther away'}.', good: true, ok: true),
+      SkelterFeel.closer => (text: 'Closer! $left', good: true, ok: true),
+      SkelterFeel.same => (text: 'Good word. $left', good: true, ok: true),
+      SkelterFeel.farther => (text: 'A bit farther away. $left', good: true, ok: true),
     };
   }
 
@@ -264,7 +259,10 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
   }
 
   String _othersLine(SkelterTable table, Slide slide) {
-    final names = [for (final e in table.names.entries) if (e.key != table.me && e.key != kMrWSeat) e.value];
+    final names = [
+      for (final e in table.names.entries)
+        if (e.key != table.me && e.key != kMrWSeat) e.value
+    ];
     return switch (names.length) {
       0 => 'Someone else',
       1 => names.first,
@@ -411,49 +409,53 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
       value: wordlerOverlayStyle,
       child: Scaffold(
         backgroundColor: WColors.skyTint,
-        body: SafeArea(
-          child: slide == null || _data == null
-              ? Column(children: [const FairHeader('Helter Skelter'), const Expanded(child: WordlerLoading())])
-              : Column(
-                  children: [
-                    const FairHeader('Helter Skelter'),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        key: const ValueKey('skelter-scroll'),
-                        padding: const EdgeInsets.fromLTRB(WSize.gap2, 0, WSize.gap2, WSize.gap1),
-                        child: slide.done ? _end(table, slide) : _playing(table, slide),
+        body: CarnivalSea(
+          horizon: 0.24,
+          child: SafeArea(
+            child: slide == null || _data == null
+                ? Column(children: [const FairHeader('Helter Skelter'), const Expanded(child: WordlerLoading())])
+                : Column(
+                    children: [
+                      const FairHeader('Helter Skelter'),
+                      Expanded(
+                        child: LayoutBuilder(
+                          builder: (context, box) => SingleChildScrollView(
+                            key: const ValueKey('skelter-scroll'),
+                            padding: const EdgeInsets.symmetric(horizontal: WSize.gap2),
+                            child: slide.done
+                                ? _end(table, slide)
+                                : _myStep(table, slide)
+                                    ? _playing(table, slide, box.maxHeight)
+                                    : _waiting(table, slide),
+                          ),
+                        ),
                       ),
-                    ),
-                    if (!slide.done && _myStep(table, slide)) _buttons(table, slide),
-                  ],
-                ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(WSize.gap2, WSize.gap1, WSize.gap2, WSize.gap2),
+                        child: Row(
+                          children: slide.done
+                              ? _endButtons()
+                              : _myStep(table, slide)
+                                  ? _buttons(table, slide)
+                                  : _waitButtons(table),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
         ),
       ),
     );
   }
 
-  Widget _picture({double width = 260}) => LayoutBuilder(builder: (context, box) {
-        final w = min(box.maxWidth, width);
-        return Center(
-          child: Container(
-            width: w,
-            height: w * 480 / 760,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(WSize.radiusButton),
-              border: Border.all(color: WColors.ink, width: WSize.outline),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: const FairSceneView(scene: FairScene.slide),
-          ),
-        );
-      });
+  Widget _tower(double height) => Center(child: Image.asset(kTowerPicture, height: height, excludeFromSemantics: true));
 
   // --- the slide so far ---
 
   Widget _chip(String word, {String? by, String? name, bool question = false, bool dashed = false}) {
     final face = question ? WColors.sun : (dashed ? WColors.paper : WColors.tile);
     final inner = Container(
-      height: 32,
+      height: 34,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       alignment: Alignment.center,
       decoration: BoxDecoration(
@@ -467,7 +469,10 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
             width: 18,
             height: 18,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: _pinColor(by, ref.watch(pinColorsProvider)), shape: BoxShape.circle, border: Border.all(color: WColors.ink)),
+            decoration: BoxDecoration(
+                color: _pinColor(by, ref.watch(pinColorsProvider)),
+                shape: BoxShape.circle,
+                border: Border.all(color: WColors.ink)),
             child: Text((name ?? '?').characters.first.toUpperCase(),
                 style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: WColors.ink)),
           ),
@@ -479,22 +484,28 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
     return dashed ? CustomPaint(painter: _DashedRRect(), child: inner) : inner;
   }
 
+  /// The way down so far, in one line: the top word, the last steps, the step
+  /// being made, and the word to reach.
   Widget _slideRow(SkelterTable table, Slide slide) {
     final steps = slide.steps;
-    final shown = steps.length > 3 ? steps.sublist(steps.length - 2) : steps;
-    return Wrap(
-      key: const ValueKey('skelter-row'),
-      alignment: WrapAlignment.center,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 4,
-      runSpacing: 4,
-      children: [
-        _chip(slide.top),
-        if (steps.length > 3) Text('…', style: WText.label),
-        for (final s in shown) _chip(s.word, by: s.by, name: table.nameOf(s.by)),
-        if (!slide.done) _chip('?', question: true),
-        _chip(slide.bottom, dashed: true),
-      ],
+    final shown = steps.length > 2 ? steps.sublist(steps.length - 2) : steps;
+    final chips = [
+      if (steps.length > 2) const Icon(Icons.more_horiz, color: WColors.ink) else _chip(slide.top),
+      for (final s in shown) _chip(s.word, by: s.by, name: table.nameOf(s.by)),
+      if (!slide.done) _chip('?', question: true),
+      _chip(slide.bottom, dashed: true),
+    ];
+    return MediaQuery.withNoTextScaling(
+      child: FittedBox(
+        key: const ValueKey('skelter-row'),
+        fit: BoxFit.scaleDown,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          for (final (i, c) in chips.indexed) ...[
+            if (i > 0) const Icon(Icons.chevron_right, size: 20, color: WColors.ink),
+            c,
+          ],
+        ]),
+      ),
     );
   }
 
@@ -504,225 +515,219 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
 
   bool _myStep(SkelterTable table, Slide slide) => table.withMrW || _canStep(table, slide);
 
-  // Always in reach under the slide, however long it gets.
-  Widget _buttons(SkelterTable table, Slide slide) {
+  List<Widget> _buttons(SkelterTable table, Slide slide) {
     final e = _eval(slide, _data!.graph(slide.letters));
-    final canStep = _canStep(table, slide);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(WSize.gap2, WSize.gap1, WSize.gap2, WSize.gap2),
-      child: Row(children: [
-        ChunkyButton(
-          key: const ValueKey('skelter-hint'),
-          label: 'Hint',
-                  icon: Icons.lightbulb,
-          kind: ChunkyKind.secondary,
-          onPressed: _thinking ? null : () => _giveHint(slide),
+    return [
+      ChunkyIconButton(
+        key: const ValueKey('skelter-hint'),
+        icon: Icons.lightbulb,
+        tooltip: 'Hint',
+        onPressed: _thinking ? null : () => _giveHint(slide),
+      ),
+      const SizedBox(width: WSize.gap2),
+      Expanded(
+        child: ChunkyButton(
+          key: const ValueKey('skelter-slide'),
+          label: 'Slide down',
+          size: ChunkySize.big,
+          expand: true,
+          onPressed: e.ok && _canStep(table, slide) ? _slideDown : null,
         ),
-        const SizedBox(width: WSize.gap1),
-        Expanded(
-          child: ChunkyButton(
-            key: const ValueKey('skelter-slide'),
-            label: e.ok && e.text != null && canStep ? 'Slide down with ${_working(slide)}' : 'Slide down',
-            expand: true,
-            onPressed: e.ok && canStep ? _slideDown : null,
-          ),
-        ),
-      ]),
-    );
+      ),
+    ];
   }
 
-  Widget _playing(SkelterTable table, Slide slide) {
+  Widget _playing(SkelterTable table, Slide slide, double height) {
     final g = _data!.graph(slide.letters);
     final working = _working(slide);
     final e = _eval(slide, g);
-    final canStep = _canStep(table, slide);
-    if (!_myStep(table, slide)) return _waiting(table, slide);
-    final tile = slide.letters == 3 ? 62.0 : 56.0;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _picture(width: 230),
-        const SizedBox(height: WSize.gap1),
-        ChunkyCard(
-          padding: const EdgeInsets.symmetric(horizontal: WSize.gap2, vertical: WSize.gap2),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _slideRow(table, slide),
-              const SizedBox(height: 6),
-              Text(
-                'Change one letter of ${slide.lastWord}. Par: ${slide.bottom} in ${slide.par} steps.',
-                key: const ValueKey('skelter-instruction'),
-                textAlign: TextAlign.center,
-                style: WText.label.copyWith(fontWeight: FontWeight.w400, color: WColors.ink),
-              ),
-              const SizedBox(height: 6),
-              SizedBox(
-                height: tile + 10,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    for (var i = 0; i < slide.letters; i++)
-                      GestureDetector(
-                        key: ValueKey('skelter-tile-$i'),
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => _tapTile(slide, i),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 3),
-                          child: AnimatedContainer(
-                            duration: ref.watch(settingsProvider).reduceMotion
-                                ? Duration.zero
-                                : const Duration(milliseconds: 140),
-                            transform: Matrix4.translationValues(0, _pos == i ? -8 : 0, 0),
-                            child: SkelterTile(
-                              letter: working[i],
-                              size: tile,
-                              lifted: _pos == i,
-                              changed: _pos == i && _letter != null,
-                              matches: !(_pos == i) && working[i] == slide.bottom[i],
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final still = ref.watch(settingsProvider).reduceMotion;
+    return LayoutBuilder(builder: (context, box) {
+      final inner = box.maxWidth - WSize.gap2 * 2 - 12;
+      // The keys are as big as the page allows, and the tower fills what is
+      // left: nothing scrolls while you play.
+      const tile = 60.0;
+      final fixed = 24 * 1.25 * scale + 34 + (tile + 12) + 16 * 1.2 * 2 * scale + 8 + 4 * 8 + 18;
+      final key = min(46.0, min((inner - 6 * 5) / 7, (height - fixed) / 4 - 5)).clamp(30.0, 46.0);
+      final tower = height - fixed - 4 * (key + 5) - 14;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (tower >= 90) ...[_tower(min(tower, 260)), const SizedBox(height: WSize.gap1)],
+          ChunkyCard(
+            padding: const EdgeInsets.symmetric(horizontal: WSize.gap2, vertical: WSize.gap1),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                FittedBox(
+                  key: const ValueKey('skelter-instruction'),
+                  fit: BoxFit.scaleDown,
+                  child: Text('Turn ${slide.top} into ${slide.bottom}', style: WText.heading.copyWith(fontSize: 24)),
+                ),
+                const SizedBox(height: WSize.gap1),
+                Center(child: _slideRow(table, slide)),
+                SizedBox(
+                  height: tile + 12,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      for (var i = 0; i < slide.letters; i++)
+                        GestureDetector(
+                          key: ValueKey('skelter-tile-$i'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _tapTile(slide, i),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 3),
+                            child: AnimatedContainer(
+                              duration: still ? Duration.zero : const Duration(milliseconds: 140),
+                              transform: Matrix4.translationValues(0, _pos == i ? -6 : 0, 0),
+                              child: SkelterTile(
+                                letter: working[i],
+                                size: tile,
+                                lifted: _pos == i,
+                                changed: _pos == i && _letter != null,
+                                matches: !(_pos == i) && working[i] == slide.bottom[i],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
-                ),
-              ),
-              SizedBox(
-                height: 44,
-                child: Center(
-                  child: Text(
-                    _message ??
-                        e.text ??
-                        (canStep ? 'Tap a letter, then a new letter.' : 'Wait for someone else to add a step.'),
-                    key: const ValueKey('skelter-message'),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: WText.label.copyWith(
-                        color: (_message != null ? _good : (e.text == null || e.good)) ? WColors.ink : WColors.brick),
+                    ],
                   ),
                 ),
-              ),
-              _keys(slide),
-            ],
+                FitLines(
+                  _message ?? e.text ?? (_pos == null ? 'Tap a letter to change it.' : 'Now tap the new letter.'),
+                  key: const ValueKey('skelter-message'),
+                  style: WText.bodyBold.copyWith(
+                      fontSize: 16,
+                      height: 1.2,
+                      color: (_message != null ? _good : (e.text == null || e.good)) ? WColors.ink : WColors.brick),
+                ),
+                _keys(slide, key),
+              ],
+            ),
           ),
-        ),
-      ],
-    );
+        ],
+      );
+    });
   }
 
   /// You added the last step: the slide waits for someone else.
-  Widget _waiting(SkelterTable table, Slide slide) {
-    final pass = table.mode == SkelterMode.phone ? _passTo() : null;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _picture(width: 230),
-        const SizedBox(height: WSize.gap1),
-        ChunkyCard(
-          padding: const EdgeInsets.symmetric(horizontal: WSize.gap2, vertical: WSize.gap2),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+  Widget _waiting(SkelterTable table, Slide slide) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _tower(240),
+          const SizedBox(height: WSize.gap1),
+          ChunkyCard(
+            child: Column(children: [
               _slideRow(table, slide),
               const SizedBox(height: WSize.gap2),
               Text(
-                _message ?? 'Your step is on the slide. ${_othersLine(table, slide)} can go next.',
+                _message ?? 'Good step! ${_othersLine(table, slide)} can go next.',
                 key: const ValueKey('skelter-message'),
                 textAlign: TextAlign.center,
-                style: WText.body,
+                style: WText.bodyBold,
               ),
-              const SizedBox(height: WSize.gap2),
-              if (pass != null) ...[
-                ChunkyButton(
-                  key: const ValueKey('skelter-pass'),
-                  label: 'Pass to ${pass.name}',
-                  expand: true,
-                  onPressed: () => Navigator.of(context)
-                      .push(MaterialPageRoute<void>(builder: (_) => PassPhoneScreen(player: pass))),
-                ),
-                const SizedBox(height: WSize.gap1),
-                ChunkyButton(
-                  key: const ValueKey('skelter-later'),
-                  label: 'Later',
-                  kind: ChunkyKind.secondary,
-                  expand: true,
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ] else
-                ChunkyButton(
-                  key: const ValueKey('skelter-back-fair'),
-                  label: 'Back to the fair',
-                  expand: true,
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-            ],
+            ]),
+          ),
+        ],
+      );
+
+  List<Widget> _waitButtons(SkelterTable table) {
+    final pass = table.mode == SkelterMode.phone ? _passTo() : null;
+    return [
+      Expanded(
+        child: ChunkyButton(
+          key: ValueKey(pass == null ? 'skelter-back-fair' : 'skelter-later'),
+          label: pass == null ? 'Done' : 'Later',
+          kind: pass == null ? ChunkyKind.primary : ChunkyKind.secondary,
+          expand: true,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ),
+      if (pass != null) ...[
+        const SizedBox(width: WSize.gap2),
+        Expanded(
+          flex: 2,
+          child: ChunkyButton(
+            key: const ValueKey('skelter-pass'),
+            label: 'Pass to ${pass.name}',
+            expand: true,
+            onPressed: () =>
+                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PassPhoneScreen(player: pass))),
           ),
         ),
       ],
-    );
+    ];
   }
 
-  Widget _keys(Slide slide) {
-    final rows = <Widget>[];
-    for (var start = 0; start < _kAZ.length; start += 7) {
-      final end = min(start + 7, _kAZ.length);
-      rows.add(Padding(
-        padding: const EdgeInsets.only(bottom: 3),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (var i = start; i < end; i++)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: GestureDetector(
-                  key: ValueKey('skelter-key-${_kAZ[i]}'),
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => _tapKey(slide, _kAZ[i]),
-                  child: Semantics(
-                    button: true,
-                    label: _kAZ[i],
-                    child: ExcludeSemantics(
-                      child: Opacity(
-                        opacity: _pos == null ? 0.55 : 1,
-                        child: SkelterTile(letter: _kAZ[i], size: 40, key_: true),
+  Widget _keys(Slide slide, double size) => Column(children: [
+        for (var start = 0; start < _kAZ.length; start += 7)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 5),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = start; i < min(start + 7, _kAZ.length); i++)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2.5),
+                    child: GestureDetector(
+                      key: ValueKey('skelter-key-${_kAZ[i]}'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => _tapKey(slide, _kAZ[i]),
+                      child: Semantics(
+                        button: true,
+                        label: _kAZ[i],
+                        child: ExcludeSemantics(
+                          child: Opacity(
+                            opacity: _pos == null ? 0.45 : 1,
+                            child: SkelterTile(letter: _kAZ[i], size: size, key_: true),
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ),
-          ],
-        ),
-      ));
-    }
-    return Column(children: rows);
-  }
+              ],
+            ),
+          ),
+      ]);
 
   // --- down together ---
 
   Widget _end(SkelterTable table, Slide slide) {
     final stars = starsFor(slide);
     final n = slide.steps.length;
-    final onPar = n <= slide.par;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: WSize.gap1),
-        Text(onPar ? 'Down together, on par!' : 'Down together!',
-            key: const ValueKey('skelter-headline'),
-            textAlign: TextAlign.center,
-            style: WText.heading.copyWith(fontSize: 26)),
-        const SizedBox(height: 2),
-        Row(key: const ValueKey('skelter-stars'), mainAxisAlignment: MainAxisAlignment.center, children: [
-          for (var i = 0; i < 3; i++)
-            Icon(i < stars ? Icons.star : Icons.star_border,
-                size: 40,
-                color: i < stars ? WColors.sun : WColors.muted,
-                semanticLabel: i == 0 ? '$stars ${stars == 1 ? 'star' : 'stars'}' : null),
-        ]),
-        Text('$n ${n == 1 ? 'step' : 'steps'}, par ${slide.par}.',
-            textAlign: TextAlign.center, style: WText.label.copyWith(color: WColors.ink)),
+        ChunkyCard(
+          padding: const EdgeInsets.symmetric(horizontal: WSize.gap2, vertical: WSize.gap1),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Down together!',
+                key: const ValueKey('skelter-headline'),
+                textAlign: TextAlign.center,
+                style: WText.heading.copyWith(fontSize: 26)),
+            const SizedBox(height: 2),
+            Row(key: const ValueKey('skelter-stars'), mainAxisAlignment: MainAxisAlignment.center, children: [
+              for (var i = 0; i < 3; i++)
+                Icon(i < stars ? Icons.star : Icons.star_border,
+                    size: 40,
+                    color: i < stars ? WColors.sun : WColors.muted,
+                    semanticLabel: i == 0 ? '$stars ${stars == 1 ? 'star' : 'stars'}' : null),
+            ]),
+            Text(
+                stars == 3
+                    ? '$n ${n == 1 ? 'step' : 'steps'}. That is the best there is!'
+                    : '$n steps. ${slide.par} would be 3 stars.',
+                key: const ValueKey('skelter-steps'),
+                textAlign: TextAlign.center,
+                style: WText.bodyBold),
+            if (_coins > 0)
+              Text('+$_coins coins',
+                  key: const ValueKey('skelter-coins'), textAlign: TextAlign.center, style: WText.bodyBold),
+          ]),
+        ),
         const SizedBox(height: WSize.gap1),
         ChunkyCard(
           padding: const EdgeInsets.symmetric(horizontal: WSize.gap2, vertical: WSize.gap1),
@@ -734,32 +739,30 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
                   by: slide.steps[i].by),
           ]),
         ),
-        const SizedBox(height: WSize.gap1),
-        if (_coins > 0)
-          Text('+$_coins coins',
-              key: const ValueKey('skelter-coins'),
-              textAlign: TextAlign.center,
-              style: WText.bodyBold.copyWith(color: WColors.soil)),
-        const SizedBox(height: WSize.gap1),
-        ChunkyButton(
-          key: const ValueKey('skelter-next'),
-          label: 'Next slide',
-          expand: true,
-          onPressed: () async {
-            await _startNext();
-          },
-        ),
-        const SizedBox(height: WSize.gap1),
-        ChunkyButton(
-          key: const ValueKey('skelter-back'),
-          label: 'Back to the fair',
-          kind: ChunkyKind.secondary,
-          expand: true,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
       ],
     );
   }
+
+  List<Widget> _endButtons() => [
+        Expanded(
+          child: ChunkyButton(
+            key: const ValueKey('skelter-back'),
+            label: 'Done',
+            kind: ChunkyKind.secondary,
+            expand: true,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ),
+        const SizedBox(width: WSize.gap2),
+        Expanded(
+          child: ChunkyButton(
+            key: const ValueKey('skelter-next'),
+            label: 'Next slide',
+            expand: true,
+            onPressed: _startNext,
+          ),
+        ),
+      ];
 
   Widget _line(String word, String who, String change, {String? by}) => InkWell(
         key: ValueKey('line-$word'),
@@ -772,7 +775,10 @@ class _SkelterScreenState extends ConsumerState<SkelterScreen> {
               Container(
                 width: 14,
                 height: 14,
-                decoration: BoxDecoration(color: _pinColor(by, ref.watch(pinColorsProvider)), shape: BoxShape.circle, border: Border.all(color: WColors.ink)),
+                decoration: BoxDecoration(
+                    color: _pinColor(by, ref.watch(pinColorsProvider)),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: WColors.ink)),
               ),
               const SizedBox(width: 6),
             ],
@@ -830,8 +836,7 @@ class SkelterTile extends StatelessWidget {
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
           child: Text(letter, style: TextStyle(fontFamily: WFonts.display, fontSize: size * 0.56, color: ink)),
         )),
-        if (matches)
-          Positioned(top: 1, right: 1, child: Icon(Icons.check, size: size * 0.24, color: WColors.white)),
+        if (matches) Positioned(top: 1, right: 1, child: Icon(Icons.check, size: size * 0.24, color: WColors.white)),
       ]),
     );
   }

@@ -464,7 +464,7 @@ class _PostScreenState extends ConsumerState<PostScreen> {
         ],
         ChunkyButton(
           key: const ValueKey('post-back-fair'),
-          label: table.mode == PostMode.phone ? 'Later' : 'Back to the fair',
+          label: table.mode == PostMode.phone ? 'Later' : 'Done',
           kind: table.mode == PostMode.phone ? ChunkyKind.secondary : ChunkyKind.primary,
           expand: true,
           onPressed: () => Navigator.of(context).pop(),
@@ -617,7 +617,7 @@ class _PostScreenState extends ConsumerState<PostScreen> {
       ],
       ChunkyButton(
         key: const ValueKey('post-back-fair'),
-        label: 'Back to the fair',
+        label: 'Done',
         kind: ChunkyKind.secondary,
         expand: true,
         onPressed: () => Navigator.of(context).pop(),

@@ -243,7 +243,7 @@ class TodaySheet extends StatelessWidget {
           done: f.extraDone,
           picture: f.game.picture,
           color: WColors.skyTint,
-          title: f.extraDone ? 'A Letter Fair game' : f.game.title,
+          title: f.extraDone ? 'A carnival game' : f.game.title,
           line: f.extraDone
               ? 'Done!'
               : 'With family or Mr. W',

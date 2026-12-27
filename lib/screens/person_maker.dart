@@ -142,7 +142,7 @@ class _PersonMakerState extends ConsumerState<PersonMaker> with TickerProviderSt
             final h = box.maxHeight, tall = math.min(h * .68, box.maxWidth * .6);
             final foot = PersonFigure.footFor(tall), size = PersonFigure.sizeFor(tall), ground = h * .87;
             return Stack(clipBehavior: Clip.none, children: [
-              const Positioned.fill(child: CustomPaint(painter: _StagePainter())),
+              const Positioned.fill(child: CustomPaint(painter: StagePainter())),
               Positioned(
                 left: box.maxWidth / 2 - foot.dx,
                 top: ground - foot.dy,
@@ -412,8 +412,8 @@ class _PersonMakerState extends ConsumerState<PersonMaker> with TickerProviderSt
 }
 
 /// Sky, a soft sunburst, two hills and a round wooden stage.
-class _StagePainter extends CustomPainter {
-  const _StagePainter();
+class StagePainter extends CustomPainter {
+  const StagePainter();
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -458,5 +458,5 @@ class _StagePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_StagePainter old) => false;
+  bool shouldRepaint(StagePainter old) => false;
 }

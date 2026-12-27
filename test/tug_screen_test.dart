@@ -5,7 +5,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'fair_test_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/dictionary/definition_service.dart';
 import 'package:namer_app/fair/fair_controller.dart';
@@ -52,23 +51,17 @@ void main() {
     testWidgets('a whole round: refused words, a hint, the replay, pause, time up, won, 5 coins once ($size)',
         (tester) async {
       final container = await pump(tester, _mine(), size: size);
-      expect(find.text('Your round: 60 seconds'), findsOneWidget);
-      expect(find.text('up to 4 letters 1 pull · 5 letters 2 · 6 or more 3'), findsOneWidget);
-      expect(find.text('Mr. W plays with you. You will see his pulls on the rope.'), findsOneWidget);
+      expect(find.text('Long words pull harder. You have 60 seconds.'), findsOneWidget);
       expect(find.byKey(const ValueKey('tug-hand-0')), findsNothing, reason: 'the letters wait for Start');
       fitsOneScreen(tester, 'ready');
       await container.read(portfolioProvider.notifier).ready;
       final coins = container.read(portfolioProvider).currency;
-
-      await openTent(tester, 'tug', 'tug-start');
       await tester.tap(find.byKey(const ValueKey('tug-start')));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const ValueKey('tug-clock')), findsOneWidget);
       expect(find.text('0:59'), findsOneWidget);
       expect(find.text('You 0'), findsOneWidget);
       expect(find.text('Mr. W 0'), findsOneWidget);
-      expect(find.text('Mr. W wins here'), findsOneWidget);
-      expect(find.text('You win here'), findsOneWidget);
       expect(find.byKey(const ValueKey('tug-marker-0')), findsOneWidget);
       fitsOneScreen(tester, 'racing');
 
@@ -102,10 +95,10 @@ void main() {
 
       // The replay: Mr. W's first pull lands at 6 seconds.
       await tester.pump(const Duration(seconds: 6));
-      expect(find.text('Mr. W +1'), findsOneWidget);
+      expect(find.text('+1'), findsOneWidget);
       expect(find.text('Mr. W 1'), findsOneWidget);
       await tester.pump(const Duration(seconds: 3));
-      expect(find.text('Mr. W +1'), findsNothing, reason: 'the +1 goes after a moment');
+      expect(find.text('+1'), findsNothing, reason: 'the +1 goes after a moment');
 
       // Pause: the clock and the replay stop.
       final clock = tester.widget<Text>(find.byKey(const ValueKey('tug-clock'))).data;
@@ -131,10 +124,10 @@ void main() {
       // Time's up.
       await tester.pump(const Duration(seconds: 61));
       await tester.pumpAndSettle();
-      expect(find.text('You won this one!'), findsOneWidget);
+      expect(find.text('You won!'), findsOneWidget);
       expect(find.text('You 3'), findsOneWidget);
       expect(find.text('Mr. W 2'), findsOneWidget);
-      expect(find.text('+5 coins for you.'), findsOneWidget);
+      expect(find.text('Good match! +5 coins'), findsOneWidget);
       expect(find.byKey(const ValueKey('tug-word-TRAIN-You')), findsOneWidget);
       expect(find.byKey(const ValueKey('tug-word-RAIN-Mr. W')), findsOneWidget);
       fitsOneScreen(tester, 'the end');
@@ -169,19 +162,17 @@ void main() {
         two: const [TugPlay(6, 'TRAIN', 2)],
         done1: true);
     await pump(tester, g);
-    await openTent(tester, 'tug', 'tug-start');
     await tester.tap(find.byKey(const ValueKey('tug-start')));
     await tester.pump(const Duration(milliseconds: 200));
     await pullWord(tester, 'STAIN');
     await tester.pump(const Duration(seconds: 61));
     await tester.pumpAndSettle();
-    expect(find.text('Dead even! What a match.'), findsOneWidget);
-    expect(find.text('+5 coins for you.'), findsOneWidget);
+    expect(find.text('Dead even!'), findsOneWidget);
+    expect(find.text('Good match! +5 coins'), findsOneWidget);
   });
 
   testWidgets('leaving mid-round asks first; keep playing carries on; leave drops the round', (tester) async {
     final container = await pump(tester, _mine());
-    await openTent(tester, 'tug', 'tug-start');
     await tester.tap(find.byKey(const ValueKey('tug-start')));
     await tester.pump(const Duration(seconds: 3));
     await pullWord(tester, 'TRAIN');
@@ -210,9 +201,7 @@ void main() {
 
   testWidgets('a Sprout gets 90 seconds, and a 3-letter word pulls 2 on big easy tiles', (tester) async {
     await pump(tester, _mine(level: WordLevel.sprout), size: const Size(390, 844));
-    expect(find.text('Your round: 90 seconds'), findsOneWidget);
-    expect(find.text('2 letters 1 pull · 3 letters 2 · 4 or more 3'), findsOneWidget);
-    await openTent(tester, 'tug', 'tug-start');
+    expect(find.text('Long words pull harder. You have 90 seconds.'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('tug-start')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('1:29'), findsOneWidget);

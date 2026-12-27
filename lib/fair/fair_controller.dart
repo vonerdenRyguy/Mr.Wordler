@@ -1485,7 +1485,8 @@ final slideWaitingProvider = Provider<int>((ref) {
   final table = ref.watch(skelterTableProvider);
   final fair = ref.watch(fairProvider);
   final s = table.slide;
-  if (s == null) return 1;
+  // (Nobody waits on a slide that hasn't been started.)
+  if (s == null) return 0;
   if (s.done) return fair.slidesSeen.contains(s.id) ? 0 : 1;
   return s.canStep(table.me, DateTime.now()) ? 1 : 0;
 });
