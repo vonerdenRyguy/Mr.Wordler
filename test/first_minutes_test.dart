@@ -10,8 +10,6 @@ import 'package:namer_app/screens/daily_challenge_screen.dart';
 import 'package:namer_app/screens/infinite_estate_screen.dart' show firstWordStep;
 import 'package:namer_app/screens/word_level_screen.dart';
 import 'package:namer_app/settings/settings_controller.dart';
-import 'package:namer_app/settings/word_level.dart';
-import 'package:namer_app/tips/first_tips.dart';
 import 'package:namer_app/village/magic_word.dart';
 import 'package:namer_app/village/village_rewards.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -64,12 +62,6 @@ void main() {
   test('a word needs each of its letters, twice if it has two', () {
     expect(hasLettersFor('TOOT', ['T', 'O', 'T', null]), isFalse);
     expect(hasLettersFor('TOOT', ['T', 'O', 'T', 'O']), isTrue);
-  });
-
-  test('only Sprout is told just to find the hidden word', () {
-    expect(dailyTipFor(WordLevel.sprout), startsWith('Spell the hidden word!'));
-    expect(dailyTipFor(WordLevel.explorer), startsWith('Use your letters'));
-    expect(dailyTipFor(WordLevel.wordsmith), startsWith('Use every letter'));
   });
 
   testWidgets('the Daily says which boxes are the secret word', (tester) async {

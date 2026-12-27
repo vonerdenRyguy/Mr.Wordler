@@ -75,6 +75,7 @@ class GameLayout extends StatelessWidget {
     this.rackColumns = 8,
     int? shortRackColumns,
     this.rackWidthFactor = 1.0,
+    this.rackKey,
   }) : shortRackColumns = shortRackColumns ?? rackColumns;
 
   final VoidCallback onLeave;
@@ -92,6 +93,8 @@ class GameLayout extends StatelessWidget {
   // On a short phone: more slots per row, so the board keeps its size.
   final int shortRackColumns;
   final double rackWidthFactor;
+  // Where the letters are, for the first Daily's walkthrough.
+  final Key? rackKey;
 
   @override
   Widget build(BuildContext context) {
@@ -144,7 +147,7 @@ class GameLayout extends StatelessWidget {
                 Center(
                   child: FractionallySizedBox(
                     widthFactor: rackWidthFactor,
-                    child: _SoilRack(columns: short ? shortRackColumns : rackColumns),
+                    child: _SoilRack(key: rackKey, columns: short ? shortRackColumns : rackColumns),
                   ),
                 ),
                 const SizedBox(height: WSize.gap2),
@@ -187,7 +190,7 @@ class _WoodFramedBoard extends StatelessWidget {
 }
 
 class _SoilRack extends StatelessWidget {
-  const _SoilRack({required this.columns});
+  const _SoilRack({super.key, required this.columns});
 
   final int columns;
 

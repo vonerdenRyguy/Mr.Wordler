@@ -35,6 +35,7 @@ import '../letterra/port.dart';
 import '../letterra/port_view.dart';
 import '../portfolio/level_info.dart';
 import '../settings/settings_controller.dart' show settingsProvider;
+import '../game/spell_along.dart';
 import '../game/board_turn.dart';
 import '../game/letter_tile.dart' show LetterTile;
 import '../village/drop_reasons.dart';
@@ -4046,33 +4047,24 @@ typedef FirstStep = ({String text, TileLocation? spot});
 FirstStep firstWordStep(GridGameState s, int star, TileLocation? held, {required bool guide}) {
   const plain = (text: 'Your first word must cover the gold star', spot: null);
   if (!guide) return plain;
-  final down = [for (var i = 0; i < s.boardCells.length; i++) if (s.boardCells[i] != null) i];
-  // Anything else on the board: they are on their own way, and that's fine.
-  for (final i in down) {
-    final at = i - star;
-    if (at < 0 || at >= kFirstWord.length || s.boardCells[i] != kFirstWord[at]) return plain;
-  }
-  // The first letter still missing, whichever order they went in.
-  final missing = [for (var i = 0; i < kFirstWord.length; i++) if (s.boardCells[star + i] == null) i];
-  if (missing.isEmpty) return (text: 'You spelled $kFirstWord!', spot: null);
-  final n = missing.first;
-  final rest = [...s.rackCells];
-  for (final letter in missing.map((i) => kFirstWord[i])) {
-    final at = rest.indexOf(letter);
-    if (at < 0) return plain;
-    rest[at] = null;
-  }
-  final letter = kFirstWord[n], square = TileLocation(TileZone.board, star + n);
-  if (held != null && s.letterAt(held) == letter) {
-    return (text: n == 0 ? 'Now tap the gold star!' : 'Now tap the square after the ${kFirstWord[n - 1]}.', spot: square);
+  // Null: they are on their own way, and that's fine.
+  final next = spellAlong(s, kFirstWord, star, held);
+  if (next == null) return plain;
+  if (next.spot == null) return (text: 'You spelled $kFirstWord!', spot: null);
+  final letter = kFirstWord[next.at];
+  if (next.placing) {
+    return (
+      text: next.at == 0 ? 'Now tap the gold star!' : 'Now tap the square after the ${kFirstWord[next.at - 1]}.',
+      spot: next.spot,
+    );
   }
   return (
-    text: switch (missing.length) {
+    text: switch (next.missing) {
       3 => "Let's spell $kFirstWord! First, tap the $letter.",
       2 => 'Good! Now tap the $letter.',
       _ => 'One more: tap the $letter.',
     },
-    spot: TileLocation(TileZone.rack, s.rackCells.indexOf(letter)),
+    spot: next.spot,
   );
 }
 
