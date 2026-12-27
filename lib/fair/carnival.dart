@@ -5,17 +5,23 @@ import '../ui/bob.dart';
 import '../ui/tokens.dart';
 import 'fair_homes.dart';
 
-// The carnival raft (2026-12-27): it floats at the foot of the planet on Home,
+// The carnival raft (2026-12-27): it floats at the very bottom of the planet on
+// Home, its name hanging under it,
 // and a tap goes to the games on it. tool/globe_art/raft_part.js draws it.
 
 const kRaftPicture = 'assets/fair/raft.webp';
 const kTowerPicture = 'assets/fair/tower.webp';
-const double kRaftShape = 1163 / 899;
+const double kRaftShape = 855 / 893;
 
 /// The raft beside the planet on Home: its name, and a red number when a game
 /// waits for you.
 class CarnivalRaft extends StatelessWidget {
-  const CarnivalRaft({super.key, required this.waiting, this.pop = 0, this.width = 134, required this.onTap});
+  const CarnivalRaft({super.key, required this.waiting, this.pop = 0, this.width = kWide, required this.onTap});
+
+  /// How wide it is on Home, and how high with its name under it.
+  static const double kWide = 96;
+  static const double _nameHigh = 27, _nameGap = 3;
+  static const double kHigh = kWide / kRaftShape + _nameGap + _nameHigh;
 
   final int waiting;
 
@@ -39,13 +45,14 @@ class CarnivalRaft extends StatelessWidget {
             child: Bob(
               child: SizedBox(
                 width: width,
-                height: width / kRaftShape + 16,
+                height: width / kRaftShape + _nameGap + _nameHigh,
                 child: Stack(clipBehavior: Clip.none, children: [
                   Image.asset(kRaftPicture, width: width, cacheWidth: (width * 3).round()),
                   Positioned(
                     left: 0,
                     right: 0,
                     bottom: 0,
+                    height: _nameHigh,
                     child: Center(
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
@@ -62,8 +69,8 @@ class CarnivalRaft extends StatelessWidget {
                   ),
                   if (waiting > 0)
                     Positioned(
-                      right: 6,
-                      top: 6,
+                      right: -10,
+                      top: width * .2,
                       child: TweenAnimationBuilder<double>(
                         key: ValueKey(pop),
                         tween: Tween(begin: pop > 0 ? 2.0 : 1.0, end: 1.0),
@@ -131,14 +138,37 @@ class RaftUpClose extends StatelessWidget {
               width: w,
               height: w / kRaftShape,
               child: Stack(children: [
+                const Positioned.fill(child: CustomPaint(painter: _RipplePainter())),
                 Positioned.fill(child: Image.asset(kRaftPicture, excludeFromSemantics: true)),
-                spot(FairGame.slide, 0, 0.62, 0),
-                spot(FairGame.tug, 0.38, 0, 0.3),
+                spot(FairGame.slide, 0, 0.52, 0),
+                spot(FairGame.tug, 0.48, 0, 0.2),
               ]),
             ),
           ),
         );
       });
+}
+
+/// Two rings of foam on the water round the raft.
+class _RipplePainter extends CustomPainter {
+  const _RipplePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, c = Offset(w / 2, size.height - w * .2);
+    for (final (wide, strong) in const [(1.07, .75), (1.2, .3)]) {
+      canvas.drawOval(
+        Rect.fromCenter(center: c, width: w * wide, height: w * wide * .42),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = w * .014
+          ..color = Color.fromRGBO(255, 255, 255, strong),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RipplePainter oldDelegate) => false;
 }
 
 /// Evening sky over the sea, behind the raft and its games.

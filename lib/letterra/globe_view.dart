@@ -40,6 +40,7 @@ class GlobeView extends StatefulWidget {
     this.showTags = true,
     this.initialZoom = 1.0,
     this.showZoomButtons = true,
+    this.namesFadeAt,
     this.zoomButtonsBottom = 8,
     this.alwaysPan = false,
     this.turning = false,
@@ -137,6 +138,9 @@ class GlobeView extends StatefulWidget {
   final bool showTags;
   final double initialZoom;
   final bool showZoomButtons;
+
+  /// Where something floats over the planet: names fade out behind it.
+  final Rect? namesFadeAt;
 
   /// Where Home's planet faces just now, for a scene that starts and ends on it.
   static double homeLon(int mySlot, {required bool turning}) {
@@ -752,6 +756,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
                       },
                       isHushed: widget.isHushed,
                       showTags: widget.showTags,
+                      namesFadeAt: widget.namesFadeAt,
                       tagsAvoid: !widget.showZoomButtons || look
                           ? null
                           : Rect.fromLTWH(size.width - 56, size.height - 105 - (widget.zoomButtonsBottomFor?.call(_zoom) ?? widget.zoomButtonsBottom), 48, 105),

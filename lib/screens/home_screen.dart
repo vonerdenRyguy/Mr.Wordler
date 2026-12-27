@@ -1407,6 +1407,9 @@ class _PlayPage extends ConsumerStatefulWidget {
 }
 
 class _PlayPageState extends ConsumerState<_PlayPage> {
+  // Between the raft's name and the Today bar.
+  static const double _raftGap = 12;
+
   // A ! over the buildings where a villager waits: only to be seen here.
   List<TownNeed> _needsOn(PlanetData data, Map<String, String> asks) => [
         for (final v in data.villages)
@@ -1451,6 +1454,12 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
                       isHushed: data.isHushed,
                       reduceMotion: reduce,
                       turning: turns,
+                      namesFadeAt: Rect.fromLTRB(
+                        constraints.maxWidth / 2 - CarnivalRaft.kWide / 2,
+                        controlsTop - _raftGap - CarnivalRaft.kHigh,
+                        constraints.maxWidth / 2 + CarnivalRaft.kWide / 2,
+                        controlsTop,
+                      ),
                       needs: _needsOn(data, asks),
                       onTap: () {
                         playSfx(context, Sfx.tap);
@@ -1469,7 +1478,7 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // On the sea at the planet's foot, below the houses going past.
+                  // On the sea at the planet's very bottom, its name under it in the sky.
                   Center(
                     child: CarnivalRaft(
                       key: widget.badgeKey,
@@ -1478,7 +1487,7 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
                       onTap: widget.onGames,
                     ),
                   ),
-                  const SizedBox(height: 26),
+                  const SizedBox(height: _raftGap),
                   KeyedSubtree(
                     key: widget.todayKey,
                     child: TodayBar(key: const ValueKey('today-bar'), facts: widget.today, onTap: widget.onToday),

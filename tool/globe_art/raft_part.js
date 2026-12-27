@@ -1,16 +1,17 @@
-// The carnival raft (Ryan, 2026-12-27): the way into the games. A big plank
-// raft with the helter skelter, a wheel and the tug-of-war tent on it.
+// The floating carnival (Ryan, 2026-12-27): the way into the games. It is only
+// thumb-sized on Home, so it is a few big round shapes and nothing thin: a
+// striped swim ring, the helter skelter, the tug-of-war tent and a wheel.
 // `--raft` renders only this, into assets/fair/raft.webp.
 const RED='#e2473a',MILK='#fff4de',SUNNY='#ffc93c',TEAL='#2fa5b8';
 const glowy=c=>mat(c,{emissive:c,emissiveIntensity:.75});
 // A round striped roof: [n] stripes, hanging scallops, a flag on top.
-function bigTop(g,x,y,z,r,h,a,b,n=16,fl=SUNNY){add(g,sheetG(n*4,14,(u,v)=>{const t=u*TAU,k=1-v,q=r*(Math.pow(k,1.25)*.94+.06*k);return[Math.sin(t)*q,h*v,Math.cos(t)*q,Math.floor(u*n+.001)%2?a:b]}),sheetM(),x,y,z);
- add(g,sheetG(n*8,4,(u,v)=>{const t=u*TAU,d=.1+.12*Math.abs(Math.sin(u*n*Math.PI));return[Math.sin(t)*(r+.015),-v*d,Math.cos(t)*(r+.015),Math.floor(u*n+.001)%2?b:a]}),sheetM(),x,y+.015,z);
+function bigTop(g,x,y,z,r,h,a,b,n=16,fl=SUNNY){add(g,sheetG(n*22,20,(u,v)=>{const t=u*TAU,k=1-v,q=r*(Math.pow(k,1.25)*.94+.06*k);return[Math.sin(t)*q,h*v,Math.cos(t)*q,Math.floor(u*n+.001)%2?a:b]}),sheetM(),x,y,z);
+ add(g,sheetG(n*22,4,(u,v)=>{const t=u*TAU,d=.1+.12*Math.abs(Math.sin(u*n*Math.PI));return[Math.sin(t)*(r+.015),-v*d,Math.cos(t)*(r+.015),Math.floor(u*n+.001)%2?b:a]}),sheetM(),x,y+.015,z);
  add(g,new T.TorusGeometry(r+.01,.03,8,60),mat(SUNNY),x,y+.01,z,m=>{m.rotation.x=Math.PI/2});add(g,ball(.075,3),mat(SUNNY),x,y+h+.02,z);const f=flagE(fl,.55);f.scale.setScalar(.72);f.position.set(x,y+h,z);g.add(f)}
 function bulbs(g,a,b,n,sag,s=.038){const p=V3(...a),q=V3(...b),m=p.clone().lerp(q,.5);m.y-=sag*2;const c=new T.QuadraticBezierCurve3(p,m,q);add(g,new T.TubeGeometry(c,24,.011,6),mat('#5b4630'),0,0,0);for(let i=1;i<n;i++){const k=c.getPoint(i/n);add(g,ball(s,2),glowy([SUNNY,'#ff8a70','#8fe0d6','#ffd9f0'][i%4]),k.x,k.y-.045,k.z)}}
 function pennants(g,a,b,n,sag){const p=V3(...a),q=V3(...b),m=p.clone().lerp(q,.5);m.y-=sag*2;const c=new T.QuadraticBezierCurve3(p,m,q);add(g,new T.TubeGeometry(c,24,.012,6),mat('#f3e2c0'),0,0,0);for(let i=0;i<n;i++){const k=c.getPoint((i+.5)/n),o=c.getPoint((i+.9)/n),d=(o.x-k.x)*.95;add(g,sheetG(1,3,(u,v)=>[(u*2-1)*d*(1-v),-v*.23,0,[RED,SUNNY,TEAL,MILK][i%4]]),sheetM(),k.x,k.y,k.z)}}
 function skelterG(){const g=new T.Group(),H=2.5,R=t=>.62-.2*t,turns=2.6;
- add(g,sheetG(64,40,(u,v)=>{const t=u*TAU,r=R(v);return[Math.sin(t)*r,v*H,Math.cos(t)*r,(u*8+v*3.2)%2<1?RED:MILK]}),sheetM(),0,0,0);
+ add(g,sheetG(360,200,(u,v)=>{const t=u*TAU,r=R(v);return[Math.sin(t)*r,v*H,Math.cos(t)*r,(u*6+v*3)%2<1?RED:MILK]}),sheetM(),0,0,0);
  // The slide winds down round it, a trough with two rims.
  const at=(k,o,y=0)=>{const a=.4-k*turns*TAU,h=(1-k)*(H-.42)+.1,r=R(h/H)+.03+o;return[Math.sin(a)*r,h+y,Math.cos(a)*r]};
  add(g,sheetG(200,8,(u,v)=>{const[x,y,z]=at(u,v*.34,.13*Math.pow(v*2-1,2));return[x,y,z,v>.86||v<.14?SUNNY:'#ffdf7e']}),sheetM(),0,0,0);
@@ -29,31 +30,29 @@ function pawnG(c,lean,hair){const q=lean>0?1:-1;const g=new T.Group();add(g,new 
  const f=new T.Group();f.position.set(0,.54,0);f.rotation.y=q*.75;for(const e of[-1,1]){add(f,ball(.022,2),mat('#2a201b'),e*.055,.0,.142);add(f,ball(.026,2),mat('#ff9d8e'),e*.09,-.045,.118,m=>{m.scale.set(1,.6,.5)})}add(f,new T.TorusGeometry(.03,.008,6,14,Math.PI),mat('#8a4a3a'),0,-.035,.146,m=>{m.rotation.z=Math.PI});g.add(f);
  for(const z of[-.04,.13])add(g,new T.CapsuleGeometry(.042,.2,4,12),mat(sh(c,.12)),q*.19,.33,z+.04,m=>{m.rotation.z=q*1.75});for(const z of[-.04,.13])add(g,ball(.052,2),mat('#ffd9b0'),q*.32,.31,z+.02);
  g.rotation.z=lean;return g}
-function tentG(){const g=new T.Group(),r=.86,h=.92;add(g,sheetG(96,6,(u,v)=>{const t=(.075+u*.85)*TAU;return[Math.sin(t)*r,v*h,Math.cos(t)*r,Math.floor(u*14)%2?RED:MILK]}),sheetM(),0,0,0);add(g,cyl(r-.06,r-.06,.02,40),mat('#5b2a26'),0,.02,0);
+function tentG(){const g=new T.Group(),r=.86,h=.92;add(g,sheetG(420,6,(u,v)=>{const t=(.075+u*.85)*TAU;return[Math.sin(t)*r,v*h,Math.cos(t)*r,Math.floor(u*14)%2?RED:MILK]}),sheetM(),0,0,0);add(g,cyl(r-.06,r-.06,.02,40),mat('#5b2a26'),0,.02,0);
  for(const s of[-1,1])add(g,sheetG(8,10,(u,v)=>[s*(.36-u*.26*(1-v*.7)),v*h,.74+.1*Math.sin(u*3)*(1-v),u>.8?SUNNY:RED]),sheetM(),0,0,0);
  bigTop(g,0,h,0,1.0,.86,RED,MILK,14,TEAL);return g}
-function raftG(){const g=new T.Group(),W=2.75,D=1.42,top=.34;
- // Barrels to float on, beams, and a deck of planks with round corners.
- for(let i=0;i<9;i++)for(const z of[D-.12,-D+.12]){const x=-W+.35+i*(W*2-.7)/8;add(g,new T.CapsuleGeometry(.2,.3,6,18),mat(i%2?'#4d8fb8':'#e0604a'),x,.08,z,m=>{m.rotation.z=Math.PI/2});for(const q of[-.12,.12])add(g,new T.TorusGeometry(.203,.016,6,20),mat('#e9dcc2'),x+q,.08,z,m=>{m.rotation.y=Math.PI/2})}
- for(const z of[-1,0,1])add(g,rbox(W*2-.1,.12,.16,.03),mat('#6f4a2c'),0,.16,z*(D-.2));
- const n=30;for(let i=0;i<n;i++){const x=-W+(i+.5)*W*2/n,e=Math.max(0,Math.abs(x)-(W-.5)),d=D-.5+Math.sqrt(Math.max(0,.25-e*e))-.03*hsh(i,2,2);add(g,rbox(W*2/n-.018,.09,d*2,.016),mat(blendC('#d3a468','#a87a4c',hsh(i,4,8))),x,top-.09+.012*hsh(i,5,1),0)}
- // A cream rope rail round the back and sides, posts with gold tops.
- const P=[];for(let i=0;i<=10;i++){const x=-W+.14+i*(W*2-.28)/10;P.push([x,-D+.1+(i==0||i==10?.3:0)])}P.unshift([-W+.08,.5]);P.push([W-.08,.5]);let last;for(const[x,z]of P){add(g,cyl(.045,.055,.42,12),mat(MILK),x,top+.2,z);add(g,ball(.06,2),mat(SUNNY),x,top+.43,z);if(last)rope(g,last,[x,top+.36,z],.06,.022);last=[x,top+.36,z]}
- const wheel=wheelG();wheel.position.set(.1,top,-.86);wheel.scale.setScalar(1.12);g.add(wheel);
- const sk=skelterG();sk.position.set(-1.62,top,-.12);g.add(sk);
- const tent=tentG();tent.position.set(1.62,top,-.25);g.add(tent);
- // Tug of war on the front of the deck: two pawns, one rope, a red ribbon.
- const z=.98,a=pawnG('#5aa9ee',.3,'#7a4a2c'),b=pawnG('#8a63c9',-.3,'#c9742e');a.position.set(-.62,top,z);b.position.set(1.12,top,z);a.scale.setScalar(1.2);b.scale.setScalar(1.2);g.add(a,b);
- add(g,lying(.04,.04,1.7),mat('#e8c795'),.25,top+.45,z+.06);for(let i=0;i<22;i++)add(g,new T.TorusGeometry(.04,.009,5,12),mat('#c9a06a'),-.56+i*.077,top+.45,z+.06,m=>{m.rotation.set(0,Math.PI/2+.5,0)});add(g,rbox(.13,.1,.13,.03),mat(RED),.25,top+.4,z+.06);add(g,box(.1,.24,.02),mat(RED),.25,top+.3,z+.12);
- // Lights and pennants from the tower to the wheel to the tent.
- pennants(g,[-1.55,top+2.62,.3],[.1,top+3.05,-.6],9,.12);pennants(g,[.1,top+3.05,-.6],[1.62,top+1.86,.05],9,.12);
- for(const x of[-W+.12,W-.12]){add(g,cyl(.04,.05,1.25,12),mat('#8a5a34'),x,top+.62,D-.42);const l=ball(.12,3);add(g,l,glowy('#ffd87a'),x,top+1.32,D-.42)}
- bulbs(g,[-W+.12,top+1.2,D-.42],[W-.12,top+1.2,D-.42],22,.2,.036);
- barrel(g,-2.35,.72,.85);g.children[g.children.length-1].position.y=top;crate(g,2.32,top,.66,.3,.3);gull(g,2.32,top+.31,.66,.85);
- const bl=new T.Group();for(const[x,y,c]of[[0,.78,RED],[-.15,.66,SUNNY],[.15,.64,TEAL]]){add(bl,ball(.13,3),mat(c,{roughness:.35}),x,y,0,m=>{m.scale.y=1.15});rope(bl,[x,y-.14,0],[0,.02,0],0,.006)}bl.position.set(-2.35,top+.36,.72);g.add(bl);
- foam(g,0,.1,W+.2,D+.16,.05);foam(g,.05,.12,W+.5,D+.36,.022);
+// A wheel of six big cabins: thick rims and spokes, so it still reads small.
+function chunkyWheelG(){const g=new T.Group(),R=.98,y=1.5;for(const s of[-1,1])for(const q of[-1,1])add(g,rbox(.13,1.6,.11,.04),mat(MILK),q*.4,0,s*.22,m=>{m.rotation.z=q*.26});
+ for(const s of[-1,1]){add(g,new T.TorusGeometry(R,.075,14,80),mat(TEAL),0,y,s*.17);for(let i=0;i<3;i++)add(g,lying(.04,.04,R*2,12),mat(MILK),0,y,s*.17,m=>{m.rotation.z=(i+.5)*Math.PI/3})}
+ add(g,cyl(.24,.24,.52,32),mat(RED),0,y,0,lie);add(g,cyl(.14,.14,.6,32),mat(SUNNY),0,y,0,lie);
+ for(let i=0;i<6;i++){const a=(i+.5)/6*TAU,x=Math.cos(a)*R,h=y+Math.sin(a)*R,c=[SUNNY,'#7bc86c','#f58fb4','#5aa9ee','#ff9b52','#8a7be0'][i];add(g,new T.SphereGeometry(.27,28,16,0,TAU,Math.PI/2,Math.PI/2),mat(c),x,h-.1,.1);add(g,cyl(.28,.28,.05,28),mat(MILK),x,h-.09,.1);add(g,new T.SphereGeometry(.29,28,14,0,TAU,0,Math.PI/2),mat(sh(c,.12)),x,h+.1,.1,m=>{m.scale.y=.75});add(g,cyl(.05,.05,.24,10),mat(MILK),x,h,.1)}
  return g}
-async function raftShot(){gp.visible=false;for(const l of[lamp1,lamp2]){Object.assign(l.shadow.camera,{left:-4,right:4,top:5,bottom:-4})}const o=raftG();o.rotation.y=-.06;enliven(o);S.add(o);await shot('raft',6.9,5.5,1.05,{},25*D);S.remove(o);
+function raftG(){const g=new T.Group(),R=2.0,top=.62;
+ // The swim ring it floats on, with a cream rope looped round it.
+ const n=14;for(let i=0;i<n;i++)add(g,new T.TorusGeometry(R,.4,28,14,TAU/n),mat(i%2?'#fffaf0':RED,{roughness:.5,emissive:i%2?'#fff0d8':RED,emissiveIntensity:i%2?.16:.05}),0,.22,0,m=>{m.rotation.set(Math.PI/2,0,(i+.0)*TAU/n)});
+ // A round deck of planks inside a gold rim.
+ add(g,cyl(R-.02,R-.1,.3,72),mat('#7d5232'),0,top-.2,0);const k=15,r=R-.03;for(let i=0;i<k;i++){const x=-r+(i+.5)*r*2/k,d=Math.sqrt(Math.max(.02,r*r-Math.pow(Math.abs(x)+r/k*.6,2)));add(g,rbox(r*2/k-.025,.09,d*2,.02),mat(blendC('#dcb077','#b98955',hsh(i,4,8))),x,top-.07,0)}
+ add(g,new T.TorusGeometry(R+.01,.075,14,90),mat(SUNNY),0,top,0,m=>{m.rotation.x=Math.PI/2});
+ for(let i=0;i<20;i++){const a=(i+.5)/20*TAU;add(g,ball(.085,3),glowy(i%2?'#ffe9a8':'#ffffff'),Math.sin(a)*(R+.01),top+.13,Math.cos(a)*(R+.01))}
+ const wheel=chunkyWheelG();wheel.position.set(.72,top,-.95);wheel.scale.setScalar(1.12);g.add(wheel);
+ const sk=skelterG();sk.position.set(-.86,top,-.1);sk.scale.set(1.12,.88,1.12);g.add(sk);
+ const tent=tentG();tent.position.set(.92,top,.5);tent.scale.setScalar(1.0);g.add(tent);
+ // Three big balloons at the front.
+ const bl=new T.Group();for(const[x,y,z,c]of[[0,1.0,0,SUNNY],[-.2,.74,.05,TEAL],[.2,.72,.08,'#f58fb4']]){add(bl,ball(.2,4),mat(c,{roughness:.35}),x,y,z,m=>{m.scale.y=1.15});rope(bl,[x,y-.2,z],[0,.02,0],0,.013)}bl.position.set(-.28,top,1.45);g.add(bl);
+ return g}
+async function raftShot(){gp.visible=false;for(const l of[lamp1,lamp2]){Object.assign(l.shadow.camera,{left:-4,right:4,top:5,bottom:-4})}const o=raftG();enliven(o);S.add(o);await shot('raft',5.6,6.9,1.75,{},22*D);S.remove(o);
  // The helter skelter alone, for its own game's page.
  const t=enliven(skelterG());foam(t,0,0,.98,.98,.04);S.add(t);await shot('tower',2.7,4.9,.9,{},18*D);S.remove(t);
  // And the two on the rope.
