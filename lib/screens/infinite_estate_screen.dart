@@ -288,13 +288,17 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   /// is plain they have got it.
   String? get _nextStep {
     if (!_starStart || _starActive || !_scanned || !_book.isEmpty) return null;
-    return switch (_myRuns.length) {
+    // A word half spelled across another makes that one unsure for a moment:
+    // what he says never goes back a step.
+    if (_myRuns.length > _mostRuns) _mostRuns = _myRuns.length;
+    return switch (_mostRuns) {
       0 => null,
-      1 => 'Now cross a new word over ${_myRuns.first.word}. Words share letters!',
+      1 => 'Now cross a new word over ${_myRuns.isEmpty ? 'it' : _myRuns.first.word}. Words share letters!',
       < 7 => 'Someone is stuck nearby! Reach them with a word to help them out.',
       _ => null,
     };
   }
+  int _mostRuns = 0;
   late int _starCell = _harborIndex;
   Set<int> _offStarCells = const {};
   // Regions already celebrated (see regions.dart).
