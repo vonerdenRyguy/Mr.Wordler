@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../people/person_look.dart';
 import '../settings/word_level.dart';
 import '../ui/tokens.dart';
 
@@ -38,11 +39,20 @@ String harborName(String name, {String? familyName, String fallback = 'You'}) {
 const kPlayerColors = <Color>[WColors.sun, WColors.sky, WColors.coral, WColors.leaf, WColors.lilac, WColors.white];
 
 class Player {
-  const Player({required this.id, required this.name, required this.colorIndex});
+  const Player({required this.id, required this.name, required this.colorIndex, this.look});
 
   final String id;
   final String name;
   final int colorIndex;
+
+  /// How they made their character (PersonLook.code); null until they do.
+  final String? look;
+
+  /// Their character: their own, or the one that goes with their name.
+  PersonLook get person => PersonLook.parse(look) ?? PersonLook.of(name, colorIndex);
+
+  /// Nobody in particular ("?", "Someone", Mr. W): shown as a letter.
+  bool get isSomebody => id.isNotEmpty && name.isNotEmpty && name != '?' && name != 'Mr. W';
 
   Color get color => kPlayerColors[colorIndex % kPlayerColors.length];
   String get initial => name.isEmpty ? '?' : name.substring(0, 1).toUpperCase();
@@ -50,15 +60,16 @@ class Player {
   /// What goes in front of this player's save keys.
   String get prefix => id == kFirstPlayerId ? '' : '${id}_';
 
-  Player copyWith({String? name, int? colorIndex}) =>
-      Player(id: id, name: name ?? this.name, colorIndex: colorIndex ?? this.colorIndex);
+  Player copyWith({String? name, int? colorIndex, String? look}) =>
+      Player(id: id, name: name ?? this.name, colorIndex: colorIndex ?? this.colorIndex, look: look ?? this.look);
 
-  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'colorIndex': colorIndex};
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'colorIndex': colorIndex, if (look != null) 'look': look};
 
   factory Player.fromJson(Map<String, dynamic> json) => Player(
         id: json['id'] as String,
         name: json['name'] as String? ?? 'Player',
         colorIndex: json['colorIndex'] as int? ?? 0,
+        look: json['look'] as String?,
       );
 }
 
@@ -142,9 +153,9 @@ class PlayersController extends StateNotifier<PlayersState> {
 
   /// Adds a player with their own (empty) saves and word level. Null when
   /// the phone already has kMaxPlayers.
-  Future<Player?> add({required String name, required int colorIndex, required WordLevel level}) async {
+  Future<Player?> add({required String name, required int colorIndex, required WordLevel level, String? look}) async {
     if (!state.canAdd) return null;
-    final player = Player(id: 'p${state.nextNumber}', name: name.trim(), colorIndex: colorIndex);
+    final player = Player(id: 'p${state.nextNumber}', name: name.trim(), colorIndex: colorIndex, look: look);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('${player.prefix}wordLevel', level.name);
     state = PlayersState(
@@ -156,11 +167,12 @@ class PlayersController extends StateNotifier<PlayersState> {
     return player;
   }
 
-  Future<void> update(String id, {String? name, int? colorIndex}) async {
+  Future<void> update(String id, {String? name, int? colorIndex, String? look}) async {
     state = PlayersState(
       players: [
         for (final p in state.players)
-          if (p.id == id) p.copyWith(name: name?.trim(), colorIndex: colorIndex) else p,
+          // A new name or colour doesn't turn them into someone else.
+          if (p.id == id) p.copyWith(name: name?.trim(), colorIndex: colorIndex, look: look ?? p.person.code) else p,
       ],
       currentId: state.currentId,
       nextNumber: state.nextNumber,

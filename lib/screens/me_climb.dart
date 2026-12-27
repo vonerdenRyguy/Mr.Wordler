@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../people/person_look.dart';
+import '../people/person_view.dart';
 import '../explore/island_map.dart';
 import '../journey/journey.dart';
 import '../letterra/globe_art.dart';
@@ -155,6 +157,8 @@ class MeClimb extends ConsumerStatefulWidget {
     required this.save,
     required this.clock,
     this.playerName,
+    this.look = const PersonLook(),
+    this.letter = '',
     this.lanternLighter = false,
     this.waiting = 0,
     this.onRename,
@@ -168,8 +172,12 @@ class MeClimb extends ConsumerStatefulWidget {
   /// Turns once in [kFigureClock] seconds; stopped with Reduce motion.
   final Animation<double> clock;
 
-  /// Under your gold piece, which changes it.
+  /// Yours; tapping yourself changes it, and how you look.
   final String? playerName;
+
+  /// How you look, and the letter on your shirt.
+  final PersonLook look;
+  final String letter;
   final VoidCallback? onRename;
 
   /// spec-19: you have lit the Great Lantern.
@@ -431,7 +439,7 @@ class _MeClimbState extends ConsumerState<MeClimb> {
                   child: ValueListenableBuilder(
                     valueListenable: _away,
                     builder: (_, away, __) => away
-                        ? _BackBar(onTap: () => _goTo(_here))
+                        ? _BackBar(onTap: () => _goTo(_here), look: widget.look, letter: widget.letter)
                         : _NextBar(text: climbNextLine(_stops), onTap: () => _tapped(_here)),
                   ),
                 ),
@@ -482,21 +490,39 @@ class _MeClimbState extends ConsumerState<MeClimb> {
                     child: VillagerFigure(id: v.id, best: v.bestFriend, height: tall, clock: widget.clock),
                   );
                 }(),
-              if (i == _here)
-                () {
-                  final w = small ? wide * .5 : wide * .31;
-                  return Positioned(
-                    left: spots[0].dx - w / 2,
-                    top: spots[0].dy - w * .81,
-                    width: w,
-                    child: Image.asset('assets/islands/you.webp'),
-                  );
-                }(),
             ]),
           ),
         ),
       ));
       if (i < _peak) out.addAll(_letters(lay, i + 1, faint: _aheadAt(i + 1)));
+      // You, in front of the letters that start at your island.
+      if (i == _here) {
+        final tall = wide * (small ? .42 : kYouTall), foot = PersonFigure.footFor(tall), ring = tall * .62;
+        final on = pic.topLeft + spots[0] - foot;
+        out.add(Positioned(
+          left: on.dx,
+          top: on.dy,
+          child: IgnorePointer(
+            child: ExcludeSemantics(
+              child: _Bobbing(
+                clock: widget.clock,
+                phase: i * .14,
+                by: small ? 1.5 : 4,
+                child: Stack(clipBehavior: Clip.none, children: [
+                  Positioned(
+                    left: foot.dx - ring / 2,
+                    top: foot.dy - ring * .19,
+                    width: ring,
+                    height: ring * .38,
+                    child: const CustomPaint(painter: _YourSpot()),
+                  ),
+                  PersonFigure(look: widget.look, letter: widget.letter, height: tall, clock: widget.clock),
+                ]),
+              ),
+            ),
+          ),
+        ));
+      }
       if (ahead) {
         final fog = next
             ? const [(-.36, .12, .62), (.34, .15, .66), (.0, .24, .7)]
@@ -552,13 +578,13 @@ class _MeClimbState extends ConsumerState<MeClimb> {
         ),
       ));
       if (i == _here && !small && widget.onRename != null) {
-        final foot = pic.topLeft + spots[0], w = wide * .31;
+        final foot = pic.topLeft + spots[0], tall = wide * kYouTall;
         // Only the piece itself, so its island can still be tapped around it.
         you = Positioned(
-          left: foot.dx - 25,
-          top: foot.dy - w * .62,
-          width: 50,
-          height: w * .72,
+          left: foot.dx - tall * .36,
+          top: foot.dy - tall,
+          width: tall * .72,
+          height: tall * 1.06,
           child: _YouTap(name: widget.playerName ?? '', lanternLighter: widget.lanternLighter, onTap: widget.onRename!),
         );
       }
@@ -666,7 +692,7 @@ class _YouTap extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
         button: true,
-        label: 'You, $name.${lanternLighter ? ' Lantern lighter.' : ''} Change your name',
+        label: 'You, $name.${lanternLighter ? ' Lantern lighter.' : ''} Change how you look',
         excludeSemantics: true,
         child: GestureDetector(
           key: const ValueKey('me-rename'),
@@ -695,6 +721,35 @@ class _YouTap extends StatelessWidget {
           ]),
         ),
       );
+}
+
+/// How tall you stand, against your island's width.
+const kYouTall = .285;
+
+/// A soft shadow and a gold ring: this one is you.
+class _YourSpot extends CustomPainter {
+  const _YourSpot();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final all = Offset.zero & size;
+    canvas
+      ..drawOval(all, Paint()..color = WColors.sun.withOpacity(.35))
+      ..drawOval(
+          all.deflate(1.5),
+          Paint()
+            ..color = WColors.sun
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = math.max(1.5, size.width * .055))
+      ..drawOval(
+          Rect.fromCenter(center: all.center, width: size.width * .6, height: size.height * .55),
+          Paint()
+            ..color = WColors.ink.withOpacity(.35)
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, size.width * .05));
+  }
+
+  @override
+  bool shouldRepaint(_YourSpot old) => false;
 }
 
 class _Label extends StatelessWidget {
@@ -763,7 +818,10 @@ class _NextBar extends StatelessWidget {
 }
 
 class _BackBar extends StatelessWidget {
-  const _BackBar({required this.onTap});
+  const _BackBar({required this.onTap, required this.look, required this.letter});
+
+  final PersonLook look;
+  final String letter;
 
   final VoidCallback onTap;
 
@@ -789,7 +847,7 @@ class _BackBar extends StatelessWidget {
               boxShadow: wLip(WSize.lip),
             ),
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Image.asset('assets/islands/you.webp', width: 42, height: 42),
+              PersonFace(look: look, letter: letter, size: 44),
               const SizedBox(width: 6),
               Flexible(child: Text('Back to me', maxLines: 1, style: WText.button.copyWith(fontSize: 20, color: WColors.ink))),
             ]),

@@ -1363,7 +1363,7 @@ bool _onlineFamily(FamilyOnlineState online) =>
 bool _phoneFamily(PlayersState players, FamilyOnlineState online) =>
     players.isFamily && !(online.stage == OnlineStage.member && online.family != null);
 
-/// The colour of everyone you may play with: their pawn's.
+/// The colour of everyone you may play with: their own.
 final pinColorsProvider = Provider<Map<String, Color>>((ref) => {
       for (final p in ref.watch(playersProvider).players) p.id: p.color,
       for (final m in ref.watch(familyOnlineProvider).family?.members ?? const <OnlineMember>[])

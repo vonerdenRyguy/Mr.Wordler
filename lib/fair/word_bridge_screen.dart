@@ -279,7 +279,7 @@ class _WordBridgeScreenState extends ConsumerState<WordBridgeScreen> {
       final m = online.family?.member(onlineBridge.partnerOf(uid));
       _partnerInFamily = m != null;
       if (m != null) {
-        _partner = Player(id: m.uid, name: m.name, colorIndex: m.colorIndex);
+        _partner = Player(id: m.uid, name: m.name, colorIndex: m.colorIndex, look: m.look);
       } else {
         _partner ??= const Player(id: '', name: 'Your partner', colorIndex: 1);
       }
@@ -315,7 +315,7 @@ class _WordBridgeScreenState extends ConsumerState<WordBridgeScreen> {
     final partnerName = _partnerName;
     final wantColor = _kind == BridgeWith.mrW ? _mrWColor : _partner!.color;
     final partnerColor = otherColor(wantColor, me.color);
-    final them = Player(id: _partner?.id ?? '', name: partnerName, colorIndex: kPlayerColors.indexOf(partnerColor));
+    final them = Player(id: _partner?.id ?? '', name: partnerName, colorIndex: kPlayerColors.indexOf(partnerColor), look: _partner?.person.code);
     final myTurn = g.turn == seat && !g.done && !_mrWThinking;
     final hand = g.hands[seat];
     final theirs = g.hands[1 - seat];

@@ -104,6 +104,7 @@ class OnlineMember {
     this.wantsOn,
     this.seenOn,
     this.bottle,
+    this.look,
   });
 
   final String uid;
@@ -136,6 +137,9 @@ class OnlineMember {
   /// How this member's Bottle Words went (spec-26), set when it opens.
   final BottleResult? bottle;
 
+  /// How their character looks (PersonLook.code); null until they share it.
+  final String? look;
+
   bool playedOn(String dayKey) => playedDay == dayKey;
 
   /// Their request, if it's from [dayKey] (requests last one day).
@@ -153,6 +157,7 @@ class OnlineMember {
     String? wantsOn,
     String? seenOn,
     BottleResult? bottle,
+    String? look,
     bool clearWants = false,
   }) =>
       OnlineMember(
@@ -169,6 +174,7 @@ class OnlineMember {
         wantsOn: clearWants ? null : (wantsOn ?? this.wantsOn),
         seenOn: seenOn ?? this.seenOn,
         bottle: bottle ?? this.bottle,
+        look: look ?? this.look,
       );
 
   int get buildingCount => buildings.values.fold(0, (a, b) => a + b);
@@ -410,6 +416,15 @@ class OnlineFamily {
   /// Only filled in for grown-ups (nobody else may read them).
   final List<JoinRequest> requests;
 
+  /// The same family with [uid] looking like [look].
+  OnlineFamily withLook(String uid, String look) => OnlineFamily(
+        id: id,
+        name: name,
+        code: code,
+        requests: requests,
+        members: [for (final m in members) m.uid == uid ? m.copyWith(look: look) : m],
+      );
+
   OnlineMember? member(String uid) {
     for (final m in members) {
       if (m.uid == uid) return m;
@@ -508,6 +523,9 @@ abstract class FamilyBackend {
 
   /// Shares how this account's Bottle Words went (spec-26).
   Future<void> setBottleResult(String familyId, BottleResult result);
+
+  /// Shares how this account's character looks (PersonLook.code).
+  Future<void> setLook(String familyId, String look);
 
   /// Shares this account's buildings with the family.
   Future<void> updateBuildings(

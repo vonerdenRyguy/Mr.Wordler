@@ -282,6 +282,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
       wantsOn: data['wantsOn'] as String?,
       seenOn: data['seenOn'] as String?,
       bottle: BottleResult.fromData(data['bottle']),
+      look: data['look'] is String ? data['look'] as String : null,
     );
   }
 
@@ -394,6 +395,11 @@ class FirebaseFamilyBackend implements FamilyBackend {
 
   @override
   Future<void> setPlayedDay(String familyId, String dayKey) => _member(familyId, _uid).update({'playedDay': dayKey});
+
+  // On its own, not with updateMe: a server whose rules don't know `look` yet
+  // refuses the whole write.
+  @override
+  Future<void> setLook(String familyId, String look) => _member(familyId, _uid).update({'look': look});
 
   // ---- The family word and map (spec-09) ----
 

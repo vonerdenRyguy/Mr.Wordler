@@ -1,7 +1,7 @@
 """Renders The Climb's pictures into assets/climb/ (python tool/climb_art/make_climb.py).
 
 Uses the 3D helpers of tool/globe_art/sprites.html and headless Edge, like the
-other art tools. Writes mountain.png, pawn.png (white, tinted in the app), fire.png,
+other art tools. Writes mountain.png, fire.png,
 cloud.png and boat.png, and lib/screens/climb_spots.dart (where each
 region's people stand, as fractions of the mountain picture).
 """
@@ -82,6 +82,8 @@ open(ROOT + '/lib/screens/climb_spots.dart', 'w', encoding='utf8', newline='\n')
 
 im = shot('props', 1600, 400)
 for i, name in enumerate(['pawn', 'fire', 'cloud', 'boat']):
+    if name == 'pawn':
+        continue  # people are drawn from assets/people now
     c = im.crop((i * 400, 0, i * 400 + 400, 400))
     c = c.crop(c.getbbox())
     c.thumbnail((240, 240), Image.LANCZOS)

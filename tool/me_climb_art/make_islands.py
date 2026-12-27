@@ -100,7 +100,6 @@ with ThreadPoolExecutor(3) as pool:
                 spots.setdefault(isl, []).append((word, l / W, t / H, (r - l) / W, (b - t) / H))
 props = shot('props', round(8.8 * U), round(4.1 * U), dict(props=1, letters=list(LETTERS)))
 u = lambda *v: tuple(round(q * U) for q in v)
-warm(props.crop(u(0, 0, 1.6, 1.6))).save(OUT + '/you.webp', quality=90)
 warm(props.crop(u(1.6, 0, 4.0, 1.6))).save(OUT + '/puff.webp', quality=88)
 for i, ch in enumerate(LETTERS):
     x, y = (i % 8) * 1.1, 1.6 + 1.25 * (i // 8)

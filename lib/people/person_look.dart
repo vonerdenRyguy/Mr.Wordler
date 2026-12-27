@@ -1,0 +1,180 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
+// How your character looks (2026-12-26): a skin, hair, a face, clothes, a hat
+// and glasses, picked in the maker (screens/person_maker.dart) and drawn from
+// the parts of tool/people_art. Saved and shared as one short line of text.
+
+/// A colour from its shadow to its light: parts are drawn in grey, and every
+/// grey becomes a colour between the two.
+typedef Shade = ({Color dark, Color light, String name});
+
+const kSkinShades = <Shade>[
+  (dark: Color(0xFFD9907A), light: Color(0xFFFFE3D0), name: 'Skin 1'),
+  (dark: Color(0xFFC97A5C), light: Color(0xFFFCD2B0), name: 'Skin 2'),
+  (dark: Color(0xFFB0643F), light: Color(0xFFEFB98A), name: 'Skin 3'),
+  (dark: Color(0xFF8A4A2C), light: Color(0xFFCF925F), name: 'Skin 4'),
+  (dark: Color(0xFF6A3420), light: Color(0xFFA86C43), name: 'Skin 5'),
+  (dark: Color(0xFF40201A), light: Color(0xFF7A4A33), name: 'Skin 6'),
+];
+
+const kHairShades = <Shade>[
+  (dark: Color(0xFF120D14), light: Color(0xFF4A4048), name: 'Black'),
+  (dark: Color(0xFF2A1512), light: Color(0xFF6E4634), name: 'Dark brown'),
+  (dark: Color(0xFF4A2415), light: Color(0xFFA56A3E), name: 'Brown'),
+  (dark: Color(0xFF7A2F14), light: Color(0xFFD6713A), name: 'Red'),
+  (dark: Color(0xFFA86A22), light: Color(0xFFFFD98A), name: 'Blond'),
+  (dark: Color(0xFF6D6878), light: Color(0xFFD9D6DC), name: 'Grey'),
+  (dark: Color(0xFFA7A0B4), light: Color(0xFFFFFFFF), name: 'White'),
+  (dark: Color(0xFFB03A6C), light: Color(0xFFFF9CC0), name: 'Pink'),
+  (dark: Color(0xFF23508F), light: Color(0xFF6FB8F0), name: 'Blue'),
+  (dark: Color(0xFF51328C), light: Color(0xFFB08AF0), name: 'Purple'),
+];
+
+const kClothShades = <Shade>[
+  (dark: Color(0xFFB52A35), light: Color(0xFFFF7A6B), name: 'Red'),
+  (dark: Color(0xFFC96A10), light: Color(0xFFFFB84D), name: 'Orange'),
+  (dark: Color(0xFFCF9512), light: Color(0xFFFFE06A), name: 'Yellow'),
+  (dark: Color(0xFF2F7A3C), light: Color(0xFF8BD66A), name: 'Green'),
+  (dark: Color(0xFF157A80), light: Color(0xFF62D6CC), name: 'Teal'),
+  (dark: Color(0xFF23559F), light: Color(0xFF74B8F5), name: 'Blue'),
+  (dark: Color(0xFF5A3A9C), light: Color(0xFFB796F2), name: 'Purple'),
+  (dark: Color(0xFFB83C78), light: Color(0xFFFF9EC6), name: 'Pink'),
+  (dark: Color(0xFF4A4450), light: Color(0xFFA9A3B3), name: 'Grey'),
+  (dark: Color(0xFFA99A86), light: Color(0xFFFFFAF0), name: 'White'),
+];
+
+/// Every choice, by the name its pictures have, with what it is called.
+const kHairStyles = {
+  'short': 'Short', 'spiky': 'Spiky', 'curly': 'Curly', 'afro': 'Afro', 'curls': 'Big curls', 'bob': 'Bob', //
+  'long': 'Long', 'wavy': 'Wavy', 'ponytail': 'Ponytail', 'bun': 'Bun', 'pigtails': 'Pigtails', 'braids': 'Braids',
+  'sides': 'At the sides', 'bald': 'No hair',
+};
+const kFaces = {
+  'smile': 'Smile', 'grin': 'Big grin', 'happy': 'Laughing', 'lashes': 'Lashes', 'wink': 'Wink', 'freckles': 'Freckles', //
+};
+const kBeards = {'none': 'No beard', 'moustache': 'Moustache', 'goatee': 'Goatee', 'beard': 'Beard'};
+const kClothes = {
+  'tile': 'Letter shirt', 'hoodie': 'Hoodie', 'stripes': 'Stripes', 'overalls': 'Overalls', 'dress': 'Dress', //
+  'jacket': 'Explorer jacket', 'raincoat': 'Raincoat', 'captain': 'Captain',
+};
+const kHats = {
+  'none': 'No hat', 'cap': 'Letter cap', 'beanie': 'Woolly hat', 'straw': 'Straw hat', 'explorer': 'Explorer hat', //
+  'wizard': 'Wizard hat', 'crown': 'Crown', 'party': 'Party hat', 'flowers': 'Flowers', 'bow': 'Bow',
+  'headphones': 'Headphones', 'scarf': 'Headscarf',
+};
+const kGlasses = {'none': 'No glasses', 'round': 'Round', 'square': 'Square', 'sun': 'Sunglasses', 'star': 'Stars'};
+
+/// Hats that sit in the hair: all of it shows.
+const kOpenHats = {'none', 'crown', 'party', 'flowers', 'bow', 'headphones'};
+
+class PersonLook {
+  const PersonLook({
+    this.skin = 1,
+    this.hair = 'short',
+    this.hairColor = 2,
+    this.face = 'smile',
+    this.beard = 'none',
+    this.clothes = 'tile',
+    this.clothesColor = 5,
+    this.hat = 'none',
+    this.hatColor = 0,
+    this.glasses = 'none',
+  });
+
+  final int skin, hairColor, clothesColor, hatColor;
+  final String hair, face, beard, clothes, hat, glasses;
+
+  PersonLook copyWith({
+    int? skin,
+    String? hair,
+    int? hairColor,
+    String? face,
+    String? beard,
+    String? clothes,
+    int? clothesColor,
+    String? hat,
+    int? hatColor,
+    String? glasses,
+  }) =>
+      PersonLook(
+        skin: skin ?? this.skin,
+        hair: hair ?? this.hair,
+        hairColor: hairColor ?? this.hairColor,
+        face: face ?? this.face,
+        beard: beard ?? this.beard,
+        clothes: clothes ?? this.clothes,
+        clothesColor: clothesColor ?? this.clothesColor,
+        hat: hat ?? this.hat,
+        hatColor: hatColor ?? this.hatColor,
+        glasses: glasses ?? this.glasses,
+      );
+
+  /// One short line: `1,short,2,smile,none,tile,5,none,0,none`.
+  String get code => '$skin,$hair,$hairColor,$face,$beard,$clothes,$clothesColor,$hat,$hatColor,$glasses';
+
+  /// Reads [code]; null when it isn't one. A part this version of the game
+  /// doesn't have yet becomes the plain one.
+  static PersonLook? parse(String? code) {
+    final f = code?.split(',') ?? const [];
+    if (f.length < 10) return null;
+    int n(int i, List<Shade> of) => (int.tryParse(f[i]) ?? 0).clamp(0, of.length - 1);
+    String s(int i, Map<String, String> of) => of.containsKey(f[i]) ? f[i] : of.keys.first;
+    return PersonLook(
+      skin: n(0, kSkinShades),
+      hair: s(1, kHairStyles),
+      hairColor: n(2, kHairShades),
+      face: s(3, kFaces),
+      beard: s(4, kBeards),
+      clothes: s(5, kClothes),
+      clothesColor: n(6, kClothShades),
+      hat: s(7, kHats),
+      hatColor: n(8, kClothShades),
+      glasses: s(9, kGlasses),
+    );
+  }
+
+  /// Someone who hasn't made their character yet: always the same one for the
+  /// same name, in their own colour, on every phone.
+  factory PersonLook.of(String name, int colorIndex) {
+    const cloth = [2, 5, 0, 3, 6, 9];
+    final color = cloth[colorIndex % cloth.length];
+    final clean = name.trim().toLowerCase();
+    if (const {'', 'me', 'you', 'player 1', 'family'}.contains(clean)) return PersonLook(clothesColor: color);
+    final h = clean.codeUnits.fold(11, (a, b) => (a * 33 + b) & 0x3fffffff);
+    const hairs = ['short', 'curly', 'bob', 'spiky', 'bun', 'wavy', 'afro', 'ponytail'];
+    const faces = ['smile', 'grin', 'freckles', 'happy'];
+    return PersonLook(
+      skin: h % kSkinShades.length,
+      hair: hairs[h ~/ 7 % hairs.length],
+      hairColor: h ~/ 61 % 5,
+      face: faces[h ~/ 311 % faces.length],
+      clothesColor: color,
+    );
+  }
+
+  /// Anything goes, but mostly things that look good together.
+  factory PersonLook.surprise(math.Random random) {
+    T one<T>(Iterable<T> of) => of.elementAt(random.nextInt(of.length));
+    final wild = random.nextInt(5) == 0;
+    final clothes = random.nextInt(kClothShades.length);
+    return PersonLook(
+      skin: random.nextInt(kSkinShades.length),
+      hair: one(kHairStyles.keys),
+      hairColor: random.nextInt(wild ? kHairShades.length : 7),
+      face: one(kFaces.keys),
+      beard: random.nextInt(6) == 0 ? one(kBeards.keys) : 'none',
+      clothes: one(kClothes.keys),
+      clothesColor: clothes,
+      hat: random.nextInt(5) < 2 ? 'none' : one(kHats.keys),
+      hatColor: random.nextBool() ? clothes : random.nextInt(kClothShades.length),
+      glasses: random.nextInt(3) == 0 ? one(kGlasses.keys) : 'none',
+    );
+  }
+
+  @override
+  bool operator ==(Object other) => other is PersonLook && other.code == code;
+
+  @override
+  int get hashCode => code.hashCode;
+}

@@ -33,7 +33,8 @@ MemberInfo currentMemberInfo(WidgetRef ref) {
   );
 }
 
-Player _asPlayer(String id, String name, int colorIndex) => Player(id: id, name: name, colorIndex: colorIndex);
+Player _asPlayer(String id, String name, int colorIndex, [String? look]) =>
+    Player(id: id, name: name, colorIndex: colorIndex, look: look);
 
 /// Runs a call to the server, with a gentle message if it fails.
 Future<bool> _tryOnline(BuildContext context, Future<void> Function() action) async {
@@ -1045,7 +1046,7 @@ class _AccountViewState extends ConsumerState<AccountView> {
                 const SizedBox(height: WSize.gap2),
                 Row(
                   children: [
-                    PlayerAvatar(player: _asPlayer(me.uid, me.name, me.colorIndex), size: 48),
+                    PlayerAvatar(player: _asPlayer(me.uid, me.name, me.colorIndex, me.look), size: 48),
                     const SizedBox(width: WSize.gap3),
                     Expanded(
                       child: Column(
@@ -1087,7 +1088,7 @@ class _AccountViewState extends ConsumerState<AccountView> {
                     padding: const EdgeInsets.only(bottom: WSize.gap2),
                     child: Row(
                       children: [
-                        PlayerAvatar(player: _asPlayer(m.uid, m.name, m.colorIndex), size: 40),
+                        PlayerAvatar(player: _asPlayer(m.uid, m.name, m.colorIndex, m.look), size: 40),
                         const SizedBox(width: WSize.gap3),
                         Expanded(
                           child: Text(m.uid == me.uid ? '${m.name} (you)' : m.name, style: WText.bodyBold),

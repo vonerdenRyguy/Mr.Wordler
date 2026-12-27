@@ -285,6 +285,8 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
                     uid: l.uid,
                     name: l.uid == meId ? 'You' : l.name,
                     color: colorOf(l.uid),
+                    look: playerOf(l.uid).person,
+                    letter: playerOf(l.uid).initial,
                     band: l.region,
                     played: l.played,
                     me: l.uid == meId,

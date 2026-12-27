@@ -364,6 +364,16 @@ class FakeFamilyBackend implements FamilyBackend {
   }
 
   @override
+  Future<void> setLook(String familyId, String look) async {
+    server._check();
+    final f = _family(familyId);
+    final m = f.members[_uid];
+    if (m == null) return;
+    f.members[_uid] = m.copyWith(look: look);
+    server._changed();
+  }
+
+  @override
   Future<void> updateBuildings(
     String familyId, {
     required Map<String, int> buildings,

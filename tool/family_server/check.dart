@@ -535,6 +535,15 @@ Future<void> run() async {
         fid, const BottleResult(day: '2026-12-01', letters: 5, tries: 3, found: true, word: 'SHORE'));
     await seen<OnlineFamily?>(sam.backend.watchFamily(fid), (x) => x?.member(ryan.uid)?.bottle?.tries == 3);
   });
+  await check('Ryan shares how they look; Sam sees it', () async {
+    await ryan.backend.setLook(fid, '3,curly,0,grin,none,hoodie,5,crown,2,round');
+    await seen<OnlineFamily?>(
+        sam.backend.watchFamily(fid), (x) => x?.member(ryan.uid)?.look?.startsWith('3,curly') ?? false);
+  });
+  await refused("writing someone else's look",
+      () => sam.db.doc('families/$fid/members/${ryan.uid}').update({'look': '1,bald'}));
+  await refused('a look with words typed in it',
+      () => ryan.db.doc('families/$fid/members/${ryan.uid}').update({'look': 'Hello there!'}));
   await refused("writing someone else's bottle result", () => putBottle(sam, ryan.uid, bottleData()));
   await refused('a result with 6 letters', () => putBottle(ryan, ryan.uid, bottleData(letters: 6)));
   await refused('a result with 9 tries', () => putBottle(ryan, ryan.uid, bottleData(tries: 9)));

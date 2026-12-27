@@ -7,13 +7,15 @@ import 'package:flutter/scheduler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../letterra/planet.dart' show Band;
+import '../people/person_look.dart';
+import '../people/person_view.dart';
 import '../players/players.dart' show PlayerKeys;
 import '../ui/tokens.dart';
 import 'climb_spots.dart';
 
 // The Climb (2026-12-21): the top of the Family tab. The planet drawn as a
 // mountain, one layer per region from the Sunny Shore up to the North Peak,
-// with the Great Lantern on top. Each person is a pawn in their colour on the
+// with the Great Lantern on top. Each person stands (as their own character) on the
 // layer they have reached. Pawns that played today hop now and then; when
 // someone has climbed since you last looked, their pawn hops up to the new
 // layer and the news drops in. The sky follows the time of day. The pictures
@@ -53,6 +55,8 @@ class ClimbPerson {
     required this.uid,
     required this.name,
     required this.color,
+    this.look = const PersonLook(),
+    this.letter = '',
     this.band,
     this.played = false,
     this.me = false,
@@ -61,6 +65,8 @@ class ClimbPerson {
   final String uid;
   final String name;
   final Color color;
+  final PersonLook look;
+  final String letter;
   final Band? band;
 
   /// Played today: they hop now and then, with a sparkle.
@@ -70,8 +76,8 @@ class ClimbPerson {
 
 /// Where each person stands on the picture (fractions of it). People are
 /// placed one by one, lowest layer first, each on the free spot of their
-/// layer furthest to the side of anyone on the same or a neighbouring layer
-/// (so name tags don't land on someone's head), the middle when there's room.
+/// layer clearest of everyone standing just below, beside or above it
+/// (so name tags don't land on someone's face), the middle when there's room.
 /// More people than spots squeeze in between.
 Map<String, Offset> climbPlaces(List<ClimbPerson> people) {
   final placed = <({int step, Offset at})>[];
@@ -89,7 +95,9 @@ Map<String, Offset> climbPlaces(List<ClimbPerson> people) {
       if (taken.contains(i)) continue;
       var near = .16;
       for (final q in placed) {
-        if ((q.step - step).abs() <= 1) near = math.min(near, (q.at.dx - spots[i].dx).abs());
+        // Someone (and their name) is about a fifth of the picture tall.
+        final up = (q.at.dy - spots[i].dy).abs(), side = (q.at.dx - spots[i].dx).abs();
+        near = math.min(near, side + math.max(0, up - .12) * .9);
       }
       final score = near - .02 * (i - mid).abs();
       if (score > bestScore) {
@@ -303,8 +311,8 @@ class _ClimbHeroState extends State<ClimbHero> with TickerProviderStateMixin {
     final t = widget.atTime ?? _time.value;
     final dark = sky == ClimbSky.night || sky == ClimbSky.evening;
     final places = climbPlaces(widget.people);
-    final pawnH = img.width * .1;
-    final pawnW = pawnH * .61;
+    final pawnH = img.width * .115;
+    final pawnW = pawnH * .56;
     final news = {for (final n in _news) n.uid: n};
     Offset at(Offset f) => Offset(img.left + f.dx * img.width, img.top + f.dy * img.height);
 
@@ -393,6 +401,21 @@ class _ClimbHeroState extends State<ClimbHero> with TickerProviderStateMixin {
       if (sky == ClimbSky.night)
         Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _FireflyPainter(t: t, img: img)))),
       for (final (i, p) in order.indexed) _pawn(p, i, feet[p.uid]!, pawnW, pawnH, t, news[p.uid] != null),
+      // names last, so nobody stands in front of one
+      for (final p in order)
+        Positioned(
+          left: feet[p.uid]!.dx - 46,
+          top: feet[p.uid]!.dy + 1,
+          width: 92,
+          child: IgnorePointer(
+            child: ExcludeSemantics(
+              child: Opacity(
+                opacity: _enter.value,
+                child: Center(child: _NameTag(text: p.me ? 'You' : p.name, color: p.color, me: p.me)),
+              ),
+            ),
+          ),
+        ),
       // header: the family's name, who played, the campfire
       Positioned(
         left: WSize.screenPadding,
@@ -480,7 +503,6 @@ class _ClimbHeroState extends State<ClimbHero> with TickerProviderStateMixin {
       }
     }
     final breathe = 1 + math.sin(t * 2 + i) * .015;
-    final tag = p.me ? 'You' : p.name;
     return Positioned(
       left: foot.dx - 46,
       top: foot.dy - ph - 30,
@@ -520,11 +542,22 @@ class _ClimbHeroState extends State<ClimbHero> with TickerProviderStateMixin {
                   child: SizedBox(
                     width: pw,
                     height: ph,
-                    child: Image.asset('assets/climb/pawn.png',
-                        color: p.color,
-                        colorBlendMode: BlendMode.modulate,
-                        fit: BoxFit.contain,
-                        filterQuality: FilterQuality.medium),
+                    child: OverflowBox(
+                      maxWidth: double.infinity,
+                      maxHeight: double.infinity,
+                      alignment: Alignment.topLeft,
+                      child: Transform.translate(
+                        offset: Offset(pw / 2, ph) - PersonFigure.footFor(ph),
+                        child: PersonFigure(
+                          look: p.look,
+                          letter: p.letter,
+                          height: ph,
+                          time: _moving || widget.atTime != null ? t : null,
+                          phase: i * .37,
+                          small: true,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -534,10 +567,6 @@ class _ClimbHeroState extends State<ClimbHero> with TickerProviderStateMixin {
                   left: 46 - pw * .5 - 12,
                   child: _Sparkle(t: t + i, size: 14),
                 ),
-              Positioned(
-                top: 30 + ph + 1,
-                child: _NameTag(text: tag, color: p.color, me: p.me),
-              ),
             ]),
           ),
         ),

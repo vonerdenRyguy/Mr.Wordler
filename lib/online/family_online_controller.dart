@@ -299,6 +299,11 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
   /// Buildings waiting to be sent once the family has loaded.
   Map<String, int>? _pendingBuildings;
 
+  /// How this player's character looks here; what the family has of it may be
+  /// older. [_lookSent] is the last one sent, so a refusal isn't tried again
+  /// and again.
+  String? _myLook, _lookSent;
+
   /// The email the link was sent to, kept until the link comes back.
   String? _pendingEmail;
 
@@ -433,7 +438,11 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
         return;
       }
       final first = state.family == null || _daySub == null;
-      state = state.copyWith(stage: OnlineStage.member, familyId: familyId, family: family);
+      final mine = _myLook, uid = state.account?.uid;
+      // This phone always shows its own player as they are here.
+      final shown = mine == null || uid == null ? family : family.withLook(uid, mine);
+      state = state.copyWith(stage: OnlineStage.member, familyId: familyId, family: shown);
+      if (mine != null && uid != null && family.member(uid)?.look != mine) unawaited(_sendLook(mine));
       unawaited(openCloudsIfJoined());
       unawaited(_shineIfComplete());
       if (first) {
@@ -1548,6 +1557,31 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
       await _backend!.updateMe(fid, info);
     } catch (_) {
       // Offline: try again next time.
+    }
+  }
+
+  /// How this player's character looks now ([look], PersonLook.code): shown
+  /// here straight away, and sent to the family.
+  Future<void> syncLook(String look) async {
+    await _ready;
+    if (!mounted || look == _myLook) return;
+    _myLook = look;
+    final family = state.family, uid = state.account?.uid;
+    // Not there yet: it goes along when the family arrives.
+    if (state.stage != OnlineStage.member || family == null || uid == null) return;
+    final known = family.member(uid)?.look == look;
+    state = state.copyWith(family: family.withLook(uid, look));
+    if (!known) await _sendLook(look);
+  }
+
+  Future<void> _sendLook(String look) async {
+    final fid = state.familyId;
+    if (fid == null || look == _lookSent) return;
+    _lookSent = look;
+    try {
+      await _backend!.setLook(fid, look);
+    } catch (_) {
+      // Offline, or the server doesn't take looks yet: next start tries again.
     }
   }
 

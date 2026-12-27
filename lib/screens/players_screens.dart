@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../people/person_look.dart';
+import 'person_maker.dart';
 import '../daily/word_of_the_day.dart';
 import '../players/family_widgets.dart';
 import '../players/family_word.dart';
@@ -176,6 +178,15 @@ class _AddPlayerScreenState extends ConsumerState<AddPlayerScreen> {
   late int _color = widget.editing?.colorIndex ?? _firstFreeColor();
   WordLevel _level = WordLevel.explorer;
 
+  /// How they look, once someone has dressed them.
+  late String? _look = widget.editing?.person.code;
+
+  Future<void> _dress(Player who) async {
+    final look = await Navigator.of(context)
+        .push(MaterialPageRoute<PersonLook>(builder: (_) => PersonMaker(player: who)));
+    if (look != null && mounted) setState(() => _look = look.code);
+  }
+
   int _firstFreeColor() {
     final used = {for (final p in ref.read(playersProvider).players) p.colorIndex};
     for (int i = 0; i < kPlayerColors.length; i++) {
@@ -196,11 +207,11 @@ class _AddPlayerScreenState extends ConsumerState<AddPlayerScreen> {
     final controller = ref.read(playersProvider.notifier);
     final editing = widget.editing;
     if (editing != null) {
-      await controller.update(editing.id, name: name, colorIndex: _color);
+      await controller.update(editing.id, name: name, colorIndex: _color, look: _look);
       if (mounted) Navigator.of(context).pop();
       return;
     }
-    final player = await controller.add(name: name, colorIndex: _color, level: _level);
+    final player = await controller.add(name: name, colorIndex: _color, level: _level, look: _look);
     if (mounted) Navigator.of(context).pop(player);
   }
 
@@ -208,7 +219,7 @@ class _AddPlayerScreenState extends ConsumerState<AddPlayerScreen> {
   Widget build(BuildContext context) {
     final editing = widget.editing;
     final name = _name.text.trim();
-    final preview = Player(id: 'preview', name: name, colorIndex: _color);
+    final preview = Player(id: 'preview', name: name, colorIndex: _color, look: _look);
     return WordlerScaffold(
       title: editing == null ? 'Add a player' : 'Change player',
       body: Column(
@@ -217,7 +228,18 @@ class _AddPlayerScreenState extends ConsumerState<AddPlayerScreen> {
             child: ListView(
               padding: const EdgeInsets.all(WSize.screenPadding),
               children: [
-                Center(child: PlayerAvatar(player: preview, size: 84)),
+                Center(child: PlayerAvatar(player: preview, size: 96)),
+                const SizedBox(height: WSize.gap2),
+                Center(
+                  child: ChunkyButton(
+                    key: const ValueKey('player-dress'),
+                    label: 'Change how you look',
+                    icon: Icons.checkroom,
+                    size: ChunkySize.small,
+                    kind: ChunkyKind.secondary,
+                    onPressed: () => _dress(preview),
+                  ),
+                ),
                 const SizedBox(height: WSize.gap3),
                 const Text('NAME', style: WText.label),
                 const SizedBox(height: 4),

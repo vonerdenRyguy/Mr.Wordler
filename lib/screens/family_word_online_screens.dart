@@ -30,7 +30,7 @@ import '../ui/loading_screen.dart';
 
 Color memberColor(OnlineMember m) => kPlayerColors[m.colorIndex % kPlayerColors.length];
 
-Player _asPlayer(OnlineMember m) => Player(id: m.uid, name: m.name, colorIndex: m.colorIndex);
+Player _asPlayer(OnlineMember m) => Player(id: m.uid, name: m.name, colorIndex: m.colorIndex, look: m.look);
 
 /// Today's online family word as the tile row's data.
 FamilyWordData familyWordDataOf(FamilyDay day) =>
