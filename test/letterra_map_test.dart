@@ -55,18 +55,18 @@ void main() {
     expect(_countsOf(old, firstOnes), _counts(legacy));
   });
 
-  test('no special inside any wedge (the near villager aside)', () {
+  test('no shared special inside any wedge', () {
     for (final s in a.specials) {
-      // The near villager and your own Meadow path (spec-22 D) are yours.
-      if (s.id == 'v0' || s.id.startsWith('m')) continue;
+      // The villagers and your own Meadow path (spec-22 D) are yours.
+      if (s.kind == SpecialKind.villager || s.id.startsWith('m')) continue;
       expect(inAnyWedge(s.cell ~/ 500, s.cell % 500), isFalse, reason: s.id);
     }
   });
 
-  test('only the first villager, the Meadow path and the shrines depend on the slot', () {
+  test('only the villagers, the Meadow path and the shrines depend on the slot', () {
     final b = IslandMap.letterra(seed: 7, slot: 4, takenSlots: {0, 4});
     for (var i = 0; i < a.specials.length; i++) {
-      if (a.specials[i].id == 'v0' || a.specials[i].id.startsWith('m')) {
+      if (a.specials[i].kind == SpecialKind.villager || a.specials[i].id.startsWith('m')) {
         expect(b.specials[i].cell, isNot(a.specials[i].cell));
       } else if (a.specials[i].shrine != null) {
         // On your own climb, but the same shrine in the same region.
@@ -75,6 +75,31 @@ void main() {
         expect(b.ringAtIndex(b.specials[i].cell), a.ringAtIndex(a.specials[i].cell));
       } else {
         expect(b.specials[i].cell, a.specials[i].cell);
+      }
+    }
+  });
+
+  test('every harbor can reach 20 villagers, five of them by the end of the Meadow, none by a shrine', () {
+    final everyone = {for (var s = 0; s < kHarborSlots; s++) s};
+    int apart(int a, int b) => math.max((a ~/ 500 - b ~/ 500).abs(), (a % 500 - b % 500).abs());
+    for (final seed in [7, 15001]) {
+      for (var slot = 0; slot < kHarborSlots; slot++) {
+        final m = IslandMap.letterra(seed: seed, slot: slot);
+        final v = m.villagers;
+        expect(v.map((s) => s.id).toSet(), {for (var i = 0; i < 20; i++) 'v$i'});
+        expect(v.where((s) => m.ringAtIndex(s.cell) == Ring.meadow), hasLength(5), reason: '$seed $slot');
+        for (final s in v) {
+          final r = s.cell ~/ 500, c = s.cell % 500;
+          expect(landOwner(r, c, slot, everyone), isNull, reason: '$slot ${s.id}');
+          expect(isReserved(r, c, {slot}) || isBay(r, c, {slot}) || m.isSeaIndex(s.cell) || m.isWaterIndex(s.cell), isFalse,
+              reason: '$slot ${s.id}');
+          for (final o in m.specials) {
+            if (o.kind == SpecialKind.shrine) {
+              expect(apart(o.cell, s.cell), greaterThanOrEqualTo(s.id == 'v0' ? 8 : IslandMap.villagerShrineGap));
+            }
+            expect(o.id != s.id && o.cell == s.cell, isFalse);
+          }
+        }
       }
     }
   });

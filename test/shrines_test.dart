@@ -53,16 +53,25 @@ void main() {
     }
   });
 
-  test('a building gets smaller when that uncovers a word behind it', () {
-    double lodge(List<String> rows) {
+  test('a building stands where it hides no letter of the word behind it', () {
+    TinyThing well(List<String> rows) {
       final v = village(rows, shrine: 300 * kPlanetBoard + 250), row = 300 + rows.length - 1;
       return TinyTown.of(GlobeVillage(slot: 0, name: 'Leo', letters: v.letters, buildingRuns: [
-        (word: 'LODGE', cells: [for (var i = 0; i < 5; i++) row * kPlanetBoard + 250 + i]),
-      ])).things.singleWhere((t) => t.pic == 'lodge').size;
+        (word: 'WELL', cells: [for (var i = 0; i < 4; i++) row * kPlanetBoard + 250 + i]),
+      ])).things.singleWhere((t) => t.pic == 'well');
     }
 
-    expect(lodge(['LODGE']), 1.3);
-    expect(lodge(['   LANE', '   I   ', 'LODGE']), lessThan(1.2));
+    final alone = well(['WELL']), under = well(['NAME', ' A  ', 'WELL']);
+    final front = TinyTown.of(const GlobeVillage(slot: 0, name: 'Leo')).front;
+    double back(TinyThing t, int row) {
+      final q = t.far - TinyTown.spot(row * kPlanetBoard + 251);
+      return -(q.dx * front.dx + q.dy * front.dy);
+    }
+
+    expect(back(alone, 300), greaterThan(0), reason: 'the road runs past it');
+    expect(back(under, 302), lessThan(0), reason: 'a step forward');
+    expect(under.size, lessThan(alone.size));
+    expect(under.size * 2.2 + back(under, 302), lessThan(2), reason: 'its roof stays below NAME');
   });
 
   test('the day a power was used is saved', () {

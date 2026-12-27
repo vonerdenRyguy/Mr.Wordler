@@ -24,6 +24,20 @@ const _crowd = [
   '   MAIN    ',
   'HORSE      ',
 ];
+// The corner of a real village where buildings used to cover words.
+const _brocc = [
+  '            NAME  ',
+  '              A   ',
+  '            WELL  ',
+  '               A  ',
+  '      GREET    D  ',
+  ' HUT   M  HIVES   ',
+  '  N    A  O    S  ',
+  '  I  QUERY  DOCK  ',
+  'BOAT U   E    I   ',
+  '     E SHELL NIECE',
+  '   TEN  O    A    ',
+];
 const _village = [
   '          W           ',
   '  F    S  E           ',
@@ -92,6 +106,9 @@ void main() {
           await shot('$n-far', [up], row + 6, 250, kCloseUpMaxZoom * .2);
           await shot(n, [up], row + 6, 250, kCloseUpMaxZoom * .75);
         }
+      }
+      for (final (n, row) in const [('shore', 450), ('meadow', 428)]) {
+        await shot('corner-$n', [village(0, n, row, 241, _brocc)], row + 6, 250, kCloseUpMaxZoom * .6);
       }
       for (final (n, row) in const [('shore', 452), ('meadow', 430), ('woods', 390)]) {
         await shot('crowd-$n', [village(0, n, row, 245, _crowd)], row + 6, 250, kCloseUpMaxZoom * .55);

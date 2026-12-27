@@ -1111,7 +1111,8 @@ class GlobePainter extends CustomPainter {
 
   /// The stones of a town's roads, each with the letter that made it once it is
   /// big enough to read. Never by a house or a building (Ryan, 2026-12-25: that
-  /// was too much): a house has its yard, a building its plain stones.
+  /// was too much): a house has its yard, and a building a plain path to stand
+  /// on (blank tiles sticking out beside it looked like a mistake).
   void _paintStones(Canvas canvas, GlobeProjection proj, GlobeVillage v, TinyTown town, double k, Rect view) {
     final stones = <Offset>[], from = <Offset>[], letters = <Offset>[], letterFrom = <Offset>[];
     void quad(List<Offset> to, List<Offset> tex, List<Offset> at, Rect r) {
@@ -1135,7 +1136,7 @@ class GlobePainter extends CustomPainter {
     }
 
     for (final c in town.cells) {
-      if (!town.yards.contains(c)) lay(TinyTown.spot(c), c, letter: town.spelled.contains(c) ? v.letters[c] : null);
+      if (town.spelled.contains(c)) lay(TinyTown.spot(c), c, letter: v.letters[c]);
     }
     for (final t in town.things) {
       if (t.block == null) continue;
