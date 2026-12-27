@@ -14,7 +14,6 @@ import '../ui/chunky_card.dart';
 import '../ui/tokens.dart';
 import '../ui/wordler_dialog.dart';
 import '../ui/wordler_scaffold.dart';
-import 'family_word_online_screens.dart' show memberColor;
 
 // Helping each other (spec-10): give a letter, ask the family for one, and
 // send a cheer. Letters go to the village rack, never the Daily. Cheers are
@@ -640,10 +639,4 @@ Future<void> showGiftsArrived(BuildContext context, WidgetRef ref, List<FamilyNo
       WordlerDialogAction('Lovely!', () {}, kind: ChunkyKind.secondary),
     ],
   );
-}
-
-/// A member's color, for gift stripes.
-Color? senderColor(OnlineFamily? family, String uid) {
-  final m = family?.member(uid);
-  return m == null ? null : memberColor(m);
 }

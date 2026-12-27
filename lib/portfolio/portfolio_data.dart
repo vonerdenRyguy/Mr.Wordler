@@ -27,16 +27,6 @@ class PortfolioData {
     );
   }
 
-  bool isNeighborhoodComplete(String neighborhoodId) {
-    final slots = neighborhoodSlots[neighborhoodId];
-    if (slots == null || slots.isEmpty) return false;
-    return slots.every((tier) => tier.isOwned);
-  }
-
-  int emptySlotCount(String neighborhoodId) {
-    return neighborhoodSlots[neighborhoodId]?.where((t) => !t.isOwned).length ?? 0;
-  }
-
   PortfolioData copyWith({
     int? currency,
     int? totalXp,

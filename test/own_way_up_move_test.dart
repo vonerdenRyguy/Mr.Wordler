@@ -88,7 +88,7 @@ void main() {
       final m = migrateVillageSave(v, rackSize: 10, planetSlot: slot);
       expect(m.turn, 0);
       expect(m.saveVersion, 10);
-      expect(m.toJson()['boardCells'], v.toJson()['boardCells'], reason: 'slot $slot untouched');
+      expect(m.boardCells, v.boardCells, reason: 'slot $slot untouched');
     }
     final v = _village(letters, slot: 3);
     final m = migrateVillageSave(v, rackSize: 10, planetSlot: 3);

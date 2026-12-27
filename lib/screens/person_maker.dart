@@ -153,61 +153,48 @@ class _PersonMakerState extends ConsumerState<PersonMaker> with TickerProviderSt
 
   // You, on a round stage under the sky.
   Widget _stage() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(WSize.screenPadding, 0, WSize.screenPadding, 10),
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border.all(color: WColors.ink, width: WSize.outline),
-          borderRadius: BorderRadius.circular(WSize.radiusHero),
-          boxShadow: wLip(WSize.lip),
+    return MakerStage(builder: (box) {
+      final h = box.maxHeight, tall = math.min(h * .68, box.maxWidth * .6);
+      final foot = PersonFigure.footFor(tall), size = PersonFigure.sizeFor(tall), ground = h * .87;
+      return Stack(clipBehavior: Clip.none, children: [
+        const Positioned.fill(child: CustomPaint(painter: StagePainter())),
+        Positioned(
+          left: box.maxWidth / 2 - foot.dx,
+          top: ground - foot.dy,
+          width: size.width,
+          height: size.height,
+          child: AnimatedBuilder(
+            animation: _hop,
+            builder: (_, child) {
+              final t = _hop.value, up = math.sin(t * math.pi) * tall * .07;
+              final squash = 1 + math.sin(t * math.pi * 2) * .035;
+              return Transform(
+                alignment: Alignment(0, foot.dy / size.height * 2 - 1),
+                transform: Matrix4.translationValues(0, -up, 0)..scale(2 - squash, squash),
+                child: child,
+              );
+            },
+            child: Semantics(
+              label: _saidLook(),
+              image: true,
+              child: PersonFigure(look: _look, letter: _letter, height: tall, clock: _clock),
+            ),
+          ),
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(WSize.radiusHero - WSize.outline),
-          child: LayoutBuilder(builder: (context, box) {
-            final h = box.maxHeight, tall = math.min(h * .68, box.maxWidth * .6);
-            final foot = PersonFigure.footFor(tall), size = PersonFigure.sizeFor(tall), ground = h * .87;
-            return Stack(clipBehavior: Clip.none, children: [
-              const Positioned.fill(child: CustomPaint(painter: StagePainter())),
-              Positioned(
-                left: box.maxWidth / 2 - foot.dx,
-                top: ground - foot.dy,
-                width: size.width,
-                height: size.height,
-                child: AnimatedBuilder(
-                  animation: _hop,
-                  builder: (_, child) {
-                    final t = _hop.value, up = math.sin(t * math.pi) * tall * .07;
-                    final squash = 1 + math.sin(t * math.pi * 2) * .035;
-                    return Transform(
-                      alignment: Alignment(0, foot.dy / size.height * 2 - 1),
-                      transform: Matrix4.translationValues(0, -up, 0)..scale(2 - squash, squash),
-                      child: child,
-                    );
-                  },
-                  child: Semantics(
-                    label: _saidLook(),
-                    image: true,
-                    child: PersonFigure(look: _look, letter: _letter, height: tall, clock: _clock),
-                  ),
-                ),
-              ),
-              if (_name.isNotEmpty) Positioned(left: 10, top: 10, child: _nameTag(box.maxWidth * .22)),
-              Positioned(
-                right: 10,
-                bottom: 12,
-                child: _action('Surprise me', Icons.casino, const ValueKey('person-surprise'), _surprise, WColors.sun),
-              ),
-              if (_before.isNotEmpty)
-                Positioned(
-                  right: 10,
-                  top: 10,
-                  child: _action('Undo', Icons.undo_rounded, const ValueKey('person-undo'), _undo, WColors.card),
-                ),
-            ]);
-          }),
+        if (_name.isNotEmpty) Positioned(left: 10, top: 10, child: _nameTag(box.maxWidth * .22)),
+        Positioned(
+          right: 10,
+          bottom: 12,
+          child: _action('Surprise me', Icons.casino, const ValueKey('person-surprise'), _surprise, WColors.sun),
         ),
-      ),
-    );
+        if (_before.isNotEmpty)
+          Positioned(
+            right: 10,
+            top: 10,
+            child: _action('Undo', Icons.undo_rounded, const ValueKey('person-undo'), _undo, WColors.card),
+          ),
+      ]);
+    });
   }
 
   Widget _action(String label, IconData icon, Key key, VoidCallback onTap, Color color) => Semantics(
@@ -557,6 +544,30 @@ class _Heading extends StatelessWidget {
       Semantics(header: true, child: Text(text, style: WText.heading.copyWith(fontSize: 20)));
 }
 
+/// The framed stage someone stands on while you change how they look. [builder]
+/// puts them on it, given the room there is.
+class MakerStage extends StatelessWidget {
+  const MakerStage({super.key, required this.builder});
+
+  final Widget Function(BoxConstraints box) builder;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(WSize.screenPadding, 0, WSize.screenPadding, 10),
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border.all(color: WColors.ink, width: WSize.outline),
+            borderRadius: BorderRadius.circular(WSize.radiusHero),
+            boxShadow: wLip(WSize.lip),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(WSize.radiusHero - WSize.outline),
+            child: LayoutBuilder(builder: (_, box) => builder(box)),
+          ),
+        ),
+      );
+}
+
 /// Sky, a soft sunburst, two hills and a round wooden stage.
 class StagePainter extends CustomPainter {
   const StagePainter();
@@ -604,5 +615,5 @@ class StagePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(StagePainter old) => false;
+  bool shouldRepaint(StagePainter oldDelegate) => false;
 }

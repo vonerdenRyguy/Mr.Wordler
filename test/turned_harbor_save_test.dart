@@ -14,6 +14,8 @@ import 'package:namer_app/screens/infinite_estate_screen.dart';
 import 'package:namer_app/village/village_save.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'saved_board.dart';
+
 const _key = 'infiniteEstateVillageSave';
 const _n = kPlanetBoard;
 
@@ -66,7 +68,7 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(seconds: 1));
-        final now = (jsonDecode(prefs.getString(_key)!) as Map)['boardCells'] as List;
+        final now = savedBoard(jsonDecode(prefs.getString(_key)!) as Map<String, dynamic>);
         expect({for (var i = 0; i < now.length; i++) if (now[i] != null) i: now[i]}, {for (var k = 0; k < 3; k++) cells[k]: 'CAT'[k]},
             reason: 'visit $visit');
       }

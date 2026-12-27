@@ -13,6 +13,7 @@ import '../settings/settings_controller.dart';
 import '../settings/word_level.dart';
 import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
+import '../ui/text_box.dart';
 import '../ui/tokens.dart';
 import '../ui/wordler_dialog.dart';
 import '../ui/wordler_scaffold.dart';
@@ -448,20 +449,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               autocorrect: false,
               style: WText.bodyBold,
               onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                hintText: 'you@example.com',
-                filled: true,
-                fillColor: WColors.white,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(WSize.radiusButton),
-                  borderSide: const BorderSide(color: WColors.ink, width: WSize.outline),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(WSize.radiusButton),
-                  borderSide: const BorderSide(color: WColors.grass, width: WSize.outline + 1),
-                ),
-              ),
+              decoration: wordlerTextBox(hint: 'you@example.com'),
             ),
             const SizedBox(height: WSize.gap3),
             ChunkyButton(
@@ -582,20 +570,7 @@ class _FamilyCodeScreenState extends ConsumerState<FamilyCodeScreen> {
                     textCapitalization: TextCapitalization.words,
                     style: WText.bodyBold.copyWith(fontSize: 20),
                     onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(
-                      counterText: '',
-                      filled: true,
-                      fillColor: WColors.white,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(WSize.radiusButton),
-                        borderSide: const BorderSide(color: WColors.ink, width: WSize.outline),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(WSize.radiusButton),
-                        borderSide: const BorderSide(color: WColors.grass, width: WSize.outline + 1),
-                      ),
-                    ),
+                    decoration: wordlerTextBox(),
                   ),
                   const SizedBox(height: WSize.gap2),
                   const Text('Like "The Rivera family". Everyone in it sees this name.', style: WText.label),
@@ -761,20 +736,7 @@ class _JoinFamilyScreenState extends ConsumerState<JoinFamilyScreen> {
                     _notFound = false;
                   }),
                   onSubmitted: (_) => _find(),
-                  decoration: InputDecoration(
-                    counterText: '',
-                    hintText: 'BEAR 4821',
-                    filled: true,
-                    fillColor: WColors.white,
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(WSize.radiusButton),
-                      borderSide: const BorderSide(color: WColors.ink, width: WSize.outline),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(WSize.radiusButton),
-                      borderSide: const BorderSide(color: WColors.grass, width: WSize.outline + 1),
-                    ),
-                  ),
+                  decoration: wordlerTextBox(hint: 'BEAR 4821', padding: null),
                 ),
                 const SizedBox(height: WSize.gap3),
                 if (found == null)

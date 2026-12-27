@@ -12,6 +12,7 @@ import '../settings/settings_controller.dart';
 import '../settings/word_level.dart';
 import '../sound/sound_service.dart';
 import '../story/opening_story.dart';
+import '../village/village_cards.dart';
 import 'family_online_screens.dart';
 import 'family_screens.dart';
 import 'privacy_screen.dart';
@@ -438,60 +439,47 @@ Future<void> showHowToPlay(BuildContext context) {
     ('EASY', 'Pick a word level in Settings for shorter or longer words.'),
     ('COIN', "Words, the Daily and the games earn coins and XP. Tap your coins to open Mr. W's Shop."),
   ];
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (sheetContext) => Container(
-      decoration: const BoxDecoration(
-        color: WColors.card,
-        border: Border(top: BorderSide(color: WColors.ink, width: WSize.outline)),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(WSize.radiusHero)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(WSize.screenPadding),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Semantics(header: true, child: const Text('How to play', style: WText.heading)),
-              const SizedBox(height: WSize.gap3),
-              for (int i = 0; i < steps.length; i++)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: WSize.gap3),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('${i + 1}.', style: WText.button),
-                      const SizedBox(width: WSize.gap2),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            ExcludeSemantics(
-                              child: Row(
-                                children: [
-                                  for (final l in steps[i].$1.split(''))
-                                    Padding(
-                                      padding: const EdgeInsets.only(right: 3),
-                                      child: SizedBox(width: 28, height: 28, child: LetterTile(letter: l)),
-                                    ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(steps[i].$2, style: WText.body),
-                          ],
+  return showVillageSheet<void>(
+    context,
+    Builder(
+      builder: (sheetContext) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(header: true, child: const Text('How to play', style: WText.heading)),
+          const SizedBox(height: WSize.gap3),
+          for (int i = 0; i < steps.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: WSize.gap3),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${i + 1}.', style: WText.button),
+                  const SizedBox(width: WSize.gap2),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ExcludeSemantics(
+                          child: Row(
+                            children: [
+                              for (final l in steps[i].$1.split(''))
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 3),
+                                  child: SizedBox(width: 28, height: 28, child: LetterTile(letter: l)),
+                                ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 4),
+                        Text(steps[i].$2, style: WText.body),
+                      ],
+                    ),
                   ),
-                ),
-              ChunkyButton(label: 'Got it', expand: true, onPressed: () => Navigator.of(sheetContext).pop()),
-            ],
-          ),
-        ),
+                ],
+              ),
+            ),
+          ChunkyButton(label: 'Got it', expand: true, onPressed: () => Navigator.of(sheetContext).pop()),
+        ],
       ),
     ),
   );
@@ -540,92 +528,82 @@ Future<void> showFeedbackSheet(BuildContext context, WidgetRef ref) {
         message: message,
       );
   final box = TextEditingController();
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (sheetContext) => Container(
-      decoration: const BoxDecoration(
-        color: WColors.card,
-        border: Border(top: BorderSide(color: WColors.ink, width: WSize.outline)),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(WSize.radiusHero)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(WSize.screenPadding, WSize.screenPadding, WSize.screenPadding,
-              WSize.screenPadding + MediaQuery.of(sheetContext).viewInsets.bottom),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Semantics(header: true, child: const Text('Send feedback', style: WText.heading)),
-              const SizedBox(height: WSize.gap3),
-              const Text(
-                'What did you like, what confused you, what broke? Write it here, then tap Send it to pick how '
-                '(a message, email, anything).',
-                style: WText.body,
-              ),
-              const SizedBox(height: WSize.gap3),
-              TextField(
-                key: const ValueKey('feedback-text'),
-                controller: box,
-                minLines: 4,
-                maxLines: 8,
-                maxLength: 1000,
-                textCapitalization: TextCapitalization.sentences,
-                style: WText.body,
-                decoration: InputDecoration(
-                  hintText: 'Type your feedback here',
-                  filled: true,
-                  fillColor: WColors.white,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: WColors.ink, width: WSize.outlineSmall),
-                  ),
+  return showVillageSheet<void>(
+    context,
+    Builder(
+      builder: (sheetContext) => Padding(
+        // Clear of the keyboard.
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheetContext).bottom),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(header: true, child: const Text('Send feedback', style: WText.heading)),
+            const SizedBox(height: WSize.gap3),
+            const Text(
+              'What did you like, what confused you, what broke? Write it here, then tap Send it to pick how '
+              '(a message, email, anything).',
+              style: WText.body,
+            ),
+            const SizedBox(height: WSize.gap3),
+            TextField(
+              key: const ValueKey('feedback-text'),
+              controller: box,
+              minLines: 4,
+              maxLines: 8,
+              maxLength: 1000,
+              textCapitalization: TextCapitalization.sentences,
+              style: WText.body,
+              decoration: InputDecoration(
+                hintText: 'Type your feedback here',
+                filled: true,
+                fillColor: WColors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: WColors.ink, width: WSize.outlineSmall),
                 ),
               ),
-              Text(
-                'Your version, phone and settings are added for you.',
-                style: WText.label,
-              ),
-              const SizedBox(height: WSize.gap3),
-              ChunkyButton(
-                key: const ValueKey('feedback-share'),
-                label: 'Send it',
-                icon: Icons.send_rounded,
-                expand: true,
-                onPressed: () async {
-                  final note = noteFor(box.text);
-                  final shared = await shareFeedbackNote(note);
-                  if (sheetContext.mounted) Navigator.of(sheetContext).pop();
-                  if (!shared) {
-                    // No share sheet (or it failed): fall back to copying.
-                    await Clipboard.setData(ClipboardData(text: note));
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context)
-                          .showSnackBar(const SnackBar(content: Text('Copied. Paste it into a message.')));
-                    }
-                  }
-                },
-              ),
-              const SizedBox(height: WSize.gap2),
-              ChunkyButton(
-                key: const ValueKey('feedback-copy'),
-                label: 'Copy note',
-                icon: Icons.copy,
-                kind: ChunkyKind.secondary,
-                expand: true,
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: noteFor(box.text)));
-                  if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+            ),
+            Text(
+              'Your version, phone and settings are added for you.',
+              style: WText.label,
+            ),
+            const SizedBox(height: WSize.gap3),
+            ChunkyButton(
+              key: const ValueKey('feedback-share'),
+              label: 'Send it',
+              icon: Icons.send_rounded,
+              expand: true,
+              onPressed: () async {
+                final note = noteFor(box.text);
+                final shared = await shareFeedbackNote(note);
+                if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+                if (!shared) {
+                  // No share sheet (or it failed): fall back to copying.
+                  await Clipboard.setData(ClipboardData(text: note));
                   if (context.mounted) {
                     ScaffoldMessenger.of(context)
                         .showSnackBar(const SnackBar(content: Text('Copied. Paste it into a message.')));
                   }
-                },
-              ),
-            ],
-          ),
+                }
+              },
+            ),
+            const SizedBox(height: WSize.gap2),
+            ChunkyButton(
+              key: const ValueKey('feedback-copy'),
+              label: 'Copy note',
+              icon: Icons.copy,
+              kind: ChunkyKind.secondary,
+              expand: true,
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: noteFor(box.text)));
+                if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(const SnackBar(content: Text('Copied. Paste it into a message.')));
+                }
+              },
+            ),
+          ],
         ),
       ),
     ),

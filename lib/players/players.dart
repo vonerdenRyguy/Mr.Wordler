@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:ui';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../people/person_look.dart';
 import '../settings/word_level.dart';
 import '../ui/tokens.dart';
+import '../util/saved_state.dart';
 
 // A family on one phone (spec-07): several players share the app, each
 // with their own village, coins, Portfolio, stats, Daily and word level.
@@ -100,56 +100,35 @@ class PlayersState {
   bool get isFamily => players.length >= 2;
   bool get canAdd => players.length < kMaxPlayers;
 
-  Player? byId(String id) {
-    for (final p in players) {
-      if (p.id == id) return p;
-    }
-    return null;
-  }
+  Player? byId(String id) => players.where((p) => p.id == id).firstOrNull;
 }
 
-class PlayersController extends StateNotifier<PlayersState> {
-  PlayersController() : super(PlayersState.initial) {
-    _ready = _load();
-  }
+class PlayersController extends SavedController<PlayersState> {
+  PlayersController() : super(PlayersState.initial, saveKey: prefsKey);
 
   static const prefsKey = 'playersData';
-  late final Future<void> _ready;
 
-  /// Completes once the saved players have been read.
-  Future<void> get ready => _ready;
-
-  Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(prefsKey);
-    if (raw == null || !mounted) return;
-    try {
-      final json = jsonDecode(raw) as Map<String, dynamic>;
-      final players = [for (final p in json['players'] as List) Player.fromJson(p as Map<String, dynamic>)];
-      if (players.isEmpty) return;
-      final loaded = PlayersState(
-        players: players,
-        currentId: json['currentId'] as String? ?? players.first.id,
-        nextNumber: json['nextNumber'] as int? ?? players.length + 1,
-      );
-      PlayerKeys.prefix = loaded.current.prefix;
-      state = loaded;
-    } catch (_) {
-      // Corrupt data -- carry on with the one player the phone always has.
-    }
+  @override
+  PlayersState fromSaved(Object? json) {
+    final saved = json as Map<String, dynamic>;
+    final players = [for (final p in saved['players'] as List) Player.fromJson(p as Map<String, dynamic>)];
+    if (players.isEmpty) throw const FormatException('No players');
+    final loaded = PlayersState(
+      players: players,
+      currentId: saved['currentId'] as String? ?? players.first.id,
+      nextNumber: saved['nextNumber'] as int? ?? players.length + 1,
+    );
+    // Set before anyone hears about the change: every other save reads it.
+    if (mounted) PlayerKeys.prefix = loaded.current.prefix;
+    return loaded;
   }
 
-  Future<void> _save() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      prefsKey,
-      jsonEncode({
+  @override
+  Object toSaved(PlayersState state) => {
         'players': [for (final p in state.players) p.toJson()],
         'currentId': state.currentId,
         'nextNumber': state.nextNumber,
-      }),
-    );
-  }
+      };
 
   /// Adds a player with their own (empty) saves and word level. Null when
   /// the phone already has kMaxPlayers.
@@ -158,17 +137,16 @@ class PlayersController extends StateNotifier<PlayersState> {
     final player = Player(id: 'p${state.nextNumber}', name: name.trim(), colorIndex: colorIndex, look: look);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('${player.prefix}wordLevel', level.name);
-    state = PlayersState(
+    await change(PlayersState(
       players: [...state.players, player],
       currentId: state.currentId,
       nextNumber: state.nextNumber + 1,
-    );
-    await _save();
+    ));
     return player;
   }
 
   Future<void> update(String id, {String? name, int? colorIndex, String? look}) async {
-    state = PlayersState(
+    await change(PlayersState(
       players: [
         for (final p in state.players)
           // A new name or colour doesn't turn them into someone else.
@@ -176,8 +154,7 @@ class PlayersController extends StateNotifier<PlayersState> {
       ],
       currentId: state.currentId,
       nextNumber: state.nextNumber,
-    );
-    await _save();
+    ));
   }
 
   /// Hands the phone to [id]: every per-player provider reloads from that
@@ -186,8 +163,7 @@ class PlayersController extends StateNotifier<PlayersState> {
     final player = state.byId(id);
     if (player == null || id == state.currentId) return;
     PlayerKeys.prefix = player.prefix;
-    state = PlayersState(players: state.players, currentId: id, nextNumber: state.nextNumber);
-    await _save();
+    await change(PlayersState(players: state.players, currentId: id, nextNumber: state.nextNumber));
   }
 }
 

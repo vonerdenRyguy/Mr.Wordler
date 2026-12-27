@@ -1,12 +1,10 @@
-import 'dart:convert';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../daily/daily_seed.dart';
 import '../players/players.dart';
 import '../settings/word_level.dart';
+import '../util/saved_state.dart';
 import 'garden_words.dart';
 
 // The Garden's word job (spec-42), once a day: a villager has planted a word
@@ -136,33 +134,22 @@ GardenData beginGardenJob(GardenData d, DateTime now, WordLevel level, String wh
 }
 
 /// Saved per player as `gardenData`. [GardenData] is null until it is read.
-class GardenController extends StateNotifier<GardenData?> {
-  GardenController() : super(null) {
-    ready = _load();
-  }
+class GardenController extends SavedController<GardenData?> {
+  GardenController() : super(null, saveKey: PlayerKeys.of('gardenData'));
 
-  final String _key = PlayerKeys.of('gardenData');
-  late final Future<void> ready;
+  @override
+  GardenData fromSaved(Object? json) => GardenData.fromJson(json as Map<String, dynamic>);
 
-  Future<void> _load() async {
-    final raw = (await SharedPreferences.getInstance()).getString(_key);
-    if (!mounted) return;
-    try {
-      state = raw == null ? const GardenData() : GardenData.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-    } catch (_) {
-      state = const GardenData(); // unreadable: as if new
-    }
-  }
+  @override
+  Object toSaved(GardenData? state) => state!.toJson();
 
-  void _set(GardenData d) {
-    state = d;
-    SharedPreferences.getInstance().then((p) => p.setString(_key, jsonEncode(d.toJson())));
-  }
+  @override
+  GardenData get whenNothingSaved => const GardenData();
 
   GardenJob? begin(DateTime now, WordLevel level, String who) {
     final d = state;
     if (d == null) return null;
-    _set(beginGardenJob(d, now, level, who));
+    change(beginGardenJob(d, now, level, who));
     return state!.job;
   }
 
@@ -170,14 +157,14 @@ class GardenController extends StateNotifier<GardenData?> {
   void grow(String word) {
     final d = state, job = d?.job;
     if (d == null || job == null || job.grown.contains(word)) return;
-    _set(d.copyWith(job: job.copyWith(grown: [...job.grown, word])));
+    change(d.copyWith(job: job.copyWith(grown: [...job.grown, word])));
   }
 
   /// [word] needed help.
   void needHelp(String word) {
     final d = state, job = d?.job;
     if (d == null || job == null || job.helped.contains(word)) return;
-    _set(d.copyWith(job: job.copyWith(helped: {...job.helped, word})));
+    change(d.copyWith(job: job.copyWith(helped: {...job.helped, word})));
   }
 
   /// Marks today's job done. True only the first time, when all of it is in
@@ -186,7 +173,7 @@ class GardenController extends StateNotifier<GardenData?> {
     final d = state, job = d?.job;
     if (d == null || job == null || !job.inBloom || d.doneToday(now)) return false;
     final due = dailyDateKey(addCalendarDays(now, kReviewAfter.first));
-    _set(d.copyWith(doneOn: dailyDateKey(now), reviews: [
+    change(d.copyWith(doneOn: dailyDateKey(now), reviews: [
       for (final r in d.reviews)
         if (r.plant != job.plant) r,
       for (final w in job.helped) GardenReview(job.plant, w, due),
@@ -201,7 +188,7 @@ class GardenController extends StateNotifier<GardenData?> {
     final d = state;
     if (d == null) return;
     final step = right ? r.step + 1 : 0;
-    _set(d.copyWith(reviews: [
+    change(d.copyWith(reviews: [
       for (final o in d.reviews)
         if (o.word != r.word || o.plant != r.plant) o,
       if (step < kReviewAfter.length)

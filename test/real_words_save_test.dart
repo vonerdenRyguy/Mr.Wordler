@@ -15,6 +15,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'home_test_helpers.dart' show skipHomeIntro;
+import 'saved_board.dart';
 
 const _size = 500;
 const _mid = _size ~/ 2;
@@ -94,8 +95,8 @@ void main() {
     expect(json['saveVersion'], VillageSaveData.currentVersion);
     expect(json['tidiedLoose'], true);
     expect(json['looseNote'], 0); // told
-    expect((json['boardCells'] as List)[_qCell], isNull);
-    expect((json['boardCells'] as List).whereType<String>().join(), 'WELL');
+    expect(savedBoard(json)[_qCell], isNull);
+    expect(savedBoard(json).whereType<String>().join(), 'WELL');
     expect((json['rackCells'] as List).whereType<String>().length, 10);
     expect(json['bag'], ['Q']); // the rack was full, so the Q waits in the bag
     expect((json['discoveredWords'] as List), ['WELL']);
@@ -108,7 +109,7 @@ void main() {
     json = await savedJson();
     expect((json['rackCells'] as List).whereType<String>().length, 10);
     expect(json['bag'], ['Q']);
-    expect((json['boardCells'] as List).whereType<String>().join(), 'WELL');
+    expect(savedBoard(json).whereType<String>().join(), 'WELL');
   });
 
   testWidgets('leaving puts unused letters back and says so at once', (tester) async {
@@ -116,12 +117,12 @@ void main() {
     await openVillage(tester);
     // Already tidied, so the stray Q is still on the board and no note shows.
     expect(sawNote, isFalse);
-    expect((await savedJson())['boardCells'][_qCell], 'Q');
+    expect(savedBoard(await savedJson())[_qCell], 'Q');
 
     await leave(tester);
     expect(find.textContaining('1 unused letter is back in your bag.'), findsOneWidget);
     var json = await savedJson();
-    expect((json['boardCells'] as List)[_qCell], isNull);
+    expect(savedBoard(json)[_qCell], isNull);
     expect((json['rackCells'] as List).whereType<String>().length, 10);
     expect(json['bag'], ['Q']);
     expect(json['looseNote'], 0);
@@ -138,8 +139,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('1 unused letter is back in your bag.'), findsOneWidget);
     final json = await savedJson();
-    expect((json['boardCells'] as List)[_qCell], isNull);
-    expect((json['boardCells'] as List).whereType<String>().join(), 'WELL');
+    expect(savedBoard(json)[_qCell], isNull);
+    expect(savedBoard(json).whereType<String>().join(), 'WELL');
     expect(json['bag'], ['Q']);
   });
 }

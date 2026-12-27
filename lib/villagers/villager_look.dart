@@ -48,8 +48,6 @@ const _pants = <Color>[
 /// The hair or hat on top.
 enum VillagerHair { short, tuft, long, bun, cap, strawHat, beanie, bald }
 
-const villagerSkin = Color(0xFFF8D9B8);
-
 int _hash(String id, [int salt = 0]) {
   var h = salt * 7919;
   for (final c in id.codeUnits) {
@@ -181,10 +179,6 @@ class VillagerLook {
   /// how a given look is saved.
   String get key => '${hair.name}-${hairColor.value}-${skin.value}-${outfit.value}-${pants.value}';
 }
-
-Color villagerColor(String id) => VillagerLook.of(id).outfit;
-
-String villagerInitial(String name) => name.isEmpty ? '?' : name.characters.first.toUpperCase();
 
 /// Draws a villager standing with their feet at [base], about 44 units tall.
 ///

@@ -157,12 +157,4 @@ class FogMap {
     }
     return n;
   }
-
-  /// Fraction of non-coast cells that are cleared (0.0–1.0).
-  /// [totalReachable] should be the count of meadow+forest+river+hills+mountains
-  /// cells — supply it from [IslandMap] to avoid a full board scan here.
-  double exploredFraction(int totalReachable) {
-    if (totalReachable == 0) return 0.0;
-    return clearedCount / totalReachable;
-  }
 }

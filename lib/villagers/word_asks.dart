@@ -1,12 +1,11 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../daily/daily_seed.dart';
 import '../players/players.dart';
+import '../util/saved_state.dart';
 import 'garden_job.dart';
 import 'word_jobs.dart';
 
@@ -177,9 +176,8 @@ WordAsks nextAsks({
 }
 
 /// Saved per player as `wordAsksData`; null until it is read.
-class WordAsksController extends StateNotifier<WordAsks?> {
-  WordAsksController(this._ref) : super(null) {
-    ready = _load();
+class WordAsksController extends SavedController<WordAsks?> {
+  WordAsksController(this._ref) : super(null, saveKey: PlayerKeys.of('wordAsksData')) {
     // A finished job may finish the round, so look again.
     _ref.listen(wordJobsProvider, (_, __) => _again());
     _ref.listen(gardenProvider, (_, __) => _again());
@@ -198,18 +196,15 @@ class WordAsksController extends StateNotifier<WordAsks?> {
     _next?.cancel();
     super.dispose();
   }
-  final String _key = PlayerKeys.of('wordAsksData');
-  late final Future<void> ready;
 
-  Future<void> _load() async {
-    final raw = (await SharedPreferences.getInstance()).getString(_key);
-    if (!mounted) return;
-    try {
-      state = raw == null ? const WordAsks() : WordAsks.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-    } catch (_) {
-      state = const WordAsks();
-    }
-  }
+  @override
+  WordAsks fromSaved(Object? json) => WordAsks.fromJson(json as Map<String, dynamic>);
+
+  @override
+  Object toSaved(WordAsks? state) => state!.toJson();
+
+  @override
+  WordAsks get whenNothingSaved => const WordAsks();
 
   /// Hands out today's requests to [villagers] at the standing [buildings].
   Future<void> handOutToday(Iterable<String> villagers, Iterable<String> buildings, DateTime now) async {
@@ -236,8 +231,7 @@ class WordAsksController extends StateNotifier<WordAsks?> {
         mapEquals(next.start, s.start)) {
       return;
     }
-    state = next;
-    await (await SharedPreferences.getInstance()).setString(_key, jsonEncode(next.toJson()));
+    await change(next);
   }
 
   // Looks again when the next round is due (or just after midnight).

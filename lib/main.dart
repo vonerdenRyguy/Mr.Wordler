@@ -44,17 +44,10 @@ void main() async {
   // A page that breaks says so kindly instead of turning grey.
   if (kReleaseMode) ErrorWidget.builder = (_) => const FriendlyError();
   final themeNotifier = ThemeNotifier();
-  await themeNotifier.loadFromPrefs();
-  // Family online (spec-08). A build made without google-services.json
-  // can't start Firebase; the app then works as before, offline.
-  try {
-    await Firebase.initializeApp();
-    firebaseReady = true;
-  } catch (e) {
-    debugPrint('Firebase not available: $e');
-  }
   final container = ProviderContainer();
-  await loadPlayers(container);
+  // None of these needs another, so they run side by side and the first
+  // screen comes up sooner.
+  await Future.wait([themeNotifier.loadFromPrefs(), _startFirebase(), loadPlayers(container)]);
   if (firebaseReady) _listenForSignInLinks(container);
   runApp(
     // ProviderScope hosts the Riverpod state used by the game-mode engine
@@ -68,6 +61,17 @@ void main() async {
       ),
     ),
   );
+}
+
+/// Family online (spec-08). A build made without google-services.json can't
+/// start Firebase; the app then works as before, offline.
+Future<void> _startFirebase() async {
+  try {
+    await Firebase.initializeApp();
+    firebaseReady = true;
+  } catch (e) {
+    debugPrint('Firebase not available: $e');
+  }
 }
 
 /// Reads who is on this phone before the first screen is built. Otherwise the

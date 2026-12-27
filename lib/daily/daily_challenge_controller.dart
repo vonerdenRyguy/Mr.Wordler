@@ -1,7 +1,4 @@
-import 'dart:convert';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../players/players.dart';
 import '../portfolio/neighborhood.dart';
@@ -9,32 +6,19 @@ import '../portfolio/portfolio_controller.dart';
 import '../portfolio/portfolio_data.dart';
 import '../portfolio/property_tier.dart';
 import '../settings/word_level.dart';
+import '../util/saved_state.dart';
 import 'daily_challenge_data.dart';
 import 'daily_seed.dart';
 import 'daily_steps.dart';
 
-class DailyChallengeController extends StateNotifier<DailyChallengeData> {
-  DailyChallengeController() : super(DailyChallengeData.initial()) {
-    _load();
-  }
+class DailyChallengeController extends SavedController<DailyChallengeData> {
+  DailyChallengeController() : super(DailyChallengeData.initial(), saveKey: PlayerKeys.of('dailyChallengeData'));
 
-  final String _prefsKey = PlayerKeys.of('dailyChallengeData');
+  @override
+  DailyChallengeData fromSaved(Object? json) => DailyChallengeData.fromJson(json as Map<String, dynamic>);
 
-  Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_prefsKey);
-    if (raw == null || !mounted) return;
-    try {
-      state = DailyChallengeData.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-    } catch (_) {
-      // Corrupt/old save data -- keep the fresh initial state.
-    }
-  }
-
-  Future<void> _save() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefsKey, jsonEncode(state.toJson()));
-  }
+  @override
+  Object toSaved(DailyChallengeData state) => state.toJson();
 
   bool hasPlayedToday(DateTime now) => state.lastPlayedDateKey == dailyDateKey(now);
 
@@ -63,7 +47,7 @@ class DailyChallengeController extends StateNotifier<DailyChallengeData> {
     final after = completed ? before.addWin(step) : before;
     final newStreak = completed ? (continuesStreak ? state.streak + 1 : 1) : 0;
 
-    state = state.copyWith(
+    change(state.copyWith(
       lastPlayedDateKey: todayKey,
       steps: {...state.steps, level: after},
       streak: newStreak,
@@ -81,16 +65,14 @@ class DailyChallengeController extends StateNotifier<DailyChallengeData> {
         cluesUsed: cluesUsed,
         levelName: levelName,
       ),
-    );
-    _save();
+    ));
     final opening = before.opening(step);
     return opening != null && after.isOpen(opening) ? opening : null;
   }
 
   /// Stands on another open step; kept for the days after too.
   void chooseStep(WordLevel level, DailyStep step) {
-    state = state.copyWith(steps: {...state.steps, level: state.stepsOf(level).moveTo(step)});
-    _save();
+    change(state.copyWith(steps: {...state.steps, level: state.stepsOf(level).moveTo(step)}));
   }
 
   int cluesUsedToday(DateTime now) => state.cluesUsedOn(dailyDateKey(now));
@@ -101,8 +83,7 @@ class DailyChallengeController extends StateNotifier<DailyChallengeData> {
   int useClue(DateTime now, {int max = 3}) {
     final used = cluesUsedToday(now);
     if (used >= max) return used;
-    state = state.copyWith(cluesDateKey: dailyDateKey(now), cluesUsed: used + 1);
-    _save();
+    change(state.copyWith(cluesDateKey: dailyDateKey(now), cluesUsed: used + 1));
     return used + 1;
   }
 }

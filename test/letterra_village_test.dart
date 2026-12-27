@@ -19,6 +19,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'home_test_helpers.dart' show skipHomeIntro;
+import 'saved_board.dart';
 
 const _size = 500;
 const _mid = _size ~/ 2;
@@ -106,7 +107,7 @@ void main() {
     final json = jsonDecode(prefs.getString(_key)!) as Map<String, dynamic>;
     expect(json['saveVersion'], VillageSaveData.currentVersion);
     expect(json['planet'], {'slot': 0, 'migratedFrom': 5});
-    final cells = json['boardCells'] as List;
+    final cells = savedBoard(json);
     for (var i = 0; i < 4; i++) {
       expect(cells[_c(_mid + kHarborDistance, _mid - 2 + i)], 'WELL'[i]);
       expect(cells[_c(_mid, _mid - 2 + i)], isNull);

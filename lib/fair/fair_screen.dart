@@ -8,6 +8,7 @@ import '../online/family_online_models.dart';
 import '../players/players.dart';
 import '../portfolio/portfolio_controller.dart';
 import '../screens/players_screens.dart';
+import '../ui/choose_sheet.dart';
 import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
 import '../reminders/game_notes_watch.dart' show FairOpen;
@@ -207,40 +208,26 @@ class _FairScreenState extends ConsumerState<FairScreen> {
   /// "Who with?": a button for each of [others], and Mr. W if [mrW]. Mr. W
   /// comes back with an empty id.
   Future<Player?> _choose(String title, String key, List<Player> others, {required bool mrW}) =>
-      showModalBottomSheet<Player?>(
-        context: context,
-        backgroundColor: WColors.paper,
-        isScrollControlled: true,
-        builder: (sheet) => SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(WSize.screenPadding),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(title, style: WText.heading.copyWith(fontSize: 22), textAlign: TextAlign.center),
-                const SizedBox(height: WSize.gap3),
-                for (final p in others) ...[
-                  ChunkyButton(
-                    key: ValueKey('$key-${p.id}'),
-                    label: p.name,
-                    expand: true,
-                    onPressed: () => Navigator.of(sheet).pop(p),
-                  ),
-                  const SizedBox(height: WSize.gap2),
-                ],
-                if (mrW)
-                  ChunkyButton(
-                    key: ValueKey('$key-mrw'),
-                    label: 'Mr. W',
-                    kind: ChunkyKind.secondary,
-                    expand: true,
-                    onPressed: () => Navigator.of(sheet).pop(const Player(id: '', name: 'Mr. W', colorIndex: 0)),
-                  ),
-              ],
+      showChooseSheet<Player>(
+        context,
+        title: title,
+        choices: (sheet) => [
+          for (final p in others)
+            ChunkyButton(
+              key: ValueKey('$key-${p.id}'),
+              label: p.name,
+              expand: true,
+              onPressed: () => Navigator.of(sheet).pop(p),
             ),
-          ),
-        ),
+          if (mrW)
+            ChunkyButton(
+              key: ValueKey('$key-mrw'),
+              label: 'Mr. W',
+              kind: ChunkyKind.secondary,
+              expand: true,
+              onPressed: () => Navigator.of(sheet).pop(const Player(id: '', name: 'Mr. W', colorIndex: 0)),
+            ),
+        ],
       );
 
   /// Tug of Words: with nobody else about, straight to a match with Mr. W.

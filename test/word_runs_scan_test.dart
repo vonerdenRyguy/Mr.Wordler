@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:namer_app/components/valid_word_check.dart';
 import 'package:namer_app/game/word_runs.dart';
 import 'package:namer_app/village/structures.dart';
 
@@ -19,7 +18,7 @@ void main() {
       '..........',
       '......WELL',
     ]);
-    final runs = await WordValidator().findValidRuns(b, 10, 3, isValid: fakeCheck);
+    final runs = (await settle(b, 10, 3, fakeCheck)).settledRuns;
     expect(runs.where((r) => r.word == 'WELL').length, 2);
     // A small test board has no regions: the words count as kept.
     final structures = computeStructures(runs, kept: runs);
@@ -34,7 +33,7 @@ void main() {
       '.......H',
       '.......E',
     ]);
-    final runs = await WordValidator().findValidRuns(b, 8, 3, isValid: fakeCheck);
+    final runs = (await settle(b, 8, 3, fakeCheck)).settledRuns;
     expect(runs, containsAll([
       const WordRun('THE', [0, 1, 2], true),
       const WordRun('THE', [7, 15, 23], false),
@@ -43,13 +42,13 @@ void main() {
 
   test('single letters are never runs', () async {
     final b = board(['A.B', '...', 'C.D']);
-    final runs = await WordValidator().findValidRuns(b, 3, 3, isValid: (_) async => true);
+    final runs = (await settle(b, 3, 3, (_) async => true)).settledRuns;
     expect(runs, isEmpty);
   });
 
   test('a down structure keeps its direction and middle cell', () async {
     final b = board(['W.', 'E.', 'L.', 'L.']);
-    final runs = await WordValidator().findValidRuns(b, 2, 4, isValid: fakeCheck);
+    final runs = (await settle(b, 2, 4, fakeCheck)).settledRuns;
     final s = computeStructures(runs, kept: runs).single;
     expect(s.across, isFalse);
     expect(s.ordered, [0, 2, 4, 6]);

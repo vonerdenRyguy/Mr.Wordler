@@ -49,7 +49,7 @@ void main() {
       expect(c.state.daysDone, 1);
 
       final again = TodayListController();
-      await again.loaded;
+      await again.ready;
       expect(again.state.waiting, isTrue);
       expect(await again.openPresent(), isTrue);
       expect(await again.openPresent(), isFalse);
@@ -85,7 +85,7 @@ void main() {
     test('unreadable data starts empty', () async {
       SharedPreferences.setMockInitialValues({'todayListData': 'nonsense'});
       final c = TodayListController();
-      await c.loaded;
+      await c.ready;
       expect(c.state.words, isEmpty);
     });
 

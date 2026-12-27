@@ -122,7 +122,7 @@ class ReminderController extends StateNotifier<ReminderChoices> {
   /// The notes as they stand now, for the player holding the phone.
   Future<List<Reminder>> notes([DateTime? at]) async {
     if (state.on != true) return const [];
-    await _ref.read(wordOfDayProvider.notifier).loaded;
+    await _ref.read(wordOfDayProvider.notifier).ready;
     var words = const <WordOfDay>[];
     try {
       words = await _ref.read(wordsOfTheDayProvider.future);

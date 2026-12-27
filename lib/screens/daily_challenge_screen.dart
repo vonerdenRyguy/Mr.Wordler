@@ -382,13 +382,8 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
     return minutes * 60 + seconds;
   }
 
-  // The countdown reached zero: the round ends like a give-up, after a
-  // friendly note.
-  Future<void> _timeUp() async {
-    if (_roundEnded || _winning || !mounted) return;
-    _roundEnded = true;
-    _stopwatchManager.stop();
-    if (widget.practice) return _endPractice(false);
+  // Today is over without a win (given up, or out of time).
+  void _recordLoss() {
     ref.read(dailyChallengeProvider.notifier).recordAttempt(
           now: widget.today,
           completed: false,
@@ -402,6 +397,16 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
           step: _step,
           levelName: _level.info.name,
         );
+  }
+
+  // The countdown reached zero: the round ends like a give-up, after a
+  // friendly note.
+  Future<void> _timeUp() async {
+    if (_roundEnded || _winning || !mounted) return;
+    _roundEnded = true;
+    _stopwatchManager.stop();
+    if (widget.practice) return _endPractice(false);
+    _recordLoss();
     await showWordlerDialog<void>(
       context,
       title: "Time's up!",
@@ -456,19 +461,7 @@ class _DailyChallengeBodyState extends ConsumerState<_DailyChallengeBody> {
     _roundEnded = true;
     _stopwatchManager.stop();
     _countdown?.stop();
-    ref.read(dailyChallengeProvider.notifier).recordAttempt(
-          now: widget.today,
-          completed: false,
-          timeSeconds: _elapsedSeconds,
-          bonusWordFound: false,
-          tierAwarded: PropertyTier.empty,
-          themeName: widget.puzzle.theme.name,
-          secretWord: _secret,
-          cluesUsed: _cluesUsed,
-          level: _level,
-          step: _step,
-          levelName: _level.info.name,
-        );
+    _recordLoss();
     if (!mounted) return;
     _leaveAfter();
   }

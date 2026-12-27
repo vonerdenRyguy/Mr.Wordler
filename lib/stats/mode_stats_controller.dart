@@ -1,39 +1,22 @@
-import 'dart:convert';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../players/players.dart';
+import '../util/saved_state.dart';
 import 'mode_stats_data.dart';
 
-class ModeStatsController extends StateNotifier<ModeStatsData> {
-  ModeStatsController() : super(ModeStatsData.initial()) {
-    _load();
-  }
+class ModeStatsController extends SavedController<ModeStatsData> {
+  ModeStatsController() : super(ModeStatsData.initial(), saveKey: PlayerKeys.of('modeStatsData'));
 
-  final String _prefsKey = PlayerKeys.of('modeStatsData');
+  @override
+  ModeStatsData fromSaved(Object? json) => ModeStatsData.fromJson(json as Map<String, dynamic>);
 
-  Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_prefsKey);
-    if (raw == null || !mounted) return;
-    try {
-      state = ModeStatsData.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-    } catch (_) {
-      // Corrupt/old save data -- keep the fresh initial state.
-    }
-  }
-
-  Future<void> _save() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefsKey, jsonEncode(state.toJson()));
-  }
+  @override
+  Object toSaved(ModeStatsData state) => state.toJson();
 
   // Returns true if this was a new high score.
   bool reportInfiniteEstateScore(int score) {
     if (score <= state.infiniteEstateHighScore) return false;
-    state = state.copyWith(infiniteEstateHighScore: score);
-    _save();
+    change(state.copyWith(infiniteEstateHighScore: score));
     return true;
   }
 }

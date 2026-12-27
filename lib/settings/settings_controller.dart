@@ -145,78 +145,42 @@ class SettingsController extends StateNotifier<SettingsData> {
     );
   }
 
-  Future<void> setShowTips(bool value) async {
-    state = state.copyWith(showTips: value);
+  /// Changes to [next] and saves the one [value] that is different.
+  Future<void> _keep(String key, Object value, SettingsData next) async {
+    state = next;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(showTipsKey, value);
+    await switch (value) {
+      bool v => prefs.setBool(key, v),
+      int v => prefs.setInt(key, v),
+      double v => prefs.setDouble(key, v),
+      _ => prefs.setString(key, '$value'),
+    };
   }
 
-  Future<void> markStorySeen() async {
-    state = state.copyWith(storySeen: true);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(storySeenKey, true);
-  }
+  Future<void> setShowTips(bool value) => _keep(showTipsKey, value, state.copyWith(showTips: value));
 
-  Future<void> markHomeIntroSeen() async {
-    state = state.copyWith(homeIntroSeen: true);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(homeIntroSeenKey, true);
-  }
+  Future<void> markStorySeen() => _keep(storySeenKey, true, state.copyWith(storySeen: true));
+
+  Future<void> markHomeIntroSeen() => _keep(homeIntroSeenKey, true, state.copyWith(homeIntroSeen: true));
 
   /// Shows the welcome again the next time Home is on top.
-  Future<void> replayWelcome() async {
-    state = state.copyWith(homeIntroSeen: false);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(homeIntroSeenKey, false);
-  }
+  Future<void> replayWelcome() => _keep(homeIntroSeenKey, false, state.copyWith(homeIntroSeen: false));
 
-  Future<void> setMusicOn(bool value) async {
-    state = state.copyWith(musicOn: value);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(musicOnKey, value);
-  }
+  Future<void> setMusicOn(bool value) => _keep(musicOnKey, value, state.copyWith(musicOn: value));
 
-  Future<void> setMusicVolume(double value) async {
-    state = state.copyWith(musicVolume: value.clamp(0.0, 1.0));
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setDouble(musicVolumeKey, state.musicVolume);
-  }
+  Future<void> setMusicVolume(double value) => _keep(musicVolumeKey, value.clamp(0.0, 1.0), state.copyWith(musicVolume: value.clamp(0.0, 1.0)));
 
-  Future<void> setSoundsOn(bool value) async {
-    state = state.copyWith(soundsOn: value);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(soundsOnKey, value);
-  }
+  Future<void> setSoundsOn(bool value) => _keep(soundsOnKey, value, state.copyWith(soundsOn: value));
 
-  Future<void> setSoundsVolume(double value) async {
-    state = state.copyWith(soundsVolume: value.clamp(0.0, 1.0));
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setDouble(soundsVolumeKey, state.soundsVolume);
-  }
+  Future<void> setSoundsVolume(double value) => _keep(soundsVolumeKey, value.clamp(0.0, 1.0), state.copyWith(soundsVolume: value.clamp(0.0, 1.0)));
 
-  Future<void> setWordLevel(WordLevel level) async {
-    state = state.copyWith(chosenWordLevel: level);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_wordLevelKey, level.name);
-  }
+  Future<void> setWordLevel(WordLevel level) => _keep(_wordLevelKey, level.name, state.copyWith(chosenWordLevel: level));
 
-  Future<void> setTextSizeStep(int step) async {
-    state = state.copyWith(textSizeStep: step.clamp(0, 2));
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(textSizeKey, state.textSizeStep);
-  }
+  Future<void> setTextSizeStep(int step) => _keep(textSizeKey, step.clamp(0, 2), state.copyWith(textSizeStep: step.clamp(0, 2)));
 
-  Future<void> setBoardGrid(BoardGridStyle style) async {
-    state = state.copyWith(boardGrid: style);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(boardGridKey, style.name);
-  }
+  Future<void> setBoardGrid(BoardGridStyle style) => _keep(boardGridKey, style.name, state.copyWith(boardGrid: style));
 
-  Future<void> setReduceMotion(bool value) async {
-    state = state.copyWith(reduceMotion: value);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(reduceMotionKey, value);
-  }
+  Future<void> setReduceMotion(bool value) => _keep(reduceMotionKey, value, state.copyWith(reduceMotion: value));
 }
 
 final settingsProvider = StateNotifierProvider<SettingsController, SettingsData>((ref) {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../explore/island_map.dart';
+import '../game/board_letters.dart';
 import '../villagers/villager_look.dart';
 
 // What's left of the old angled Village view (removed in spec-22 C): where
@@ -11,8 +12,7 @@ import '../villagers/villager_look.dart';
 /// when there are none.
 ({int r, int c}) lettersCenter(List<String?> boardCells, int boardWidth, {int? emptyCell}) {
   var rs = 0, cs = 0, n = 0;
-  for (var i = 0; i < boardCells.length; i++) {
-    if (boardCells[i] == null) continue;
+  for (final i in boardCells.letterCells) {
     rs += i ~/ boardWidth;
     cs += i % boardWidth;
     n++;
@@ -30,10 +30,7 @@ import '../villagers/villager_look.dart';
 /// start on empty grass between two parts of a village.
 int villageOpening(List<String?> boardCells, int boardWidth, {int? last, required int emptyCell}) {
   if (last != null && last >= 0 && last < boardCells.length && boardCells[last] != null) return last;
-  final letters = [
-    for (var i = 0; i < boardCells.length; i++)
-      if (boardCells[i] != null) i,
-  ];
+  final letters = boardCells.letterCells;
   if (letters.isEmpty) return emptyCell;
   final mid = lettersCenter(boardCells, boardWidth);
   var best = letters.first, most = -1, near = 0;

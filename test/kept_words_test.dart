@@ -18,6 +18,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'home_test_helpers.dart' show skipHomeIntro;
+import 'saved_board.dart';
 
 const _size = 500;
 const _mid = _size ~/ 2;
@@ -79,7 +80,7 @@ void main() {
 
     final json = await savedJson();
     expect(json['saveVersion'], VillageSaveData.currentVersion);
-    final board = json['boardCells'] as List;
+    final board = savedBoard(json);
     expect(board[_qUnderE + _moved], isNull);
     expect(board[_eCell + _moved], 'E');
     expect(json['bag'], ['Q']);

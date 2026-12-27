@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../letterra/globe_art.dart';
 import '../letterra/planet.dart' show Band, kLanternCol, kLanternRow;
-import '../settings/settings_controller.dart';
 import '../sound/sound_service.dart';
 import '../ui/chunky_card.dart';
 import '../ui/tokens.dart';
@@ -16,7 +15,7 @@ import '../villagers/families.dart';
 import '../villagers/village_book.dart';
 import '../villagers/villager_look.dart';
 import '../villagers/word_asks.dart';
-import '../ui/bob.dart' show ambientMotionProvider;
+import '../ui/ambient_loop.dart';
 import 'homes_screens.dart';
 import 'villager_figure.dart';
 import 'villagers_screens.dart' show VillagerHomes, VillagerHost;
@@ -34,9 +33,9 @@ class VillagerAlbumPage extends ConsumerStatefulWidget {
   ConsumerState<VillagerAlbumPage> createState() => _VillagerAlbumPageState();
 }
 
-class _VillagerAlbumPageState extends ConsumerState<VillagerAlbumPage> with SingleTickerProviderStateMixin {
-  late final AnimationController _clock =
-      AnimationController(vsync: this, duration: Duration(seconds: kFigureClock.round()));
+class _VillagerAlbumPageState extends ConsumerState<VillagerAlbumPage> with SingleTickerProviderStateMixin, AmbientLoop {
+  @override
+  Duration get loopTime => Duration(seconds: kFigureClock.round());
 
   @override
   void initState() {
@@ -47,17 +46,10 @@ class _VillagerAlbumPageState extends ConsumerState<VillagerAlbumPage> with Sing
   }
 
   @override
-  void dispose() {
-    _clock.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final host = widget.host;
     final asks = ref.watch(openAsksProvider);
-    final move = ref.watch(ambientMotionProvider) && !ref.watch(settingsProvider.select((s) => s.reduceMotion));
-    if (move != _clock.isAnimating) move ? _clock.repeat() : _clock.stop();
+    watchMotion();
     return ValueListenableBuilder<VillagerBook>(
       valueListenable: host.villagerBook,
       builder: (context, book, _) {
@@ -77,7 +69,7 @@ class _VillagerAlbumPageState extends ConsumerState<VillagerAlbumPage> with Sing
           for (final v in met)
             _Met(
               villager: v,
-              clock: _clock,
+              clock: loop,
               says: asks.containsKey(v.id) ? 'Help me!' : (wants(v) ? 'I have a wish!' : null),
               ask: asks[v.id],
               onTap: () => host.openVillagerCard(v.id),

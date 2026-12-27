@@ -11,7 +11,7 @@ import 'package:namer_app/daily/daily_seed.dart' show dailyDateKey;
 import 'package:namer_app/main.dart';
 import 'package:namer_app/online/family_online_controller.dart';
 import 'package:namer_app/online/family_online_models.dart';
-import 'package:namer_app/ui/bob.dart' show ambientMotionProvider;
+import 'package:namer_app/ui/ambient_loop.dart' show ambientMotionProvider;
 import 'package:namer_app/util/theme_notifier.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';

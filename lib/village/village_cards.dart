@@ -72,6 +72,19 @@ class _SheetFrame extends StatelessWidget {
   }
 }
 
+/// The top line of a card: what it is about, and the close button.
+class _CardTop extends StatelessWidget {
+  const _CardTop(this.title);
+
+  final Widget title;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [Expanded(child: title), const _CloseButton()],
+      );
+}
+
 class _CloseButton extends StatelessWidget {
   const _CloseButton();
 
@@ -358,13 +371,7 @@ class _WordCardState extends State<WordCard> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: Semantics(label: run.word, child: PathWordTiles(word: run.word))),
-            const _CloseButton(),
-          ],
-        ),
+        _CardTop(Semantics(label: run.word, child: PathWordTiles(word: run.word))),
         if (other != null) ...[
           const SizedBox(height: WSize.gap2),
           Align(
@@ -423,13 +430,7 @@ class MeaningCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: PathWordTiles(word: word)),
-            const _CloseButton(),
-          ],
-        ),
+        _CardTop(PathWordTiles(word: word)),
         const SizedBox(height: WSize.gap3),
         _MeaningBox(word: word, loadDefinition: loadDefinition),
       ],
@@ -461,13 +462,7 @@ class WordOfDayCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Expanded(child: Text('Word of the day', style: WText.heading)),
-            const _CloseButton(),
-          ],
-        ),
+        _CardTop(Text('Word of the day', style: WText.heading)),
         const SizedBox(height: WSize.gap2),
         Semantics(
           label: word,
@@ -506,13 +501,7 @@ class RoomForFamilyCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: Semantics(header: true, child: Text('Room for family', style: WText.heading))),
-            const _CloseButton(),
-          ],
-        ),
+        _CardTop(Semantics(header: true, child: Text('Room for family', style: WText.heading))),
         const SizedBox(height: WSize.gap2),
         const Text(
           'This harbor is waiting. When someone in your family joins, their village starts here.',

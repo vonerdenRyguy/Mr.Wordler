@@ -1,12 +1,11 @@
-import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../daily/daily_seed.dart';
 import '../daily/word_of_the_day.dart';
 import '../online/family_online_models.dart' show FamilyDay, guessLetterOn, guessWordOn, kWordGuessesPerDay;
+import '../util/saved_state.dart';
 
 // The family word (spec-07): one hidden word a day for everyone on this
 // phone, with its meaning as the hint. Each player who finishes their
@@ -138,32 +137,16 @@ class FamilyWordData {
       );
 }
 
-class FamilyWordController extends StateNotifier<FamilyWordData> {
-  FamilyWordController() : super(const FamilyWordData()) {
-    _ready = _load();
-  }
+class FamilyWordController extends SavedController<FamilyWordData> {
+  FamilyWordController() : super(const FamilyWordData(), saveKey: prefsKey);
+
+  @override
+  FamilyWordData fromSaved(Object? json) => FamilyWordData.fromJson(json as Map<String, dynamic>);
+
+  @override
+  Object toSaved(FamilyWordData state) => state.toJson();
 
   static const prefsKey = 'familyWordData';
-  late final Future<void> _ready;
-
-  /// Completes once the saved value has been read.
-  Future<void> get ready => _ready;
-
-  Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(prefsKey);
-    if (raw == null || !mounted) return;
-    try {
-      state = FamilyWordData.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-    } catch (_) {
-      // Corrupt data -- start again.
-    }
-  }
-
-  Future<void> _save() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(prefsKey, jsonEncode(state.toJson()));
-  }
 
   /// Today's view of the data: yesterday's letters don't carry over, but
   /// owed coins, the streak and the total do.
@@ -199,12 +182,8 @@ class FamilyWordController extends StateNotifier<FamilyWordData> {
     final stillToPlay = playerIds.where((id) => !data.found.containsKey(id)).length.clamp(1, playerIds.length);
     final share = hidden.take((hidden.length / stillToPlay).ceil()).toList();
     data = data.copyWith(found: {...data.found, playerId: share});
-    state = data;
-    if (data.revealed.length >= word.length) {
-      _solve(now: now, early: false, playerIds: playerIds);
-    } else {
-      _save();
-    }
+    change(data);
+    if (data.revealed.length >= word.length) _solve(now: now, early: false, playerIds: playerIds);
     return share;
   }
 
@@ -219,12 +198,8 @@ class FamilyWordController extends StateNotifier<FamilyWordData> {
   /// Takes the day's change (a guess) into the saved data; the first time the
   /// word is found it pays out as before.
   void _take(FamilyWordData before, FamilyDay after, DateTime now, List<String> playerIds) {
-    state = before.copyWith(found: after.found, missed: after.missed, guesses: after.guesses);
-    if (after.solved && !before.solved) {
-      _solve(now: now, early: after.solvedEarly, playerIds: playerIds);
-    } else {
-      _save();
-    }
+    change(before.copyWith(found: after.found, missed: after.missed, guesses: after.guesses));
+    if (after.solved && !before.solved) _solve(now: now, early: after.solvedEarly, playerIds: playerIds);
   }
 
   /// [playerId] guesses a letter (spec-38). Returns the positions it filled
@@ -264,7 +239,7 @@ class FamilyWordController extends StateNotifier<FamilyWordData> {
   void _solve({required DateTime now, required bool early, required List<String> playerIds}) {
     final key = dailyDateKey(now);
     final coins = early ? kFamilyWordEarlyCoins : kFamilyWordCoins;
-    state = state.copyWith(
+    change(state.copyWith(
       solved: true,
       solvedEarly: early,
       // Everyone on the phone, whether or not they have played today.
@@ -275,8 +250,7 @@ class FamilyWordController extends StateNotifier<FamilyWordData> {
       streak: isConsecutiveDay(state.lastSolvedDateKey, now) ? state.streak + 1 : 1,
       lastSolvedDateKey: key,
       total: state.total + 1,
-    );
-    _save();
+    ));
   }
 
   /// Takes the coins waiting for [playerId] (0 if none); the caller adds
@@ -284,8 +258,7 @@ class FamilyWordController extends StateNotifier<FamilyWordData> {
   int claimOwed(String playerId) {
     final coins = state.owed[playerId] ?? 0;
     if (coins == 0) return 0;
-    state = state.copyWith(owed: {...state.owed}..remove(playerId));
-    _save();
+    change(state.copyWith(owed: {...state.owed}..remove(playerId)));
     return coins;
   }
 }

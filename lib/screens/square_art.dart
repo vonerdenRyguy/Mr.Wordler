@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-import '../online/town_square.dart';
 import '../ui/tokens.dart';
 
 // The Town Square's buildings, drawn in code (spec-13; real art later).
@@ -277,6 +276,3 @@ class SquareBuildingPainter extends CustomPainter {
   @override
   bool shouldRepaint(SquareBuildingPainter oldDelegate) => oldDelegate.id != id || oldDelegate.built != built;
 }
-
-/// The colour of a Town Square building (for its chip and card).
-Color squareColor(String? id) => Color(squareBuilding(id)?.color ?? 0xFF8A5A30);

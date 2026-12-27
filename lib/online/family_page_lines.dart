@@ -2,6 +2,7 @@
 // data alone (no widgets), so tests can check the words.
 
 import '../explore/fog.dart';
+import '../game/board_letters.dart';
 import '../letterra/planet.dart';
 import '../village/village_save.dart';
 import '../village/village_save_migration.dart';
@@ -46,10 +47,7 @@ Band? savedRegion(VillageSaveData saved, {required int rackSize}) {
   final cleared = village.cleared;
   return regionOf(
     fog: cleared == null ? null : FogMap.fromBase64(cleared),
-    letters: [
-      for (var i = 0; i < village.boardCells.length; i++)
-        if (village.boardCells[i] != null) i,
-    ],
+    letters: village.boardCells.letterCells,
   );
 }
 

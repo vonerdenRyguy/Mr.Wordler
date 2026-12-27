@@ -1,12 +1,9 @@
-import 'dart:convert';
-
-import 'package:shared_preferences/shared_preferences.dart';
-
 import '../explore/island_map.dart';
+import '../game/board_letters.dart';
 import '../game/word_runs.dart' show HeldRun, WordRun;
 import '../players/players.dart';
+import '../util/saved_state.dart';
 import '../villagers/village_book.dart';
-import '../util/keep_unreadable.dart';
 
 // Everything needed to resume a village exactly where it was left: the
 // board/rack/pool (so structures can be re-derived and play continues
@@ -324,7 +321,10 @@ class VillageSaveData {
       );
 
   Map<String, dynamic> toJson() => {
-        'boardCells': boardCells,
+        // Only the squares with a letter: the whole board is a megabyte of
+        // empty ones, and this is written after every letter you place.
+        'boardSize': boardCells.length,
+        'letters': {for (final e in boardCells.letters.entries) '${e.key}': e.value},
         'rackCells': rackCells,
         'pool': pool,
         'dealtLetters': dealtLetters,
@@ -386,7 +386,7 @@ class VillageSaveData {
       };
 
   factory VillageSaveData.fromJson(Map<String, dynamic> json) => VillageSaveData(
-        boardCells: (json['boardCells'] as List).map((e) => e as String?).toList(),
+        boardCells: _boardFrom(json),
         rackCells: (json['rackCells'] as List).map((e) => e as String?).toList(),
         pool: (json['pool'] as List).cast<String>(),
         dealtLetters: (json['dealtLetters'] as List).cast<String>(),
@@ -464,6 +464,16 @@ class VillageSaveData {
 /// The village's rack holds this many letters.
 const int kVillageRackSize = 10;
 
+/// The board of a save. Saves from before 2026-12-27 hold every square, empty
+/// ones too (`boardCells`).
+List<String?> _boardFrom(Map<String, dynamic> json) {
+  final whole = json['boardCells'] as List?;
+  if (whole != null) return whole.cast<String?>().toList();
+  final board = List<String?>.filled(json['boardSize'] as int, null);
+  (json['letters'] as Map<String, dynamic>).forEach((square, letter) => board[int.parse(square)] = letter as String);
+  return board;
+}
+
 // Persists the Infinite Estate village as a single JSON blob via
 // shared_preferences, matching the app's existing local-storage pattern.
 class VillageSaveController {
@@ -473,28 +483,12 @@ class VillageSaveController {
 
   final String _key;
 
-  Future<VillageSaveData?> load() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_key);
-    if (raw == null) return null;
-    try {
-      return VillageSaveData.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-    } catch (_) {
-      // Corrupt/old save data -- treat as "no save" rather than crash.
-      await keepUnreadable(prefs, _key, raw);
-      return null;
-    }
-  }
+  Future<VillageSaveData?> load() =>
+      readSaved(_key, (json) => VillageSaveData.fromJson(json as Map<String, dynamic>));
 
-  Future<void> save(VillageSaveData data) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_key, jsonEncode(data.toJson()));
-  }
+  Future<void> save(VillageSaveData data) => writeSaved(_key, data.toJson());
 
   /// Keeps a copy of [data] aside, before the village moves house (spec-19).
   /// Nothing in the app reads it back.
-  Future<void> backUp(VillageSaveData data) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('${_key}_beforeSlide', jsonEncode(data.toJson()));
-  }
+  Future<void> backUp(VillageSaveData data) => writeSaved('${_key}_beforeSlide', data.toJson());
 }

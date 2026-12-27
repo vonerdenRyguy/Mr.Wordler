@@ -28,6 +28,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'home_test_helpers.dart';
 import 'widget_test.dart' show loadAppFonts;
+import 'saved_board.dart';
 
 const _me = Player(id: kFirstPlayerId, name: 'Me', colorIndex: 0);
 const _sam = Player(id: 'p2', name: 'Sam', colorIndex: 1);
@@ -297,6 +298,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("Sam's village"), findsNothing);
     final saved = jsonDecode((await SharedPreferences.getInstance()).getString('p2_infiniteEstateVillageSave')!);
-    expect(saved['boardCells'], board);
+    expect(savedBoard(saved), board);
   });
 }

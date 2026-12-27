@@ -163,12 +163,6 @@ abstract class TownThing {
       at(-wide / 2 - 0.1, 0),
     ], true);
 
-  /// Everywhere on the screen but here.
-  Path get notHere => Path()
-    ..fillType = PathFillType.evenOdd
-    ..addRect((Offset.zero & proj.size).inflate(200))
-    ..addPath(outline, Offset.zero);
-
   void paint(Canvas canvas, {required int Function(int cell) colorOf});
 
   /// Lays the part of picture [name] between heights [y0] and [y1] and from

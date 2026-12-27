@@ -31,6 +31,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'home_test_helpers.dart';
 import 'widget_test.dart' show loadAppFonts;
+import 'saved_board.dart';
 
 const _key = 'infiniteEstateVillageSave';
 const _seed = VillageSaveData.kDefaultMapSeed;
@@ -262,7 +263,7 @@ void main() {
     expect(s.containsKey('starStart'), isFalse);
     expect(s['bandsReached'], isNotEmpty);
     for (var i = 0; i < 4; i++) {
-      expect((s['boardCells'] as List)[_c(459, 248 + i)], 'WELL'[i]);
+      expect(savedBoard(s)[_c(459, 248 + i)], 'WELL'[i]);
     }
   });
 

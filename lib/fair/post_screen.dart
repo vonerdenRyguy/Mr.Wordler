@@ -134,17 +134,20 @@ class _PostScreenState extends ConsumerState<PostScreen> {
   void _maybeMrWSpell(PostTable table, Post post) {
     if (post.to != kPostMrW || !post.isSent || post.done || _thinking) return;
     _thinking = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await Future<void>.delayed(Duration(milliseconds: _reduce ? 200 : 900));
-      if (!mounted) return;
-      final cur = ref.read(postTableProvider).byId(post.id);
-      if (cur != null && !cur.done) {
-        await ref.read(postActionsProvider).save(mrWSpell(_data!, cur, _isWord!, _rng));
-      }
-      if (!mounted) return;
-      playSfx(context, Sfx.word);
-      setState(() => _thinking = false);
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _mrWSpells(post));
+  }
+
+  // He thinks for a moment, then writes his word.
+  Future<void> _mrWSpells(Post post) async {
+    await Future<void>.delayed(Duration(milliseconds: _reduce ? 200 : 900));
+    if (!mounted) return;
+    final cur = ref.read(postTableProvider).byId(post.id);
+    if (cur != null && !cur.done) {
+      await ref.read(postActionsProvider).save(mrWSpell(_data!, cur, _isWord!, _rng));
+    }
+    if (!mounted) return;
+    playSfx(context, Sfx.word);
+    setState(() => _thinking = false);
   }
 
   // --- Mr. W helps a quiet partner (online) ---
@@ -160,15 +163,7 @@ class _PostScreenState extends ConsumerState<PostScreen> {
   Future<void> _mrWHelps(Post post) async {
     if (_thinking) return;
     _thinking = true;
-    await Future<void>.delayed(Duration(milliseconds: _reduce ? 200 : 900));
-    if (!mounted) return;
-    final cur = ref.read(postTableProvider).byId(post.id);
-    if (cur != null && !cur.done) {
-      await ref.read(postActionsProvider).save(mrWSpell(_data!, cur, _isWord!, _rng));
-    }
-    if (!mounted) return;
-    playSfx(context, Sfx.word);
-    setState(() => _thinking = false);
+    await _mrWSpells(post);
   }
 
   // --- spelling ---

@@ -1,3 +1,4 @@
+import '../game/board_letters.dart';
 import '../villagers/families.dart' show isKid, parentsOf;
 import '../game/word_runs.dart';
 import '../letterra/planet.dart';
@@ -164,8 +165,8 @@ Set<int> homeCellsOf(Iterable<BlockHome> homes) => {for (final h in homes) ...h.
 
 /// The letters holding up homes on a saved board, leaving out [loose] ones.
 Set<int> houseCellsOnBoard(List<String?> cells, Set<int>? loose) => homeCellsOf(blockHomesOn({
-      for (var i = 0; i < cells.length; i++)
-        if (cells[i] != null && !(loose?.contains(i) ?? false)) i,
+      for (final i in cells.letterCells)
+        if (!(loose?.contains(i) ?? false)) i,
     }));
 
 /// For each kind, how many homes are at least that good.

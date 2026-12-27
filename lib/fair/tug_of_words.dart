@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import '../components/bananagramsTiles.dart';
+import '../components/letter_generator.dart';
 import '../game/balanced_draw.dart';
 import '../settings/word_level.dart';
 

@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -11,6 +9,7 @@ import '../screens/infinite_estate_screen.dart' show InfiniteEstateScreen;
 import '../people/person_view.dart';
 import '../settings/word_level.dart';
 import '../ui/tokens.dart';
+import '../util/saved_state.dart';
 import '../village/village_save.dart';
 import 'players.dart';
 
@@ -40,22 +39,16 @@ class PlayerSummary {
 
   static Future<PlayerSummary> load(Player player, DateTime now) async {
     final prefs = await SharedPreferences.getInstance();
-    Map<String, dynamic> json(String key) {
-      try {
-        final raw = prefs.getString('${player.prefix}$key');
-        return raw == null ? const {} : jsonDecode(raw) as Map<String, dynamic>;
-      } catch (_) {
-        return const {};
-      }
-    }
+    Future<Map<String, dynamic>> saved(String key) async =>
+        await readSaved('${player.prefix}$key', (json) => json as Map<String, dynamic>) ?? const {};
 
-    final portfolio = json('portfolioData');
-    final daily = json('dailyChallengeData');
-    final village = json('infiniteEstateVillageSave');
+    final portfolio = await saved('portfolioData');
+    final daily = await saved('dailyChallengeData');
+    VillageSaveData? village;
     Band? region;
     try {
-      final saved = await VillageSaveController(prefix: player.prefix).load();
-      if (saved != null) region = savedRegion(saved, rackSize: InfiniteEstateScreen.rackSize);
+      village = await VillageSaveController(prefix: player.prefix).load();
+      if (village != null) region = savedRegion(village, rackSize: InfiniteEstateScreen.rackSize);
     } catch (_) {
       // A save that can't be read says nothing about how far they are.
     }
@@ -64,7 +57,7 @@ class PlayerSummary {
       portfolioLevel: levelInfoForXp(portfolio['totalXp'] as int? ?? 0).level,
       coins: portfolio['currency'] as int? ?? 0,
       playedToday: daily['lastPlayedDateKey'] == dailyDateKey(now),
-      journal: ((village['standing'] ?? village['discoveredWords']) as List?)?.length ?? 0,
+      journal: village?.builtNow.length ?? 0,
       region: region,
     );
   }

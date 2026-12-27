@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../explore/fog.dart';
+import '../game/board_letters.dart';
 import '../game/word_runs.dart' show HeldRun, WordRun;
 import '../letterra/planet.dart';
 import '../letterra/slide.dart';
@@ -117,10 +118,7 @@ VillageSaveData migrateVillageSave(
   // ── v2 → v3 ─────────────────────────────────────────────────────────────
   if (data.saveVersion < 3) {
     // Collect every occupied board cell.
-    final occupiedCells = <int>[];
-    for (var i = 0; i < data.boardCells.length; i++) {
-      if (data.boardCells[i] != null) occupiedCells.add(i);
-    }
+    final occupiedCells = data.boardCells.letterCells;
 
     // Clear fog in a Chebyshev-3 radius around each occupied cell (the
     // non-Sprout default; we don't know the level at migration time).
@@ -309,10 +307,7 @@ VillageSaveData moveOutward(
 /// harbor neither it nor its family holds).
 bool hasLettersInSea(VillageSaveData data, {required int slot, int boardWidth = 500}) {
   final land = {slot, ...data.landSlots};
-  for (var i = 0; i < data.boardCells.length; i++) {
-    if (data.boardCells[i] != null && isSeaFor(i ~/ boardWidth, i % boardWidth, land)) return true;
-  }
-  return false;
+  return data.boardCells.letterCells.any((i) => isSeaFor(i ~/ boardWidth, i % boardWidth, land));
 }
 
 /// spec-19: slides the village, as one piece, from its harbor to harbor [to]
@@ -339,10 +334,7 @@ VillageSaveData moveToHarbor(
     final all = {...data.landSlots, ...land};
     return all.length == data.landSlots.length ? data : data.copyWith(landSlots: all);
   }
-  final letters = [
-    for (var i = 0; i < data.boardCells.length; i++)
-      if (data.boardCells[i] != null) i,
-  ];
+  final letters = data.boardCells.letterCells;
   final cleared = data.cleared == null ? null : FogMap.fromBase64(data.cleared!);
   final by = slideOffset(
     letters: letters,
@@ -373,10 +365,7 @@ VillageSaveData landOnShore(
   int boardHeight = 500,
 }) {
   if (!hasLettersInSea(data, slot: slot, boardWidth: boardWidth)) return data;
-  final letters = [
-    for (var i = 0; i < data.boardCells.length; i++)
-      if (data.boardCells[i] != null) i,
-  ];
+  final letters = data.boardCells.letterCells;
   final land = {slot, ...data.landSlots};
   final angle = slotAngle(slot);
   for (var up = 1; up <= 200; up++) {
@@ -431,8 +420,7 @@ VillageSaveData turnVillage(VillageSaveData data, int quarters, {int boardWidth 
   final q = quarters % 4;
   if (q == 0) return data;
   var minR = boardHeight, maxR = -1, minC = boardWidth, maxC = -1;
-  for (var i = 0; i < data.boardCells.length; i++) {
-    if (data.boardCells[i] == null) continue;
+  for (final i in data.boardCells.letterCells) {
     final r = i ~/ boardWidth, c = i % boardWidth;
     minR = math.min(minR, r);
     maxR = math.max(maxR, r);
@@ -463,8 +451,8 @@ VillageSaveData turnVillage(VillageSaveData data, int quarters, {int boardWidth 
   }
 
   final lettersNow = <int>[
-    for (var i = 0; i < data.boardCells.length; i++)
-      if (data.boardCells[i] != null && turned(i) != null) turned(i)!,
+    for (final i in data.boardCells.letterCells)
+      if (turned(i) case final to?) to,
   ];
   final fog = FogMap.fromBase64(data.cleared ?? FogMap.empty(boardWidth: boardWidth, boardHeight: boardHeight).toBase64(),
           boardWidth: boardWidth, boardHeight: boardHeight)
@@ -484,9 +472,7 @@ VillageSaveData _remapVillage(
   final board = List<String?>.filled(data.boardCells.length, null);
   final pool = List<String>.from(data.pool);
   final dealt = List<String>.from(data.dealtLetters);
-  for (var i = 0; i < data.boardCells.length; i++) {
-    final letter = data.boardCells[i];
-    if (letter == null) continue;
+  for (final MapEntry(key: i, value: letter) in data.boardCells.letters.entries) {
     final to = shift(i);
     if (to == null) {
       pool.add(letter);

@@ -44,10 +44,3 @@ const List<Neighborhood> kNeighborhoods = [
     perkDescription: 'One free trade-in per round',
   ),
 ];
-
-Neighborhood? neighborhoodById(String id) {
-  for (final n in kNeighborhoods) {
-    if (n.id == id) return n;
-  }
-  return null;
-}

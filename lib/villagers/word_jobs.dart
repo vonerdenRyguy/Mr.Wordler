@@ -1,12 +1,10 @@
-import 'dart:convert';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../daily/daily_seed.dart';
 import '../players/players.dart';
 import '../settings/word_level.dart';
+import '../util/saved_state.dart';
 
 // More buildings with a word job (spec-43), once a day each, like the Garden's:
 // the MILL joins two words into one (SUN + FLOWER), the DOCK ties up the boats
@@ -177,28 +175,17 @@ Map<String, int> _ints(Object? m) => {
     };
 
 /// Saved per player as `wordJobsData`; null until it is read.
-class WordJobsController extends StateNotifier<WordJobsData?> {
-  WordJobsController() : super(null) {
-    ready = _load();
-  }
+class WordJobsController extends SavedController<WordJobsData?> {
+  WordJobsController() : super(null, saveKey: PlayerKeys.of('wordJobsData'));
 
-  final String _key = PlayerKeys.of('wordJobsData');
-  late final Future<void> ready;
+  @override
+  WordJobsData fromSaved(Object? json) => WordJobsData.fromJson(json as Map<String, dynamic>);
 
-  Future<void> _load() async {
-    final raw = (await SharedPreferences.getInstance()).getString(_key);
-    if (!mounted) return;
-    try {
-      state = raw == null ? const WordJobsData() : WordJobsData.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-    } catch (_) {
-      state = const WordJobsData();
-    }
-  }
+  @override
+  Object toSaved(WordJobsData? state) => state!.toJson();
 
-  void _set(WordJobsData d) {
-    state = d;
-    SharedPreferences.getInstance().then((p) => p.setString(_key, jsonEncode(d.toJson())));
-  }
+  @override
+  WordJobsData get whenNothingSaved => const WordJobsData();
 
   /// [pick] was right for today's [round] of [kind] (by default the current
   /// one).
@@ -209,7 +196,7 @@ class WordJobsController extends StateNotifier<WordJobsData?> {
     final today = dailyDateKey(now), so = d.pickedToday(kind, now, round: r);
     if (so.contains(pick)) return;
     final sameDay = d.day == today;
-    _set(WordJobsData(
+    change(WordJobsData(
       doneOn: d.doneOn,
       day: today,
       picked: {
@@ -231,7 +218,7 @@ class WordJobsController extends StateNotifier<WordJobsData?> {
     if (d == null) return false;
     final r = round ?? d.roundsToday(kind, now);
     if (d.roundsToday(kind, now) != r || d.pickedToday(kind, now, round: r).length < kJobPicks) return false;
-    _set(WordJobsData(
+    change(WordJobsData(
       doneOn: {...d.doneOn, kind.name: dailyDateKey(now)},
       day: d.day,
       picked: d.picked,
