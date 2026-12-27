@@ -111,7 +111,7 @@ void main() {
     expect((json['boardCells'] as List).whereType<String>().join(), 'WELL');
   });
 
-  testWidgets('leaving puts loose letters back in the rack; the next visit says so once', (tester) async {
+  testWidgets('leaving puts unused letters back and says so at once', (tester) async {
     SharedPreferences.setMockInitialValues({_key: jsonEncode(_save(version: 7, tidied: true))});
     await openVillage(tester);
     // Already tidied, so the stray Q is still on the board and no note shows.
@@ -119,16 +119,27 @@ void main() {
     expect((await savedJson())['boardCells'][_qCell], 'Q');
 
     await leave(tester);
+    expect(find.textContaining('1 unused letter is back in your bag.'), findsOneWidget);
     var json = await savedJson();
     expect((json['boardCells'] as List)[_qCell], isNull);
     expect((json['rackCells'] as List).whereType<String>().length, 10);
     expect(json['bag'], ['Q']);
-    expect(json['looseNote'], 1);
+    expect(json['looseNote'], 0);
 
     await tester.tap(find.byKey(const ValueKey('home-my-village')));
     await pumpVillage(tester);
-    expect(sawNote, isTrue);
-    json = await savedJson();
-    expect(json['looseNote'], 0);
+    expect(sawNote, isFalse);
+  });
+
+  testWidgets('going to the planet takes unused letters back too', (tester) async {
+    SharedPreferences.setMockInitialValues({_key: jsonEncode(_save(version: 7, tidied: true))});
+    await openVillage(tester);
+    await tester.tap(find.byKey(const ValueKey('words-planet')));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('1 unused letter is back in your bag.'), findsOneWidget);
+    final json = await savedJson();
+    expect((json['boardCells'] as List)[_qCell], isNull);
+    expect((json['boardCells'] as List).whereType<String>().join(), 'WELL');
+    expect(json['bag'], ['Q']);
   });
 }

@@ -1,5 +1,3 @@
-import 'grid_game_state.dart' show kBagSize;
-
 // A straight line of 2+ letters on the board, across or down.
 class WordRun {
   final String word;
@@ -411,9 +409,10 @@ bool _stillThere(WordRun r, List<String?> cells) {
 
 /// Moves the letters at [cells] from [board] to the player: into empty
 /// base rack slots (index < [rackSize]) first, then into the letter bag.
-/// What a full bag ([kBagSize]) can't take is in `back`, for the pool.
+/// None is ever lost: the player's own letters come back even to a full bag,
+/// which then empties itself (see moveTile).
 /// Pure: returns new lists and leaves the inputs alone.
-({List<String?> board, List<String?> rack, List<String> bag, List<String> back, int count}) returnLoose(
+({List<String?> board, List<String?> rack, List<String> bag, int count}) returnLoose(
   List<String?> board,
   List<String?> rack,
   List<String> bag,
@@ -423,7 +422,6 @@ bool _stillThere(WordRun r, List<String?> cells) {
   final newBoard = List<String?>.from(board);
   final newRack = List<String?>.from(rack);
   final newBag = List<String>.from(bag);
-  final back = <String>[];
   var count = 0;
   for (final i in cells.toList()..sort()) {
     final letter = newBoard[i];
@@ -437,11 +435,11 @@ bool _stillThere(WordRun r, List<String?> cells) {
       }
     }
     if (empty == -1) {
-      (newBag.length < kBagSize ? newBag : back).add(letter);
+      newBag.add(letter);
     } else {
       newRack[empty] = letter;
     }
     count++;
   }
-  return (board: newBoard, rack: newRack, bag: newBag, back: back, count: count);
+  return (board: newBoard, rack: newRack, bag: newBag, count: count);
 }

@@ -1957,10 +1957,30 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     final stray = {..._strayCells}..removeAll(_protectedCells());
     if (_restoring || stray.isEmpty) return;
     final g = _lastGrid;
-    if (g == null) return;
+    // (A letter put down this very moment may have finished a word.)
+    if (g == null || !identical(g.boardCells, _scannedBoard)) return;
     final moved = returnLoose(g.boardCells, g.rackCells, g.bag, stray, rackSize: InfiniteEstateScreen.rackSize);
     if (moved.count == 0) return;
-    _saveController.save(_snapshot(g, board: moved.board, rack: moved.rack, bag: moved.bag, back: moved.back, note: _looseNote + moved.count));
+    _saveController.save(_snapshot(g, board: moved.board, rack: moved.rack, bag: moved.bag, note: _looseNote + moved.count));
+  }
+
+  /// Leaving the build area: letters in no word go back to the player, here
+  /// and now. Returns how many.
+  Future<int> _takeBackUnused() async {
+    if (_restoring) return 0;
+    bool read() =>
+        !_computingStructures && identical(ref.read(gridGameControllerProvider).boardCells, _scannedBoard);
+    // The last letter put down may just have finished a word: read it first.
+    for (var i = 0; i < 20 && !read(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 25));
+      if (!mounted) return 0;
+    }
+    if (!read()) return 0;
+    final n = ref
+        .read(gridGameControllerProvider.notifier)
+        .returnCellsToBag({..._strayCells}..removeAll(_protectedCells()));
+    _strayCells = const {};
+    return n;
   }
 
   // Squares the tidy-up never touches: found specials, the squares villagers
@@ -1984,12 +2004,12 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   }
 
   VillageSaveData _snapshot(GridGameState gridState,
-      {List<String?>? board, List<String?>? rack, List<String>? bag, List<String> back = const [], int? note}) {
+      {List<String?>? board, List<String?>? rack, List<String>? bag, int? note}) {
     _lastGrid = gridState;
     return (VillageSaveData(
       boardCells: board ?? gridState.boardCells,
       rackCells: rack ?? gridState.rackCells,
-      pool: [...gridState.pool, ...back],
+      pool: gridState.pool,
       dealtLetters: gridState.dealtLetters,
       lastCashedOutScore: _lastCashedOutScore,
       reachedLandmarks: _reachedLandmarks,
@@ -2802,7 +2822,14 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   }
 
   // Words' Planet button: down in your streets, at the same spot.
-  void _openPlanet() {
+  Future<void> _openPlanet() async {
+    final back = await _takeBackUnused();
+    if (!mounted) return;
+    if (back > 0) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(unusedLettersNote(back))));
+    }
     final viewport = _boardViewportSize;
     var cell = _harborIndex;
     if (viewport != null) {
@@ -3684,6 +3711,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   Future<void> _leaveVillage() async {
     if (_cashingOut) return;
     _cashingOut = true;
+    final back = await _takeBackUnused();
+    if (!mounted) return;
     final coins = _restoring ? 0 : (_score - _lastCashedOutScore).clamp(0, 1 << 30) ~/ 20;
     ref.read(modeStatsProvider.notifier).reportInfiniteEstateScore(_score);
     if (coins > 0) {
@@ -3693,10 +3722,14 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       await _saveVillage();
     }
     if (!mounted) return;
-    if (coins > 0) {
+    if (coins > 0 || back > 0) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('+$coins coins for growing your village')));
+        ..showSnackBar(SnackBar(
+            content: Text([
+          if (coins > 0) '+$coins coins for growing your village.',
+          if (back > 0) unusedLettersNote(back),
+        ].join(' '))));
     }
     _cashingOut = false;
     Navigator.of(context).pop();
