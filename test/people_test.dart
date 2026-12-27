@@ -39,7 +39,7 @@ void main() {
     expect(PersonLook.parse(null), isNull);
     expect(PersonLook.parse('hello'), isNull);
     // From a newer game: parts this one doesn't have become plain ones.
-    final odd = PersonLook.parse('99,mohawk,-3,smile,none,cape,4,halo,1,none')!;
+    final odd = PersonLook.parse('99,beehive,-3,smile,none,cape,4,halo,1,none')!;
     expect(odd.hair, 'short');
     expect(odd.hat, 'none');
     expect(odd.clothes, 'tile');
@@ -114,6 +114,36 @@ void main() {
     expect(seen!.members.single.look, startsWith('1,bald'));
   });
 
+  test('an old look still reads, a new one keeps its eyes and lashes, and ready-made people are real', () {
+    final old = PersonLook.parse('3,curly,0,grin,none,hoodie,5,crown,2,round')!;
+    expect((old.kind, old.eyes, old.hair), (PersonKind.boy, 0, 'curly'));
+    for (final kind in PersonKind.values) {
+      expect(kind.people.toSet().length, 12);
+      for (final who in kind.people) {
+        expect(who.kind, kind);
+        expect(PersonLook.parse(who.code), who);
+        // Every part has its picture.
+        final names = [for (final p in partsOf(who)) p.name];
+        for (final need in ['face_${who.face}_plain', if (who.hair != 'bald' && who.hat != 'scarf') 'hair_${who.hair}']) {
+          expect(names, contains(need));
+          expect(kPersonParts, contains(need));
+        }
+        expect(names.contains('face_${who.face}_lash'), kind == PersonKind.girl);
+      }
+    }
+    for (final h in kHairStyles.keys.where((h) => h != 'bald')) {
+      expect(kPersonParts, contains('hair_$h'));
+    }
+    for (final c in kClothes.keys) {
+      expect(kPersonParts.keys.any((k) => k.startsWith('clothes_${c}_')), isTrue, reason: c);
+    }
+    for (final f in kFaces.keys) {
+      expect(kPersonParts, contains('face_${f}_plain'));
+    }
+    // Short enough for the family's server.
+    expect(PersonLook.surprise(math.Random(1)).code, matches(RegExp(r'^[0-9a-z,]{1,120}$')));
+  });
+
   test('drawing order: a raised arm in front, no arm twice, hair away under a scarf', () {
     const look = PersonLook(hat: 'scarf', hair: 'long');
     final names = [for (final p in partsOf(look, wave: true)) p.name];
@@ -137,7 +167,7 @@ void main() {
     ));
     await tester.tap(find.text('go'));
     await tester.pumpAndSettle();
-    for (final tab in ['skin', 'hair', 'face', 'clothes', 'glasses', 'hat']) {
+    for (final tab in ['people', 'hair', 'face', 'clothes', 'glasses', 'hat']) {
       await tester.tap(find.byKey(ValueKey('person-tab-$tab')));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);

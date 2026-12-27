@@ -68,7 +68,7 @@ void main() {
   });
 
   for (final (name, tab, size, text) in [
-    ('skin', 'skin', _phone, 1.15),
+    ('people', 'people', _phone, 1.15),
     ('hair', 'hair', _phone, 1.15),
     ('face', 'face', _phone, 1.15),
     ('clothes', 'clothes', _phone, 1.15),

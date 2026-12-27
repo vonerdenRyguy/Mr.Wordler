@@ -23,6 +23,7 @@ class WordLevelScreen extends ConsumerStatefulWidget {
   /// What the level changes, said on the screen.
   static const intro = 'Your word level sets the size of your Daily puzzle and the words your villagers wish for. '
       'It is not a test, and you can change it any time in Settings.';
+  static const firstIntro = 'How big should your words be? You can change it any time in Settings.';
   static const ownLevel = 'Everyone on this phone has their own level.';
 
   @override
@@ -51,15 +52,19 @@ class _WordLevelScreenState extends ConsumerState<WordLevelScreen> {
             child: ListView(
               padding: const EdgeInsets.all(WSize.screenPadding),
               children: [
-                const Text(WordLevelScreen.intro, key: ValueKey('level-intro'), style: WText.body),
-                const SizedBox(height: WSize.gap1),
-                const Text(WordLevelScreen.ownLevel, style: WText.bodyBold),
+                Text(widget.firstTime ? WordLevelScreen.firstIntro : WordLevelScreen.intro,
+                    key: const ValueKey('level-intro'), style: WText.body),
+                if (!widget.firstTime) ...const [
+                  SizedBox(height: WSize.gap1),
+                  Text(WordLevelScreen.ownLevel, style: WText.bodyBold),
+                ],
                 const SizedBox(height: WSize.gap3),
                 for (final level in WordLevel.values)
                   Padding(
                     padding: const EdgeInsets.only(bottom: WSize.gap3),
                     child: _LevelCard(
                       level: level,
+                      firstTime: widget.firstTime,
                       selected: level == _picked,
                       onTap: () => setState(() => _picked = level),
                     ),
@@ -87,19 +92,29 @@ class _WordLevelScreenState extends ConsumerState<WordLevelScreen> {
 }
 
 class _LevelCard extends StatelessWidget {
-  const _LevelCard({required this.level, required this.selected, required this.onTap});
+  const _LevelCard({required this.level, required this.firstTime, required this.selected, required this.onTap});
 
   final WordLevel level;
+
+  /// Someone new only needs to know how long the words are.
+  final bool firstTime;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final info = level.info;
+    final example = switch (level) {
+      WordLevel.sprout => 'Short words, like CAT.',
+      WordLevel.explorer => 'Medium words, like TIGER.',
+      WordLevel.wordsmith => 'Long words, like PENGUIN.',
+    };
     return Semantics(
       button: true,
       selected: selected,
-      label: '${info.name}. ${info.howItPlays} ${info.summary} ${info.goodFor}.',
+      label: firstTime
+          ? '${info.name}. $example ${info.goodFor}.'
+          : '${info.name}. ${info.howItPlays} ${info.summary} ${info.goodFor}.',
       excludeSemantics: true,
       child: ChunkyCard(
         color: selected ? WColors.sunTint : WColors.card,
@@ -122,8 +137,8 @@ class _LevelCard extends StatelessWidget {
                       ],
                     ],
                   ),
-                  Text(info.howItPlays, style: WText.bodyBold.copyWith(fontSize: 15)),
-                  Text(info.summary, style: WText.body.copyWith(fontSize: 15)),
+                  Text(firstTime ? example : info.howItPlays, style: WText.bodyBold.copyWith(fontSize: firstTime ? 17 : 15)),
+                  if (!firstTime) Text(info.summary, style: WText.body.copyWith(fontSize: 15)),
                   Text(info.goodFor, style: WText.label),
                 ],
               ),

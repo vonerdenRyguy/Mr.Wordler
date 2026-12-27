@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../settings/settings_controller.dart';
 import '../ui/chunky_button.dart';
 import '../ui/tokens.dart';
 import 'app_update.dart';
@@ -35,7 +36,9 @@ class _UpdateBannerState extends ConsumerState<UpdateBanner> with WidgetsBinding
   @override
   Widget build(BuildContext context) {
     final u = ref.watch(appUpdateProvider);
-    final shown = u.stage != UpdateStage.none;
+    // Never over the opening story or the first tour.
+    final started = ref.watch(settingsProvider.select((s) => s.loaded && s.homeIntroSeen && s.storySeen));
+    final shown = started && u.stage != UpdateStage.none;
     return Align(
       alignment: Alignment.topCenter,
       child: AnimatedSlide(

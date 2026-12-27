@@ -45,7 +45,7 @@ import '../game/grid_providers.dart';
 import '../game/held_tile.dart';
 import '../game/tile_location.dart';
 import '../game/word_landing_banner.dart' show showLandingHint, showLandingXp;
-import '../game/word_landing.dart' show fixedLettersProvider, readingTurnProvider, startCellProvider, wordCheckProvider;
+import '../game/word_landing.dart' show fixedLettersProvider, readingTurnProvider, startCellProvider, tileLandingProvider, wordCheckProvider;
 import '../game/word_runs.dart';
 import '../online/family_online_controller.dart';
 import '../online/family_planet.dart';
@@ -197,6 +197,7 @@ class InfiniteEstateScreen extends StatelessWidget {
           ),
         ),
         startCellProvider.overrideWith((ref) => null),
+        guideSpotProvider.overrideWith((ref) => null),
         fixedLettersProvider.overrideWith((ref) => const {}),
         readingTurnProvider.overrideWith((ref) => 0),
       ],
@@ -282,6 +283,18 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   bool _starStart = false;
   bool _starDone = false;
   bool get _starActive => _starStart && !_starDone;
+
+  /// After the very first word: what to do next, until someone moves in or it
+  /// is plain they have got it.
+  String? get _nextStep {
+    if (!_starStart || _starActive || !_scanned || !_book.isEmpty) return null;
+    return switch (_myRuns.length) {
+      0 => null,
+      1 => 'Now cross a new word over ${_myRuns.first.word}. Words share letters!',
+      < 7 => 'Someone is stuck nearby! Reach them with a word to help them out.',
+      _ => null,
+    };
+  }
   late int _starCell = _harborIndex;
   Set<int> _offStarCells = const {};
   // Regions already celebrated (see regions.dart).
@@ -2253,6 +2266,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         if (mine.any((r) => r.positions.contains(_starCell))) {
           _starDone = true;
           ref.read(startCellProvider.notifier).state = null;
+          ref.read(guideSpotProvider.notifier).state = null;
           await _saveVillage();
           if (!mounted) return;
         } else {
@@ -2342,7 +2356,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 
   FirstTip? _firstTipNow() {
     bool want(FirstTip t) => firstTipWanted(ref, t);
-    if (want(FirstTip.village)) return FirstTip.village;
+    // (Where the first word is walked through, that says it all.)
+    if (!(_starStart && harborTurn(_slot) == 0) && want(FirstTip.village)) return FirstTip.village;
     if (!_book.isEmpty && want(FirstTip.villager)) return FirstTip.villager;
     if ((!_book.isEmpty || _homes.isNotEmpty) && want(FirstTip.villagerHome)) return FirstTip.villagerHome;
     if ((_bandsReached ?? const {}).any((b) => b >= 2) && want(FirstTip.newRegion)) return FirstTip.newRegion;
@@ -2352,10 +2367,13 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       return FirstTip.riddleStone;
     }
     if (_viewMode == _ViewMode.planet) {
+      if (want(FirstTip.planet)) return FirstTip.planet;
       if (_openAsks().isNotEmpty && want(FirstTip.villagerAsk)) return FirstTip.villagerAsk;
       if (!_book.isEmpty && want(FirstTip.townLife)) return FirstTip.townLife;
     } else if (ref.read(gridGameControllerProvider).bag.isNotEmpty && want(FirstTip.letterBag)) {
       return FirstTip.letterBag;
+    } else if (_myRuns.length >= 3 && want(FirstTip.swap)) {
+      return FirstTip.swap;
     }
     return null;
   }
@@ -2561,7 +2579,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
             message: [
               if (first) ...[
                 'Your word became a real ${names.first.toLowerCase()}!',
-                'Me shows every word that builds.',
+                'Tap Planet to see it up close.',
               ] else ...[
                 if (what != null) what,
                 if (nextChestLine(_built) case final next?) next else 'Tap ${names.length == 1 ? 'it' : 'them'} to see more.',
@@ -3900,8 +3918,19 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                               onRefusedDrop: _explainRefusedDrop,
                             ),
                           ),
-                          if (_starActive)
-                            const Positioned(top: 8, left: 12, right: 12, child: IgnorePointer(child: _StarHint())),
+                          if (_starActive || _nextStep != null)
+                            Positioned(
+                              top: 8,
+                              left: 12,
+                              right: 12,
+                              child: IgnorePointer(
+                                child: _FirstSteps(
+                                  star: _starActive ? _starCell : null,
+                                  guide: harborTurn(_slot) == 0,
+                                  after: _nextStep,
+                                ),
+                              ),
+                            ),
                           // spec-19: whose letters are in view.
                           Positioned(
                             right: 8,
@@ -4004,19 +4033,102 @@ class _WhileMovingState extends State<_WhileMoving> {
       AnimatedOpacity(opacity: _shown ? 1 : 0, duration: const Duration(milliseconds: 300), child: widget.child);
 }
 
-/// What a brand-new village says until its first word is down.
-class _StarHint extends ConsumerWidget {
-  const _StarHint();
+/// What Mr. W says in a brand-new village, and what he points at: [kFirstWord]
+/// letter by letter, then a second word, then someone who is stuck nearby.
+typedef FirstStep = ({String text, TileLocation? spot});
+
+/// The next step of the first word, from what is on the board from the [star]
+/// on, what is in the rack and what is [held].
+FirstStep firstWordStep(GridGameState s, int star, TileLocation? held, {required bool guide}) {
+  const plain = (text: 'Your first word must cover the gold star', spot: null);
+  if (!guide) return plain;
+  final down = [for (var i = 0; i < s.boardCells.length; i++) if (s.boardCells[i] != null) i];
+  // Anything else on the board: they are on their own way, and that's fine.
+  for (final i in down) {
+    final at = i - star;
+    if (at < 0 || at >= kFirstWord.length || s.boardCells[i] != kFirstWord[at]) return plain;
+  }
+  // The first letter still missing, whichever order they went in.
+  final missing = [for (var i = 0; i < kFirstWord.length; i++) if (s.boardCells[star + i] == null) i];
+  if (missing.isEmpty) return (text: 'You spelled $kFirstWord!', spot: null);
+  final n = missing.first;
+  final rest = [...s.rackCells];
+  for (final letter in missing.map((i) => kFirstWord[i])) {
+    final at = rest.indexOf(letter);
+    if (at < 0) return plain;
+    rest[at] = null;
+  }
+  final letter = kFirstWord[n], square = TileLocation(TileZone.board, star + n);
+  if (held != null && s.letterAt(held) == letter) {
+    return (text: n == 0 ? 'Now tap the gold star!' : 'Now tap the square after the ${kFirstWord[n - 1]}.', spot: square);
+  }
+  return (
+    text: switch (missing.length) {
+      3 => "Let's spell $kFirstWord! First, tap the $letter.",
+      2 => 'Good! Now tap the $letter.',
+      _ => 'One more: tap the $letter.',
+    },
+    spot: TileLocation(TileZone.rack, s.rackCells.indexOf(letter)),
+  );
+}
+
+class _FirstSteps extends ConsumerStatefulWidget {
+  const _FirstSteps({required this.star, required this.guide, this.after});
+
+  /// The gold star's square while the first word is still to come.
+  final int? star;
+
+  /// Whether words read across the board from left to right here, so Mr. W can
+  /// point at squares.
+  final bool guide;
+
+  /// What to say once the first word is down.
+  final String? after;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // Only while its letters are still in hand (a Swap can take them).
-    final ready = ref.watch(gridGameControllerProvider.select((s) => hasLettersFor(kFirstWord, s.rackCells)));
+  ConsumerState<_FirstSteps> createState() => _FirstStepsState();
+}
+
+class _FirstStepsState extends ConsumerState<_FirstSteps> {
+  // While a word lands, its own banner is there.
+  Timer? _quiet;
+
+  void _hush() {
+    _quiet?.cancel();
+    _quiet = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _quiet = null);
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (ref.read(tileLandingProvider) != null) _hush();
+  }
+
+  @override
+  void dispose() {
+    _quiet?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(tileLandingProvider, (_, landed) {
+      if (landed != null && landed.words.isNotEmpty) setState(_hush);
+    });
+    final star = widget.star;
+    final FirstStep step = star == null
+        ? (text: widget.after!, spot: null)
+        : firstWordStep(ref.watch(gridGameControllerProvider), star, ref.watch(heldTileProvider), guide: widget.guide);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(guideSpotProvider.notifier).state = step.spot;
+    });
     return Center(
-      child: MrWNote(
-        text: ready
-            ? 'Your first word must cover the gold star. Try $kFirstWord!'
-            : 'Your first word must cover the gold star',
+      child: AnimatedOpacity(
+        opacity: _quiet == null ? 1 : 0,
+        duration: const Duration(milliseconds: 250),
+        child: MrWNote(text: step.text),
       ),
     );
   }

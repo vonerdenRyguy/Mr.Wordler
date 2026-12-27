@@ -140,8 +140,11 @@ void main() {
     expect(find.text('Pick your word level'), findsOneWidget);
     await tester.pageBack();
     await run(tester, 1);
+    expect(find.text('Who are you?'), findsOneWidget);
+    await tester.pageBack();
+    await run(tester, 1);
     expect(find.byType(OpeningStory), findsNothing);
-    expect(find.text('Welcome to Mr. Wordler!'), findsOneWidget);
+    expect(find.text('Welcome to Letterra!'), findsOneWidget);
     await tester.tap(find.text('Skip'));
     await run(tester, 1);
     expect(find.text('Pick your word level'), findsNothing);

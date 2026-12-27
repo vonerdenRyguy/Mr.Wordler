@@ -14,6 +14,8 @@ import 'letter_tile.dart';
 import 'tile_location.dart';
 import 'word_landing.dart';
 import 'word_landing_banner.dart';
+import '../settings/settings_controller.dart';
+import '../ui/bob.dart' show ambientMotionProvider;
 import '../village/bridge_transform.dart';
 import '../ui/tokens.dart';
 import '../ui/wordler_dialog.dart';
@@ -170,6 +172,8 @@ class GridTileWidget extends ConsumerWidget {
     // Holding a letter, a tap on a faded letter or a marker means the square.
     final holding = (guest != null || marker != null) && ref.watch(heldTileProvider.select((h) => h != null));
 
+    final pointedAt = ref.watch(guideSpotProvider.select((s) => s == location));
+
     // The cell is just the slot; the letter is drawn by LetterTile inside.
     // Only asked while a letter is held over the square (it can be costly).
     bool refusedHere() => isBoard && canDropAt != null && !canDropAt!(location.index);
@@ -318,13 +322,13 @@ class GridTileWidget extends ConsumerWidget {
         }
         controller.moveTile(details.data, location);
       },
-    ), holding: holding);
+    ), holding: holding, pointedAt: pointedAt);
   }
 
   // Wraps [child] with an optional semi-transparent fog overlay. Called
   // by build() when cellOverlay is set.
-  Widget _withOverlay(Widget child, {required bool holding}) {
-    if (cellOverlay == null && marker == null) return child;
+  Widget _withOverlay(Widget child, {required bool holding, required bool pointedAt}) {
+    if (cellOverlay == null && marker == null && !pointedAt) return child;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -334,7 +338,46 @@ class GridTileWidget extends ConsumerWidget {
             child: ColoredBox(color: cellOverlay!),
           ),
         if (marker != null) IgnorePointer(ignoring: holding, child: marker!),
+        if (pointedAt) const IgnorePointer(child: _PointRing()),
       ],
+    );
+  }
+}
+
+/// A gold ring that breathes round what to tap next.
+class _PointRing extends ConsumerStatefulWidget {
+  const _PointRing();
+
+  @override
+  ConsumerState<_PointRing> createState() => _PointRingState();
+}
+
+class _PointRingState extends ConsumerState<_PointRing> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final on = ref.watch(ambientMotionProvider) && !ref.watch(settingsProvider.select((s) => s.reduceMotion));
+    if (on && !_c.isAnimating) _c.repeat(reverse: true);
+    if (!on && _c.isAnimating) _c.stop();
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (_, __) => Transform.scale(
+        scale: 1.02 + .12 * _c.value,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border.all(color: WColors.sun, width: 5),
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: [BoxShadow(color: WColors.sun.withOpacity(.8), blurRadius: 10, blurStyle: BlurStyle.outer)],
+          ),
+        ),
+      ),
     );
   }
 }

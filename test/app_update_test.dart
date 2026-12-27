@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:namer_app/settings/settings_controller.dart';
 import 'package:namer_app/updates/app_update.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:namer_app/updates/update_banner.dart';
@@ -72,7 +73,7 @@ void main() {
 
   late Directory dir;
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({SettingsController.homeIntroSeenKey: true});
     dir = Directory.systemTemp.createTempSync('updates');
   });
   tearDown(() => dir.deleteSync(recursive: true));
@@ -98,6 +99,17 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('never over the opening story and the first tour', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final c = await open(tester, FakePhone(dir.path));
+    expect(find.text('A new Mr. Wordler is ready!'), findsNothing);
+    final settings = c.read(settingsProvider.notifier);
+    await settings.markStorySeen();
+    await settings.markHomeIntroSeen();
+    await tester.pumpAndSettle();
+    expect(find.text('A new Mr. Wordler is ready!'), findsOneWidget);
+  });
 
   testWidgets('a newer build: the card shows, Update downloads it and opens the installer', (tester) async {
     File('${dir.path}/MrWordler-4000.apk').writeAsStringSync('old');

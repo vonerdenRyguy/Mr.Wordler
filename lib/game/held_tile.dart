@@ -27,6 +27,10 @@ class HeldTileNotifier extends StateNotifier<TileLocation?> {
   }
 }
 
+/// The letter or square Mr. W is pointing at while a new player spells their
+/// first word; null: nothing. The village has its own copy.
+final guideSpotProvider = StateProvider<TileLocation?>((ref) => null, dependencies: const []);
+
 final heldTileProvider = StateNotifierProvider.autoDispose<HeldTileNotifier, TileLocation?>((ref) {
   final held = HeldTileNotifier();
   ref.listen<GridGameState>(gridGameControllerProvider, held.onStateChanged);

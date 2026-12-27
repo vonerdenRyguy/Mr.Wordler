@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/game/grid_config.dart';
 import 'package:namer_app/game/grid_game_controller.dart';
+import 'package:namer_app/game/tile_location.dart';
 import 'package:namer_app/screens/daily_challenge_screen.dart';
+import 'package:namer_app/screens/infinite_estate_screen.dart' show firstWordStep;
 import 'package:namer_app/screens/word_level_screen.dart';
 import 'package:namer_app/settings/settings_controller.dart';
 import 'package:namer_app/settings/word_level.dart';
@@ -36,6 +38,27 @@ void main() {
       expect(count([...c.state.rackCells, ...c.state.pool]), before);
       expect(count(c.state.dealtLetters), count(c.state.rackCells));
     }
+  });
+
+  test('Mr. W points at one thing at a time until the first word is down', () {
+    const star = 33;
+    final c = GridGameController(const GridConfig(boardWidth: 10, boardHeight: 10, rackSize: 10, balancedRefill: true));
+    c.dealFirst(kFirstWord);
+    for (var i = 0; i < kFirstWord.length; i++) {
+      final letter = firstWordStep(c.state, star, null, guide: true).spot!;
+      expect(letter.zone, TileZone.rack);
+      expect(c.state.letterAt(letter), kFirstWord[i]);
+      final square = firstWordStep(c.state, star, letter, guide: true).spot;
+      expect(square, TileLocation(TileZone.board, star + i));
+      c.moveTile(letter, square!);
+    }
+    expect(firstWordStep(c.state, star, null, guide: true).spot, isNull);
+    // Taken up again, or put down out of order: he still knows what is missing.
+    c.moveTile(const TileLocation(TileZone.board, star), TileLocation(TileZone.rack, c.state.rackCells.indexOf(null)));
+    expect(c.state.letterAt(firstWordStep(c.state, star, null, guide: true).spot!), 'H');
+    // Somewhere else, or a harbor where words run another way: no pointing.
+    expect(firstWordStep(c.state, star + 1, null, guide: true).spot, isNull);
+    expect(firstWordStep(c.state, star, null, guide: false).spot, isNull);
   });
 
   test('a word needs each of its letters, twice if it has two', () {

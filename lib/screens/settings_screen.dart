@@ -28,7 +28,10 @@ import 'home_tips.dart';
 // hidden until there's a proper dark palette; ThemeNotifier and its saved
 // value are kept as they are.
 class SettingsScreen extends ConsumerStatefulWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.onDress});
+
+  /// Opens the character maker.
+  final VoidCallback? onDress;
 
   @override
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
@@ -44,6 +47,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(WSize.screenPadding),
         children: [
+          if (widget.onDress case final dress?) ...[
+            ChunkyCard(
+              key: const ValueKey('settings-character'),
+              onTap: dress,
+              child: Row(children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                      color: WColors.sun,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: WColors.ink, width: WSize.outlineSmall)),
+                  child: const Icon(Icons.checkroom, size: 28, color: WColors.ink),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Your character', style: WText.heading.copyWith(fontSize: 22)),
+                    Text('Change your hair, clothes and name.', style: WText.body.copyWith(color: WColors.muted)),
+                  ]),
+                ),
+                const Icon(Icons.chevron_right, color: WColors.ink),
+              ]),
+            ),
+            const SizedBox(height: WSize.gap3),
+          ],
           ChunkyCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -196,7 +225,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             _LinkRow(
               key: const ValueKey('settings-replay-welcome'),
               icon: Icons.waving_hand_outlined,
-              title: 'Replay the welcome',
+              title: 'Look around again',
               onTap: () {
                 ref.read(settingsProvider.notifier).replayWelcome();
                 Navigator.of(context).pop();
@@ -399,11 +428,15 @@ Future<void> showHowToPlay(BuildContext context) {
   const steps = [
     ('CAT', 'Tap a letter, then tap a square. You can drag it too.'),
     ('WORD', 'Make real words across or down. Every word must touch another.'),
-    ('HUT', 'Magic words like HUT and BOAT become buildings. Each builds in its own region; the Sunny Shore is where you start.'),
-    ('TAP', 'Tap any word on the planet, up close, to learn what it means.'),
+    ('HUT', 'Some words, like HUT and BOAT, turn into buildings. Each region of the planet has its own. Me shows them all.'),
+    ('SWAP', 'Stuck? Swap gives you new letters. One is free every hour. Spare letters wait in your Bag.'),
+    ('HELP', 'Spell a word right over someone who is stuck, and they move in. Tap a ! to see what a villager needs.'),
+    ('HOME', 'Fill a square of 2 by 2 letters with real words and a house grows on it.'),
+    ('LOOK', 'Tap Planet to see your village up close. Tap a word there to learn what it means.'),
     ('CLUE', "The Daily puzzle has a theme and a secret word. Tap Clue if you'd like help."),
-    ('EASY', 'Pick a word level in Settings to make the Daily puzzle smaller or bigger.'),
-    ('COIN', "Words, the Daily and the games earn coins and XP. Spend coins in Mr. W's Shop (Me > Shop)."),
+    ('FAIR', 'The carnival by the planet has quick games to play with your family.'),
+    ('EASY', 'Pick a word level in Settings for shorter or longer words.'),
+    ('COIN', "Words, the Daily and the games earn coins and XP. Tap your coins to open Mr. W's Shop."),
   ];
   return showModalBottomSheet<void>(
     context: context,

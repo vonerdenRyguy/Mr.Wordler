@@ -89,6 +89,7 @@ import '../story/opening_story.dart';
 
 import '../villagers/villager_look.dart' show ownVillagerHarbor, setVillagerLooks;
 import '../tips/first_tips.dart';
+import '../tour/home_tour.dart';
 import '../daily/new_day.dart';
 
 typedef _Village = ({
@@ -229,6 +230,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   bool _tugLooking = false, _barsAway = false, _covered = false;
   int _badgePop = 0;
   final _skyKey = GlobalKey(), _badgeKey = GlobalKey();
+
+  // What the first tour lights up.
+  final _villageKey = GlobalKey(), _todayKey = GlobalKey(), _coinsKey = GlobalKey();
+  final _dressKey = GlobalKey(), _nextKey = GlobalKey(), _tabsKey = GlobalKey();
 
   bool get _calm {
     if (!mounted || !_onTop || _telling || _tug != null || _page != HomePage.play.index) return false;
@@ -692,11 +697,53 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     await _pickFirstLevel();
   }
 
-  Future<void> _introDone() async {
+  Future<void> _introDone({required bool finished}) async {
     await ref.read(settingsProvider.notifier).markHomeIntroSeen();
+    if (_page != HomePage.play.index) _goTo(HomePage.play.index);
     await _pickFirstLevel();
+    if (!mounted) return;
+    // "Let's build!" means it.
+    if (finished && _saved == null) return _open(InfiniteEstateScreen(planet: _planet));
     await _playTug();
   }
+
+  static Rect? _spot(GlobalKey key) {
+    final box = key.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  /// One tab of the bar at the bottom.
+  Rect? _tabSpot(HomePage page) {
+    final bar = _spot(_tabsKey);
+    if (bar == null) return null;
+    final wide = (bar.width - 20) / 3, low = MediaQuery.viewPaddingOf(context).bottom;
+    return Rect.fromLTRB(bar.left + 10 + wide * page.index, bar.top + 6, bar.left + 10 + wide * (page.index + 1),
+        bar.bottom - low - 4);
+  }
+
+  // The first look round: what each thing on Home is, on the thing itself.
+  List<TourStep> get _tour => [
+    const TourStep('Welcome to Letterra!',
+        'This planet is yours to build on. Spell words, and climb up to the Lantern!'),
+    TourStep('Your village', 'You build here. Words like HUT and BOAT turn into real buildings.',
+        target: () => _spot(_villageKey)),
+    TourStep('Today', 'A few small things to do each day, like the Daily puzzle. Finish them for a present.',
+        target: () => _spot(_todayKey)),
+    TourStep('The carnival', 'Quick word games, with your family or with me.', target: () => _spot(_badgeKey)),
+    TourStep('Coins', 'Words and games earn coins. Tap here to spend them in my shop.', target: () => _spot(_coinsKey)),
+    TourStep('This is you', 'Tap the hanger to change your hair, your clothes and your name.',
+        page: HomePage.me, target: () => _spot(_dressKey)),
+    TourStep('Your climb', 'Every island is a part of your planet. This says what to build next.',
+        page: HomePage.me, target: () => _spot(_nextKey)),
+    TourStep('Family', 'Play with people you know, on this phone or on their own. You can add them any time.',
+        page: HomePage.family, target: () => _tabSpot(HomePage.family)),
+    _saved == null
+        ? TourStep("That's everything!", "Let's spell your first word.",
+            target: () => _spot(_villageKey), button: "Let's build!")
+        : TourStep("That's everything!", 'Your village is waiting for you.',
+            target: () => _spot(_villageKey), button: 'Got it'),
+  ];
 
   // A player who has never picked a word level picks one now (they can keep
   // Wordsmith by going back). Asked once, not after both story and welcome.
@@ -707,6 +754,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     _levelAsked = true;
     await Navigator.of(context)
         .push(MaterialPageRoute<bool>(builder: (_) => const WordLevelScreen(firstTime: true)));
+    // Then who you are: nobody has to find the hanger to stop being a cap.
+    if (mounted && ref.read(playersProvider).current.look == null) await _dressMe(firstTime: true);
   }
 
   // A brand-new player picks a word level before their first Daily.
@@ -811,12 +860,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   // Your name, shown to the family too: a short name, then the family's copy
   // is brought up to date.
   // Tap yourself on Me: the character maker, which can change your name too.
-  Future<void> _dressMe() async {
+  Future<void> _dressMe({bool firstTime = false}) async {
     final me = ref.read(playersProvider).current;
     final look = await Navigator.of(context).push(
-      MaterialPageRoute<PersonLook>(builder: (_) => PersonMaker(player: me, onRename: _renameMe)),
+      MaterialPageRoute<PersonLook>(builder: (_) => PersonMaker(player: me, onRename: _renameMe, firstTime: firstTime)),
     );
-    if (look == null || look.code == me.person.code || !mounted) return;
+    if (look == null || (look.code == me.person.code && !firstTime) || !mounted) return;
     await ref.read(playersProvider.notifier).update(me.id, look: look.code);
     if (mounted) unawaited(ref.read(familyOnlineProvider.notifier).syncLook(look.code));
   }
@@ -976,7 +1025,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       waitingFromFamily: unseen,
     );
     final hidden = ref.watch(hiddenTipsProvider);
-    final tip = settings.showTips ? homeTipFor(HomePage.values[_page], facts) : null;
+    final tip = settings.showTips && settings.homeIntroSeen ? homeTipFor(HomePage.values[_page], facts) : null;
     final shownTip = tip == null || hidden.contains(tip.id) ? null : tip;
 
     final ambient = ref.watch(ambientMotionProvider) && !settings.reduceMotion;
@@ -1004,6 +1053,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         look: players.current.person,
         letter: players.current.initial,
         onRename: _dressMe,
+        dressKey: _dressKey,
+        nextKey: _nextKey,
         onVillagers: _openVillagers,
         onBuild: _buildIn,
       ),
@@ -1011,6 +1062,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         planet: _planet,
         skyKey: _skyKey,
         badgeKey: _badgeKey,
+        villageKey: _villageKey,
+        todayKey: _todayKey,
         badgePop: _badgePop,
         today: today,
         onToday: () => _openToday(today, wordOfDay),
@@ -1073,7 +1126,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                   onPageChanged: (i) {
                     ref.read(soundProvider).play(Sfx.whoosh);
                     setState(() => _page = i);
-                    if (i == HomePage.family.index && hasFamily) showFirstTip(context, ref, FirstTip.family);
+                    if (i == HomePage.family.index && hasFamily && settings.homeIntroSeen) showFirstTip(context, ref, FirstTip.family);
                     if (i == HomePage.play.index) _playTug();
                   },
                   children: pages,
@@ -1125,6 +1178,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                       child: _TopBar(
                         level: level,
                         coins: portfolio.currency,
+                        coinsKey: _coinsKey,
                         reduceMotion: settings.reduceMotion,
                         xp: portfolio.totalXp,
                         onLevel: () => _goTo(HomePage.me.index),
@@ -1132,7 +1186,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                         player: players.isFamily ? players.current : null,
                         me: players.current,
                         onSwitch: () => ref.read(playerPickedProvider.notifier).state = false,
-                        onSettings: () => _open(const SettingsScreen()),
+                        onSettings: () => _open(SettingsScreen(onDress: _dressMe)),
                       ),
                     ),
                   ),
@@ -1171,6 +1225,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                       ]),
                     ),
                     HomeTabBar(
+                      key: _tabsKey,
                       index: _page,
                       onTap: _goTo,
                       tabs: [
@@ -1194,7 +1249,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
               ),
             if (settings.loaded && !settings.homeIntroSeen)
               Positioned.fill(
-                child: HomeIntroCard(onDone: _introDone),
+                child: BlockSemantics(
+                  child: HomeTour(
+                    steps: _tour,
+                    moves: _pages,
+                    onPage: (p) => _goTo(p.index),
+                    onDone: _introDone,
+                  ),
+                ),
               ),
             if (settings.loaded && !settings.storySeen && ref.watch(openingStoryOnProvider))
               Positioned.fill(child: OpeningStory(onDone: _storyDone)),
@@ -1317,6 +1379,8 @@ class _PlayPage extends ConsumerStatefulWidget {
     required this.planet,
     required this.skyKey,
     required this.badgeKey,
+    required this.villageKey,
+    required this.todayKey,
     required this.badgePop,
     required this.today,
     required this.onToday,
@@ -1330,6 +1394,9 @@ class _PlayPage extends ConsumerStatefulWidget {
   /// Where the planet's picture and the Games button are, for the tug scene;
   /// [badgePop] goes up when a turn was just saved for later.
   final GlobalKey skyKey, badgeKey;
+
+  /// For the first tour.
+  final GlobalKey villageKey, todayKey;
   final int badgePop;
 
   /// The slim bar: what is done today, and what is next.
@@ -1418,9 +1485,14 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
                     ),
                   ),
                   const SizedBox(height: 26),
-                  TodayBar(key: const ValueKey('today-bar'), facts: widget.today, onTap: widget.onToday),
+                  KeyedSubtree(
+                    key: widget.todayKey,
+                    child: TodayBar(key: const ValueKey('today-bar'), facts: widget.today, onTap: widget.onToday),
+                  ),
                   const SizedBox(height: WSize.gap2),
-                  ChunkyButton(
+                  KeyedSubtree(
+                    key: widget.villageKey,
+                    child: ChunkyButton(
                     key: const ValueKey('home-my-village'),
                     label: 'My village',
                     kind: ChunkyKind.mode,
@@ -1428,7 +1500,7 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
                     size: ChunkySize.big,
                     expand: true,
                     onPressed: widget.onVisit,
-                  ),
+                  )),
                 ],
               ),
             ),
@@ -1612,6 +1684,7 @@ class _TopBar extends StatelessWidget {
   const _TopBar({
     required this.level,
     required this.coins,
+    required this.coinsKey,
     required this.reduceMotion,
     required this.xp,
     required this.onLevel,
@@ -1632,6 +1705,9 @@ class _TopBar extends StatelessWidget {
   final VoidCallback? onSwitch;
 
   final LevelInfo level;
+
+  /// For the first tour.
+  final GlobalKey coinsKey;
   final int coins;
   final bool reduceMotion;
   final int xp;
@@ -1714,6 +1790,7 @@ class _TopBar extends StatelessWidget {
         ),
         const SizedBox(width: WSize.gap2),
         Semantics(
+          key: coinsKey,
           button: true,
           label: '$coins coins. Open the shop',
           excludeSemantics: true,

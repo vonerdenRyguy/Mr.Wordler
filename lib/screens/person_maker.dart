@@ -22,9 +22,9 @@ import '../ui/wordler_scaffold.dart';
 // (kHats and the others) is what it is sold by.
 
 enum _Tab {
-  skin('Skin', Icons.palette),
-  hair('Hair', Icons.content_cut),
+  people('People', Icons.people_alt),
   face('Face', Icons.sentiment_satisfied_alt),
+  hair('Hair', Icons.content_cut),
   clothes('Clothes', Icons.checkroom),
   hat('Hats', Icons.celebration),
   glasses('Glasses', Icons.remove_red_eye);
@@ -35,12 +35,15 @@ enum _Tab {
 }
 
 class PersonMaker extends ConsumerStatefulWidget {
-  const PersonMaker({super.key, required this.player, this.onRename, this.random});
+  const PersonMaker({super.key, required this.player, this.onRename, this.firstTime = false, this.random});
 
   final Player player;
 
   /// Asks for a new name and answers with it; null: the name is only shown.
   final Future<String?> Function()? onRename;
+
+  /// A brand-new player making themselves for the first time.
+  final bool firstTime;
   final math.Random? random;
 
   @override
@@ -51,7 +54,13 @@ class _PersonMakerState extends ConsumerState<PersonMaker> with TickerProviderSt
   late PersonLook _look = widget.player.person;
   late String _name = widget.player.name;
   late final _random = widget.random ?? math.Random();
-  _Tab _tab = _Tab.skin;
+  late _Tab _tab = _made ? _Tab.hair : _Tab.people;
+
+  /// Whether this is somebody's own look yet, or still the plain starter.
+  late bool _made = widget.player.look != null;
+
+  /// What Undo goes back to, the latest last.
+  final _before = <PersonLook>[];
 
   late final _clock = AnimationController(vsync: this, duration: Duration(seconds: kPersonClock.round()));
 
@@ -74,22 +83,38 @@ class _PersonMakerState extends ConsumerState<PersonMaker> with TickerProviderSt
     super.dispose();
   }
 
-  void _wear(PersonLook look, {Sfx sound = Sfx.tap}) {
+  void _wear(PersonLook look, {Sfx sound = Sfx.tap, bool byHand = true}) {
     playSfx(context, sound);
     HapticFeedback.selectionClick();
-    setState(() => _look = look);
+    setState(() {
+      _before.add(_look);
+      if (_before.length > 40) _before.removeAt(0);
+      _look = look;
+      if (byHand) _made = true;
+    });
     if (!ref.read(settingsProvider).reduceMotion) _hop.forward(from: 0);
   }
 
+  void _undo() {
+    playSfx(context, Sfx.tap);
+    setState(() => _look = _before.removeLast());
+  }
+
   void _surprise() {
-    var next = PersonLook.surprise(_random);
-    if (next == _look) next = PersonLook.surprise(_random);
+    var next = PersonLook.surprise(_random, kind: _look.kind);
+    if (next == _look) next = PersonLook.surprise(_random, kind: _look.kind);
     _wear(next, sound: Sfx.whoosh);
   }
 
   Future<void> _rename() async {
     final name = await widget.onRename!();
     if (name != null && mounted) setState(() => _name = name);
+  }
+
+  Future<void> _done() async {
+    // Someone new: what should we call you?
+    if (widget.firstTime && widget.onRename != null && isDefaultPlayerName(_name)) await _rename();
+    if (mounted) Navigator.of(context).pop(_look);
   }
 
   @override
@@ -100,7 +125,7 @@ class _PersonMakerState extends ConsumerState<PersonMaker> with TickerProviderSt
         if (!popped) Navigator.of(context).pop(_look);
       },
       child: WordlerScaffold(
-        title: 'Your character',
+        title: widget.firstTime ? 'Who are you?' : 'Your character',
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -113,10 +138,10 @@ class _PersonMakerState extends ConsumerState<PersonMaker> with TickerProviderSt
                 padding: const EdgeInsets.fromLTRB(WSize.screenPadding, 8, WSize.screenPadding, 12),
                 child: ChunkyButton(
                   key: const ValueKey('person-done'),
-                  label: 'Done',
+                  label: widget.firstTime ? "That's me!" : 'Done',
                   size: ChunkySize.big,
                   expand: true,
-                  onPressed: () => Navigator.of(context).pop(_look),
+                  onPressed: _done,
                 ),
               ),
             ),
@@ -169,28 +194,15 @@ class _PersonMakerState extends ConsumerState<PersonMaker> with TickerProviderSt
               if (_name.isNotEmpty) Positioned(left: 10, top: 10, child: _nameTag(box.maxWidth * .22)),
               Positioned(
                 right: 10,
-                top: 10,
-                child: Semantics(
-                  button: true,
-                  label: 'Surprise me',
-                  excludeSemantics: true,
-                  child: GestureDetector(
-                    key: const ValueKey('person-surprise'),
-                    onTap: _surprise,
-                    child: Container(
-                      width: 54,
-                      height: 54,
-                      decoration: BoxDecoration(
-                        color: WColors.sun,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: WColors.ink, width: WSize.outline),
-                        boxShadow: wLip(WSize.lipSmall),
-                      ),
-                      child: const Icon(Icons.casino, size: 30, color: WColors.ink),
-                    ),
-                  ),
-                ),
+                bottom: 12,
+                child: _action('Surprise me', Icons.casino, const ValueKey('person-surprise'), _surprise, WColors.sun),
               ),
+              if (_before.isNotEmpty)
+                Positioned(
+                  right: 10,
+                  top: 10,
+                  child: _action('Undo', Icons.undo_rounded, const ValueKey('person-undo'), _undo, WColors.card),
+                ),
             ]);
           }),
         ),
@@ -198,11 +210,27 @@ class _PersonMakerState extends ConsumerState<PersonMaker> with TickerProviderSt
     );
   }
 
-  Widget _pill(List<Widget> children) => Container(
+  Widget _action(String label, IconData icon, Key key, VoidCallback onTap, Color color) => Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: GestureDetector(
+          key: key,
+          onTap: onTap,
+          child: _pill([
+            Icon(icon, size: 24, color: WColors.ink),
+            const SizedBox(width: 6),
+            Text(label,
+                textScaler: TextScaler.noScaling, style: WText.buttonSmall.copyWith(fontSize: 16, color: WColors.ink)),
+          ], color: color),
+        ),
+      );
+
+  Widget _pill(List<Widget> children, {Color color = WColors.card}) => Container(
         height: WSize.chipHeight,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: WColors.card,
+          color: color,
           border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
           borderRadius: BorderRadius.circular(WSize.radiusChip),
           boxShadow: wLip(WSize.lipSmall),
@@ -218,7 +246,7 @@ class _PersonMakerState extends ConsumerState<PersonMaker> with TickerProviderSt
     final tag = _pill([
       ConstrainedBox(
         constraints: BoxConstraints(maxWidth: math.max(40, most)),
-        child: Text(isDefaultPlayerName(_name) && can ? 'Your name' : _name,
+        child: Text(isDefaultPlayerName(_name) && can ? 'Name' : _name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textScaler: TextScaler.noScaling,
@@ -266,9 +294,12 @@ class _PersonMakerState extends ConsumerState<PersonMaker> with TickerProviderSt
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                     Icon(t.icon, size: 24, color: WColors.ink),
                     const SizedBox(height: 2),
-                    FittedBox(
-                      child: Text(t.label,
-                          textScaler: TextScaler.noScaling, style: WText.label.copyWith(color: WColors.ink)),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: FittedBox(
+                        child: Text(t.label,
+                            textScaler: TextScaler.noScaling, style: WText.label.copyWith(color: WColors.ink)),
+                      ),
                     ),
                   ]),
                 ),
@@ -279,40 +310,145 @@ class _PersonMakerState extends ConsumerState<PersonMaker> with TickerProviderSt
     );
   }
 
+  // What is picked most comes first; everything is there for everyone.
+  bool get _girl => _look.kind == PersonKind.girl;
+
   Widget _choices() {
     final l = _look;
     final parts = switch (_tab) {
-      _Tab.skin => [
-          _grid({for (var i = 0; i < kSkinShades.length; i++) '$i': kSkinShades[i].name}, '${l.skin}',
-              (v) => l.copyWith(skin: int.parse(v))),
-        ],
-      _Tab.hair => [
-          if (l.hair != 'bald') _colors(kHairShades, l.hairColor, (i) => l.copyWith(hairColor: i)),
-          // A hat would hide what is being picked.
-          _grid(kHairStyles, l.hair, (v) => l.copyWith(hair: v), show: (p) => p.copyWith(hat: 'none')),
+      _Tab.people => [
+          _kinds(),
+          const _Heading('Pick someone to start from'),
+          _people(),
         ],
       _Tab.face => [
+          const _Heading('Skin'),
+          _colors(kSkinShades, l.skin, (i) => l.copyWith(skin: i)),
+          const _Heading('Eyes'),
+          _colors(kEyeShades, l.eyes, (i) => l.copyWith(eyes: i), name: 'eyes'),
+          const _Heading('Smile'),
           _grid(kFaces, l.face, (v) => l.copyWith(face: v), show: (p) => p.copyWith(glasses: 'none')),
+          const _Heading('Beard'),
           _grid(kBeards, l.beard, (v) => l.copyWith(beard: v)),
         ],
+      _Tab.hair => [
+          if (l.hair != 'bald') ...[
+            const _Heading('Color'),
+            _colors(kHairShades, l.hairColor, (i) => l.copyWith(hairColor: i)),
+          ],
+          for (final (name, of) in _girl
+              ? const [('Long', kLongHair), ('Up', kUpHair), ('Short', kShortHair)]
+              : const [('Short', kShortHair), ('Long', kLongHair), ('Up', kUpHair)]) ...[
+            _Heading(name),
+            // A hat would hide what is being picked.
+            _grid(of, l.hair, (v) => l.copyWith(hair: v), show: (p) => p.copyWith(hat: 'none')),
+          ],
+        ],
       _Tab.clothes => [
+          const _Heading('Color'),
           _colors(kClothShades, l.clothesColor, (i) => l.copyWith(clothesColor: i)),
-          _grid(kClothes, l.clothes, (v) => l.copyWith(clothes: v), crop: PersonCrop.body),
+          const _Heading('Clothes'),
+          _grid(_girl ? {for (final k in const ['dress', 'skirt']) k: kClothes[k]!, ...kClothes} : kClothes, l.clothes,
+              (v) => l.copyWith(clothes: v),
+              crop: PersonCrop.body),
         ],
       _Tab.hat => [
-          if (l.hat != 'none') _colors(kClothShades, l.hatColor, (i) => l.copyWith(hatColor: i)),
+          if (l.hat != 'none') ...[
+            const _Heading('Color'),
+            _colors(kClothShades, l.hatColor, (i) => l.copyWith(hatColor: i)),
+          ],
+          const _Heading('Hats'),
           _grid(kHats, l.hat, (v) => l.copyWith(hat: v)),
         ],
-      _Tab.glasses => [_grid(kGlasses, l.glasses, (v) => l.copyWith(glasses: v))],
+      _Tab.glasses => [const _Heading('Glasses'), _grid(kGlasses, l.glasses, (v) => l.copyWith(glasses: v))],
     };
     return ListView(
       key: ValueKey(_tab),
-      padding: const EdgeInsets.fromLTRB(WSize.screenPadding, 14, WSize.screenPadding, 12),
+      padding: const EdgeInsets.fromLTRB(WSize.screenPadding, 12, WSize.screenPadding, 12),
       children: [
-        for (final (i, p) in parts.indexed) ...[if (i > 0) const SizedBox(height: 14), p],
+        for (final (i, p) in parts.indexed) ...[
+          if (i > 0) SizedBox(height: p is _Heading ? 16 : 8),
+          p,
+        ],
       ],
     );
   }
+
+  /// Boys & men | Girls & women.
+  Widget _kinds() => Row(children: [
+        for (final k in PersonKind.values) ...[
+          if (k != PersonKind.values.first) const SizedBox(width: 10),
+          Expanded(
+            child: Semantics(
+              button: true,
+              selected: k == _look.kind,
+              label: k.label,
+              excludeSemantics: true,
+              child: GestureDetector(
+                key: ValueKey('person-kind-${k.name}'),
+                onTap: k == _look.kind
+                    ? null
+                    // Until you have picked something, it is the first of them.
+                    : () => _wear(_made ? _look.copyWith(kind: k) : k.people.first, byHand: _made),
+                child: Container(
+                  height: 52,
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  decoration: BoxDecoration(
+                    color: k == _look.kind ? WColors.sun : WColors.card,
+                    border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: wLip(WSize.lipSmall),
+                  ),
+                  child: FittedBox(child: Text(k.label, style: WText.bodyBold.copyWith(fontSize: 18, color: WColors.ink))),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ]);
+
+  /// Ready-made people, head to toe.
+  Widget _people() => LayoutBuilder(builder: (context, box) {
+        const gap = 10.0;
+        final across = math.max(4, (box.maxWidth / 110).floor());
+        final side = (box.maxWidth - gap * (across - 1)) / across, tall = side * 1.35;
+        return Wrap(spacing: gap, runSpacing: gap, children: [
+          for (final (i, who) in _look.kind.people.indexed)
+            Semantics(
+              button: true,
+              selected: who == _look,
+              label: 'Person ${i + 1}: ${kHairStyles[who.hair]}, ${kClothes[who.clothes]}',
+              excludeSemantics: true,
+              child: GestureDetector(
+                key: ValueKey('person-ready-$i'),
+                onTap: who == _look ? null : () => _wear(who),
+                child: Container(
+                  width: side,
+                  height: tall,
+                  decoration: BoxDecoration(
+                    color: who == _look ? WColors.sun : WColors.card,
+                    border: Border.all(color: WColors.ink, width: who == _look ? WSize.outline : WSize.outlineSmall),
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: wLip(WSize.lipSmall),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(13),
+                    child: OverflowBox(
+                      maxWidth: double.infinity,
+                      maxHeight: double.infinity,
+                      // (The picture has room on top for tall hats.)
+                      child: Transform.translate(
+                        offset: Offset(0, -tall * .06),
+                        child: PersonFigure(look: who, letter: _letter, height: tall * .76, small: true),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ]);
+      });
 
   /// Little pictures of you wearing each choice.
   Widget _grid(Map<String, String> of, String now, PersonLook Function(String) wear,
@@ -358,7 +494,7 @@ class _PersonMakerState extends ConsumerState<PersonMaker> with TickerProviderSt
     });
   }
 
-  Widget _colors(List<Shade> of, int now, PersonLook Function(int) wear) {
+  Widget _colors(List<Shade> of, int now, PersonLook Function(int) wear, {String name = 'color'}) {
     return LayoutBuilder(builder: (context, box) {
       // Two even rows, each easy to hit.
       final across = math.min(of.length, box.maxWidth >= of.length * 46 ? of.length : (of.length / 2).ceil());
@@ -371,7 +507,7 @@ class _PersonMakerState extends ConsumerState<PersonMaker> with TickerProviderSt
             label: s.name,
             excludeSemantics: true,
             child: GestureDetector(
-              key: ValueKey('person-color-$i'),
+              key: ValueKey('person-$name-$i'),
               behavior: HitTestBehavior.opaque,
               onTap: i == now ? null : () => _wear(wear(i)),
               child: SizedBox(
@@ -409,6 +545,16 @@ class _PersonMakerState extends ConsumerState<PersonMaker> with TickerProviderSt
         if (_look.hat != 'none') kHats[_look.hat],
         if (_look.glasses != 'none') '${kGlasses[_look.glasses]} glasses',
       ].join(', ');
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) =>
+      Semantics(header: true, child: Text(text, style: WText.heading.copyWith(fontSize: 20)));
 }
 
 /// Sky, a soft sunburst, two hills and a round wooden stage.

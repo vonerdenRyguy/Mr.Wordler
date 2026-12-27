@@ -33,7 +33,7 @@ void main() {
     });
   });
 
-  test('Replay the welcome clears the seen flag so Home shows it again', () async {
+  test('Look around again clears the seen flag so Home shows it again', () async {
     SharedPreferences.setMockInitialValues({SettingsController.homeIntroSeenKey: true});
     final c = ProviderContainer();
     addTearDown(c.dispose);
