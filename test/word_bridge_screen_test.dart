@@ -116,7 +116,7 @@ void main() {
       child: const MaterialApp(home: FairScreen()),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('Letter Fair'), findsOneWidget);
+    expect(find.text('Carnival'), findsOneWidget);
     await openTent(tester, 'bridge', 'fair-start-mrw');
     await tester.ensureVisible(find.byKey(const ValueKey('fair-start-mrw')));
     await tester.tap(find.byKey(const ValueKey('fair-start-mrw')));

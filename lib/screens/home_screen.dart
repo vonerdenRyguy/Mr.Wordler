@@ -30,6 +30,7 @@ import '../players/players.dart';
 import '../portfolio/portfolio_controller.dart';
 import '../settings/settings_controller.dart';
 import '../sound/sound_service.dart';
+import '../ui/bob.dart';
 import '../ui/chunky_button.dart';
 import '../ui/coin_pill.dart';
 import '../ui/home_nav.dart';
@@ -52,6 +53,7 @@ import '../letterra/something_to_find.dart';
 import 'daily_challenge_screen.dart';
 import 'family_online_screens.dart';
 import 'family_page.dart';
+import '../fair/carnival.dart';
 import '../fair/fair_controller.dart';
 import '../fair/fair_homes.dart';
 import '../fair/fair_screen.dart';
@@ -1336,7 +1338,7 @@ class _PlayPage extends ConsumerStatefulWidget {
   final VoidCallback onPlanet;
   final VoidCallback onVisit;
 
-  /// The Letter Fair (spec-21).
+  /// The carnival raft: the games.
   final VoidCallback onGames;
 
   @override
@@ -1408,7 +1410,7 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
                 children: [
                   Align(
                     alignment: Alignment.bottomRight,
-                    child: _GamesBadge(
+                    child: CarnivalRaft(
                       key: widget.badgeKey,
                       waiting: ref.watch(fairWaitingProvider),
                       pop: reduce ? 0 : widget.badgePop,
@@ -1437,123 +1439,9 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
   }
 }
 
-/// The round green Games badge (spec-21 K331): the Letter Fair, with a red
-/// number for bridges waiting for you.
-class _GamesBadge extends StatelessWidget {
-  const _GamesBadge({super.key, required this.waiting, this.pop = 0, required this.onTap});
-
-  /// The red number pops each time this goes up.
-  final int pop;
-
-  final int waiting;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: waiting == 0 ? 'Games' : 'Games, $waiting waiting for you',
-      child: GestureDetector(
-        key: const ValueKey('home-games'),
-        onTap: () {
-          playSfx(context, Sfx.tap);
-          onTap();
-        },
-        child: ExcludeSemantics(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Stack(clipBehavior: Clip.none, children: [
-              Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  color: WColors.grass,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: WColors.ink, width: WSize.outline),
-                  boxShadow: wLip(4),
-                ),
-                child: const Icon(Icons.festival_rounded, color: WColors.white, size: 32),
-              ),
-              if (waiting > 0)
-                Positioned(
-                  right: -4,
-                  top: -4,
-                  child: TweenAnimationBuilder<double>(
-                    key: ValueKey(pop),
-                    tween: Tween(begin: pop > 0 ? 2.0 : 1.0, end: 1.0),
-                    duration: Duration(milliseconds: pop > 0 ? 700 : 0),
-                    curve: Curves.elasticOut,
-                    builder: (_, k, child) => Transform.scale(scale: k, child: child),
-                    child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: WColors.brick,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: WColors.white, width: 2),
-                    ),
-                    child: Text('$waiting',
-                        textScaler: TextScaler.noScaling,
-                        style: WText.buttonSmall.copyWith(fontSize: 14, color: WColors.white)),
-                  )),
-                ),
-            ]),
-            Text('Games',
-                textScaler: TextScaler.noScaling, style: WText.buttonSmall.copyWith(fontSize: 15, color: WColors.ink)),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
 /// Whether Home's planet turns by itself (off in tests, where a planet that
 /// never stops would never settle).
 final homePlanetTurnsProvider = Provider<bool>((ref) => !Platform.environment.containsKey('FLUTTER_TEST'));
-
-/// Whether the slow background motion on Me and Family runs (off in tests, and
-/// always off with Reduce motion).
-final ambientMotionProvider = Provider<bool>((ref) => !Platform.environment.containsKey('FLUTTER_TEST'));
-
-/// Moves [child] up and down a few pixels, forever and slowly; still with
-/// Reduce motion.
-class _Bob extends ConsumerStatefulWidget {
-  const _Bob({required this.child, this.phase = 0});
-
-  final Widget child;
-  final double phase;
-
-  @override
-  ConsumerState<_Bob> createState() => _BobState();
-}
-
-class _BobState extends ConsumerState<_Bob> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 3200));
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final on = ref.watch(ambientMotionProvider) && !ref.watch(settingsProvider.select((s) => s.reduceMotion));
-    if (on && !_c.isAnimating) {
-      _c.repeat();
-    } else if (!on && _c.isAnimating) {
-      _c.stop();
-    }
-    return AnimatedBuilder(
-      animation: _c,
-      child: widget.child,
-      builder: (_, child) => Transform.translate(
-        offset: Offset(0, -5 * math.sin(2 * math.pi * (_c.value + widget.phase))),
-        child: child,
-      ),
-    );
-  }
-}
 
 /// A soft light that sweeps across [child] every few seconds (the unplayed
 /// Daily); none with Reduce motion.
@@ -1663,7 +1551,7 @@ class _NoFamilyPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget mystery(double size, double phase) =>
-        _Bob(phase: phase, child: PlayerAvatar(player: const Player(id: '?', name: '?', colorIndex: 5), size: size));
+        Bob(phase: phase, child: PlayerAvatar(player: const Player(id: '?', name: '?', colorIndex: 5), size: size));
     return _PageBody(children: [
       const Spacer(),
       Container(

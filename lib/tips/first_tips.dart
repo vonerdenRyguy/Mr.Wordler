@@ -28,7 +28,6 @@ enum FirstTip {
   riddleStone,
   daily,
   loreBook,
-  fair,
   shop,
   family,
   villagerAsk,
@@ -87,10 +86,6 @@ extension FirstTipText on FirstTip {
             title: 'The Lore Book',
             text: 'Every riddle stone you solve adds a page here. Together they tell the story of Letterra.',
             icon: Icons.auto_stories_rounded),
-        FirstTip.fair => const FirstTipInfo(
-            title: 'The Letter Fair',
-            text: 'Games to play together. Tap one to see how it works.',
-            icon: Icons.festival_rounded),
         FirstTip.shop => const FirstTipInfo(
             title: "Mr. W's Shop",
             text: 'Spend your coins on streak freezes, tile colours and Swap packs. Tap something to buy it.',

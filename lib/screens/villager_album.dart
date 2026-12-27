@@ -16,7 +16,7 @@ import '../villagers/families.dart';
 import '../villagers/village_book.dart';
 import '../villagers/villager_look.dart';
 import '../villagers/word_asks.dart';
-import 'home_screen.dart' show ambientMotionProvider;
+import '../ui/bob.dart' show ambientMotionProvider;
 import 'homes_screens.dart';
 import 'villager_figure.dart';
 import 'villagers_screens.dart' show VillagerHomes, VillagerHost;

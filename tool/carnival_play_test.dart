@@ -3,6 +3,7 @@
 // and every word or button that is cut off, or lies over another, is listed.
 //
 //     flutter test tool/carnival_play_test.dart
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui' as ui;
@@ -12,6 +13,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/fair/fair_controller.dart';
+import 'package:namer_app/fair/fair_screen.dart';
 import 'package:namer_app/fair/helter_skelter.dart';
 import 'package:namer_app/fair/skelter_screen.dart';
 import 'package:namer_app/fair/tug_screen.dart';
@@ -38,9 +40,19 @@ void main() {
 
   for (final MapEntry(key: phone, value: (size, text)) in phones.entries) {
     late GlobalKey key;
-    Future<void> open(WidgetTester tester, Widget Function(WidgetRef ref) page, {String level = 'builder'}) async {
+    Future<void> open(WidgetTester tester, Widget Function(WidgetRef ref) page, {String level = 'builder', int players = 1}) async {
       // ignore: invalid_use_of_visible_for_testing_member
-      SharedPreferences.setMockInitialValues({'wordLevel': level});
+      SharedPreferences.setMockInitialValues({
+        'wordLevel': level,
+        if (players > 1)
+          'playersData': jsonEncode({
+            'players': [
+              for (var i = 1; i <= players; i++) {'id': 'p$i', 'name': i == 2 ? 'Alexandrina' : 'Player $i', 'colorIndex': i - 1},
+            ],
+            'currentId': 'p1',
+            'nextNumber': players + 1,
+          }),
+      });
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       tester.view.padding = const FakeViewPadding(top: 36, bottom: 40);
@@ -72,11 +84,33 @@ void main() {
       final wrong = tester.takeException();
       if (wrong != null) found.add('$phone $name: ${'$wrong'.split('\n').first}');
       await tester.runAsync(() async {
+        for (final e in find.byType(Image).evaluate()) {
+          await precacheImage((e.widget as Image).image, e);
+        }
+      });
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.runAsync(() async {
         final image = await (key.currentContext!.findRenderObject() as RenderRepaintBoundary).toImage(pixelRatio: 1.5);
         final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
         File('build/shots/play-$phone-$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
       });
     }
+
+    testWidgets('The carnival on $phone', (tester) async {
+      await open(tester, (ref) => const FairScreen());
+      await settle(tester, 1500);
+      await look(tester, 'carnival');
+      expect(find.byKey(const ValueKey('raft-tug')), findsOneWidget);
+    });
+
+    testWidgets('Who to pull against on $phone', (tester) async {
+      await open(tester, (ref) => const FairScreen(), players: 6);
+      await settle(tester, 1500);
+      await tester.tap(find.byKey(const ValueKey('fair-play-tug')));
+      await settle(tester, 1500);
+      await look(tester, 'who');
+      expect(find.byKey(const ValueKey('tug-start-p2')), findsOneWidget);
+    });
 
     testWidgets('Tug of Words on $phone', (tester) async {
       late WidgetRef r;

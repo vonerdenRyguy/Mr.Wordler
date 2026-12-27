@@ -5,28 +5,13 @@ import '../letterra/town_layer.dart' show BuildingPicture;
 import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
 import '../village/magic_word.dart';
+import 'carnival.dart';
 import 'fair_homes.dart';
 import '../ui/tokens.dart';
 import '../ui/sheet_bars.dart';
 
-// The Letter Fair's page: the fair picture, today's prizes, the games going on,
-// and a card for each game (kOpenFairGames). A card tells how its game works;
-// its button plays.
-
-const kFairPicture = 'assets/fair/fair.jpg';
-const double _pictureW = 780, _pictureH = 1688;
-
-/// The picture's placement for a box: filled to the box when it nearly fits
-/// (a phone), otherwise whole and centred.
-Rect islandRect(Size box) {
-  final byHeight = box.height / _pictureH;
-  final byWidth = box.width / _pictureW;
-  final cover = byWidth > byHeight ? byWidth : byHeight;
-  // Cover when it crops no more than about a sixth of the height.
-  final scale = (_pictureH * cover <= box.height * 1.18) ? cover : byHeight;
-  final w = _pictureW * scale, h = _pictureH * scale;
-  return Rect.fromLTWH((box.width - w) / 2, 0, w, h);
-}
+// The carnival's page: the raft up close, today's prizes, any older game still
+// going on, and a card for each game (kOpenFairGames).
 
 class FairIsland extends StatelessWidget {
   const FairIsland({
@@ -34,6 +19,7 @@ class FairIsland extends StatelessWidget {
     required this.cards,
     required this.prizesUsed,
     required this.prizesPerDay,
+    required this.onGame,
     this.going = const [],
   });
 
@@ -41,47 +27,47 @@ class FairIsland extends StatelessWidget {
   final int prizesUsed;
   final int prizesPerDay;
 
-  /// Games and bottles going on, above the cards.
+  /// A tap on the raft itself: its tower or its tent.
+  final ValueChanged<FairGame> onGame;
+
+  /// Older games and bottles going on, above the cards.
   final List<Widget> going;
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, c) {
-      final box = Size(c.maxWidth, c.maxHeight);
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          const ColoredBox(color: Color(0xFF4AA8E0)),
-          Positioned.fromRect(
-            rect: islandRect(box),
-            child: Image.asset(kFairPicture, fit: BoxFit.fill, excludeFromSemantics: true),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: SafeArea(
-              top: false,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: box.height * 0.72),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(WSize.screenPadding, 0, WSize.screenPadding, 12),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    _Tickets(used: prizesUsed, total: prizesPerDay),
-                    const SizedBox(height: WSize.gap2),
-                    ...going,
-                    for (final (i, card) in cards.indexed) ...[
-                      if (i > 0) const SizedBox(height: WSize.gap2),
-                      card,
-                    ],
-                  ]),
-                ),
+    return CarnivalSea(
+      horizon: 0.3,
+      child: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, box) => Column(children: [
+            // (Room for the page's own bar.)
+            const SizedBox(height: 72),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: WSize.gap2, vertical: WSize.gap1),
+                child: RaftUpClose(onGame: onGame),
               ),
             ),
-          ),
-        ],
-      );
-    });
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: box.maxHeight * 0.64),
+              child: SingleChildScrollView(
+                key: const ValueKey('fair-scroll'),
+                padding: const EdgeInsets.fromLTRB(WSize.screenPadding, 8, WSize.screenPadding, 12),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  ...going,
+                  for (final (i, card) in cards.indexed) ...[
+                    if (i > 0) const SizedBox(height: WSize.gap2),
+                    card,
+                  ],
+                  const SizedBox(height: WSize.gap2),
+                  _Tickets(used: prizesUsed, total: prizesPerDay),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
   }
 }
 
@@ -106,7 +92,7 @@ class FairCard extends StatelessWidget {
   final String title;
   final String line;
 
-  /// A picture's name in assets/fair/pictures.
+  /// A picture's asset.
   final String picture;
   final Color color;
   final String button;
@@ -127,11 +113,11 @@ class FairCard extends StatelessWidget {
           child: Row(children: [
             if (roomy) ...[
               Container(
-                width: 64,
-                height: 64,
-                padding: const EdgeInsets.all(8),
+                width: 84,
+                height: 76,
+                padding: const EdgeInsets.all(5),
                 decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(16)),
-                child: Image.asset('assets/fair/pictures/$picture.png', excludeFromSemantics: true),
+                child: Image.asset(picture, fit: BoxFit.contain, cacheHeight: 220, excludeFromSemantics: true),
               ),
               const SizedBox(width: 12),
             ],
@@ -158,20 +144,7 @@ class FairCard extends StatelessWidget {
             child: Semantics(
               label: '$waiting waiting',
               excludeSemantics: true,
-              child: Container(
-                key: ValueKey('fair-waiting-$id'),
-                width: 26,
-                height: 26,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: WColors.brick,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 2),
-                ),
-                child: Text(waiting > 9 ? '9+' : '$waiting',
-                    textScaler: TextScaler.noScaling,
-                    style: WText.label.copyWith(color: Colors.white, fontSize: 14, height: 1)),
-              ),
+              child: WaitingDot(key: ValueKey('fair-waiting-$id'), waiting),
             ),
           ),
       ],

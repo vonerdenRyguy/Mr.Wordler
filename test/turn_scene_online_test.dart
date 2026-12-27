@@ -78,7 +78,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('turn-scene-now')));
     await wait();
     expect(find.byType(TugScreen), findsOneWidget);
-    expect(find.text('Your round: 90 seconds'), findsOneWidget);
+    expect(find.text('Long words pull harder. You have 90 seconds.'), findsOneWidget);
     Navigator.of(tester.element(find.byType(TugScreen))).pop();
     await wait(20);
     expect(scene, findsNothing);

@@ -80,10 +80,7 @@ void main() {
   }
 
   Future<void> open(WidgetTester tester) async {
-    await openTent(tester, 'skelter', 'skelter-open');
-    await tester.ensureVisible(find.byKey(const ValueKey('skelter-open')));
-    await tester.tap(find.byKey(const ValueKey('skelter-open')));
-    await tester.pumpAndSettle();
+    await playCard(tester, 'skelter');
   }
 
   Future<void> change(WidgetTester tester, int tile, String letter) async {
@@ -108,8 +105,7 @@ void main() {
       ..._players('p1'),
       FairPhoneSlideController.prefsKey: _phoneSlide(const []),
     });
-    await lookAt(tester, 'skelter');
-    expect(onSheet('CAT to DOG, 3 steps to go. Your turn!'), findsOneWidget);
+    expect(onCard('skelter', 'Turn CAT into DOG.'), findsOneWidget);
     expect(container.read(skelterTableProvider).mode, SkelterMode.phone);
 
     // Ana: COT. Then the page waits, with Pass to Leo / Later.
@@ -125,9 +121,8 @@ void main() {
     // Later: back at the fair, where Ana waits.
     await tester.tap(find.byKey(const ValueKey('skelter-later')));
     await tester.pumpAndSettle();
-    await lookAt(tester, 'skelter');
-    expect(onSheet("Ana added COT. Wait for someone else's step."), findsOneWidget);
-    expect(onSheet('Look'), findsOneWidget);
+    expect(onCard('skelter', 'Ana added COT. Someone else is next.'), findsOneWidget);
+    expect(onCard('skelter', 'Look'), findsOneWidget);
 
     // Pass to Leo: he lands on the fair with his turn.
     await open(tester);
@@ -136,12 +131,11 @@ void main() {
     await tester.tap(find.text("I'm Leo"));
     await tester.pumpAndSettle();
     expect(container.read(currentPlayerIdProvider), 'p2');
-    await lookAt(tester, 'skelter');
-    expect(onSheet('COT to DOG, 2 steps to go. Your turn!'), findsOneWidget);
+    expect(onCard('skelter', 'Turn COT into DOG. Your turn!'), findsOneWidget);
     expect(container.read(slideWaitingProvider), 1);
 
     await open(tester);
-    expect(find.text('Change one letter of COT. Par: DOG in 3 steps.'), findsOneWidget);
+    expect(find.text('Turn CAT into DOG'), findsOneWidget);
     await change(tester, 0, 'D');
     await slideDown(tester);
     expect(find.text('Your step is on the slide. Ana can go next.'), findsOneWidget);
@@ -156,7 +150,7 @@ void main() {
     await open(tester);
     await change(tester, 2, 'G');
     await slideDown(tester);
-    expect(find.text('Down together, on par!'), findsOneWidget);
+    expect(find.text('Down together!'), findsOneWidget);
     expect(find.text('+10 coins'), findsOneWidget);
     expect(find.text('Leo'), findsOneWidget);
     expect(await coins(container), anaBefore + 10);
@@ -167,11 +161,10 @@ void main() {
     await container.read(playersProvider.notifier).select('p2');
     await tester.pumpAndSettle();
     final leoBefore = await coins(container);
-    await lookAt(tester, 'skelter');
-    expect(onSheet('Down together! See the slide.'), findsOneWidget);
+    expect(onCard('skelter', 'Down together! See the slide.'), findsOneWidget);
     expect(container.read(slideWaitingProvider), 1);
     await open(tester);
-    expect(find.text('Down together, on par!'), findsOneWidget);
+    expect(find.text('Down together!'), findsOneWidget);
     expect(find.text('+10 coins'), findsOneWidget);
     expect(await coins(container), leoBefore + 10);
     expect(container.read(slideWaitingProvider), 0);
@@ -222,8 +215,7 @@ void main() {
       }),
     });
     // Her own last step, but over 12 hours ago: her turn again.
-    await lookAt(tester, 'skelter');
-    expect(onSheet('COT to DOG, 2 steps to go. Your turn!'), findsOneWidget);
+    expect(onCard('skelter', 'Turn COT into DOG. Your turn!'), findsOneWidget);
     expect(c.read(slideWaitingProvider), 1);
     await open(tester);
     expect(find.byKey(const ValueKey('skelter-tile-0')), findsOneWidget);

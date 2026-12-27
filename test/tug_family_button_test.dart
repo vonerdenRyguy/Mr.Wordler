@@ -16,6 +16,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'home_test_helpers.dart';
+import 'fair_test_helpers.dart';
 import 'tug_helpers.dart';
 import 'widget_test.dart' show loadAppFonts;
 
@@ -85,7 +86,7 @@ void main() {
         await tester.tap(card);
         await tester.pumpAndSettle();
         expect(find.byType(FairScreen), findsOneWidget);
-        expect(find.text('Tug with Sam · Sam has played'), findsOneWidget);
+        expect(onCard('tug', 'Sam is waiting. Your turn!'), findsOneWidget);
       });
     }
   }

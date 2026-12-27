@@ -646,7 +646,7 @@ class _DuckPondScreenState extends ConsumerState<DuckPondScreen>
         const SizedBox(height: WSize.gap1),
         ChunkyButton(
           key: const ValueKey('pond-back'),
-          label: 'Back to the fair',
+          label: 'Done',
           kind: ChunkyKind.secondary,
           expand: true,
           onPressed: () => Navigator.of(context).pop(),

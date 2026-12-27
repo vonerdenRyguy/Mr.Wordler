@@ -25,6 +25,36 @@ class FairHeader extends StatelessWidget {
       );
 }
 
+/// [text] in a place always two lines tall, so nothing under it moves. More
+/// than fits is drawn smaller, never cut.
+class FitLines extends StatelessWidget {
+  const FitLines(this.text, {super.key, required this.style});
+
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final line = MediaQuery.textScalerOf(context).scale(style.fontSize!) * (style.height ?? 1.25);
+    // (A FittedBox can't hold nothing.)
+    if (text.isEmpty) return SizedBox(height: line * 2 + 8);
+    return SizedBox(
+      height: line * 2 + 8,
+      child: LayoutBuilder(
+        builder: (context, box) => Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth),
+              child: Text(text, style: style, textAlign: TextAlign.center),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A small box saying what [word] means (tap a word in a game).
 Future<void> showWordMeaning(BuildContext context, WidgetRef ref, String word) async {
   final meaning = await ref.read(definitionServiceProvider).getDefinition(word);
