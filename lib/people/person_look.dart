@@ -134,22 +134,19 @@ class PersonLook {
     );
   }
 
-  /// Someone who hasn't made their character yet: always the same one for the
-  /// same name, in their own colour, on every phone.
+  /// Someone who hasn't made their character yet: a plain starter with their
+  /// letter on cap and shirt, the same for the same name on every phone. It
+  /// never guesses someone's skin or hair from their name.
   factory PersonLook.of(String name, int colorIndex) {
     const cloth = [2, 5, 0, 3, 6, 9];
-    final color = cloth[colorIndex % cloth.length];
-    final clean = name.trim().toLowerCase();
-    if (const {'', 'me', 'you', 'player 1', 'family'}.contains(clean)) return PersonLook(clothesColor: color);
-    final h = clean.codeUnits.fold(11, (a, b) => (a * 33 + b) & 0x3fffffff);
-    const hairs = ['short', 'curly', 'bob', 'spiky', 'bun', 'wavy', 'afro', 'ponytail'];
     const faces = ['smile', 'grin', 'freckles', 'happy'];
+    final h = name.trim().toLowerCase().codeUnits.fold(11, (a, b) => (a * 33 + b) & 0x3fffffff);
     return PersonLook(
-      skin: h % kSkinShades.length,
-      hair: hairs[h ~/ 7 % hairs.length],
-      hairColor: h ~/ 61 % 5,
-      face: faces[h ~/ 311 % faces.length],
-      clothesColor: color,
+      skin: 2,
+      face: faces[h % faces.length],
+      clothesColor: cloth[colorIndex % cloth.length],
+      hat: 'cap',
+      hatColor: h ~/ 7 % 8,
     );
   }
 

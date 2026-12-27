@@ -78,6 +78,11 @@ void main() {
     const a = Player(id: 'p2', name: 'Leo', colorIndex: 1), b = Player(id: 'someuid', name: 'Leo ', colorIndex: 1);
     expect(a.person, b.person);
     expect(PersonLook.of('Leo', 1).clothes, 'tile');
+    // It never guesses skin or hair from a name.
+    for (final n in ['Leo', 'Max', 'Nana', '']) {
+      final look = PersonLook.of(n, 3);
+      expect((look.skin, look.hair, look.hairColor), (2, 'short', 2));
+    }
     // Nobody in particular stays a letter.
     expect(const Player(id: '?', name: '?', colorIndex: 5).isSomebody, isFalse);
     expect(const Player(id: '', name: 'Someone', colorIndex: 0).isSomebody, isFalse);
@@ -137,11 +142,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
-    await tester.tap(find.bySemanticsLabel('Letter cap'));
+    await tester.tap(find.bySemanticsLabel('Woolly hat'));
     await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(got!.hat, 'cap');
+    expect(got!.hat, 'beanie');
   });
 
   Future<void> pumpHome(WidgetTester tester, {Size size = const Size(390, 844)}) async {
@@ -164,12 +169,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('person-tab-hat')));
     await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel('Letter cap'));
+    await tester.tap(find.bySemanticsLabel('Woolly hat'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('person-done')));
     await tester.pumpAndSettle();
     final prefs = await SharedPreferences.getInstance();
     final saved = jsonDecode(prefs.getString(PlayersController.prefsKey)!) as Map<String, dynamic>;
-    expect(((saved['players'] as List).first as Map)['look'], contains(',cap,'));
+    expect(((saved['players'] as List).first as Map)['look'], contains(',beanie,'));
   });
 }
