@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:namer_app/villagers/villager_look.dart';
+import 'package:namer_app/screens/villager_figure.dart';
 
 void main() {
   testWidgets('villager sheet', (tester) async {

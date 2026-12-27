@@ -1,8 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../letterra/globe_art.dart';
-import '../letterra/planet.dart' show Band;
+import '../letterra/planet.dart' show Band, kLanternCol, kLanternRow;
 import '../settings/settings_controller.dart';
 import '../sound/sound_service.dart';
 import '../ui/chunky_card.dart';
@@ -67,7 +69,10 @@ class _VillagerAlbumPageState extends ConsumerState<VillagerAlbumPage> with Sing
             final r = rank(a).compareTo(rank(b));
             return r != 0 ? r : a.id.compareTo(b.id);
           });
-        final hidden = [for (final s in slots) if (book.byId(s.id) == null) s];
+        // The nearest to the shore first: those can be reached soonest.
+        double far(int cell) => math.sqrt(math.pow(cell ~/ host.islandMap.boardWidth - kLanternRow, 2) + math.pow(cell % host.islandMap.boardWidth - kLanternCol, 2));
+        final hidden = [for (final s in slots) if (book.byId(s.id) == null) s]
+          ..sort((a, b) => far(b.cell).compareTo(far(a.cell)));
         final places = <Widget>[
           for (final v in met)
             _Met(

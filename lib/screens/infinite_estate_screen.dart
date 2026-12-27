@@ -2,6 +2,7 @@ import 'dart:async' show Timer, unawaited;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'villager_figure.dart';
 import '../components/bananagramsTiles.dart';
 import '../components/valid_word_check.dart' show initSpellCheck;
 import '../daily/daily_seed.dart';
@@ -84,7 +85,7 @@ import '../villagers/villager_look.dart';
 import '../villagers/family_walkers.dart';
 import '../letterra/town_life.dart';
 import 'homes_screens.dart';
-import '../letterra/town_layer.dart' show BuildingPicture, paintFind;
+import '../letterra/town_layer.dart' show BuildingPicture, paintFind, paintTownPerson;
 import 'island_sheet.dart';
 import 'shrine_card.dart';
 import 'journey_screen.dart';
@@ -4195,6 +4196,11 @@ class _StandingVillager extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final sheet = GlobeArt.loaded?.life;
+    if (sheet != null) {
+      final walker = TownWalker.standing(TownFolk(id: id, name: '', best: best));
+      return paintTownPerson(canvas, sheet, walker, Offset(size.width / 2, size.height * 0.92), size.width * 1.15, 0);
+    }
     canvas.translate(size.width / 2, size.height * 0.92);
     canvas.scale(size.width / (isKid(id) ? 56 : 40));
     paintVillagerFigure(canvas, Offset.zero, id, '', best: best);

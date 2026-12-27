@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'villager_figure.dart';
 import '../game/letter_tile.dart';
 import '../letterra/home_house.dart';
 import '../letterra/planet.dart';
@@ -9,7 +10,6 @@ import '../ui/tokens.dart';
 import '../ui/wordler_scaffold.dart';
 import '../village/block_homes.dart';
 import '../village/magic_word.dart' show whereToBuild;
-import '../villagers/villager_look.dart';
 
 // Villager homes: the card of one home, and the page with every kind.
 

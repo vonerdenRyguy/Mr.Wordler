@@ -198,7 +198,7 @@ class _VillagerMakerState extends ConsumerState<VillagerMaker> with SingleTicker
                       alignment: Alignment.topCenter,
                       maxHeight: side * 2,
                       maxWidth: side * 2,
-                      child: VillagerFigure(id: 'v0', height: side * 1.5, look: _look.copyWith(hair: hair)),
+                      child: VillagerFigure(id: 'v0', height: side * 1.2, look: _look.copyWith(hair: hair)),
                     ),
                   ),
                 ),

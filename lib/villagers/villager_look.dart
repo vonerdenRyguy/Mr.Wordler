@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../ui/tokens.dart';
-import 'families.dart' show isKid, parentsOf;
+import 'families.dart' show parentsOf;
 
 // How a villager looks (spec-16, redrawn in spec-34). A little person drawn in
 // code: hair or a hat, a face, arms, legs and an outfit. Everything comes from
@@ -381,57 +381,6 @@ void _hairFront(Canvas canvas, Offset head, double r, VillagerLook look, Color F
   }
 }
 
-/// A villager as a widget: head-to-toe or, with [portrait], head and
-/// shoulders cropped for cards. [size] is the height.
-class VillagerFace extends StatelessWidget {
-  const VillagerFace({super.key, required this.id, required this.name, this.size = 56, this.happy = false, this.wave = 0, this.harbor});
-
-  final String id;
-  final String name;
-  final double size;
-
-  /// Whose village they live in, by harbor; null for your own.
-  final int? harbor;
-
-  /// A best friend wears a gold scarf.
-  final bool happy;
-
-  /// 0-1: lifts an arm in a wave (the move-in moment).
-  final double wave;
-
-  @override
-  Widget build(BuildContext context) {
-    final look = VillagerLook.of(id, harbor: harbor);
-    return ExcludeSemantics(
-      child: SizedBox(
-        width: size * 0.9,
-        height: size,
-        child: CustomPaint(painter: _FacePainter(look, happy, wave, isKid(id))),
-      ),
-    );
-  }
-}
-
-class _FacePainter extends CustomPainter {
-  _FacePainter(this.look, this.best, this.wave, this.kid);
-  final bool kid;
-  final VillagerLook look;
-  final bool best;
-  final double wave;
-
-  // The figure is about 56 units tall (hat included) and 30 wide.
-  @override
-  void paint(Canvas canvas, Size size) {
-    final s = size.height / 56;
-    canvas.translate(size.width / 2, size.height - 3 * s);
-    canvas.scale(kid ? s * 0.76 : s); // a child is small beside a grown-up
-    paintVillager(canvas, Offset.zero, look, best: best, wave: wave, bob: 0);
-  }
-
-  @override
-  bool shouldRepaint(_FacePainter old) => old.look.key != look.key || old.best != best || old.wave != wave || old.kid != kid;
-}
-
 /// 5 hearts, [filled] of them pink.
 class Hearts extends StatelessWidget {
   const Hearts({super.key, required this.filled, this.size = 20});
@@ -457,101 +406,6 @@ class Hearts extends StatelessWidget {
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-/// The picture for the "Someone moved in!" moment: a glow, the villager pops
-/// out and waves, and a little house appears beside them. With Reduce motion
-/// it is just the finished picture.
-class MoveInPicture extends StatefulWidget {
-  const MoveInPicture({super.key, required this.id, required this.name, this.size = 110});
-
-  final String id;
-  final String name;
-  final double size;
-
-  @override
-  State<MoveInPicture> createState() => _MoveInPictureState();
-}
-
-class _MoveInPictureState extends State<MoveInPicture> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 3200));
-  bool _started = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_started) return;
-    _started = true;
-    final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    if (reduce) {
-      _c.value = 1;
-    } else {
-      _c.forward();
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final still = _c.isCompleted;
-    return ExcludeSemantics(
-      child: AnimatedBuilder(
-        animation: _c,
-        builder: (context, _) {
-          // 0-0.2 pop, then wave; the house arrives at 0.25 and stays.
-          final t = still ? 1.0 : _c.value;
-          final pop = still ? 1.0 : Curves.elasticOut.transform((t / 0.2).clamp(0.0, 1.0));
-          final house = still ? 1.0 : Curves.easeOutBack.transform(((t - 0.25) / 0.2).clamp(0.0, 1.0));
-          final wave = still ? 0.0 : (t > 0.3 ? (t - 0.3) / 0.7 : 0.0);
-          final s = widget.size;
-          return SizedBox(
-            width: s * 2,
-            height: s,
-            child: Stack(
-              alignment: Alignment.bottomCenter,
-              children: [
-                Positioned.fill(
-                  child: Center(
-                    child: Container(
-                      width: s * 1.1,
-                      height: s * 1.1,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: RadialGradient(colors: [const Color(0xFFFFF3B0).withOpacity((0.9 * pop).clamp(0.0, 1.0)), const Color(0x00FFF3B0)]),
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  right: s * 0.12,
-                  bottom: 0,
-                  child: Transform.scale(
-                    scale: house,
-                    alignment: Alignment.bottomCenter,
-                    child: Icon(Icons.cottage_rounded, size: s * 0.62, color: const Color(0xFFD9825B)),
-                  ),
-                ),
-                Positioned(
-                  left: s * 0.3,
-                  bottom: 0,
-                  child: Transform.scale(
-                    scale: pop,
-                    alignment: Alignment.bottomCenter,
-                    child: VillagerFace(id: widget.id, name: widget.name, size: s, wave: wave),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
       ),
     );
   }

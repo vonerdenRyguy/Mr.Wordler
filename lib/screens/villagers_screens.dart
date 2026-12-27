@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'villager_figure.dart';
 import '../explore/island_map.dart';
 import '../daily/daily_seed.dart' show dayNumber;
 import '../settings/word_level.dart';
