@@ -60,7 +60,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     // Mid-flight: some coins are in the air.
-    expect(find.byType(Positioned), findsWidgets);
+    final air = find.byKey(const ValueKey('flying-coins'));
+    expect(tester.getSize(air), tester.getSize(find.byType(RewardMoment))); // not cut off
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(tester.getSize(air), tester.getSize(find.byType(RewardMoment)));
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('10'), findsOneWidget);
     expect(fake.sfx.where((s) => s == Sfx.coin), hasLength(3));

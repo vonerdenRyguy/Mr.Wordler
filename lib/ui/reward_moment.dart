@@ -210,6 +210,28 @@ class _RewardMomentState extends ConsumerState<RewardMoment> with TickerProvider
         child: Stack(
           key: _stackKey,
           children: [
+            // Whatever is at the top of the page fades back behind the coins.
+            if (widget.coins > 0)
+              Align(
+                alignment: Alignment.topCenter,
+                child: IgnorePointer(
+                  child: Container(
+                    height: MediaQuery.paddingOf(context).top + 130,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: const [0, 0.6, 1],
+                        colors: [
+                          Colors.black.withOpacity(0.55),
+                          Colors.black.withOpacity(0.5),
+                          Colors.black.withOpacity(0),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             // The counter the coins fly into: right where Home's coins sit.
             if (widget.coins > 0)
               SafeArea(
@@ -249,7 +271,9 @@ class _RewardMomentState extends ConsumerState<RewardMoment> with TickerProvider
             if (_collecting && !_jumped && _from != null && _to != null)
               AnimatedBuilder(
                 animation: _fly,
-                builder: (context, _) => Stack(children: [
+                // (Full size: a coin yet to leave would shrink it to nothing and
+                // cut off the ones in the air.)
+                builder: (context, _) => Stack(key: const ValueKey('flying-coins'), fit: StackFit.expand, children: [
                   for (int i = 0; i < RewardMoment.flyCoins; i++) _flyingCoin(i),
                 ]),
               ),
