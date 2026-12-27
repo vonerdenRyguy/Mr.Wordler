@@ -14,7 +14,7 @@ import '../ui/tokens.dart';
 import '../ui/wordler_scaffold.dart';
 import '../villagers/village_book.dart';
 import '../villagers/villager_look.dart';
-import 'person_maker.dart' show StagePainter;
+import 'person_maker.dart' show MakerStage, StagePainter;
 import 'villager_figure.dart';
 import 'villagers_screens.dart' show VillagerHost;
 
@@ -121,51 +121,38 @@ class _VillagerMakerState extends ConsumerState<VillagerMaker> with SingleTicker
     );
   }
 
-  Widget _stage() => Padding(
-        padding: const EdgeInsets.fromLTRB(WSize.screenPadding, 0, WSize.screenPadding, 10),
-        child: Container(
-          decoration: BoxDecoration(
-            border: Border.all(color: WColors.ink, width: WSize.outline),
-            borderRadius: BorderRadius.circular(WSize.radiusHero),
-            boxShadow: wLip(WSize.lip),
+  Widget _stage() => MakerStage(builder: (box) {
+        final h = box.maxHeight, tall = math.min(h * .68, 190.0);
+        return Stack(children: [
+          const Positioned.fill(child: CustomPaint(painter: StagePainter())),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: h * .125 - tall * .06,
+            child: Center(
+              child: Semantics(
+                label: '${widget.villager.name}, ${kVillagerHairNames[_look.hair]}',
+                image: true,
+                child: VillagerFigure(
+                    id: widget.villager.id,
+                    best: widget.villager.bestFriend,
+                    height: tall,
+                    clock: _clock,
+                    look: _look),
+              ),
+            ),
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(WSize.radiusHero - WSize.outline),
-            child: LayoutBuilder(builder: (context, box) {
-              final h = box.maxHeight, tall = math.min(h * .68, 190.0);
-              return Stack(children: [
-                const Positioned.fill(child: CustomPaint(painter: StagePainter())),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: h * .125 - tall * .06,
-                  child: Center(
-                    child: Semantics(
-                      label: '${widget.villager.name}, ${kVillagerHairNames[_look.hair]}',
-                      image: true,
-                      child: VillagerFigure(
-                          id: widget.villager.id,
-                          best: widget.villager.bestFriend,
-                          height: tall,
-                          clock: _clock,
-                          look: _look),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  right: 10,
-                  top: 10,
-                  child: ChunkyIconButton(
-                      key: const ValueKey('villager-look-surprise'),
-                      icon: Icons.casino,
-                      tooltip: 'Surprise me',
-                      onPressed: _surprise),
-                ),
-              ]);
-            }),
+          Positioned(
+            right: 10,
+            top: 10,
+            child: ChunkyIconButton(
+                key: const ValueKey('villager-look-surprise'),
+                icon: Icons.casino,
+                tooltip: 'Surprise me',
+                onPressed: _surprise),
           ),
-        ),
-      );
+        ]);
+      });
 
   BoxDecoration _tile(bool on) => BoxDecoration(
         color: on ? WColors.sun : WColors.card,

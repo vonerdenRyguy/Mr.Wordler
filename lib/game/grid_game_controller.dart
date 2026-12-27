@@ -2,7 +2,7 @@ import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../components/bananagramsTiles.dart';
+import '../components/letter_generator.dart';
 import '../components/valid_word_check.dart';
 import 'balanced_draw.dart';
 import 'grid_config.dart';

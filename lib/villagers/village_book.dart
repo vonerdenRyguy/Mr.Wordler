@@ -201,12 +201,6 @@ class VillagerBook {
     return v == null || v.wish == null ? this : _replace(v.copyWith(wish: wish));
   }
 
-  /// Gives [wish] to [id] straight away (their first wish at move-in).
-  VillagerBook giveWish(String id, Wish wish) {
-    final v = byId(id);
-    return v == null ? this : _replace(v.copyWith(wish: wish, nextWishOn: null));
-  }
-
   /// Marks every villager's wish that [runs] make true, once each.
   ({VillagerBook book, List<WishGranted> granted}) checkWishes(
     List<WordRun> runs, {

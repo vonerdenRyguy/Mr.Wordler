@@ -15,7 +15,7 @@ enum ChunkySize { big, normal, small }
 
 /// The app's one button: ink outline, rounded, with a solid bottom lip
 /// that squashes when pressed so it looks pushed in.
-class ChunkyButton extends StatefulWidget {
+class ChunkyButton extends StatelessWidget {
   const ChunkyButton({
     super.key,
     required this.label,
@@ -41,19 +41,12 @@ class ChunkyButton extends StatefulWidget {
   final bool expand;
 
   @override
-  State<ChunkyButton> createState() => _ChunkyButtonState();
-}
-
-class _ChunkyButtonState extends State<ChunkyButton> {
-  bool _pressed = false;
-
-  @override
   Widget build(BuildContext context) {
-    final enabled = widget.onPressed != null;
+    final enabled = onPressed != null;
     final Color fill;
     final Color text;
     Color lipColor = WColors.ink;
-    switch (widget.kind) {
+    switch (kind) {
       case ChunkyKind.primary:
         fill = WColors.grass;
         text = WColors.white;
@@ -65,22 +58,89 @@ class _ChunkyButtonState extends State<ChunkyButton> {
         fill = WColors.brick;
         text = WColors.white;
       case ChunkyKind.mode:
-        fill = widget.modeColor ?? WColors.tile;
+        fill = modeColor ?? WColors.tile;
         text = WColors.ink;
     }
-    final style = switch (widget.size) {
+    final style = switch (size) {
       ChunkySize.big => WText.buttonBig,
       ChunkySize.normal => WText.button,
       ChunkySize.small => WText.buttonSmall,
     };
-    final minHeight = switch (widget.size) {
+    final minHeight = switch (size) {
       ChunkySize.big => 56.0,
       ChunkySize.normal => WSize.tapTarget,
       ChunkySize.small => WSize.chipHeight,
     };
-    final lip = !enabled ? 0.0 : (_pressed ? 1.0 : WSize.lip);
     final textColor = enabled ? text : WColors.muted;
 
+    return _Press(
+      label: label,
+      onPressed: onPressed,
+      builder: (pressed) => Padding(
+        // Reserve the lip's space so pressing doesn't shift the layout.
+        padding: const EdgeInsets.only(bottom: WSize.lip),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 80),
+          transform: Matrix4.translationValues(0, pressed ? 3 : 0, 0),
+          constraints: BoxConstraints(minHeight: minHeight - WSize.lip),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          decoration: BoxDecoration(
+            color: enabled ? fill : WColors.boardCell,
+            border: Border.all(color: enabled ? WColors.ink : WColors.muted, width: WSize.outline),
+            borderRadius: BorderRadius.circular(WSize.radiusButton),
+            boxShadow: enabled ? wLip(pressed ? 1 : WSize.lip, color: lipColor) : null,
+          ),
+          child: Row(
+            mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, color: textColor, size: style.fontSize! + 4),
+                const SizedBox(width: WSize.gap2),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  style: style.copyWith(color: textColor),
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 2,
+                ),
+              ),
+              if (trailing != null) ...[
+                const SizedBox(width: WSize.gap2),
+                trailing!,
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What every chunky button shares: it can be pressed, says its [label] to a
+/// screen reader, taps softly and bounces. [builder] draws it, up or pressed
+/// down. A null [onPressed] switches it off.
+class _Press extends StatefulWidget {
+  const _Press({required this.label, required this.onPressed, required this.builder});
+
+  final String label;
+  final VoidCallback? onPressed;
+  final Widget Function(bool pressed) builder;
+
+  @override
+  State<_Press> createState() => _PressState();
+}
+
+class _PressState extends State<_Press> {
+  bool _down = false;
+
+  void _set(bool down) => setState(() => _down = down);
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onPressed != null, pressed = enabled && _down;
     return Semantics(
       button: true,
       enabled: enabled,
@@ -88,52 +148,11 @@ class _ChunkyButtonState extends State<ChunkyButton> {
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
-        onTapUp: enabled ? (_) => setState(() => _pressed = false) : null,
-        onTapCancel: enabled ? () => setState(() => _pressed = false) : null,
+        onTapDown: enabled ? (_) => _set(true) : null,
+        onTapUp: enabled ? (_) => _set(false) : null,
+        onTapCancel: enabled ? () => _set(false) : null,
         onTap: enabled ? () => _tapThen(context, widget.onPressed!) : null,
-        child: _Bounce(
-          pressed: enabled && _pressed,
-          child: Padding(
-            // Reserve the lip's space so pressing doesn't shift the layout.
-            padding: const EdgeInsets.only(bottom: WSize.lip),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 80),
-              transform: Matrix4.translationValues(0, enabled && _pressed ? 3 : 0, 0),
-              constraints: BoxConstraints(minHeight: minHeight - WSize.lip),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              decoration: BoxDecoration(
-                color: enabled ? fill : WColors.boardCell,
-                border: Border.all(color: enabled ? WColors.ink : WColors.muted, width: WSize.outline),
-                borderRadius: BorderRadius.circular(WSize.radiusButton),
-                boxShadow: lip > 0 ? wLip(lip, color: lipColor) : null,
-              ),
-              child: Row(
-                mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (widget.icon != null) ...[
-                    Icon(widget.icon, color: textColor, size: style.fontSize! + 4),
-                    const SizedBox(width: WSize.gap2),
-                  ],
-                  Flexible(
-                    child: Text(
-                      widget.label,
-                      style: style.copyWith(color: textColor),
-                      textAlign: TextAlign.center,
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: 2,
-                    ),
-                  ),
-                  if (widget.trailing != null) ...[
-                    const SizedBox(width: WSize.gap2),
-                    widget.trailing!,
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
+        child: _Bounce(pressed: pressed, child: widget.builder(pressed)),
       ),
     );
   }
@@ -162,7 +181,7 @@ class _Bounce extends StatelessWidget {
 
 /// A 48x48 secondary-style icon button. The tooltip doubles as its
 /// screen-reader label.
-class ChunkyIconButton extends StatefulWidget {
+class ChunkyIconButton extends StatelessWidget {
   const ChunkyIconButton({
     super.key,
     required this.icon,
@@ -177,50 +196,30 @@ class ChunkyIconButton extends StatefulWidget {
   final Color fill;
 
   @override
-  State<ChunkyIconButton> createState() => _ChunkyIconButtonState();
-}
-
-class _ChunkyIconButtonState extends State<ChunkyIconButton> {
-  bool _pressed = false;
-
-  @override
   Widget build(BuildContext context) {
-    final enabled = widget.onPressed != null;
     return Tooltip(
-      message: widget.tooltip,
+      message: tooltip,
       excludeFromSemantics: true,
-      child: Semantics(
-        button: true,
-        enabled: enabled,
-        label: widget.tooltip,
-        excludeSemantics: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
-          onTapUp: enabled ? (_) => setState(() => _pressed = false) : null,
-          onTapCancel: enabled ? () => setState(() => _pressed = false) : null,
-          onTap: enabled ? () => _tapThen(context, widget.onPressed!) : null,
-          child: _Bounce(
-            pressed: enabled && _pressed,
-            child: SizedBox(
+      child: _Press(
+        label: tooltip,
+        onPressed: onPressed,
+        builder: (pressed) => SizedBox(
+          width: WSize.tapTarget,
+          height: WSize.tapTarget,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 80),
+              transform: Matrix4.translationValues(0, pressed ? 2 : 0, 0),
               width: WSize.tapTarget,
-              height: WSize.tapTarget,
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 80),
-                  transform: Matrix4.translationValues(0, _pressed ? 2 : 0, 0),
-                  width: WSize.tapTarget,
-                  height: WSize.tapTarget - WSize.lipSmall,
-                  decoration: BoxDecoration(
-                    color: widget.fill,
-                    border: Border.all(color: WColors.ink, width: WSize.outline),
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: wLip(_pressed ? 1 : WSize.lipSmall),
-                  ),
-                  child: Icon(widget.icon, color: WColors.ink, size: 24),
-                ),
+              height: WSize.tapTarget - WSize.lipSmall,
+              decoration: BoxDecoration(
+                color: fill,
+                border: Border.all(color: WColors.ink, width: WSize.outline),
+                borderRadius: BorderRadius.circular(14),
+                boxShadow: wLip(pressed ? 1 : WSize.lipSmall),
               ),
+              child: Icon(icon, color: WColors.ink, size: 24),
             ),
           ),
         ),

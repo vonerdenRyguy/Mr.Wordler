@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../people/person_look.dart';
+import '../ui/text_box.dart';
 import 'person_maker.dart';
 import '../daily/word_of_the_day.dart';
 import '../players/family_widgets.dart';
@@ -22,6 +23,23 @@ import '../ui/wordler_scaffold.dart';
 Future<Map<String, PlayerSummary>> loadSummaries(List<Player> players, DateTime now) async =>
     {for (final p in players) p.id: await PlayerSummary.load(p, now)};
 
+/// For a screen that lists the phone's players with how each is doing. Read once
+/// when it opens; [refreshSummaries] looks again.
+mixin PlayerSummaries<T extends ConsumerStatefulWidget> on ConsumerState<T> {
+  Map<String, PlayerSummary> summaries = const {};
+
+  @override
+  void initState() {
+    super.initState();
+    refreshSummaries();
+  }
+
+  Future<void> refreshSummaries() async {
+    final now = await loadSummaries(ref.read(playersProvider).players, DateTime.now());
+    if (mounted) setState(() => summaries = now);
+  }
+}
+
 /// Shown when the app opens with two or more players, and from Home's
 /// Switch. Picking a player hands them the phone.
 class WhoIsPlayingScreen extends ConsumerStatefulWidget {
@@ -31,20 +49,7 @@ class WhoIsPlayingScreen extends ConsumerStatefulWidget {
   ConsumerState<WhoIsPlayingScreen> createState() => _WhoIsPlayingScreenState();
 }
 
-class _WhoIsPlayingScreenState extends ConsumerState<WhoIsPlayingScreen> {
-  Map<String, PlayerSummary> _summaries = const {};
-
-  @override
-  void initState() {
-    super.initState();
-    _refresh();
-  }
-
-  Future<void> _refresh() async {
-    final summaries = await loadSummaries(ref.read(playersProvider).players, DateTime.now());
-    if (mounted) setState(() => _summaries = summaries);
-  }
-
+class _WhoIsPlayingScreenState extends ConsumerState<WhoIsPlayingScreen> with PlayerSummaries {
   Future<void> _pick(Player player) async {
     await ref.read(playersProvider.notifier).select(player.id);
     ref.read(playerPickedProvider.notifier).state = true;
@@ -52,7 +57,7 @@ class _WhoIsPlayingScreenState extends ConsumerState<WhoIsPlayingScreen> {
 
   Future<void> _add() async {
     await Navigator.of(context).push(MaterialPageRoute<Player>(builder: (_) => const AddPlayerScreen()));
-    _refresh();
+    refreshSummaries();
   }
 
   @override
@@ -62,7 +67,7 @@ class _WhoIsPlayingScreenState extends ConsumerState<WhoIsPlayingScreen> {
     final family = ref.watch(familyWordProvider.notifier).today(now);
     ref.watch(familyWordProvider);
     final words = ref.watch(wordsOfTheDayProvider).valueOrNull;
-    final played = players.players.where((p) => _summaries[p.id]?.playedToday ?? false).length;
+    final played = players.players.where((p) => summaries[p.id]?.playedToday ?? false).length;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: wordlerOverlayStyle,
       child: Scaffold(
@@ -86,7 +91,7 @@ class _WhoIsPlayingScreenState extends ConsumerState<WhoIsPlayingScreen> {
                 childAspectRatio: 1.0,
                 children: [
                   for (final p in players.players)
-                    _PlayerTile(player: p, summary: _summaries[p.id], onTap: () => _pick(p)),
+                    _PlayerTile(player: p, summary: summaries[p.id], onTap: () => _pick(p)),
                 ],
               ),
               const SizedBox(height: WSize.gap3),
@@ -249,21 +254,7 @@ class _AddPlayerScreenState extends ConsumerState<AddPlayerScreen> {
                   textCapitalization: TextCapitalization.words,
                   style: WText.bodyBold.copyWith(fontSize: 20),
                   onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    counterText: '',
-                    hintText: 'Name',
-                    filled: true,
-                    fillColor: WColors.white,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(WSize.radiusButton),
-                      borderSide: const BorderSide(color: WColors.ink, width: WSize.outline),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(WSize.radiusButton),
-                      borderSide: const BorderSide(color: WColors.grass, width: WSize.outline + 1),
-                    ),
-                  ),
+                  decoration: wordlerTextBox(hint: 'Name'),
                 ),
                 const SizedBox(height: WSize.gap3),
                 const Text('COLOR', style: WText.label),

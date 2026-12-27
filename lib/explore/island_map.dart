@@ -491,10 +491,9 @@ class IslandMap {
     return result;
   }
 
-  /// How many villagers wait on the island (spec-16); Letterra has
-  /// [letterraVillagerCount] since spec-22 D.
+  /// How many villagers wait on an old, flat island (spec-16); Letterra has 20
+  /// since spec-22 D.
   static const villagerCount = 12;
-  static const letterraVillagerCount = 20;
 
   /// spec-22 D: the Meadow in front of your own harbor is 40 squares deep
   /// now, and no shared special may stand in a harbor's wedge (it could be an

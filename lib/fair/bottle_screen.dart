@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../ui/choose_sheet.dart';
 import 'fair_scenes.dart';
 import 'dart:io' show Platform;
 
@@ -473,32 +474,18 @@ class _BottleScreenState extends ConsumerState<BottleScreen> with SingleTickerPr
             for (final p in players.players)
               if (p.id != players.currentId) (p.id, p.name, null as WordLevel?),
           ];
-    final to = await showModalBottomSheet<(String, String, WordLevel?)>(
-      context: context,
-      backgroundColor: WColors.paper,
-      isScrollControlled: true,
-      builder: (sheet) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(WSize.screenPadding),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Send a bottle to', style: WText.heading.copyWith(fontSize: 22), textAlign: TextAlign.center),
-              const SizedBox(height: WSize.gap3),
-              for (final o in others) ...[
-                ChunkyButton(
-                  key: ValueKey('bottle-send-to-${o.$1}'),
-                  label: o.$2,
-                  expand: true,
-                  onPressed: () => Navigator.of(sheet).pop(o),
-                ),
-                const SizedBox(height: WSize.gap2),
-              ],
-            ],
+    final to = await showChooseSheet<(String, String, WordLevel?)>(
+      context,
+      title: 'Send a bottle to',
+      choices: (sheet) => [
+        for (final o in others)
+          ChunkyButton(
+            key: ValueKey('bottle-send-to-${o.$1}'),
+            label: o.$2,
+            expand: true,
+            onPressed: () => Navigator.of(sheet).pop(o),
           ),
-        ),
-      ),
+      ],
     );
     if (to == null || !mounted) return;
     var level = to.$3;
@@ -508,37 +495,23 @@ class _BottleScreenState extends ConsumerState<BottleScreen> with SingleTickerPr
     final letters = level == WordLevel.sprout ? 4 : 5;
     final choices = bottleChoices(_words!, letters, now, to.$1, avoid: _game?.answer);
     if (!mounted) return;
-    final word = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: WColors.paper,
-      isScrollControlled: true,
-      builder: (sheet) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(WSize.screenPadding),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Pick a word for ${to.$2}', style: WText.heading.copyWith(fontSize: 22), textAlign: TextAlign.center),
-              const SizedBox(height: WSize.gap3),
-              for (final e in choices) ...[
-                ChunkyCard(
-                  key: ValueKey('bottle-send-word-${e.word}'),
-                  onTap: () => Navigator.of(sheet).pop(e.word),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(e.word, style: WText.heading.copyWith(fontSize: 22)),
-                      Text(e.meaning, style: WText.body),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: WSize.gap2),
+    final word = await showChooseSheet<String>(
+      context,
+      title: 'Pick a word for ${to.$2}',
+      choices: (sheet) => [
+        for (final e in choices)
+          ChunkyCard(
+            key: ValueKey('bottle-send-word-${e.word}'),
+            onTap: () => Navigator.of(sheet).pop(e.word),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(e.word, style: WText.heading.copyWith(fontSize: 22)),
+                Text(e.meaning, style: WText.body),
               ],
-            ],
+            ),
           ),
-        ),
-      ),
+      ],
     );
     if (word == null || !mounted) return;
     final BottleSend result;

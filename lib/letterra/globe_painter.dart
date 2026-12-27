@@ -1795,14 +1795,6 @@ List<BlockHome> blockHomesOf(GlobeVillage v) => _blockHomes[v] ??= blockHomesOn(
 
 final _blockHomes = Expando<List<BlockHome>>();
 
-/// The block colour of each letter in a building word.
-Map<int, int> wallsOfVillage(GlobeVillage v) => _walls[v] ??= {
-      for (final run in v.buildingRuns)
-        for (final c in run.cells) c: 1 + run.word.codeUnits.fold<int>(0, (a, b) => a + b) % (kBlockColors.length - 1),
-    };
-
-final _walls = Expando<Map<int, int>>();
-
 /// Where something standing at [at] (column, row) is on the screen: its foot,
 /// how big a square is there, how far it leans out with the curve of the planet
 /// and how far off it is. Null out of sight; just over the horizon it is small,

@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../game/board_letters.dart';
 import '../game/word_runs.dart' show WordRun;
+import '../ui/ambient_loop.dart';
 import '../ui/loading_screen.dart';
 import '../daily/daily_challenge_controller.dart';
 import '../daily/daily_seed.dart' show dailyDateKey, isConsecutiveDay;
@@ -1519,24 +1520,13 @@ class _Shine extends ConsumerStatefulWidget {
   ConsumerState<_Shine> createState() => _ShineState();
 }
 
-class _ShineState extends ConsumerState<_Shine> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 7));
-
+class _ShineState extends ConsumerState<_Shine> with SingleTickerProviderStateMixin, AmbientLoop {
   @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
+  Duration get loopTime => const Duration(seconds: 7);
 
   @override
   Widget build(BuildContext context) {
-    final on = ref.watch(ambientMotionProvider) && !ref.watch(settingsProvider.select((s) => s.reduceMotion));
-    if (on && !_c.isAnimating) {
-      _c.repeat();
-    } else if (!on && _c.isAnimating) {
-      _c.stop();
-    }
-    if (!on) return widget.child;
+    if (!watchMotion()) return widget.child;
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: Stack(children: [
@@ -1544,10 +1534,10 @@ class _ShineState extends ConsumerState<_Shine> with SingleTickerProviderStateMi
         Positioned.fill(
           child: IgnorePointer(
             child: AnimatedBuilder(
-              animation: _c,
+              animation: loop,
               builder: (_, __) {
                 // Rests for most of the loop, then crosses in the last third.
-                final p = ((_c.value - 0.7) / 0.3).clamp(0.0, 1.0);
+                final p = ((loop.value - 0.7) / 0.3).clamp(0.0, 1.0);
                 return LayoutBuilder(builder: (_, box) {
                   final x = -60 + p * (box.maxWidth + 120);
                   return CustomPaint(painter: _ShinePainter(x, p > 0 && p < 1));

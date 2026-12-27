@@ -41,10 +41,6 @@ class StopwatchManager {
     String twoDigitSeconds = twoDigits(duration.inSeconds.remainder(60));
     return '$twoDigitMinutes:$twoDigitSeconds';
   }
-
-  String getElapsedTime() {
-    return elapsedTime;
-  }
 }
 
 // Counts down from `duration` to zero, calling `onExpired` once when it
@@ -63,7 +59,6 @@ class CountdownManager {
   bool _expiredCalled = false;
 
   String get remainingTime => _formatDuration(_remaining);
-  bool get isExpired => _remaining <= Duration.zero;
   int get remainingSeconds => _remaining.inSeconds;
 
   void start() {

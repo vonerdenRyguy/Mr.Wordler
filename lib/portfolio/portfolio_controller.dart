@@ -57,17 +57,6 @@ class PortfolioController extends SavedController<PortfolioData> {
 
     change(state.copyWith(neighborhoodSlots: newSlots));
   }
-
-  // Awards a tier to the first empty slot in a neighborhood. Used by
-  // modes that just need "give the player a property" without picking a
-  // specific slot (e.g. Daily Estate Challenge results).
-  void awardToFirstEmptySlot(String neighborhoodId, PropertyTier tier) {
-    final slots = state.neighborhoodSlots[neighborhoodId];
-    if (slots == null) return;
-    final emptyIndex = slots.indexWhere((t) => !t.isOwned);
-    if (emptyIndex == -1) return;
-    awardPropertyTile(neighborhoodId, emptyIndex, tier);
-  }
 }
 
 final portfolioProvider = StateNotifierProvider<PortfolioController, PortfolioData>((ref) {

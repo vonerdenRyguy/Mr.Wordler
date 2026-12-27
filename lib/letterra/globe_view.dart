@@ -310,18 +310,6 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
     }
   }
 
-  /// Turns the planet so board square [cell] faces you.
-  void turnTo(int cell) {
-    final s = boardToSphere(cell ~/ kPlanetBoard + 0.5, cell % kPlanetBoard + 0.5);
-    _flyTo(
-      lon: s.lon,
-      zoom: math.max(1.0, math.min(_zoom, 1.6)),
-      lat: math.max(_latForZoom(1), s.lat - 0.35),
-      milliseconds: 800,
-      curve: Curves.easeInOutCubic,
-    );
-  }
-
   Widget? _glow(Size size, GlobeProjection proj, int cell) {
     final s = standSpot(proj, size, Offset(cell % kPlanetBoard + 0.5, cell ~/ kPlanetBoard + 0.5));
     if (s == null) return null;
@@ -351,11 +339,6 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
       _zoom = 1;
       _lat = _latForZoom(1);
     });
-  }
-
-  /// Eases over to the village at [slot], a little closer in.
-  void flyHome(int slot) {
-    _flyTo(lon: slotAngle(slot), zoom: 1.6, lat: _latForZoom(1.6), milliseconds: 800, curve: Curves.easeInOutCubic);
   }
 
   @override

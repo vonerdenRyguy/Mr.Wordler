@@ -63,7 +63,7 @@ class DuckPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(DuckPainter old) => old.flip != flip;
+  bool shouldRepaint(DuckPainter oldDelegate) => oldDelegate.flip != flip;
 }
 
 class FairSceneView extends StatelessWidget {

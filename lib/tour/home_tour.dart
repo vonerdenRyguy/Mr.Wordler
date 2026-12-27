@@ -5,8 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../dictionary/word_speaker.dart';
 import '../screens/home_tips.dart' show HomePage;
-import '../settings/settings_controller.dart';
-import '../ui/bob.dart' show ambientMotionProvider;
+import '../ui/ambient_loop.dart';
 import '../ui/chunky_button.dart';
 import '../ui/home_nav.dart';
 import '../ui/tokens.dart';
@@ -48,8 +47,12 @@ class HomeTour extends ConsumerStatefulWidget {
   ConsumerState<HomeTour> createState() => _HomeTourState();
 }
 
-class _HomeTourState extends ConsumerState<HomeTour> with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+class _HomeTourState extends ConsumerState<HomeTour> with SingleTickerProviderStateMixin, AmbientLoop {
+  @override
+  Duration get loopTime => const Duration(milliseconds: 1100);
+
+  @override
+  bool get loopBack => true;
   int _at = 0;
   Rect? _lit;
 
@@ -65,7 +68,6 @@ class _HomeTourState extends ConsumerState<HomeTour> with SingleTickerProviderSt
   @override
   void dispose() {
     widget.moves.removeListener(_measure);
-    _pulse.dispose();
     super.dispose();
   }
 
@@ -86,9 +88,7 @@ class _HomeTourState extends ConsumerState<HomeTour> with SingleTickerProviderSt
 
   @override
   Widget build(BuildContext context) {
-    final on = ref.watch(ambientMotionProvider) && !ref.watch(settingsProvider.select((s) => s.reduceMotion));
-    if (on && !_pulse.isAnimating) _pulse.repeat(reverse: true);
-    if (!on && _pulse.isAnimating) _pulse.stop();
+    watchMotion();
     // A page turned or the text size changed.
     _measure();
     final step = _step, last = _at == widget.steps.length - 1;
@@ -117,8 +117,8 @@ class _HomeTourState extends ConsumerState<HomeTour> with SingleTickerProviderSt
           excludeFromSemantics: true,
           onTap: _next,
           child: AnimatedBuilder(
-            animation: _pulse,
-            builder: (_, __) => CustomPaint(painter: _LightPainter(lit, round: step.round, pulse: _pulse.value)),
+            animation: loop,
+            builder: (_, __) => CustomPaint(painter: _LightPainter(lit, round: step.round, pulse: loop.value)),
           ),
         ),
         Positioned.fill(

@@ -65,20 +65,7 @@ class FamilyWordScreen extends ConsumerStatefulWidget {
   ConsumerState<FamilyWordScreen> createState() => _FamilyWordScreenState();
 }
 
-class _FamilyWordScreenState extends ConsumerState<FamilyWordScreen> {
-  Map<String, PlayerSummary> _summaries = const {};
-
-  @override
-  void initState() {
-    super.initState();
-    _refresh();
-  }
-
-  Future<void> _refresh() async {
-    final summaries = await loadSummaries(ref.read(playersProvider).players, DateTime.now());
-    if (mounted) setState(() => _summaries = summaries);
-  }
-
+class _FamilyWordScreenState extends ConsumerState<FamilyWordScreen> with PlayerSummaries {
   List<String> get _ids => [for (final p in ref.read(playersProvider).players) p.id];
 
   void _letter(String word, String letter) {
@@ -172,7 +159,7 @@ class _FamilyWordScreenState extends ConsumerState<FamilyWordScreen> {
                     onPass: p.id == players.currentId
                         ? null
                         : () => Navigator.of(context).push(MaterialPageRoute<void>(
-                              builder: (_) => PassPhoneScreen(player: p, summary: _summaries[p.id]),
+                              builder: (_) => PassPhoneScreen(player: p, summary: summaries[p.id]),
                             )),
                   ),
               ],
@@ -325,23 +312,10 @@ class FamilyScreen extends ConsumerStatefulWidget {
   ConsumerState<FamilyScreen> createState() => _FamilyScreenState();
 }
 
-class _FamilyScreenState extends ConsumerState<FamilyScreen> {
-  Map<String, PlayerSummary> _summaries = const {};
-
-  @override
-  void initState() {
-    super.initState();
-    _refresh();
-  }
-
-  Future<void> _refresh() async {
-    final summaries = await loadSummaries(ref.read(playersProvider).players, DateTime.now());
-    if (mounted) setState(() => _summaries = summaries);
-  }
-
+class _FamilyScreenState extends ConsumerState<FamilyScreen> with PlayerSummaries {
   Future<void> _push(Widget screen) async {
     await Navigator.of(context).push(MaterialPageRoute<Object?>(builder: (_) => screen));
-    _refresh();
+    refreshSummaries();
   }
 
   @override
@@ -390,7 +364,7 @@ class _FamilyScreenState extends ConsumerState<FamilyScreen> {
               padding: const EdgeInsets.only(bottom: WSize.gap3),
               child: _FamilyRow(
                 player: p,
-                summary: _summaries[p.id],
+                summary: summaries[p.id],
                 isMe: p.id == players.currentId,
                 onEdit: () => _push(AddPlayerScreen(editing: p)),
                 onVisit: p.id == players.currentId ? null : () => _push(VisitVillageScreen(player: p)),

@@ -26,19 +26,3 @@ List<RegionStop> stopsFromSave(VillageSaveData save, {required bool cloudsOpen, 
     level: level,
   );
 }
-
-/// The next goal for a village (null save: a brand-new one).
-JourneyGoal? goalFromSave(VillageSaveData? save, {required bool cloudsOpen, required WordLevel level}) {
-  final stops = save == null
-      ? journeyStops(
-          map: IslandMap.letterra(seed: VillageSaveData.kDefaultMapSeed),
-          discoveredWords: const {},
-          foundSpecials: const {},
-          metVillagers: const {},
-          reach: 1,
-          cloudsOpen: false,
-          level: level,
-        )
-      : stopsFromSave(save, cloudsOpen: cloudsOpen, level: level);
-  return nextGoal(stops);
-}

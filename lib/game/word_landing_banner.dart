@@ -61,6 +61,18 @@ class _WordLandingBannerState extends ConsumerState<WordLandingBanner> with Sing
   int _lastSeq = -1;
   int _lastClackSeq = -1;
 
+  // The letter the hint and the XP on show belong to. They can arrive before
+  // or after that letter's word: the village and the banner each check the
+  // board on their own.
+  int _extrasSeq = -1;
+
+  void _startExtras() {
+    if (_extrasSeq == _lastClackSeq) return;
+    _extrasSeq = _lastClackSeq;
+    _xp = null;
+    _hint = null;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -105,15 +117,15 @@ class _WordLandingBannerState extends ConsumerState<WordLandingBanner> with Sing
       _lastSeq = next.seq;
       sound.play(next.words.any((w) => magicWordFor(w.word) != null) ? Sfx.magic : Sfx.word);
       final noteFor = ref.read(landingNoteProvider);
-      _setMs(_bannerMs);
+      _lastClackSeq = next.seq;
       setState(() {
-        _xp = null;
-        _hint = null;
+        _startExtras();
         _text = next.words.map((w) {
           final note = noteFor(w.word);
           return note == null ? w.word : '${w.word} · $note';
         }).join(' · ');
       });
+      _setMs(_hint == null ? _bannerMs : _hintMs);
       HapticFeedback.lightImpact();
       _controller.forward(from: 0);
     });
@@ -123,6 +135,7 @@ class _WordLandingBannerState extends ConsumerState<WordLandingBanner> with Sing
       _lastXpSeq = next.seq;
       final showing = _text != null && _controller.isAnimating;
       setState(() {
+        _startExtras();
         // Gains while the word is still up add to its sticker; a gain after
         // it has gone shows the sticker on its own.
         _xp = (showing ? (_xp ?? 0) : 0) + next.xp;
@@ -137,6 +150,7 @@ class _WordLandingBannerState extends ConsumerState<WordLandingBanner> with Sing
       final at = _text != null && _controller.isAnimating ? _controller.value * _ms : 0.0;
       _setMs(_hintMs);
       setState(() {
+        _startExtras();
         _hint = next.text;
         _text ??= '';
       });

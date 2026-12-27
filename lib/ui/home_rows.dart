@@ -8,9 +8,6 @@ import 'tokens.dart';
 // in a card is a [HomeRow]: a round icon, a title and a short line, and what
 // you can do on the right. Same sizes, same gaps, everywhere.
 
-/// Space between a card and the next heading.
-const kHomeGroupGap = 18.0;
-
 /// A group's small heading, outside its card.
 class SectionHeading extends StatelessWidget {
   const SectionHeading(this.text, {super.key, this.trailing});

@@ -14,8 +14,7 @@ import 'letter_tile.dart';
 import 'tile_location.dart';
 import 'word_landing.dart';
 import 'word_landing_banner.dart';
-import '../settings/settings_controller.dart';
-import '../ui/bob.dart' show ambientMotionProvider;
+import '../ui/ambient_loop.dart';
 import '../village/bridge_transform.dart';
 import '../ui/tokens.dart';
 import '../ui/wordler_dialog.dart';
@@ -352,24 +351,20 @@ class _PointRing extends ConsumerStatefulWidget {
   ConsumerState<_PointRing> createState() => _PointRingState();
 }
 
-class _PointRingState extends ConsumerState<_PointRing> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+class _PointRingState extends ConsumerState<_PointRing> with SingleTickerProviderStateMixin, AmbientLoop {
+  @override
+  Duration get loopTime => const Duration(milliseconds: 700);
 
   @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
+  bool get loopBack => true;
 
   @override
   Widget build(BuildContext context) {
-    final on = ref.watch(ambientMotionProvider) && !ref.watch(settingsProvider.select((s) => s.reduceMotion));
-    if (on && !_c.isAnimating) _c.repeat(reverse: true);
-    if (!on && _c.isAnimating) _c.stop();
+    watchMotion();
     return AnimatedBuilder(
-      animation: _c,
+      animation: loop,
       builder: (_, __) => Transform.scale(
-        scale: 1.02 + .12 * _c.value,
+        scale: 1.02 + .12 * loop.value,
         child: DecoratedBox(
           decoration: BoxDecoration(
             border: Border.all(color: WColors.sun, width: 5),
@@ -527,6 +522,25 @@ class GridBoardView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final config = ref.watch(gridGameControllerProvider.select((s) => s.config));
 
+    // One square of the board, with everything that may lie on it.
+    Widget square(int index, {bool paintSlot = true}) => GridTileWidget(
+          location: TileLocation(TileZone.board, index),
+          isBoardStyle: true,
+          theme: theme,
+          stripe: stripes[index],
+          cellOverlay: cellOverlay?.call(index),
+          canDropAt: canDropAt,
+          marker: cellMarker?.call(index),
+          loose: looseCells.contains(index),
+          onLooseTap: onLooseTap,
+          guest: guests[index],
+          onGuestTap: onGuestTap,
+          paintSlot: paintSlot,
+          onRefusedDrop: onRefusedDrop,
+          scene: scene,
+          onLetterTap: onLetterTap,
+        );
+
     // The word banner sits over the board but outside its zoom, so it's
     // always full size, on both the eager and the lazy path.
     Widget withBanner(Widget board) => Stack(
@@ -559,19 +573,7 @@ class GridBoardView extends ConsumerWidget {
                     padding: EdgeInsets.all(cellGap / 2),
                     child: AspectRatio(
                       aspectRatio: 1.0,
-                      child: GridTileWidget(
-                        location: TileLocation(TileZone.board, index),
-                        isBoardStyle: true,
-                        theme: theme,
-                        stripe: stripes[index],
-                        cellOverlay: cellOverlay?.call(index),
-                        canDropAt: canDropAt,
-                        marker: cellMarker?.call(index),
-                        loose: looseCells.contains(index),
-                        onLooseTap: onLooseTap,
-                        guest: guests[index],
-                        onGuestTap: onGuestTap,
-                      ),
+                      child: square(index),
                     ),
                   );
                 }),
@@ -688,23 +690,7 @@ class GridBoardView extends ConsumerWidget {
                     height: size,
                     child: Builder(builder: (_) {
                       final index = boardIndexAtScreen(row, col, turn, config.boardWidth);
-                      return GridTileWidget(
-                        location: TileLocation(TileZone.board, index),
-                        isBoardStyle: true,
-                        theme: theme,
-                        stripe: stripes[index],
-                        cellOverlay: cellOverlay?.call(index),
-                        canDropAt: canDropAt,
-                        marker: cellMarker?.call(index),
-                        loose: looseCells.contains(index),
-                        onLooseTap: onLooseTap,
-                        guest: guests[index],
-                        onGuestTap: onGuestTap,
-                        paintSlot: grid == null && scene == null,
-                        onRefusedDrop: onRefusedDrop,
-                        scene: scene,
-                        onLetterTap: onLetterTap,
-                      );
+                      return square(index, paintSlot: grid == null && scene == null);
                     }),
                   ),
               if (region != null)
