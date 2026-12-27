@@ -55,7 +55,6 @@ import '../letterra/something_to_find.dart';
 import 'daily_challenge_screen.dart';
 import 'family_online_screens.dart';
 import 'family_page.dart';
-import '../fair/carnival.dart';
 import '../fair/fair_controller.dart';
 import '../fair/fair_homes.dart';
 import '../fair/fair_screen.dart';
@@ -231,7 +230,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   ({TurnNews news, PlanetData data, int theirs, double sky})? _tug;
   bool _tugLooking = false, _barsAway = false, _covered = false;
   int _badgePop = 0;
-  final _skyKey = GlobalKey(), _badgeKey = GlobalKey();
+  final _skyKey = GlobalKey();
 
   // What the first tour lights up.
   final _villageKey = GlobalKey(), _todayKey = GlobalKey(), _coinsKey = GlobalKey();
@@ -252,6 +251,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     _tugLooking = true;
     try {
       await ref.read(fairPhoneTugProvider.notifier).ready;
+      if (!mounted) return;
+      await ref.read(fairPhoneSlideProvider.notifier).ready;
       if (!mounted) return;
       await ref.read(fairProvider.notifier).ready;
       if (!_calm || turnNews(ref).isEmpty) return;
@@ -682,7 +683,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       case TodayChoice.bonus:
         if (word != null) _openWordOfDay(word, facts.bonusDone);
       case TodayChoice.extra:
-        await _open(FairScreen(open: facts.game));
+        await _open(FairScreen(open: facts.waiting > 0 ? null : facts.game));
     }
   }
 
@@ -709,6 +710,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     return box.localToGlobal(Offset.zero) & box.size;
   }
 
+  /// The planet itself, in the middle of its picture.
+  Rect? _planetSpot() {
+    final sky = _spot(_skyKey);
+    if (sky == null) return null;
+    final top = _chromeTop ?? 0;
+    final free = Rect.fromLTRB(sky.left, top, sky.right, sky.bottom - 76);
+    return Rect.fromCircle(center: Offset(free.center.dx, free.top + free.height * .42), radius: math.min(free.width * .4, free.height * .36));
+  }
+
   /// One tab of the bar at the bottom.
   Rect? _tabSpot(HomePage page) {
     final bar = _spot(_tabsKey);
@@ -722,11 +732,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   List<TourStep> get _tour => [
     const TourStep('Welcome to Letterra!',
         'This planet is yours to build on. Spell words, and climb up to the Lantern!'),
-    TourStep('Your village', 'You build here. Words like HUT and BOAT turn into real buildings.',
+    TourStep('Your village', 'Tap Build to spell words here. Words like HUT and BOAT turn into real buildings.',
         target: () => _spot(_villageKey)),
     TourStep('Today', 'A few small things to do each day, like the Daily puzzle. Finish them for a present.',
         target: () => _spot(_todayKey)),
-    TourStep('The carnival', 'Quick word games, with your family or with me.', target: () => _spot(_badgeKey)),
+    TourStep('Your planet', 'Tap it to look around. At the very bottom is a carnival, with games to play together!',
+        target: _planetSpot, round: true),
     TourStep('Coins', 'Words and games earn coins. Tap here to spend them in my shop.', target: () => _spot(_coinsKey)),
     TourStep('This is you', 'Tap the hanger to change your hair, your clothes and your name.',
         page: HomePage.me, target: () => _spot(_dressKey)),
@@ -941,8 +952,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     ref.watch(shopProvider);
     // Someone pulled while you look at Home.
     ref.listen(fairPhoneTugProvider, (_, __) => _playTug());
-    ref.listen(familyOnlineProvider.select((s) => (s.tugs, s.bridges, s.posts)), (_, __) => _playTug());
+    ref.listen(familyOnlineProvider.select((s) => (s.tugs, s.bridges, s.posts, s.slides)), (_, __) => _playTug());
     ref.listen(fairPhoneProvider, (_, __) => _playTug());
+    ref.listen(fairPhoneSlideProvider, (_, __) => _playTug());
     ref.listen(fairPhonePostProvider, (_, __) => _playTug());
     // A new day: the Daily, today's list and the word of the day start again.
     ref.watch(todayKeyProvider);
@@ -983,6 +995,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       present: todayList.waiting,
       extraDone: todayNow.extraDone,
       game: todayGame(now, slideReady: ref.watch(slideReadyProvider)),
+      waiting: ref.watch(fairWaitingProvider),
       streak: liveStreak,
       bonusWord: wordOfDay?.word,
       bonusDone: wordClaimed,
@@ -1055,7 +1068,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       _PlayPage(
         planet: _planet,
         skyKey: _skyKey,
-        badgeKey: _badgeKey,
         villageKey: _villageKey,
         todayKey: _todayKey,
         badgePop: _badgePop,
@@ -1063,7 +1075,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         onToday: () => _openToday(today, wordOfDay),
         onPlanet: _openPlanet,
         onVisit: () => _open(InfiniteEstateScreen(planet: _planet)),
-        onGames: () => _open(const FairScreen()),
       ),
       if (!hasFamily)
         Wallpaper(
@@ -1140,8 +1151,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                   reduceMotion: settings.reduceMotion,
                   alive: ref.watch(ambientMotionProvider),
                   badge: () {
-                    final box = _badgeKey.currentContext?.findRenderObject() as RenderBox?;
-                    return box == null || !box.attached ? null : box.localToGlobal(Offset(box.size.width / 2, 30));
+                    final box = _todayKey.currentContext?.findRenderObject() as RenderBox?;
+                    return box == null || !box.attached ? null : box.localToGlobal(box.size.center(Offset.zero));
                   },
                   onCover: (c) => setState(() => _covered = c),
                   onPull: () => _pullNow(tug.news),
@@ -1372,7 +1383,6 @@ class _PlayPage extends ConsumerStatefulWidget {
   const _PlayPage({
     required this.planet,
     required this.skyKey,
-    required this.badgeKey,
     required this.villageKey,
     required this.todayKey,
     required this.badgePop,
@@ -1380,14 +1390,13 @@ class _PlayPage extends ConsumerStatefulWidget {
     required this.onToday,
     required this.onPlanet,
     required this.onVisit,
-    required this.onGames,
   });
 
   final ValueNotifier<PlanetData?> planet;
 
-  /// Where the planet's picture and the Games button are, for the tug scene;
-  /// [badgePop] goes up when a turn was just saved for later.
-  final GlobalKey skyKey, badgeKey;
+  /// Where the planet's picture is, for the tug scene; [badgePop] goes up when
+  /// a turn was just saved for later.
+  final GlobalKey skyKey;
 
   /// For the first tour.
   final GlobalKey villageKey, todayKey;
@@ -1399,17 +1408,11 @@ class _PlayPage extends ConsumerStatefulWidget {
   final VoidCallback onPlanet;
   final VoidCallback onVisit;
 
-  /// The carnival raft: the games.
-  final VoidCallback onGames;
-
   @override
   ConsumerState<_PlayPage> createState() => _PlayPageState();
 }
 
 class _PlayPageState extends ConsumerState<_PlayPage> {
-  // Between the raft's name and the Today bar.
-  static const double _raftGap = 12;
-
   // A ! over the buildings where a villager waits: only to be seen here.
   List<TownNeed> _needsOn(PlanetData data, Map<String, String> asks) => [
         for (final v in data.villages)
@@ -1454,12 +1457,6 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
                       isHushed: data.isHushed,
                       reduceMotion: reduce,
                       turning: turns,
-                      namesFadeAt: Rect.fromLTRB(
-                        constraints.maxWidth / 2 - CarnivalRaft.kWide / 2,
-                        controlsTop - _raftGap - CarnivalRaft.kHigh,
-                        constraints.maxWidth / 2 + CarnivalRaft.kWide / 2,
-                        controlsTop,
-                      ),
                       needs: _needsOn(data, asks),
                       onTap: () {
                         playSfx(context, Sfx.tap);
@@ -1478,26 +1475,17 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // On the sea at the planet's very bottom, its name under it in the sky.
-                  Center(
-                    child: CarnivalRaft(
-                      key: widget.badgeKey,
-                      waiting: ref.watch(fairWaitingProvider),
-                      pop: reduce ? 0 : widget.badgePop,
-                      onTap: widget.onGames,
-                    ),
-                  ),
-                  const SizedBox(height: _raftGap),
                   KeyedSubtree(
                     key: widget.todayKey,
-                    child: TodayBar(key: const ValueKey('today-bar'), facts: widget.today, onTap: widget.onToday),
+                    child: TodayBar(key: const ValueKey('today-bar'), facts: widget.today, pop: reduce ? 0 : widget.badgePop, onTap: widget.onToday),
                   ),
                   const SizedBox(height: WSize.gap2),
                   KeyedSubtree(
                     key: widget.villageKey,
                     child: ChunkyButton(
-                    key: const ValueKey('home-my-village'),
-                    label: 'My village',
+                    key: const ValueKey('home-build'),
+                    label: 'Build',
+                    icon: Icons.grid_view_rounded,
                     kind: ChunkyKind.mode,
                     modeColor: WColors.sun,
                     size: ChunkySize.big,

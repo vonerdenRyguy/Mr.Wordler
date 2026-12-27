@@ -63,9 +63,9 @@ void main() {
       child: ChangeNotifierProvider(create: (_) => ThemeNotifier(), child: const MyApp()),
     ));
     await tester.pumpAndSettle();
-    final container = ProviderScope.containerOf(tester.element(find.byKey(const ValueKey('home-my-village'))));
+    final container = ProviderScope.containerOf(tester.element(find.byKey(const ValueKey('home-build'))));
     expect(container.read(portfolioProvider).currency, 0);
-    await tester.tap(find.byKey(const ValueKey('home-my-village')));
+    await tester.tap(find.byKey(const ValueKey('home-build')));
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate,
         const Duration(seconds: 20));
     return container;
@@ -93,7 +93,7 @@ void main() {
     // Leaving and coming back refreshes the board again: no second reward.
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('home-my-village')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-build')), findsOneWidget);
     // The bonus in Today's list now says Done.
     await openToday(tester);
     expect(find.descendant(of: find.byKey(const ValueKey('today-bonus')), matching: find.text('Done')), findsOneWidget);
@@ -102,7 +102,7 @@ void main() {
     await tester.tapAt(const Offset(200, 60));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('home-my-village')));
+    await tester.tap(find.byKey(const ValueKey('home-build')));
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate,
         const Duration(seconds: 20));
     expect(container.read(portfolioProvider).currency, coinsBefore);
@@ -119,7 +119,7 @@ void main() {
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('home-my-village')));
+    await tester.tap(find.byKey(const ValueKey('home-build')));
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate,
         const Duration(seconds: 20));
     expect(find.text('New building!'), findsNothing);
@@ -159,7 +159,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Next: Daily puzzle'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('home-my-village')));
+    await tester.tap(find.byKey(const ValueKey('home-build')));
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate,
         const Duration(seconds: 20));
     expect(container.read(todayListProvider).words, ['CAT']);

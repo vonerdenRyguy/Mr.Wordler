@@ -172,7 +172,7 @@ class _GameNotesWatchState extends ConsumerState<GameNotesWatch> {
     // Everything on the fair's own pages is already in view.
     if (FairOpen.now) return told.tell(fresh);
     // Home plays a turn as a scene, as soon as it is calm; it has none for a
-    // bottle or the slide.
+    // bottle.
     final home = ModalRoute.of(context)?.isCurrent ?? true;
     final here = [for (final n in fresh) if (!home || !n.scene) n];
     if (here.isEmpty) return;

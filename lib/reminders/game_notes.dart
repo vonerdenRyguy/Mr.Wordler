@@ -82,6 +82,7 @@ List<GameNote> gameNotes({
         if (s.steps.isNotEmpty && s.steps.last.by != uid && s.steps.any((x) => x.by == uid))
           if (member(s.steps.last.by) case final who?)
             GameNote(
+              scene: true,
               key: 'slide:${s.id}:${s.steps.length}',
               game: 'slide:${s.id}',
               who: who,

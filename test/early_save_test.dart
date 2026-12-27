@@ -59,7 +59,7 @@ void main() {
       child: ChangeNotifierProvider(create: (_) => ThemeNotifier(), child: const MyApp()),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('My village'));
+    await tester.tap(find.text('Build'));
     await tester.pumpAndSettle();
     final prefs = await SharedPreferences.getInstance();
     final before = prefs.getString(_key);

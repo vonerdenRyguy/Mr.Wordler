@@ -61,8 +61,8 @@ void main() {
       child: ChangeNotifierProvider(create: (_) => ThemeNotifier(), child: const MyApp()),
     ));
     await tester.pumpAndSettle();
-    final container = ProviderScope.containerOf(tester.element(find.byKey(const ValueKey('home-my-village'))));
-    await tester.tap(find.byKey(const ValueKey('home-my-village')));
+    final container = ProviderScope.containerOf(tester.element(find.byKey(const ValueKey('home-build'))));
+    await tester.tap(find.byKey(const ValueKey('home-build')));
     await tester.pumpAndSettle(
         const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 20));
     return container;

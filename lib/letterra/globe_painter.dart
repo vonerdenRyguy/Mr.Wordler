@@ -286,6 +286,14 @@ class GlobeProjection {
     return r.front ? r.p : null;
   }
 
+  /// Where the carnival floats: the South Pole, and how much of its size it has
+  /// (it grows in over the planet's edge). Null out of sight.
+  ({Offset at, double grow})? get southPole {
+    final r = project(-math.pi / 2, 0);
+    final grow = ((r.depth * _eyeLen - 1) / (0.13 * (_eyeLen - 1))).clamp(0.0, 1.0).toDouble();
+    return !r.front || grow <= 0.05 ? null : (at: r.p, grow: grow);
+  }
+
   /// Where the Great Lantern sits.
   Offset get lantern => project(math.pi / 2, 0).p;
 
@@ -532,15 +540,10 @@ class GlobePainter extends CustomPainter {
     this.liftingMist = const {},
     this.liveTowns = false,
     this.tagsAvoid,
-    this.namesFadeAt,
   });
 
   /// Where the zoom buttons are: names slide aside, never under them.
   final Rect? tagsAvoid;
-
-  /// Something floats over the planet here (Home's carnival): a name fades out
-  /// as it passes behind.
-  final Rect? namesFadeAt;
 
   Size _canvasSize = Size.zero;
 
@@ -848,6 +851,12 @@ class GlobePainter extends CustomPainter {
     stand(-23 * _deg, 21 * _deg, GlobeSprite.octopus, proj.radius * 0.30);
     stand(-15 * _deg, 112 * _deg, GlobeSprite.whale, proj.radius * 0.28);
     stand(-18 * _deg, 205 * _deg, GlobeSprite.octopus, proj.radius * 0.26);
+    // Sea friends on the way down to the carnival.
+    if (centerLat < 0) {
+      for (final (i, s) in const [GlobeSprite.whale, GlobeSprite.boatGold, GlobeSprite.octopus, GlobeSprite.boatCoral].indexed) {
+        stand((i.isEven ? -48 : -56) * _deg, (20 + 90 * i) * _deg, s, proj.radius * (i.isEven ? 0.26 : 0.16));
+      }
+    }
 
     final wide = math.min(proj.radius * 0.19, size.shortestSide * 0.17);
     for (final v in villages) {
@@ -1757,13 +1766,6 @@ class GlobePainter extends CustomPainter {
       Rect.fromCenter(center: center, width: tp.width + 16, height: tp.height + 6),
       const Radius.circular(10),
     );
-    var shown = 1.0;
-    if (namesFadeAt case final spot? when rect.bottom > spot.top && rect.top < spot.bottom) {
-      final gap = math.max(spot.left - rect.right, rect.left - spot.right);
-      shown = (gap / 22).clamp(0.0, 1.0);
-    }
-    if (shown == 0) return;
-    if (shown < 1) canvas.saveLayer(rect.outerRect.inflate(2), Paint()..color = Color.fromRGBO(0, 0, 0, shown));
     canvas.drawRRect(rect, Paint()..color = WColors.card);
     canvas.drawRRect(
       rect,
@@ -1773,13 +1775,11 @@ class GlobePainter extends CustomPainter {
         ..color = WColors.ink,
     );
     tp.paint(canvas, center - Offset(tp.width / 2, tp.height / 2));
-    if (shown < 1) canvas.restore();
   }
 
   @override
   bool shouldRepaint(GlobePainter oldDelegate) =>
       oldDelegate.tagsAvoid != tagsAvoid ||
-      oldDelegate.namesFadeAt != namesFadeAt ||
       oldDelegate.centerLon != centerLon ||
       oldDelegate.centerLat != centerLat ||
       oldDelegate.rollBase != rollBase ||

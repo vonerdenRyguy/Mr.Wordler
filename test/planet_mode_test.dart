@@ -169,7 +169,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(lonOf(tester), isNot(0));
     // My village dives down into the town, where the villagers walk.
-    await tester.tap(find.text('My village').last);
+    await tester.tap(find.byKey(const ValueKey('planet-visit')));
     await tester.pumpAndSettle();
     expect(tester.state<GlobeViewState>(globe).zoom, kHouseZoom);
     expect(find.byType(GridBoardView), findsNothing);
@@ -196,16 +196,53 @@ void main() {
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('home-my-village')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-build')), findsOneWidget);
   });
 
-  testWidgets('the carnival raft on Home opens the carnival', (tester) async {
+  final raft = find.byKey(const ValueKey('planet-carnival'));
+
+  testWidgets('the carnival is at the South Pole of planet mode: its button goes down there, and back up', (tester) async {
     await start(tester);
-    expect(find.byKey(const ValueKey('home-games')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('home-games')));
+    expect(raft, findsNothing, reason: "not on Home's planet");
+    await tester.tap(globe);
+    await tester.pumpAndSettle();
+    expect(raft, findsNothing, reason: 'round the bottom of the planet');
+    await tester.tap(find.byKey(const ValueKey('planet-to-carnival')));
+    await tester.pumpAndSettle();
+    expect(raft.hitTestable(), findsOneWidget);
+    expect(find.byKey(const ValueKey('planet-goal')), findsNothing);
+    await tester.tap(raft);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('fair-card-tug')), findsOneWidget);
-    expect(find.text('Carnival').hitTestable(), findsOneWidget);
+    await tester.tap(find.byTooltip('Back').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('carnival-play')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('fair-card-tug')), findsOneWidget);
+    await tester.tap(find.byTooltip('Back').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('carnival-up')));
+    await tester.pumpAndSettle();
+    expect(raft, findsNothing);
+    expect(find.byKey(const ValueKey('planet-visit')), findsOneWidget);
+  });
+
+  testWidgets('dragging up goes down to the carnival; zooming in there comes back up to the shore', (tester) async {
+    await start(tester);
+    await tester.tap(globe);
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 4; i++) {
+      await tester.timedDrag(globe, const Offset(0, -220), const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+    }
+    expect(raft.hitTestable(), findsOneWidget);
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byKey(const ValueKey('globe-zoom-in')));
+      await tester.pumpAndSettle();
+    }
+    expect(raft, findsNothing);
+    expect(find.byKey(const ValueKey('carnival-play')), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('empty harbors are waiting shores: land, a card, Invite family; tiles still refused there',

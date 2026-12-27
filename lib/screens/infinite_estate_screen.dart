@@ -60,6 +60,11 @@ import '../village/village_words.dart';
 import 'family_online_screens.dart' show FamilyOnlineScreen;
 import 'family_screens.dart' show FamilyScreen, VisitVillageScreen;
 import 'helping_screens.dart' show showGiftsArrived;
+import '../fair/fair_controller.dart' show fairWaitingProvider;
+import '../fair/fair_screen.dart' show FairScreen;
+import '../fair/turn_news.dart' show takeTurnNews;
+import '../reminders/reminder_controller.dart' show reminderQuestionProvider;
+import '../reminders/reminder_screens.dart' show askAboutGames;
 import 'planet_bottom.dart';
 import '../portfolio/portfolio_controller.dart';
 import '../stats/mode_stats_controller.dart';
@@ -559,7 +564,10 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     WidgetsBinding.instance.addObserver(this);
     _familyPlanet.villageOpened();
     _islandMap = IslandMap.letterra(seed: _mapSeed, slot: _slot);
-    _loadSavedVillage();
+    _loadSavedVillage().then((_) {
+      // The whole planet for the first time: the carnival is shown.
+      if (widget.startOnPlanet) return _nextFirstTip();
+    });
     VillageArt.loadMeta().then((meta) {
       if (mounted) setState(() => _spriteMeta = meta);
     }).catchError((_) {});
@@ -861,6 +869,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 
   FirstTip? _firstTipNow() {
     bool want(FirstTip t) => firstTipWanted(ref, t);
+    if (_farOut && want(FirstTip.carnival)) return FirstTip.carnival;
     // (Where the first word is walked through, that says it all.)
     if (!(_starStart && harborTurn(_slot) == 0) && want(FirstTip.village)) return FirstTip.village;
     if (!_book.isEmpty && want(FirstTip.villager)) return FirstTip.villager;
@@ -872,7 +881,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       return FirstTip.riddleStone;
     }
     if (_viewMode == _ViewMode.planet) {
-      if (want(FirstTip.planet)) return FirstTip.planet;
+      if (!_farOut && want(FirstTip.planet)) return FirstTip.planet;
       if (_openAsks().isNotEmpty && want(FirstTip.villagerAsk)) return FirstTip.villagerAsk;
       if (!_book.isEmpty && want(FirstTip.townLife)) return FirstTip.townLife;
     } else if (ref.read(gridGameControllerProvider).bag.isNotEmpty && want(FirstTip.letterBag)) {
@@ -882,6 +891,9 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     }
     return null;
   }
+
+  /// The whole planet is in view.
+  bool get _farOut => _viewMode == _ViewMode.planet && (_globe.currentState?.zoom ?? _planetZoom) < kBuildZoom;
 
   Future<void> _nextFirstTip() async {
     if (_tipQueued || !mounted) return;
@@ -899,6 +911,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
             text: tip == FirstTip.village && !_starActive
                 ? 'Every new word must touch your village. Words standing apart earn nothing.'
                 : null);
+        // "Let me show you": down to the South Pole by itself.
+        if (tip == FirstTip.carnival && mounted && _farOut) _toCarnival();
       });
     } finally {
       _tipQueued = false;

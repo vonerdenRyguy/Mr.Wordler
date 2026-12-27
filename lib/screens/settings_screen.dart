@@ -433,9 +433,9 @@ Future<void> showHowToPlay(BuildContext context) {
     ('SWAP', 'Stuck? Swap gives you new letters. One is free every hour. Spare letters wait in your Bag.'),
     ('HELP', 'Spell a word right over someone who is stuck, and they move in. Tap a ! to see what a villager needs.'),
     ('HOME', 'Fill a square of 2 by 2 letters with real words and a house grows on it.'),
-    ('LOOK', 'Tap Planet to see your village up close. Tap a word there to learn what it means.'),
+    ('LOOK', 'Tap Planet to see your village up close. Tap a word there to learn what it means. Build takes you back to your letters.'),
     ('CLUE', "The Daily puzzle has a theme and a secret word. Tap Clue if you'd like help."),
-    ('FAIR', 'The carnival by the planet has quick games to play with your family.'),
+    ('FAIR', 'Tap the planet, then Carnival, to play games with your family. It floats at the very bottom.'),
     ('EASY', 'Pick a word level in Settings for shorter or longer words.'),
     ('COIN', "Words, the Daily and the games earn coins and XP. Tap your coins to open Mr. W's Shop."),
   ];

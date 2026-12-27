@@ -105,7 +105,7 @@ void main() {
 
     // Play opens first: the planet and the goal bar.
     expect(tester.takeException(), isNull);
-    onScreen(['My village', 'Me', 'Family']);
+    onScreen(['Build', 'Me', 'Family']);
     // "Play" is the tab and both games' buttons.
     expect(screen.contains(tester.getRect(find.text('Play').last).bottomRight), isTrue);
     expect(find.text('Free Play'), findsNothing);
@@ -235,7 +235,7 @@ void main() {
 
     await pumpApp(tester);
 
-    await tester.tap(find.byKey(const ValueKey('home-my-village')));
+    await tester.tap(find.byKey(const ValueKey('home-build')));
     // No perpetual timer in this mode -- pumpAndSettle is safe throughout.
     await tester.pumpAndSettle();
 
@@ -294,7 +294,7 @@ void main() {
 
     await pumpApp(tester);
 
-    await tester.tap(find.byKey(const ValueKey('home-my-village')));
+    await tester.tap(find.byKey(const ValueKey('home-build')));
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
@@ -309,7 +309,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await pumpApp(tester, overrides: overrides);
-    await tester.tap(find.byKey(const ValueKey('home-my-village')));
+    await tester.tap(find.byKey(const ValueKey('home-build')));
     await tester.pumpAndSettle();
   }
 
@@ -394,8 +394,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await pumpApp(tester);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const ValueKey('home-my-village')));
-    await tester.tap(find.byKey(const ValueKey('home-my-village')));
+    await tester.ensureVisible(find.byKey(const ValueKey('home-build')));
+    await tester.tap(find.byKey(const ValueKey('home-build')));
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);

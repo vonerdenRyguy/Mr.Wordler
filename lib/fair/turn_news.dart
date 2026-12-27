@@ -11,8 +11,10 @@ import '../online/posts_online.dart';
 import '../online/tugs_online.dart';
 import '../players/players.dart';
 import 'fair_controller.dart';
+import 'helter_skelter.dart';
 import 'picture_post.dart';
 import 'post_screen.dart';
+import 'skelter_screen.dart';
 import 'tug_of_words.dart';
 import 'tug_screen.dart';
 import 'word_bridge.dart';
@@ -47,7 +49,7 @@ sealed class TurnNews {
   Widget screen();
 }
 
-enum TurnProp { rope, postcard, planks }
+enum TurnProp { rope, postcard, planks, word }
 
 /// Their round of Tug of Words is in (or the match is over).
 class TugNews extends TurnNews {
@@ -175,6 +177,41 @@ class BridgeNews extends TurnNews {
   Widget screen() => WordBridgeScreen(bridgeId: id, kind: kind);
 }
 
+/// They slid down a word on the slide you share (or reached the bottom).
+class SlideNews extends TurnNews {
+  SlideNews({required this.slide, required super.partner}) : super(movedAt: slide.steps.last.at);
+
+  final Slide slide;
+
+  @override
+  String get key => 'slide:${slide.id}:${slide.steps.length}';
+  @override
+  TurnProp get prop => TurnProp.word;
+  @override
+  String get game => 'Helter Skelter';
+  @override
+  String get headline =>
+      slide.done ? '${partner.name} finished the slide!' : '${partner.name} slid down to ${slide.lastWord}!';
+  @override
+  String get line => slide.done
+      ? 'You did it together. Collect your stars now, or later.'
+      : 'Change one letter now, or save your turn for later.';
+  @override
+  String get now => slide.done ? 'See it' : 'Slide now';
+  @override
+  Widget screen() => const SkelterScreen();
+}
+
+/// The shared slide's news for [me]: someone else stepped last, and you are on
+/// it already or they have only just started it (that asks you to join in).
+SlideNews? slideNews(Slide? s, String me, Iterable<String> seen, DateTime now, Player? Function(String id) who) {
+  if (s == null || s.steps.isEmpty || s.steps.last.by == me) return null;
+  final mine = s.players.contains(me);
+  if (s.done ? !mine || seen.contains(s.id) : !(mine || s.steps.length == 1) || !s.canStep(me, now)) return null;
+  final partner = who(s.steps.last.by);
+  return partner == null ? null : SlideNews(slide: s, partner: partner);
+}
+
 /// Turns the others have taken that you haven't answered (or, for a game they
 /// finished, haven't seen the end of), oldest first.
 List<TurnNews> turnNews(WidgetRef ref) {
@@ -184,7 +221,7 @@ List<TurnNews> turnNews(WidgetRef ref) {
   Player? member(String id) => online.family?.member(id) == null ? null : familyPlayer(online, id);
   Player? onPhone(String id) => switch (players.byId(id)) { final p? => phonePlanetPlayer(p), null => null };
 
-  final posts = ref.read(postTableProvider);
+  final posts = ref.read(postTableProvider), table = ref.read(skelterTableProvider);
   final out = <TurnNews>[
     for (final t in ref.read(fairPhoneTugProvider))
       if (t.waitingOn(me) && _theyJustPulled(t.game, t.game.seatOf(me)))
@@ -198,6 +235,11 @@ List<TurnNews> turnNews(WidgetRef ref) {
       ...onlineTurnNews(uid: uid, tugs: online.tugs, bridges: online.bridges, claimed: claimed, member: member),
     if (posts.mode != PostMode.mrW)
       ..._postNews(posts.posts, posts.me, claimed, posts.mode == PostMode.online ? member : onPhone),
+    if (table.mode != SkelterMode.mrW)
+      if (slideNews(table.slide, table.me, ref.read(fairProvider).slidesSeen, DateTime.now(),
+              table.mode == SkelterMode.online ? member : onPhone)
+          case final news?)
+        news,
   ];
   return _inOrder(out);
 }
@@ -250,7 +292,7 @@ List<TurnNews> _inOrder(List<TurnNews> out) {
 const turnScenesSeenKey = 'tugScenesSeen';
 
 /// The newest turn not shown yet, or null. All of them count as shown from now
-/// on: only the newest gets a scene, the rest wait on the Games button.
+/// on: only the newest gets a scene, the rest wait on the Today bar.
 Future<TurnNews?> takeTurnNews(WidgetRef ref) async {
   final key = PlayerKeys.of(turnScenesSeenKey);
   final news = turnNews(ref);

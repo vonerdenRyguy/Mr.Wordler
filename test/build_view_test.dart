@@ -96,7 +96,7 @@ void main() {
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
-    await tester.tap(find.byKey(const ValueKey('home-my-village')));
+    await tester.tap(find.byKey(const ValueKey('home-build')));
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 200));
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));

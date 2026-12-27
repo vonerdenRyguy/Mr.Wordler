@@ -5,28 +5,25 @@ import '../ui/bob.dart';
 import '../ui/tokens.dart';
 import 'fair_homes.dart';
 
-// The carnival raft (2026-12-27): it floats at the very bottom of the planet on
-// Home, its name hanging under it,
-// and a tap goes to the games on it. tool/globe_art/raft_part.js draws it.
+// The carnival raft (2026-12-27): it floats at the planet's South Pole, its
+// name under it, and a tap goes to the games on it.
+// tool/globe_art/raft_part.js draws it.
 
 const kRaftPicture = 'assets/fair/raft.webp';
 const kTowerPicture = 'assets/fair/tower.webp';
 const double kRaftShape = 855 / 893;
 
-/// The raft beside the planet on Home: its name, and a red number when a game
-/// waits for you.
+/// The raft on the planet: its name, and a red number when a game waits for
+/// you.
 class CarnivalRaft extends StatelessWidget {
-  const CarnivalRaft({super.key, required this.waiting, this.pop = 0, this.width = kWide, required this.onTap});
+  const CarnivalRaft({super.key, required this.waiting, required this.width, required this.onTap});
 
-  /// How wide it is on Home, and how high with its name under it.
-  static const double kWide = 96;
   static const double _nameHigh = 27, _nameGap = 3;
-  static const double kHigh = kWide / kRaftShape + _nameGap + _nameHigh;
+
+  /// How high it is with its name under it.
+  static double heightFor(double width) => width / kRaftShape + _nameGap + _nameHigh;
 
   final int waiting;
-
-  /// The red number pops each time this goes up.
-  final int pop;
   final double width;
   final VoidCallback onTap;
 
@@ -35,7 +32,7 @@ class CarnivalRaft extends StatelessWidget {
         button: true,
         label: waiting == 0 ? 'Carnival games' : 'Carnival games, $waiting waiting for you',
         child: GestureDetector(
-          key: const ValueKey('home-games'),
+          key: const ValueKey('planet-carnival'),
           behavior: HitTestBehavior.opaque,
           onTap: () {
             playSfx(context, Sfx.tap);
@@ -45,9 +42,9 @@ class CarnivalRaft extends StatelessWidget {
             child: Bob(
               child: SizedBox(
                 width: width,
-                height: width / kRaftShape + _nameGap + _nameHigh,
+                height: heightFor(width),
                 child: Stack(clipBehavior: Clip.none, children: [
-                  Image.asset(kRaftPicture, width: width, cacheWidth: (width * 3).round()),
+                  Image.asset(kRaftPicture, width: width, cacheWidth: 855),
                   Positioned(
                     left: 0,
                     right: 0,
@@ -69,16 +66,9 @@ class CarnivalRaft extends StatelessWidget {
                   ),
                   if (waiting > 0)
                     Positioned(
-                      right: -10,
+                      right: 0,
                       top: width * .2,
-                      child: TweenAnimationBuilder<double>(
-                        key: ValueKey(pop),
-                        tween: Tween(begin: pop > 0 ? 2.0 : 1.0, end: 1.0),
-                        duration: Duration(milliseconds: pop > 0 ? 700 : 0),
-                        curve: Curves.elasticOut,
-                        builder: (_, k, child) => Transform.scale(scale: k, child: child),
-                        child: WaitingDot(waiting),
-                      ),
+                      child: WaitingDot(waiting),
                     ),
                 ]),
               ),
@@ -90,14 +80,24 @@ class CarnivalRaft extends StatelessWidget {
 
 /// The red number.
 class WaitingDot extends StatelessWidget {
-  const WaitingDot(this.count, {super.key});
+  const WaitingDot(this.count, {super.key, this.pop = 0});
 
   final int count;
 
+  /// It pops each time this goes up.
+  final int pop;
+
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        key: ValueKey(pop),
+        tween: Tween(begin: pop > 0 ? 2.0 : 1.0, end: 1.0),
+        duration: Duration(milliseconds: pop > 0 ? 700 : 0),
+        curve: Curves.elasticOut,
+        builder: (_, k, child) => Transform.scale(scale: k, child: child),
+        child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 6),
-        constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+        height: 26,
+        constraints: const BoxConstraints(minWidth: 26),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: WColors.brick,
@@ -107,7 +107,7 @@ class WaitingDot extends StatelessWidget {
         child: Text(count > 9 ? '9+' : '$count',
             textScaler: TextScaler.noScaling,
             style: WText.buttonSmall.copyWith(fontSize: 14, height: 1, color: WColors.white)),
-      );
+      ));
 }
 
 /// The raft up close, on its own sea: the tower goes to Helter Skelter, the

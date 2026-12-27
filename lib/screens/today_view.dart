@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../daily/today_list.dart';
 import '../daily/word_of_the_day_controller.dart';
+import '../fair/carnival.dart' show WaitingDot;
 import '../fair/fair_homes.dart' show FairGame;
 import '../sound/sound_service.dart';
 import '../ui/chunky_button.dart';
@@ -23,6 +24,7 @@ class TodayFacts {
     required this.present,
     required this.extraDone,
     required this.game,
+    this.waiting = 0,
     this.streak = 0,
     this.bonusWord,
     this.bonusDone = false,
@@ -38,6 +40,9 @@ class TodayFacts {
   final bool extraDone;
   final FairGame game;
 
+  /// Carnival games where it is your turn.
+  final int waiting;
+
   /// Daily puzzle days in a row.
   final int streak;
 
@@ -47,6 +52,8 @@ class TodayFacts {
 
   bool get villageDone => words >= kTodayWords;
   bool get allDone => dailyDone && villageDone;
+
+  String get waitingLine => waiting == 1 ? 'A game waits for you' : '$waiting games wait for you';
 
   String get barText {
     if (present) return 'Your present is here!';
@@ -63,17 +70,20 @@ class TodayFacts {
 double todayBarHeight(double textScale) => math.max(46, 20 + 24 * textScale) + WSize.lipSmall;
 
 class TodayBar extends StatelessWidget {
-  const TodayBar({super.key, required this.facts, required this.onTap});
+  const TodayBar({super.key, required this.facts, required this.onTap, this.pop = 0});
 
   final TodayFacts facts;
   final VoidCallback onTap;
+
+  /// Goes up when a turn was just saved here for later.
+  final int pop;
 
   @override
   Widget build(BuildContext context) {
     final count = (facts.dailyDone ? 1 : 0) + (facts.villageDone ? 1 : 0);
     return Semantics(
       button: true,
-      label: 'Today, $count of 2 done. ${facts.barText}',
+      label: 'Today, $count of 2 done. ${facts.barText}${facts.waiting > 0 ? '. ${facts.waitingLine}' : ''}',
       excludeSemantics: true,
       onTap: onTap,
       child: GestureDetector(
@@ -111,6 +121,7 @@ class TodayBar extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 6),
+            if (facts.waiting > 0) WaitingDot(facts.waiting, pop: pop),
             const Icon(Icons.keyboard_arrow_up_rounded, color: WColors.ink, size: 28),
           ]),
         ),
@@ -240,14 +251,16 @@ class TodaySheet extends StatelessWidget {
         rule,
         _TodayRow(
           key: const ValueKey('today-extra'),
-          done: f.extraDone,
+          done: f.extraDone && f.waiting == 0,
           picture: f.game.picture,
           color: WColors.skyTint,
-          title: f.extraDone ? 'A carnival game' : f.game.title,
-          line: f.extraDone
+          title: f.waiting > 0 ? 'Your turn!' : f.extraDone ? 'A carnival game' : f.game.title,
+          line: f.waiting > 0
+              ? f.waitingLine
+              : f.extraDone
               ? 'Done!'
               : 'With family or Mr. W',
-          button: f.extraDone ? null : 'Play',
+          button: f.extraDone && f.waiting == 0 ? null : 'Play',
           onTap: () => choose(TodayChoice.extra),
         ),
       ],

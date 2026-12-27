@@ -68,7 +68,7 @@ void main() {
       child: ChangeNotifierProvider(create: (_) => ThemeNotifier(), child: const MyApp()),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('home-my-village')));
+    await tester.tap(find.byKey(const ValueKey('home-build')));
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 20));
     // Building moments (Well, Bridge) may be open; close them.
     for (var i = 0; i < 5 && find.text('Hooray!').evaluate().isNotEmpty; i++) {
@@ -118,7 +118,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('letter-bag')), findsNothing);
-    expect(find.byKey(const ValueKey('home-my-village')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-build')), findsOneWidget);
     final saved = jsonDecode((await SharedPreferences.getInstance()).getString('infiniteEstateVillageSave')!) as Map;
     expect(saved['lastCashedOutScore'], greaterThan(-100));
     expect(saved['lastCashedOutScore'] % 20, 0, reason: 'points short of a whole coin count next time');

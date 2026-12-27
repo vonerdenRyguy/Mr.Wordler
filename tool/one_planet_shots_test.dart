@@ -84,7 +84,7 @@ void main() {
           });
 
       await settle();
-      await tester.tap(find.byKey(const ValueKey('home-my-village')));
+      await tester.tap(find.byKey(const ValueKey('home-build')));
       await settle(fresh ? 14 : 60);
       if (fresh) {
         await shot('drop');

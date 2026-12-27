@@ -121,7 +121,7 @@ void main() {
   }
 
   Future<void> toPlanet(WidgetTester tester) async {
-    await tester.tap(find.byKey(const ValueKey('home-my-village')));
+    await tester.tap(find.byKey(const ValueKey('home-build')));
     await wait(tester);
     await until(tester, find.byKey(const ValueKey('words-planet')));
     await tester.tap(find.byKey(const ValueKey('words-planet')));

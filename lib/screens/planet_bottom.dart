@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../letterra/globe_painter.dart' show reachName;
 import '../letterra/town_layer.dart' show BuildingPicture;
+import '../fair/carnival.dart' show WaitingDot;
 import '../ui/chunky_button.dart';
 import '../ui/tokens.dart';
 import '../village/magic_word.dart';
@@ -11,29 +12,57 @@ import '../village/village_rewards.dart';
 /// you are filling, made ones in colour, the rest as grey shapes) and the way
 /// down into your village.
 class PlanetBottom extends StatelessWidget {
-  const PlanetBottom({super.key, required this.goal, required this.made, required this.onMyVillage, required this.onGoal});
+  const PlanetBottom({super.key, 
+    required this.goal,
+    required this.made,
+    required this.onVisit,
+    required this.onCarnival,
+    required this.games,
+    required this.onGoal,
+  });
 
   final ({int reach, List<MagicWordDef> words, int built, bool reached})? goal;
 
   /// Building words made so far.
   final Set<String> made;
-  final VoidCallback onMyVillage;
+
+  /// Down into your streets, to look round (Home's yellow Build is the letters).
+  final VoidCallback onVisit;
+
+  /// Down to the carnival at the South Pole, and how many games wait there.
+  final VoidCallback onCarnival;
+  final int games;
   final VoidCallback onGoal;
 
   @override
   Widget build(BuildContext context) {
-    final button = ChunkyButton(
-      key: const ValueKey('planet-my-village'),
-      label: 'My village',
-      icon: Icons.home_rounded,
-      kind: ChunkyKind.mode,
-      modeColor: WColors.sun,
-      size: ChunkySize.big,
-      expand: true,
-      onPressed: onMyVillage,
-    );
+    final buttons = Row(children: [
+      Expanded(
+        child: ChunkyButton(
+          key: const ValueKey('planet-visit'),
+          label: 'Visit village',
+          kind: ChunkyKind.secondary,
+          expand: true,
+          onPressed: onVisit,
+        ),
+      ),
+      const SizedBox(width: WSize.gap2),
+      Expanded(
+        child: Stack(clipBehavior: Clip.none, children: [
+          ChunkyButton(
+            key: const ValueKey('planet-to-carnival'),
+            label: 'Carnival',
+            icon: Icons.arrow_downward_rounded,
+            kind: ChunkyKind.secondary,
+            expand: true,
+            onPressed: onCarnival,
+          ),
+          if (games > 0) Positioned(right: -4, top: -10, child: IgnorePointer(child: WaitingDot(games))),
+        ]),
+      ),
+    ]);
     final g = goal;
-    if (g == null) return button;
+    if (g == null) return buttons;
     final place = reachName(g.reach).substring(4);
     final title = g.reached
         ? '${place[0].toUpperCase()}${place.substring(1)} buildings: ${g.built} of ${g.words.length}'
@@ -86,10 +115,43 @@ class PlanetBottom extends StatelessWidget {
           ),
         ),
         const SizedBox(height: WSize.gap2),
-        button,
+        buttons,
       ],
     );
   }
+}
+
+/// Down at the carnival: play there, or back up.
+class CarnivalBottom extends StatelessWidget {
+  const CarnivalBottom({super.key, required this.onPlay, required this.onUp});
+
+  final VoidCallback onPlay, onUp;
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Expanded(
+          flex: 3,
+          child: ChunkyButton(
+            key: const ValueKey('carnival-play'),
+            label: 'Play games',
+            size: ChunkySize.big,
+            expand: true,
+            onPressed: onPlay,
+          ),
+        ),
+        const SizedBox(width: WSize.gap2),
+        Expanded(
+          flex: 2,
+          child: ChunkyButton(
+            key: const ValueKey('carnival-up'),
+            label: 'Go up',
+            icon: Icons.arrow_upward_rounded,
+            kind: ChunkyKind.secondary,
+            expand: true,
+            onPressed: onUp,
+          ),
+        ),
+      ]);
 }
 
 class _Building extends StatelessWidget {

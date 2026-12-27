@@ -22,6 +22,9 @@ import '../ui/tokens.dart';
 enum FirstTip {
   village,
   planet,
+
+  /// Told on the whole planet; the camera then goes down there by itself.
+  carnival,
   swap,
   journey,
   villager,
@@ -65,6 +68,10 @@ extension FirstTipText on FirstTip {
             title: 'Your planet, up close',
             text: 'Drag to look around and pinch to zoom. Tap Build to go back to your letters.',
             icon: Icons.public_rounded),
+        FirstTip.carnival => const FirstTipInfo(
+            title: 'There is a carnival!',
+            text: 'It floats at the very bottom of your planet, with games to play together. Come, I will show you!',
+            icon: Icons.festival_rounded),
         FirstTip.swap => const FirstTipInfo(
             title: 'Stuck on your letters?',
             text: 'Swap gives you new ones. One is free every hour.',

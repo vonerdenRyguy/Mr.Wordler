@@ -150,7 +150,7 @@ void main() {
       expect(find.text(todayGame(now).title), findsOneWidget);
       expect(find.byKey(const ValueKey('today-bonus')), findsOneWidget);
       // Build goes to the village.
-      await tester.tap(find.text('Build'));
+      await tester.tap(find.text('Build').last);
       await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate,
           const Duration(seconds: 20));
       expect(find.text('Swap'), findsOneWidget);
@@ -198,7 +198,7 @@ void main() {
         await pumpHome(tester, {'todayListData': list(['CAT'])}, size: size, text: text);
         expect(tester.takeException(), isNull);
         final bar = tester.getRect(find.byKey(const ValueKey('today-bar')));
-        expect(bar.bottom, lessThan(tester.getRect(find.byKey(const ValueKey('home-my-village'))).top + 1));
+        expect(bar.bottom, lessThan(tester.getRect(find.byKey(const ValueKey('home-build'))).top + 1));
         expect(bar.top, greaterThan(60));
         await openToday(tester);
         expect(tester.takeException(), isNull);
