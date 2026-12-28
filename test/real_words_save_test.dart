@@ -68,8 +68,8 @@ void main() {
       child: ChangeNotifierProvider(create: (_) => ThemeNotifier(), child: const MyApp()),
     ));
     await tester.pumpAndSettle();
-    final container = ProviderScope.containerOf(tester.element(find.byKey(const ValueKey('home-my-village'))));
-    await tester.tap(find.byKey(const ValueKey('home-my-village')));
+    final container = ProviderScope.containerOf(tester.element(find.byKey(const ValueKey('home-build'))));
+    await tester.tap(find.byKey(const ValueKey('home-build')));
     await pumpVillage(tester);
     return container;
   }
@@ -103,7 +103,7 @@ void main() {
 
     // A second visit changes nothing and says nothing.
     await leave(tester);
-    await tester.tap(find.byKey(const ValueKey('home-my-village')));
+    await tester.tap(find.byKey(const ValueKey('home-build')));
     await pumpVillage(tester);
     expect(sawNote, isFalse);
     json = await savedJson();
@@ -127,7 +127,7 @@ void main() {
     expect(json['bag'], ['Q']);
     expect(json['looseNote'], 0);
 
-    await tester.tap(find.byKey(const ValueKey('home-my-village')));
+    await tester.tap(find.byKey(const ValueKey('home-build')));
     await pumpVillage(tester);
     expect(sawNote, isFalse);
   });

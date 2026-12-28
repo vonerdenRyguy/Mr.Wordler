@@ -133,7 +133,7 @@ Future<void> _answerCards(WidgetTester tester, Phone p) async {
 }
 
 Future<void> _openVillage(WidgetTester tester) async {
-  await tester.tap(find.byKey(const ValueKey('home-my-village')));
+  await tester.tap(find.byKey(const ValueKey('home-build')));
   await tester.pumpAndSettle();
 }
 

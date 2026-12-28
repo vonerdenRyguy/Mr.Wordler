@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
+import '../fair/carnival.dart';
 import '../ui/tokens.dart';
 import 'globe_art.dart';
 import 'globe_painter.dart';
@@ -40,6 +41,7 @@ class GlobeView extends StatefulWidget {
     this.showTags = true,
     this.initialZoom = 1.0,
     this.showZoomButtons = true,
+    this.carnival,
     this.zoomButtonsBottom = 8,
     this.alwaysPan = false,
     this.turning = false,
@@ -138,6 +140,10 @@ class GlobeView extends StatefulWidget {
   final double initialZoom;
   final bool showZoomButtons;
 
+  /// The carnival, floating at the South Pole: how many games wait there, and
+  /// what a tap does. Null: there is none here, and nothing to go south for.
+  final ({int waiting, VoidCallback onTap})? carnival;
+
   /// Where Home's planet faces just now, for a scene that starts and ends on it.
   static double homeLon(int mySlot, {required bool turning}) {
     if (!turning) return slotAngle(mySlot);
@@ -177,6 +183,10 @@ Rect? giftRect(GlobeProjection proj, Size size, TinyTown town, int i, int spot) 
 
 /// The tilt of Home's planet, all of it in view.
 const kGlobeHomeLat = 0.46;
+
+/// From here down to [kCarnivalLat] the carnival is what you are looking at,
+/// and this is as near as you can come to it.
+const kCarnivalNear = -0.5, kCarnivalZoom = 1.6;
 
 /// The camera latitude that suits a zoom: tilted to show the Lantern when the
 /// whole planet is in view, nearly level when zoomed into a village.
@@ -220,6 +230,11 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
 
   /// How far north the camera may go (close up, right to the Lantern).
   double get _maxLat => widget.closeUp ? 1.57 : 1.45;
+
+  /// How far south the camera goes: down to the carnival where there is one,
+  /// from far out.
+  double _minLatAt(double zoom) => widget.carnival == null || zoom > 3 ? -0.25 : kCarnivalLat + (-0.25 - kCarnivalLat) * ((zoom - kCarnivalZoom) / 1.4).clamp(0.0, 1.0);
+  double get _minLat => _minLatAt(_zoom);
 
   /// The board square in the middle of the view.
   int get centerCell {
@@ -298,7 +313,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
       lat = s.lat;
       lon = s.lon;
     }
-    await _flyTo(lon: lon, zoom: zoom ?? (widget.closeUp ? kStreetZoom : _maxZoom), lat: lat, milliseconds: milliseconds, curve: Curves.easeInOutCubic);
+    await _flyTo(lon: lon, zoom: zoom ?? (widget.closeUp ? kStreetZoom : kGlobeMaxZoom), lat: lat, milliseconds: milliseconds, curve: Curves.easeInOutCubic);
   }
 
   /// Over to wherever villager [id] of your own town is just now.
@@ -310,7 +325,12 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
     }
   }
 
+  /// How much of what is marked on the land shows: down at the carnival the
+  /// land is only its backdrop, so the glows and the ! fade away.
+  double get _landMarks => ((_lat - kCarnivalNear) / 0.17).clamp(0.0, 1.0).toDouble();
+
   Widget? _glow(Size size, GlobeProjection proj, int cell) {
+    if (_landMarks == 0) return null;
     final s = standSpot(proj, size, Offset(cell % kPlanetBoard + 0.5, cell ~/ kPlanetBoard + 0.5));
     if (s == null) return null;
     final find = widget.marks.where((m) => m.cell == cell).firstOrNull?.find;
@@ -325,11 +345,19 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
         child: GestureDetector(
           key: ValueKey(cell == widget.glowCells.first ? 'globe-glow' : 'globe-glow-$cell'),
           onTap: widget.onGlowTap == null ? null : () => widget.onGlowTap!(cell),
-          child: FindGlow(find: find, px: px, still: widget.reduceMotion),
+          child: Opacity(opacity: _landMarks, child: FindGlow(find: find, px: px, still: widget.reduceMotion)),
         ),
       ),
     );
   }
+
+  /// Down to the carnival at the South Pole.
+  Future<void> goToCarnival() =>
+      _flyTo(lon: _lon, zoom: 1.25, lat: kCarnivalLat, milliseconds: 1500, curve: Curves.easeInOutCubic);
+
+  /// Back up from there, to the whole planet with [slot] facing you.
+  Future<void> backUpTo(int slot) =>
+      _flyTo(lon: slotAngle(slot), zoom: 1, lat: _latForZoom(1), milliseconds: 1500, curve: Curves.easeInOutCubic);
 
   /// The whole planet again, turned to [slot].
   void showWhole(int slot) {
@@ -356,7 +384,12 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
     }
   }
 
-  double get _maxZoom => widget.closeUp ? kTownZoom : kGlobeMaxZoom;
+  double get _closest => widget.closeUp ? kTownZoom : kGlobeMaxZoom;
+
+  /// How far zooming in goes from where you are.
+  double get _maxZoom => _atCarnival && _zoom <= kCarnivalZoom ? kCarnivalZoom : _closest;
+
+  bool get _atCarnival => widget.carnival != null && _lat < kCarnivalNear;
 
   /// Down at the streets, where the land is always drawn fine.
   bool get _steadyCloseUp => widget.closeUp && _zoom >= kStreetZoom;
@@ -384,7 +417,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
     Curve curve = Curves.easeOutCubic,
     bool closer = false,
   }) async {
-    zoom = zoom.clamp(kGlobeMinZoom, closer ? _maxZoom * 1.5 : _maxZoom).toDouble();
+    zoom = zoom.clamp(kGlobeMinZoom, closer ? _closest * 1.5 : _closest).toDouble();
     if (widget.reduceMotion) {
       _anim.stop();
       setState(() {
@@ -470,15 +503,31 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
     return life;
   }
 
+  Widget? _carnivalSpot(GlobeProjection proj, Size size) {
+    final carnival = widget.carnival, pole = proj.southPole;
+    if (carnival == null || pole == null) return null;
+    final wide = pole.wide;
+    final high = CarnivalRaft.heightFor(wide);
+    // All of its ring on the water, never hanging over the planet's edge.
+    final sea = proj.silhouette().getBounds(), r = sea.width / 2;
+    final low = sea.center.dy + math.sqrt(math.max(0, r * r - wide * wide / 4)) - high * 0.22;
+    return Positioned(
+      left: pole.at.dx - wide / 2,
+      top: math.min(pole.at.dy, low) - high * 0.6,
+      child: CarnivalRaft(waiting: carnival.waiting, width: wide, onTap: carnival.onTap),
+    );
+  }
+
   /// A ! over each building of [GlobeView.needs]. From far off, where they
   /// would lie over each other, one stands for its neighbours too.
   List<Widget> _needBadges(GlobeProjection proj, Size size) {
     final out = <Widget>[], at = <Offset>[];
+    if (_landMarks == 0) return out;
     for (final (n, need) in widget.needs.indexed) {
       final badge = _needBadge(proj, size, need, n);
       if (badge == null || at.any((p) => (p - badge.rect.center).distance < 44)) continue;
       at.add(badge.rect.center);
-      out.add(Positioned.fromRect(rect: badge.rect, child: badge.child));
+      out.add(Positioned.fromRect(rect: badge.rect, child: Opacity(opacity: _landMarks, child: badge.child)));
     }
     return out;
   }
@@ -602,8 +651,10 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
   void _zoomBy(double factor) {
     final zoom = (_zoom * factor).clamp(kGlobeMinZoom, _maxZoom).toDouble();
     // Close up, keep where you were looking; only the tilt follows the zoom.
-    final lat = widget.closeUp
-        ? (_lat + _latForZoom(zoom) - _latForZoom(_zoom)).clamp(-0.25, _maxLat).toDouble()
+    final lat = _atCarnival && zoom <= kCarnivalZoom
+        ? _lat
+        : widget.closeUp
+        ? (_lat + _latForZoom(zoom) - _latForZoom(_zoom)).clamp(_minLatAt(zoom), _maxLat).toDouble()
         : _latForZoom(zoom);
     _flyTo(lon: _lon, zoom: zoom, lat: lat);
   }
@@ -635,7 +686,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
     final (east, north) = _unroll(delta);
     setState(() {
       _lon = wrapLon(_lon + east / (r * cosLat));
-      _lat = (_lat + north / r).clamp(-0.25, _maxLat).toDouble();
+      _lat = (_lat + north / r).clamp(_minLat, _maxLat).toDouble();
     });
   }
 
@@ -646,7 +697,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
     final r = _pxPerRad;
     final (east, north) = _unroll(velocity);
     final turn = (east * 0.3 / (r * math.max(0.25, math.cos(_lat)))).clamp(-2.4, 2.4).toDouble();
-    final lat = (_lat + north * 0.3 / r).clamp(-0.25, _maxLat).toDouble();
+    final lat = (_lat + north * 0.3 / r).clamp(_minLat, _maxLat).toDouble();
     _flyTo(lon: _lon + turn, zoom: _zoom, lat: lat, glide: true);
   }
 
@@ -660,7 +711,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
         final before = _latForZoom(_zoom);
         _zoom = (_pinchStartZoom * dist / _pinchStartDistance).clamp(kGlobeMinZoom, _maxZoom).toDouble();
         // Keep where you were looking; only the tilt follows the zoom.
-        _lat = (_lat + _latForZoom(_zoom) - before).clamp(-0.25, _maxLat).toDouble();
+        if (!_atCarnival || _zoom > kCarnivalZoom) _lat = (_lat + _latForZoom(_zoom) - before).clamp(_minLat, _maxLat).toDouble();
       });
     }
   }
@@ -832,6 +883,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
                         ),
                       ),
                     ),
+              if (_carnivalSpot(proj, size) case final spot?) spot,
               ..._giftSpots(proj, size),
               ..._needBadges(proj, size),
               if (widget.showZoomButtons && !look)

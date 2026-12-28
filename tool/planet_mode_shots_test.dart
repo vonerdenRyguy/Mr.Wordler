@@ -84,15 +84,26 @@ void main() {
     await tester.drag(find.byType(GlobeView), const Offset(-240, 0));
     await tester.pumpAndSettle();
     await shot('pm3-spun');
-    await tester.tap(find.text('My village').last);
+    // Whatever the village had to say first.
+    for (var i = 0; i < 8 && find.text('Hooray!').evaluate().isNotEmpty; i++) {
+      await tester.tap(find.text('Hooray!').last);
+      await tester.pumpAndSettle();
+    }
+    tester.state<GlobeViewState>(find.byType(GlobeView)).showWhole(0);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('planet-to-carnival')));
+    await tester.pump();
+    for (var i = 1; i <= 3; i++) {
+      await tester.pump(const Duration(milliseconds: 400));
+      await shot('pc$i');
+    }
+    await tester.pumpAndSettle();
+    await shot('pc4-carnival');
+    await tester.tap(find.byKey(const ValueKey('carnival-up')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('planet-visit')));
     await tester.pumpAndSettle();
     await shot('pm4-found');
-    await tester.tap(find.byKey(const ValueKey('globe-village-0')));
-    await tester.pump();
-    for (var i = 1; i <= 8; i++) {
-      await tester.pump(const Duration(milliseconds: 120));
-      await shot('pd$i');
-    }
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 2));
   });

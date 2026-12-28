@@ -118,6 +118,11 @@ const double kGlobeMinZoom = 1.0;
   return (row: kLanternRow + d * math.cos(lon), col: kLanternCol + d * math.sin(lon));
 }
 
+/// Where the camera looks to see the carnival at the South Pole. Not straight
+/// down on the pole: from there the land was a bare thread along the planet's
+/// edge, from here it is a real coast with its meadow and trees.
+const kCarnivalLat = -0.7;
+
 /// A perspective camera over the planet: far away it sees the whole globe from
 /// above; as you zoom in it comes down and tilts, so the village sits low on
 /// the screen and the horizon curves across the top, like zooming into a globe
@@ -284,6 +289,19 @@ class GlobeProjection {
   Offset? harborAt(int slot) {
     final r = project(0, slotAngle(slot));
     return r.front ? r.p : null;
+  }
+
+  /// Where the carnival floats: the South Pole, and how wide it looks from
+  /// here. It belongs to the planet, so it grows and shrinks with it, starts
+  /// small as it comes round the edge, and is whole seen from [kCarnivalLat].
+  /// Null round the back.
+  ({Offset at, double wide})? get southPole {
+    final r = project(-math.pi / 2, 0);
+    if (!r.front) return null;
+    double turned(double down) => down * _eyeLen - 1;
+    final grow = (turned(r.depth) / turned(math.sin(-kCarnivalLat))).clamp(0.0, 1.0).toDouble();
+    final planet = focal / math.sqrt(_eyeLen * _eyeLen - 1);
+    return grow <= 0.08 ? null : (at: r.p, wide: planet * 1.12 * grow);
   }
 
   /// Where the Great Lantern sits.
@@ -843,6 +861,23 @@ class GlobePainter extends CustomPainter {
     stand(-23 * _deg, 21 * _deg, GlobeSprite.octopus, proj.radius * 0.30);
     stand(-15 * _deg, 112 * _deg, GlobeSprite.whale, proj.radius * 0.28);
     stand(-18 * _deg, 205 * _deg, GlobeSprite.octopus, proj.radius * 0.26);
+    // Sea friends on the way down to the carnival, coming in as you go.
+    final south = (-centerLat / 0.3).clamp(0.0, 1.0).toDouble();
+    if (south > 0) {
+      // Swimmers keep above the carnival, boats sail past its sides.
+      for (final (lat, lon, s, big) in const [
+        (-27, 65, GlobeSprite.whale, 0.26),
+        (-27, 160, GlobeSprite.octopus, 0.24),
+        (-27, 255, GlobeSprite.whale, 0.26),
+        (-27, 310, GlobeSprite.octopus, 0.24),
+        (-44, 45, GlobeSprite.boatGold, 0.16),
+        (-44, 135, GlobeSprite.boatCoral, 0.16),
+        (-44, 225, GlobeSprite.boatGold, 0.16),
+        (-44, 315, GlobeSprite.boatCoral, 0.16),
+      ]) {
+        stand(lat * _deg, lon * _deg, s, proj.radius * big, fade: south);
+      }
+    }
 
     final wide = math.min(proj.radius * 0.19, size.shortestSide * 0.17);
     for (final v in villages) {
@@ -934,7 +969,8 @@ class GlobePainter extends CustomPainter {
       for (final v in villages) {
         final at = proj.harborAt(v.slot);
         if (at == null) continue;
-        final below = at.translate(0, wide * 1.05);
+        // Seen low over the sea the shore is thin, so the name keeps closer.
+        final below = at.translate(0, wide * (1.05 - 0.35 * south));
         _tag(canvas, v.name, below, v.color);
       }
     }
@@ -1036,6 +1072,8 @@ class GlobePainter extends CustomPainter {
         ..lineTo(p.dx, p.dy);
     }
     final r = proj.cellPixels * k * 7;
+    canvas.save();
+    canvas.clipPath(_inland(proj));
     for (final (wide, color, soft) in const [
       (1.12, Color(0xFF86BE45), 0.08),
       (1.0, Color(0xFFBFDD78), 0.05),
@@ -1052,6 +1090,19 @@ class GlobePainter extends CustomPainter {
           ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * soft),
       );
     }
+    canvas.restore();
+  }
+
+  /// The land behind the beach, as the screen shows it: a clearing stops here
+  /// (it used to spill over the sand and into the sea).
+  Path _inland(GlobeProjection proj) {
+    final shore = <Offset>[
+      for (var d = -90; d <= 90; d += 3)
+        if (proj.project(1 * _deg, proj.centerLon + d * _deg) case (:final p, front: true, depth: _)) p,
+    ];
+    if (shore.length < 2) return Path()..addRect(Offset.zero & proj.size);
+    final north = Offset(-math.sin(proj.roll), -math.cos(proj.roll)) * (proj.size.longestSide * 4);
+    return Path()..addPolygon([...shore, shore.last + north, shore.first + north], true);
   }
 
   /// The worn paths of every town, from door to door and down to the pier.

@@ -52,7 +52,7 @@ void main() {
 
     await settle();
     await shot('home');
-    await tester.tap(find.byKey(const ValueKey('home-games')));
+    await tester.tap(find.byKey(const ValueKey('planet-carnival')));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await settle();
     await shot('fair');

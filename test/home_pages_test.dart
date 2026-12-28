@@ -64,7 +64,7 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await pumpHome(tester, size: size);
       for (final title in [
-        'Your village', 'Today', 'The carnival', 'Coins', 'This is you', 'Your climb', 'Family', "That's everything!" //
+        'Your village', 'Today', 'Your planet', 'Coins', 'This is you', 'Your climb', 'Family', "That's everything!" //
       ]) {
         await tester.tap(find.byKey(const ValueKey('tour-next')));
         await tester.pumpAndSettle();
@@ -141,7 +141,7 @@ void main() {
     await pumpHome(tester);
     expect(find.byKey(const ValueKey('home-journey-banner')), findsNothing);
     expect(find.byKey(const ValueKey('home-today')), findsNothing);
-    expect(find.byKey(const ValueKey('home-my-village')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-build')), findsOneWidget);
   });
 
   testWidgets('Me > Villagers goes straight to the shelves, not into the village', (tester) async {
@@ -171,18 +171,18 @@ void main() {
   testWidgets('swiping moves between Me, Play and Family; the tabs follow', (tester) async {
     SharedPreferences.setMockInitialValues({SettingsController.homeIntroSeenKey: true});
     await pumpHome(tester);
-    expect(find.byKey(const ValueKey('home-my-village')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-build')), findsOneWidget);
 
     // Swipe right: Me.
     await tester.fling(find.byType(PageView), const Offset(300, 0), 1000);
     await tester.pumpAndSettle();
     expect(find.byType(MeClimb), findsOneWidget);
-    expect(find.byKey(const ValueKey('home-my-village')), findsNothing);
+    expect(find.byKey(const ValueKey('home-build')), findsNothing);
 
     // Swipe left twice: Play, then Family.
     await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('home-my-village')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-build')), findsOneWidget);
     await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
     await tester.pumpAndSettle();
     expect(find.text('Play with your family'), findsOneWidget);
@@ -275,7 +275,7 @@ void main() {
       expect(tester.takeException(), isNull, reason: tab);
     }
     // Play's button is on screen.
-    for (final label in ['My village']) {
+    for (final label in ['Build']) {
       expect(const Rect.fromLTWH(0, 0, 390, 844).contains(tester.getRect(find.text(label)).bottomRight), isTrue,
           reason: label);
     }
@@ -316,10 +316,10 @@ void main() {
       await pumpHome(tester);
       expect(find.text('!'), findsNothing);
       expect(find.text('Next: Daily puzzle'), findsOneWidget);
-      expect(find.byKey(const ValueKey('home-my-village')), findsOneWidget);
-      expect(find.text('My village'), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-build')), findsOneWidget);
+      expect(find.text('Build'), findsOneWidget);
       expect(find.text('PLAY'), findsNothing);
-      fitsBetweenBars(tester, ['Next: Daily puzzle', 'My village']);
+      fitsBetweenBars(tester, ['Next: Daily puzzle', 'Build']);
       await openDailyFromToday(tester);
       await tester.pumpAndSettle();
       expect(find.text('16 letters, 3 minutes'), findsOneWidget); // the Daily's start page
@@ -329,7 +329,7 @@ void main() {
       SharedPreferences.setMockInitialValues(prefs(played: true));
       await pumpHome(tester);
       expect(find.text('!'), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('home-my-village')));
+      await tester.tap(find.byKey(const ValueKey('home-build')));
       await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate,
           const Duration(seconds: 20));
       expect(find.text('Swap'), findsOneWidget); // the village
@@ -352,8 +352,8 @@ void main() {
       await pumpHome(tester, size: const Size(411, 891));
       expect(tester.takeException(), isNull);
       expect(find.text(playTip), findsOneWidget);
-      fitsBetweenBars(tester, ['My village']);
-      expect(tester.getRect(find.text('My village')).bottom,
+      fitsBetweenBars(tester, ['Build']);
+      expect(tester.getRect(find.text('Build')).bottom,
           lessThan(tester.getRect(find.byType(TipBar)).top));
     });
   });

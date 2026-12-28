@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
+import '../game/letter_tile.dart';
 import '../fair/turn_news.dart';
 import '../fair/tug_of_words.dart' show kTugGoal;
 import '../letterra/globe_art.dart';
@@ -21,7 +22,7 @@ import '../ui/tokens.dart';
 // GC1-GC5): Home's planet turns to the sea between your two villages and their
 // turn comes over from their pier (a rope they heave on, a postcard, planks
 // for your bridge), then a card asks: now, or later? Later sends it into the
-// Games button and turns back Home. Nothing stays on the planet afterwards.
+// Today bar and turns back Home. Nothing stays on the planet afterwards.
 
 class TurnScene extends StatefulWidget {
   const TurnScene({
@@ -57,7 +58,7 @@ class TurnScene extends StatefulWidget {
   /// The rope and flag sway while the card waits (off in tests).
   final bool alive;
 
-  /// Where the Games button is on the screen.
+  /// Where the Today bar is on the screen.
   final Offset? Function() badge;
 
   /// True while nothing of Home shows through, so Home needn't be drawn.
@@ -87,8 +88,11 @@ class _TurnSceneState extends State<TurnScene> with TickerProviderStateMixin {
     _ => const [],
   };
 
+  /// Something flies over: a postcard, or the word they made.
+  late final bool _flies = widget.news is PostNews || widget.news is SlideNews;
+
   /// The card comes up after the last beat (the postcard has none).
-  late final int _cardAt = widget.news is PostNews ? 3300 : (_beats.isEmpty ? 3300 : _beats.last + 500);
+  late final int _cardAt = _flies ? 3300 : (_beats.isEmpty ? 3300 : _beats.last + 500);
   late final int _inMs = _cardAt + 500;
 
   late final AnimationController _in = AnimationController(vsync: this, duration: Duration(milliseconds: _inMs))
@@ -156,7 +160,7 @@ class _TurnSceneState extends State<TurnScene> with TickerProviderStateMixin {
     final cues = [
       (500.0, Sfx.whoosh),
       (2150.0, Sfx.whoosh),
-      if (widget.news is PostNews) (2900.0, Sfx.tap),
+      if (_flies) (2900.0, Sfx.tap),
       for (final h in _beats) (h + 120.0, Sfx.clack),
     ];
     while (_heard < cues.length && ms >= cues[_heard].$1) {
@@ -334,8 +338,8 @@ class _TurnSceneState extends State<TurnScene> with TickerProviderStateMixin {
                 )),
               ),
             ),
-          if (news is PostNews && wind < 1 && _t(2150, 2160) > 0)
-            _postcard(theirs, mine, Offset.lerp(Offset((mine.dx + side * 88).clamp(56.0, size.width - 56), mine.dy - 64), badge, wind)!, 1 - wind * 0.8,
+          if (_flies && wind < 1 && _t(2150, 2160) > 0)
+            _postcard(news, theirs, mine, Offset.lerp(Offset((mine.dx + side * 88).clamp(56.0, size.width - 56), mine.dy - 64), badge, wind)!, 1 - wind * 0.8,
                 swayAt, _t(2150, 2900)),
           marker(news.partner, theirs, _t(1600, 2000, Curves.easeOutBack),
               side * (strain * 0.3 + math.sin(swayAt) * 0.02), 'turn-scene-them'),
@@ -369,7 +373,7 @@ class _TurnSceneState extends State<TurnScene> with TickerProviderStateMixin {
 
 extension on _TurnSceneState {
   /// The postcard flies over in an arc, [flight] 0..1, and lands at [rest].
-  Widget _postcard(Offset from, Offset to, Offset rest, double size, double swayAt, double flight) {
+  Widget _postcard(TurnNews news, Offset from, Offset to, Offset rest, double size, double swayAt, double flight) {
     final k = Curves.easeInOut.transform(flight);
     final span = (rest - from).distance;
     final at = Offset.lerp(from, rest, k)! - Offset(0, span * 0.6 * 4 * k * (1 - k)) - Offset(0, 40 * (1 - k));
@@ -380,9 +384,24 @@ extension on _TurnSceneState {
       top: at.dy - 34,
       width: 92,
       height: 68,
-      child: Transform.rotate(angle: tilt, child: Transform.scale(scale: s, child: const _Postcard())),
+      child: Transform.rotate(angle: tilt, child: Transform.scale(scale: s, child: news is SlideNews ? _WordCard(news.slide.lastWord) : const _Postcard())),
     );
   }
+}
+
+/// The word they slid down to, in tiles.
+class _WordCard extends StatelessWidget {
+  const _WordCard(this.word);
+  final String word;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+        key: const ValueKey('turn-scene-word'),
+        child: Row(children: [
+          for (final l in word.split(''))
+            Padding(padding: const EdgeInsets.all(1), child: SizedBox.square(dimension: 34, child: LetterTile(letter: l))),
+        ]),
+      );
 }
 
 /// A postcard: a picture on the front, a stamp in the corner.

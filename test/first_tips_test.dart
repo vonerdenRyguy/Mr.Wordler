@@ -7,6 +7,7 @@ import 'package:namer_app/dictionary/word_speaker.dart';
 import 'package:namer_app/game/grid_board_widget.dart' show GridTileWidget;
 import 'package:namer_app/game/held_tile.dart' show guideSpotProvider;
 import 'package:namer_app/game/letter_tile.dart';
+import 'package:namer_app/letterra/globe_view.dart';
 import 'package:namer_app/main.dart';
 import 'package:namer_app/players/players.dart';
 import 'package:namer_app/screens/word_level_screen.dart';
@@ -165,7 +166,7 @@ void main() {
         child: ChangeNotifierProvider(create: (_) => ThemeNotifier(), child: const MyApp()),
       ));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('home-my-village')));
+      await tester.tap(find.byKey(const ValueKey('home-build')));
       await tester.pumpAndSettle();
     }
 
@@ -184,6 +185,32 @@ void main() {
           find.byWidgetPredicate((w) => w is GridTileWidget && w.location == spot)));
       await tester.pumpAndSettle();
     }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the first time on the planet you are taken to see the carnival, once', (tester) async {
+    tester.view.physicalSize = const Size(411, 891);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({SettingsController.homeIntroSeenKey: true, 'wordLevel': 'explorer'});
+    await tester.pumpWidget(ProviderScope(
+      overrides: [firstTipsOnProvider.overrideWithValue(true)],
+      child: ChangeNotifierProvider(create: (_) => ThemeNotifier(), child: const MyApp()),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(GlobeView));
+    await tester.pumpAndSettle();
+    expect(find.text('There is a carnival!'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('first-tip-ok')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('planet-carnival')).hitTestable(), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(GlobeView));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('first-tip')), findsNothing);
+    expect(find.byKey(const ValueKey('planet-carnival')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

@@ -66,7 +66,7 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('home-my-village')));
+      await tester.tap(find.byKey(const ValueKey('home-build')));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await tester.runAsync(() async {

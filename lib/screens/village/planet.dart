@@ -132,9 +132,24 @@ extension _Planet on _InfiniteEstateBodyState {
     _update(() => _planetBusy = false);
   }
 
+  // The carnival's games, from the raft at the South Pole.
+  Future<void> _openCarnival() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FairScreen()));
+    if (!mounted) return;
+    // Turns seen there need no scene on Home.
+    await takeTurnNews(ref);
+    if (mounted && ref.read(reminderQuestionProvider)) await askAboutGames(context, ref);
+  }
+
+  void _toCarnival() {
+    if (!ref.read(settingsProvider).reduceMotion) ref.read(soundProvider).play(Sfx.whoosh);
+    _globe.currentState?.goToCarnival();
+  }
+
   Widget _planetPage() {
     ref.watch(openAsksProvider);
     ref.watch(presentsProvider);
+    final games = ref.watch(fairWaitingProvider);
     final reduce = ref.watch(settingsProvider.select((st) => st.reduceMotion));
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: wordlerOverlayStyle,
@@ -178,6 +193,7 @@ extension _Planet on _InfiniteEstateBodyState {
                 onGlowTap: (cell) => _showFind(data, cell),
                 onVillageTap: (slot) => _dive(data, slot),
                 onEmptyHarborTap: _restoring ? null : (_) => _roomForFamily(),
+                carnival: (waiting: games, onTap: _openCarnival),
                 onStreetTap: _restoring ? (_) {} : _onStreetTap,
                 helper: _helper,
                 news: _restoring ? null : townNews,
@@ -197,7 +213,7 @@ extension _Planet on _InfiniteEstateBodyState {
                 gifts: _restoring || _planetBusy ? const [] : _townGifts(reduce),
                 folk: _restoring ? const {} : {..._familyFolk, data.mySlot: _folk()},
                 overlay: (proj, cell) => [
-                  if (!_planetBusy) _planetControls(data, proj.zoom, cell, helper),
+                  if (!_planetBusy) _planetControls(data, proj, cell, helper, games),
                 ],
               ),
             );
@@ -207,8 +223,8 @@ extension _Planet on _InfiniteEstateBodyState {
     );
   }
 
-  Widget _planetControls(PlanetData data, double zoom, int cell, bool helper) {
-    final near = zoom >= kBuildZoom;
+  Widget _planetControls(PlanetData data, GlobeProjection proj, int cell, bool helper, int games) {
+    final near = proj.zoom >= kBuildZoom;
     return Positioned.fill(
       child: SafeArea(
         child: Padding(
@@ -235,11 +251,18 @@ extension _Planet on _InfiniteEstateBodyState {
                 const SizedBox(width: WSize.tapTarget),
               ]),
               const Spacer(),
-              if (!near)
+              if (!near && proj.centerLat < kCarnivalNear)
+                CarnivalBottom(
+                  onPlay: _openCarnival,
+                  onUp: () => _globe.currentState?.backUpTo(data.mySlot),
+                )
+              else if (!near)
                 PlanetBottom(
                   goal: _restoring ? null : townGoalFor(_bandsReached ?? const {0, 1}, _discoveredWords),
                   made: _discoveredWords,
-                  onMyVillage: () => _intoMyVillage(data),
+                  onVisit: () => _intoMyVillage(data),
+                  onCarnival: _toCarnival,
+                  games: games,
                   onGoal: () => _openGoal(townGoalFor(_bandsReached ?? const {0, 1}, _discoveredWords)!.reach),
                 )
               else if (helper)

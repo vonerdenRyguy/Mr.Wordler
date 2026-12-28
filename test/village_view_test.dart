@@ -68,7 +68,7 @@ void main() {
       child: ChangeNotifierProvider(create: (_) => ThemeNotifier(), child: const MyApp()),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('home-my-village')));
+    await tester.tap(find.byKey(const ValueKey('home-build')));
     await tester.pumpAndSettle();
   }
 
@@ -171,7 +171,7 @@ void main() {
       child: ChangeNotifierProvider(create: (_) => ThemeNotifier(), child: const MyApp()),
     ));
     await tester.pumpAndSettle();
-    final ref = ProviderScope.containerOf(tester.element(find.byKey(const ValueKey('home-my-village'))));
+    final ref = ProviderScope.containerOf(tester.element(find.byKey(const ValueKey('home-build'))));
     ref.read(tappedReminderProvider.notifier).state = ReminderKind.word;
     await tester.pumpAndSettle();
     expect(find.byType(GridBoardView), findsOneWidget);
@@ -234,7 +234,7 @@ void main() {
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('home-my-village')));
+    await tester.tap(find.byKey(const ValueKey('home-build')));
     await tester.pumpAndSettle();
     expect(find.text('You built a Well!'), findsNothing);
     expect(coins(), paid);

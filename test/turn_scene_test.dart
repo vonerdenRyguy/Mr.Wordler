@@ -10,7 +10,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart' hide ChangeNotifierProvi
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/explore/fog.dart';
 import 'package:namer_app/fair/fair_controller.dart';
+import 'package:namer_app/fair/helter_skelter.dart';
 import 'package:namer_app/fair/picture_post.dart';
+import 'package:namer_app/fair/skelter_screen.dart';
+import 'package:namer_app/fair/turn_news.dart';
+import 'package:namer_app/players/players.dart';
 import 'package:namer_app/fair/tug_of_words.dart';
 import 'package:namer_app/fair/word_bridge.dart';
 import 'package:namer_app/fair/tug_screen.dart';
@@ -92,7 +96,8 @@ void main() {
       double text = 1.15,
       String current = 'p1',
       List<PhoneBridge> bridges = const [],
-      List<Post> posts = const []}) async {
+      List<Post> posts = const [],
+      Slide? slide}) async {
     tugPhone(tester, const Size(411, 914), text);
     SharedPreferences.setMockInitialValues({
       'homeIntroSeen': true,
@@ -110,6 +115,7 @@ void main() {
         'nextNumber': 3,
       }),
       if (bridges.isNotEmpty) FairPhoneController.prefsKey: jsonEncode([for (final b in bridges) b.toJson()]),
+      if (slide != null) FairPhoneSlideController.prefsKey: jsonEncode(PhoneSlide(slide: slide).toJson()),
       if (posts.isNotEmpty) 'fairPhonePosts': jsonEncode([for (final p in posts) PhonePost(post: p).toJson()]),
       FairPhoneTugController.prefsKey: jsonEncode([for (final g in games) PhoneTug(game: g).toJson()]),
       'infiniteEstateVillageSave': _village(const [('GARDEN', 5, 13, true), ('RAN', 8, 12, false), ('DOVE', 8, 13, false)]),
@@ -139,7 +145,7 @@ void main() {
   ProviderContainer app(WidgetTester tester) => ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
   TugGame theirTurn([String id = 't1']) => tugGame(id, seats: _seats, one: _pulls, done0: true);
 
-  testWidgets('it plays by itself, Later winds it into the Games button, and it never plays again', (tester) async {
+  testWidgets('it plays by itself, Later winds it into the Today bar, and it never plays again', (tester) async {
     await open(tester, [theirTurn()]);
     await until(tester, k('turn-scene'), 10);
     var ms = 0;
@@ -164,7 +170,7 @@ void main() {
     await wait(tester, 20);
     await shot(tester, 'home');
     expect(k('turn-scene'), findsNothing);
-    expect(find.bySemanticsLabel(RegExp('^Carnival games, [1-9]')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('A game waits for you')), findsOneWidget);
     // The bars are back, and the turn still waits.
     await tester.tap(find.text('Me').last);
     await wait(tester);
@@ -190,7 +196,7 @@ void main() {
     Navigator.of(tester.element(find.byType(TugScreen))).pop();
     await wait(tester);
     expect(k('turn-scene'), findsNothing);
-    expect(k('home-my-village').hitTestable(), findsOneWidget);
+    expect(k('home-build').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -305,5 +311,36 @@ void main() {
     await tester.pump();
     expect(find.text('Mia spelled your word!'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  group('Helter Skelter', () {
+    SlideStep step(String word, String by) => SlideStep(word: word, by: by, at: DateTime.now().millisecondsSinceEpoch);
+    Slide slide(List<SlideStep> steps) => Slide(id: 'k1', top: 'CAT', bottom: 'DOG', par: 3, steps: steps);
+
+    test('news when they stepped last and you are on it, or they have just begun', () {
+      final mia = Player(id: 'p2', name: 'Mia', colorIndex: 1);
+      SlideNews? news(Slide? s, [Iterable<String> seen = const []]) =>
+          slideNews(s, 'p1', seen, DateTime.now(), (id) => id == 'p2' ? mia : null);
+      expect(news(null), isNull);
+      expect(news(slide(const [])), isNull);
+      expect(news(slide([step('COT', 'p1')])), isNull);
+      expect(news(slide([step('COT', 'p2')]))!.headline, 'Mia slid down to COT!');
+      expect(news(slide([step('COT', 'p1'), step('DOT', 'p2')]))!.key, 'slide:k1:2');
+      expect(news(slide([step('COT', 'p2'), step('DOT', 'p3')])), isNull, reason: 'somebody gone');
+      final done = slide([step('COT', 'p1'), step('COG', 'p1'), step('DOG', 'p2')]);
+      expect(news(done)!.headline, 'Mia finished the slide!');
+      expect(news(done, ['k1']), isNull);
+    });
+
+    testWidgets('their word flies over, and Slide now opens the slide', (tester) async {
+      await open(tester, const [], slide: slide([step('COT', 'p2')]));
+      await play(tester, 'slide', [2300, 2600, 3000]);
+      expect(find.text('Mia slid down to COT!'), findsOneWidget);
+      expect(k('turn-scene-word'), findsOneWidget);
+      await tester.tap(k('turn-scene-now'));
+      await wait(tester);
+      expect(find.byType(SkelterScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/letterra/tiny_town.dart';
 import 'package:namer_app/game/word_runs.dart' show WordRun;
 import 'package:namer_app/explore/fog.dart';
+import 'package:namer_app/fair/carnival.dart';
 import 'package:namer_app/explore/island_map.dart';
 import 'package:namer_app/game/grid_board_widget.dart';
 import 'package:namer_app/game/word_landing.dart' show wordCheckProvider;
@@ -169,7 +170,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(lonOf(tester), isNot(0));
     // My village dives down into the town, where the villagers walk.
-    await tester.tap(find.text('My village').last);
+    await tester.tap(find.byKey(const ValueKey('planet-visit')));
     await tester.pumpAndSettle();
     expect(tester.state<GlobeViewState>(globe).zoom, kHouseZoom);
     expect(find.byType(GridBoardView), findsNothing);
@@ -196,16 +197,80 @@ void main() {
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('home-my-village')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-build')), findsOneWidget);
   });
 
-  testWidgets('the carnival raft on Home opens the carnival', (tester) async {
+  final raft = find.byKey(const ValueKey('planet-carnival'));
+
+  testWidgets('the carnival is at the South Pole of planet mode: its button goes down there, and back up', (tester) async {
     await start(tester);
-    expect(find.byKey(const ValueKey('home-games')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('home-games')));
+    expect(raft, findsNothing, reason: "not on Home's planet");
+    await tester.tap(globe);
+    await tester.pumpAndSettle();
+    expect(raft, findsNothing, reason: 'round the bottom of the planet');
+    await tester.tap(find.byKey(const ValueKey('planet-to-carnival')));
+    await tester.pumpAndSettle();
+    expect(raft.hitTestable(), findsOneWidget);
+    expect(find.byKey(const ValueKey('planet-goal')), findsNothing);
+    // The land above is a real coast, not a thread along the planet's edge,
+    // and the carnival floats on the sea, not half off the planet.
+    final paint = tester
+        .widgetList<CustomPaint>(find.descendant(of: globe, matching: find.byType(CustomPaint)))
+        .map((p) => p.painter)
+        .whereType<GlobePainter>()
+        .first;
+    final proj = GlobeProjection(
+        size: tester.getSize(globe), centerLon: paint.centerLon, centerLat: paint.centerLat, zoom: paint.zoom, closeUp: true);
+    final planet = proj.silhouette().getBounds();
+    expect(proj.harborAt(0)!.dy - planet.top, greaterThan(planet.height * 0.05));
+    final box = tester.getRect(raft).shift(-tester.getTopLeft(globe));
+    expect(box.bottom - 30, lessThanOrEqualTo(planet.bottom));
+    await tester.tap(raft);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('fair-card-tug')), findsOneWidget);
-    expect(find.text('Carnival').hitTestable(), findsOneWidget);
+    await tester.tap(find.byTooltip('Back').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('carnival-play')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('fair-card-tug')), findsOneWidget);
+    await tester.tap(find.byTooltip('Back').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('carnival-up')));
+    await tester.pumpAndSettle();
+    expect(raft, findsNothing);
+    expect(find.byKey(const ValueKey('planet-visit')), findsOneWidget);
+  });
+
+  testWidgets('dragging up goes down to the carnival, small at the edge; zooming in there makes it bigger, then stops', (tester) async {
+    await start(tester);
+    await tester.tap(globe);
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 4; i++) {
+      await tester.timedDrag(globe, const Offset(0, -220), const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+    }
+    expect(raft.hitTestable(), findsOneWidget);
+    final far = tester.getSize(raft).width;
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byKey(const ValueKey('globe-zoom-in')));
+      await tester.pumpAndSettle();
+    }
+    expect(tester.getSize(raft).width, greaterThan(far * 1.3));
+    expect(find.byKey(const ValueKey('carnival-play')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('the carnival is part of the planet: gone round the back, small at the edge, bigger as you come to it', () {
+    double wide(double lat, [double zoom = 1]) =>
+        GlobeProjection(size: const Size(411, 891), centerLon: 0, centerLat: lat, zoom: zoom, closeUp: true).southPole?.wide ?? 0;
+    expect(wide(0.46), 0);
+    expect(wide(-0.3), 0);
+    expect(wide(-0.45), inExclusiveRange(1, wide(kCarnivalLat) * 0.5));
+    expect(wide(-0.6), inExclusiveRange(wide(-0.45), wide(kCarnivalLat)));
+    expect(wide(kCarnivalLat, 1.6), greaterThan(wide(kCarnivalLat) * 1.3));
+    // Its name and red number wait until it is big enough to carry them.
+    expect(CarnivalRaft.signsFor(wide(-0.45)), 0);
+    expect(CarnivalRaft.signsFor(wide(kCarnivalLat)), 1);
   });
 
   testWidgets('empty harbors are waiting shores: land, a card, Invite family; tiles still refused there',

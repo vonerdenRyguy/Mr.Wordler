@@ -178,7 +178,7 @@ void main() {
   }
 
   Future<void> enter(WidgetTester tester) async {
-    await tester.tap(find.byKey(const ValueKey('home-my-village')));
+    await tester.tap(find.byKey(const ValueKey('home-build')));
     await tester.pumpAndSettle();
   }
 
@@ -304,7 +304,7 @@ void main() {
     // The zoom buttons sit above the card.
     final card = tester.getRect(find.byKey(const ValueKey('planet-goal')));
     expect(tester.getRect(find.byKey(const ValueKey('globe-zoom-in'))).bottom, lessThan(card.top));
-    await tester.tap(find.text('My village'));
+    await tester.tap(find.text('Visit village'));
     await tester.pumpAndSettle();
     expect(tester.state<GlobeViewState>(find.byType(GlobeView)).zoom, greaterThanOrEqualTo(kHouseZoom));
     expect(find.byType(GlobeView), findsOneWidget);
@@ -378,7 +378,7 @@ void main() {
     expect(tester.widget<GlobeView>(find.byType(GlobeView)).glowCells.toSet(), hasLength(4)); // three finds, plus the beacon on the Woods' landmark (spec-36)
   });
 
-  testWidgets('nothing left to find: no glow, still My village', (tester) async {
+  testWidgets('nothing left to find: no glow, still Visit village', (tester) async {
     final map = IslandMap.letterra(seed: _seed, slot: 0);
     final save = _save(_word('WELL', _c(459, 248)))
       ..['foundSpecials'] = [for (final s in map.specials) s.id]
@@ -392,7 +392,7 @@ void main() {
     await closeMoments(tester);
     tester.state<GlobeViewState>(find.byType(GlobeView)).showWhole(0);
     await tester.pumpAndSettle();
-    expect(find.text('My village'), findsOneWidget);
+    expect(find.text('Visit village'), findsOneWidget);
     expect(find.byKey(const ValueKey('globe-glow')), findsNothing);
   });
 }
