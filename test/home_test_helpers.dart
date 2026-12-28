@@ -11,17 +11,24 @@ Future<void> skipHomeIntro() async {
   await prefs.setBool(SettingsController.homeIntroSeenKey, true);
 }
 
-/// Opens Today's list from the bar on Play.
+/// What opens Today's list on Play: the card's top line until today is done,
+/// the slim bar after.
+Finder todayOpener() => find.byKey(const ValueKey('today-more')).evaluate().isNotEmpty
+    ? find.byKey(const ValueKey('today-more'))
+    : find.byKey(const ValueKey('today-bar'));
+
+/// Opens Today's list.
 Future<void> openToday(WidgetTester tester) async {
   await goToHomePage(tester, 'Play');
-  await tester.tap(find.byKey(const ValueKey('today-bar')));
+  await tester.tap(todayOpener());
   await tester.pumpAndSettle();
 }
 
-/// Opens the Daily puzzle from Today's list.
+/// Opens the Daily puzzle from Today's list (the last match: the card behind it
+/// names it too).
 Future<void> openDailyFromToday(WidgetTester tester) async {
   await openToday(tester);
-  await tester.tap(find.text('Daily puzzle'));
+  await tester.tap(find.text('Daily puzzle').last);
 }
 
 /// Home's pages, by the tab that opens them.

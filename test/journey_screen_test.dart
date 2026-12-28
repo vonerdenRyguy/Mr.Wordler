@@ -91,11 +91,14 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('map-back')));
     await tester.pumpAndSettle();
     expect(area(tester), 'Meadow');
-    await tester.tap(find.byKey(const ValueKey('island-ribbonRiver')));
+    // Only the one before and the one after stand beside it.
+    expect(find.byKey(const ValueKey('island-sunnyShore')), findsOneWidget);
+    expect(find.byKey(const ValueKey('island-ribbonRiver')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('island-whisperWoods')));
     await tester.pumpAndSettle();
-    expect(area(tester), 'Ribbon River');
+    expect(area(tester), 'Whisper Woods');
     // Quick taps all count.
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < 4; i++) {
       await tester.tap(find.byKey(const ValueKey('map-on')));
       await tester.pump(const Duration(milliseconds: 40));
     }

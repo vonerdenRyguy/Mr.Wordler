@@ -21,6 +21,7 @@ import '../settings/settings_controller.dart';
 import '../sound/sound_service.dart';
 import '../ui/chunky_button.dart';
 import '../ui/next_card.dart';
+import '../ui/picture_tile.dart';
 import '../ui/tokens.dart';
 import '../village/magic_word.dart';
 import '../village/village_save.dart';
@@ -30,10 +31,11 @@ import 'journey_screen.dart' show stopsFromSave;
 import 'villager_figure.dart';
 
 // Your map (Ryan, 2026-12-28, after New Super Mario Bros. Wii's Select a
-// World): every area is a little island on one ring. The one at the front is
-// big, the others stand behind it, each with its number on a wooden sign, and
-// you stand on yours. Tap an arrow or an island to turn the ring; a swipe
-// changes tabs, as everywhere on Home. The card at the bottom says what to build next, with one big button.
+// World; made calmer the same day, laid out like the Family tab): every area is
+// a little island on a ring. You see the one at the front and, small behind it,
+// the one before and the one after. Tap an arrow or an island to turn the ring;
+// a swipe changes tabs, as everywhere on Home. Under it: the one building to
+// make next with one big button, then how you look and your villagers.
 // The islands' pictures are made by tool/me_climb_art/make_islands.py.
 
 /// The areas' pictures, in the order you reach them; the last is the Lantern.
@@ -124,10 +126,6 @@ class _MeMapState extends ConsumerState<MeMap> with TickerProviderStateMixin {
   List<RegionStop> _stops = const [];
   Object? _stopsFor;
 
-  /// Who lives on whose land. Making the island map takes a fifth of a second,
-  /// so it is made once, never while you swipe.
-  final _folk = <Band, List<String>>{};
-
   Timer? _soon;
 
   /// The area each player was in when they last saw their map.
@@ -173,13 +171,6 @@ class _MeMapState extends ConsumerState<MeMap> with TickerProviderStateMixin {
     final now = (save, level, clouds);
     if (now == _stopsFor) return;
     _stopsFor = now;
-    _folk.clear();
-    if (save != null && save.villagers.villagers.isNotEmpty) {
-      final map = IslandMap.letterra(seed: save.mapSeed, slot: save.planetSlot ?? 0);
-      for (final v in save.villagers.villagers) {
-        (_folk[map.bandAtIndex(v.cell)] ??= []).add(v.id);
-      }
-    }
     _stops = save != null
         ? stopsFromSave(save, cloudsOpen: clouds, level: level)
         : journeyStops(
@@ -277,14 +268,18 @@ class _MeMapState extends ConsumerState<MeMap> with TickerProviderStateMixin {
               child: _header(),
             ),
             Expanded(child: _map()),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: WSize.screenPadding),
-              child: ConstrainedBox(
-                // With very large text the card scrolls, so the island stays.
-                constraints: BoxConstraints(maxHeight: free * .56),
-                child: SingleChildScrollView(
-                    child: KeyedSubtree(
-                        key: widget.nextKey, child: KeyedSubtree(key: const ValueKey('map-card'), child: _card()))),
+            ConstrainedBox(
+              // With very large text this part scrolls, so the island stays.
+              constraints: BoxConstraints(maxHeight: free * .58),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(WSize.screenPadding, 8, WSize.screenPadding, 0),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  KeyedSubtree(key: widget.nextKey, child: KeyedSubtree(key: const ValueKey('map-card'), child: _card())),
+                  if (widget.onDress != null || widget.onVillagers != null) ...[
+                    const SizedBox(height: 10),
+                    _buttons(),
+                  ],
+                ]),
               ),
             ),
           ]),
@@ -293,104 +288,92 @@ class _MeMapState extends ConsumerState<MeMap> with TickerProviderStateMixin {
     });
   }
 
-  // ---- The top: how you look, where you are, your villagers ----------------
+  // ---- The top: which area this is -----------------------------------------
 
   Widget _header() {
     final stop = _focus == _lantern ? null : _stops[_focus];
-    final reached = stop != null && _open(stop);
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SizedBox(
-        width: _RoundButton.wide,
-        child: widget.onDress == null
-            ? null
-            : KeyedSubtree(
+    final glow = [Shadow(color: WColors.white.withOpacity(.7), blurRadius: 6)];
+    return Semantics(
+      header: true,
+      container: true,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(stop?.band.displayName ?? 'The Lantern',
+              key: const ValueKey('map-area'),
+              maxLines: 1,
+              style: WText.heading.copyWith(fontSize: 28, shadows: glow)),
+        ),
+        Text(
+          stop == null
+              ? 'The very top'
+              : !_open(stop)
+                  ? 'Not here yet'
+                  : stop.state == StopState.done
+                      ? 'All built!'
+                      : '${stop.built.length} of ${stop.buildings.length} built',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: WText.label.copyWith(color: WColors.ink, shadows: glow),
+        ),
+      ]),
+    );
+  }
+
+  // ---- The bottom row: how you look, and your villagers ----------------------
+
+  Widget _buttons() => IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (widget.onDress case final dress?)
+            Expanded(
+              child: KeyedSubtree(
                 key: widget.dressKey,
-                child: _RoundButton(
+                child: PictureTile(
                   key: const ValueKey('me-look'),
                   label: 'My look',
-                  says:
-                      '${widget.playerName == null ? '' : 'You, ${widget.playerName}. '}Change how you look${widget.lanternLighter ? '. You lit the Lantern' : ''}',
-                  onTap: widget.onDress!,
-                  corner: Container(
-                    key: widget.lanternLighter ? const ValueKey('lantern-badge') : null,
-                    width: 26,
-                    height: 26,
-                    decoration: BoxDecoration(
-                      color: WColors.sun,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
+                  says: '${widget.playerName == null ? '' : 'You, ${widget.playerName}. '}Change how you look'
+                      '${widget.lanternLighter ? '. You lit the Lantern' : ''}',
+                  picture: Stack(clipBehavior: Clip.none, children: [
+                    PersonFace(look: widget.look, letter: widget.letter, size: 56),
+                    Positioned(
+                      right: -12,
+                      bottom: -2,
+                      child: Container(
+                        key: widget.lanternLighter ? const ValueKey('lantern-badge') : null,
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: WColors.sun,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
+                        ),
+                        child: Icon(widget.lanternLighter ? Icons.wb_incandescent : Icons.checkroom,
+                            size: 17, color: WColors.ink),
+                      ),
                     ),
-                    child: Icon(widget.lanternLighter ? Icons.wb_incandescent : Icons.checkroom,
-                        size: 16, color: WColors.ink),
-                  ),
-                  child: PersonFace(look: widget.look, letter: widget.letter, size: 52),
+                  ]),
+                  onTap: dress,
                 ),
               ),
-      ),
-      Expanded(
-        child: Semantics(
-          header: true,
-          container: true,
-          child: Column(children: [
-            const SizedBox(height: 4),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(stop?.band.displayName ?? 'The Lantern',
-                  key: const ValueKey('map-area'), maxLines: 1, style: WText.heading.copyWith(fontSize: 30)),
             ),
-            const SizedBox(height: 2),
-            _Chip(
-              text: stop == null
-                  ? 'The very top'
-                  : !reached
-                      ? 'Not here yet'
-                      : stop.state == StopState.done
-                          ? 'All built!'
-                          : '${stop.built.length} of ${stop.buildings.length} built',
-              icon: stop != null && !reached
-                  ? Icons.lock_rounded
-                  : stop?.state == StopState.done
-                      ? Icons.check_rounded
-                      : null,
-              gold: stop?.state == StopState.done,
-            ),
-          ]),
-        ),
-      ),
-      SizedBox(
-        width: _RoundButton.wide,
-        child: widget.onVillagers == null
-            ? null
-            : _RoundButton(
+          if (widget.onDress != null && widget.onVillagers != null) const SizedBox(width: 10),
+          if (widget.onVillagers case final open?)
+            Expanded(
+              child: PictureTile(
                 key: const ValueKey('me-villagers'),
                 label: 'Villagers',
                 says: widget.waiting == 0 ? 'Villagers' : 'Villagers, ${widget.waiting} waiting for you',
-                onTap: widget.onVillagers!,
-                corner: widget.waiting == 0
-                    ? null
-                    : Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: WColors.brick,
-                          borderRadius: BorderRadius.circular(13),
-                          border: Border.all(color: WColors.white, width: 2),
-                        ),
-                        child: Text('${widget.waiting}',
-                            textScaler: TextScaler.noScaling,
-                            style: WText.buttonSmall.copyWith(fontSize: 14, height: 1, color: WColors.white)),
-                      ),
-                child: OverflowBox(
-                  maxWidth: 100,
-                  maxHeight: 100,
-                  alignment: const Alignment(0, .1),
+                waiting: widget.waiting,
+                picture: OverflowBox(
+                  maxHeight: 90,
                   child: VillagerFigure(id: widget.save?.villagers.villagers.firstOrNull?.id ?? 'v0', height: 54),
                 ),
+                onTap: open,
               ),
-      ),
-    ]);
-  }
+            ),
+        ]),
+      );
 
   // ---- The map ---------------------------------------------------------------
 
@@ -407,8 +390,11 @@ class _MeMapState extends ConsumerState<MeMap> with TickerProviderStateMixin {
             animation: _ring,
             builder: (context, _) {
               // How far each is from the front (in areas), the back ones first.
+              // Only the front one and those beside it show; the rest are gone
+              // before they are two away.
               double away(int i) => (i - _ring.value + _count / 2) % _count - _count / 2;
-              final order = [for (var i = 0; i < _count; i++) i]
+              double clear(int i) => ((1.75 - away(i).abs()) / .75).clamp(0.0, 1.0);
+              final order = [for (var i = 0; i < _count; i++) if (clear(i) > 0) i]
                 ..sort((a, b) => away(b).abs().compareTo(away(a).abs()));
               return Stack(clipBehavior: Clip.none, children: [
                 for (final i in order)
@@ -422,7 +408,10 @@ class _MeMapState extends ConsumerState<MeMap> with TickerProviderStateMixin {
                       top: at.dy - high * .5,
                       width: wide,
                       height: high,
-                      child: Transform.scale(scale: scale, child: _island(i, wide, islands[i], near, scale, depth)),
+                      child: Opacity(
+                        opacity: clear(i),
+                        child: Transform.scale(scale: scale, child: _island(i, wide, islands[i], near)),
+                      ),
                     );
                   }(),
               ]);
@@ -442,9 +431,8 @@ class _MeMapState extends ConsumerState<MeMap> with TickerProviderStateMixin {
         ]);
       });
 
-  // How big an island is, [away] areas from the front: the front one stands
-  // out, and the rest are close to one size.
-  static const _sizes = [1.0, .48, .41, .35, .32];
+  // How big an island is, [away] areas from the front.
+  static const _sizes = [1.0, .44, .3];
   static double _sizeAt(double away) {
     final i = math.min(away.floor(), _sizes.length - 2);
     return ui.lerpDouble(_sizes[i], _sizes[i + 1], away - i)!;
@@ -452,21 +440,21 @@ class _MeMapState extends ConsumerState<MeMap> with TickerProviderStateMixin {
 
   bool _ahead(int i) => i == _lantern ? !widget.lanternLighter : !_open(_stops[i]);
 
-  /// An island and its buildings: nothing on it moves.
+  /// An island and its buildings: nothing on it moves. Only the next building shows as a pale shape, so it is plain what to make.
   Widget _picture(int i) {
-    final picture = IslandPicture(picture: _pictures[i], built: i == _lantern ? const {} : _stops[i].built);
+    final stop = i == _lantern ? null : _stops[i];
+    final next = stop != null && _open(stop) ? nextBuilding(stop)?.word : null;
+    final picture =
+        IslandPicture(picture: _pictures[i], built: stop?.built ?? const {}, ghosts: {if (next != null) next});
     if (!_ahead(i)) return picture;
     return ColorFiltered(colorFilter: ColorFilter.matrix(i == 6 ? _cloudHaze : _hazy), child: picture);
   }
 
   /// One area on the ring. [near] is 1 at the front and 0 one area away: only
-  /// up there do you see its clouds and who lives on it.
-  Widget _island(int i, double wide, Widget still, double near, double scale, double depth) {
+  /// up there do you see its clouds.
+  Widget _island(int i, double wide, Widget still, double near) {
     final stop = i < _lantern ? _stops[i] : null, high = wide * kIslandAspect, ahead = _ahead(i);
-    final folk = ahead ? const <String>[] : _folk[stop?.band] ?? const <String>[];
     Widget show(Widget child) => near >= 1 ? child : Opacity(opacity: near, child: child);
-    // The signs shrink less than the islands, so every number can be read.
-    final sign = wide * .235 * math.pow(scale, -.45);
     return Stack(clipBehavior: Clip.none, children: [
       if (stop == null && near > 0)
         Positioned(
@@ -490,10 +478,13 @@ class _MeMapState extends ConsumerState<MeMap> with TickerProviderStateMixin {
                   ? '${stop.band.displayName}, not here yet'
                   : '${stop.band.displayName}, ${stop.built.length} of ${stop.buildings.length} built'
                       '${i == _here ? '. You are here' : ''}',
-          child: GestureDetector(
-            key: ValueKey('island-${stop?.band.name ?? 'peak'}'),
-            behavior: HitTestBehavior.opaque,
-            onTap: () => _tapped(i),
+          child: ClipPath(
+            clipper: const _IslandTap(),
+            child: GestureDetector(
+              key: ValueKey('island-${stop?.band.name ?? 'peak'}'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _tapped(i),
+            ),
           ),
         ),
       ),
@@ -505,16 +496,6 @@ class _MeMapState extends ConsumerState<MeMap> with TickerProviderStateMixin {
             by: 3,
             child: Stack(clipBehavior: Clip.none, children: [
               Positioned.fill(child: still),
-              if (near > 0)
-                for (final (j, id) in folk.take(2).indexed)
-                  () {
-                    final tall = wide * .15, foot = Offset((j == 0 ? .84 : .14) * wide, .53 * high);
-                    return Positioned(
-                      left: foot.dx - tall * .55,
-                      top: foot.dy - tall * 1.19,
-                      child: show(VillagerFigure(id: id, height: tall, clock: widget.clock)),
-                    );
-                  }(),
               if (ahead && near > 0)
                 for (final (j, (x, y, w)) in const [(.10, .57, .46), (.90, .58, .48), (.56, .70, .54)].indexed)
                   Positioned(
@@ -529,13 +510,6 @@ class _MeMapState extends ConsumerState<MeMap> with TickerProviderStateMixin {
                       child: Image.asset('assets/islands/puff.webp'),
                     )),
                   ),
-              Positioned(
-                left: wide * .22 - sign / 2,
-                top: high * .665 - sign * 1.05,
-                width: sign,
-                height: sign * 1.05,
-                child: _Sign(number: stop == null ? null : i + 1),
-              ),
             ]),
           ),
         ),
@@ -685,83 +659,18 @@ class _Letters extends StatelessWidget {
       );
 }
 
-/// A round picture with its name under it.
-class _RoundButton extends StatelessWidget {
-  const _RoundButton(
-      {super.key, required this.label, required this.says, required this.onTap, required this.child, this.corner});
-
-  static const double wide = 78;
-
-  final String label;
-
-  /// For a screen reader.
-  final String says;
-  final VoidCallback onTap;
-  final Widget child;
-  final Widget? corner;
+/// Where a tap counts as this island: not in its picture's empty upper corners,
+/// where the islands beside it show.
+class _IslandTap extends CustomClipper<Path> {
+  const _IslandTap();
 
   @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        label: says,
-        excludeSemantics: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () {
-            playSfx(context, Sfx.tap);
-            onTap();
-          },
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Stack(clipBehavior: Clip.none, children: [
-              Container(
-                width: 60,
-                height: 60,
-                clipBehavior: Clip.antiAlias,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: WColors.leaf, shape: BoxShape.circle, boxShadow: wLip(WSize.lip)),
-                foregroundDecoration:
-                    BoxDecoration(shape: BoxShape.circle, border: Border.all(color: WColors.ink, width: WSize.outline)),
-                child: child,
-              ),
-              if (corner != null) Positioned(right: -6, top: -4, child: corner!),
-            ]),
-            const SizedBox(height: 7),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(color: WColors.card, borderRadius: BorderRadius.circular(10)),
-                child: Text(label, maxLines: 1, style: WText.buttonSmall.copyWith(fontSize: 15, color: WColors.ink)),
-              ),
-            ),
-          ]),
-        ),
-      );
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip({required this.text, this.icon, this.gold = false});
-
-  final String text;
-  final IconData? icon;
-  final bool gold;
+  Path getClip(Size size) => Path()
+    ..addRect(Rect.fromLTRB(size.width * .33, 0, size.width * .67, size.height))
+    ..addRect(Rect.fromLTRB(0, size.height * .5, size.width, size.height));
 
   @override
-  Widget build(BuildContext context) => FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-          decoration: BoxDecoration(
-            color: gold ? WColors.sun : WColors.card,
-            border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (icon != null) ...[Icon(icon, size: 18, color: WColors.ink), const SizedBox(width: 4)],
-            Text(text, maxLines: 1, style: WText.buttonSmall.copyWith(color: WColors.ink)),
-          ]),
-        ),
-      );
+  bool shouldReclip(_IslandTap old) => false;
 }
 
 /// To the area before, or the one after.
@@ -815,12 +724,14 @@ const _ghost = <double>[
   0, 0, 0, .55, 0,
 ];
 
-/// An island and its buildings, those still to build as ghosts.
+/// An island and its buildings; those still to build are pale shapes (only
+/// [ghosts], when given).
 class IslandPicture extends StatelessWidget {
-  const IslandPicture({super.key, required this.picture, required this.built});
+  const IslandPicture({super.key, required this.picture, required this.built, this.ghosts});
 
   final String picture;
   final Set<String> built;
+  final Set<String>? ghosts;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (_, box) {
@@ -828,7 +739,7 @@ class IslandPicture extends StatelessWidget {
         return Stack(children: [
           Positioned.fill(child: Image.asset('assets/islands/$picture.webp', fit: BoxFit.fill, gaplessPlayback: true)),
           for (final (word, l, t, bw, bh) in kIslandBuildings[picture]!)
-            Positioned(
+            if (built.contains(word) || (ghosts?.contains(word) ?? true)) Positioned(
               left: l * w,
               top: t * h,
               width: bw * w,
@@ -865,53 +776,6 @@ class _Bobbing extends StatelessWidget {
           return Transform.translate(offset: sideways ? Offset(v, 0) : Offset(0, v), child: child);
         },
       );
-}
-
-/// An area's number on a wooden sign (a light for the Lantern).
-class _Sign extends StatelessWidget {
-  const _Sign({required this.number});
-
-  final int? number;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (_, box) {
-        final w = box.maxWidth;
-        return Stack(alignment: Alignment.topCenter, children: [
-          Positioned(
-            top: w * .4,
-            bottom: 0,
-            width: w * .17,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: const Color(0xFF9A6536),
-                borderRadius: BorderRadius.circular(w * .04),
-                border: Border.all(color: WColors.ink, width: w * .035),
-              ),
-            ),
-          ),
-          Transform.rotate(
-            angle: -.05,
-            child: Container(
-              width: w,
-              height: w * .68,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0xFFE9B878), Color(0xFFCB8F4C)]),
-                borderRadius: BorderRadius.circular(w * .13),
-                border: Border.all(color: WColors.ink, width: w * .045),
-              ),
-              child: number == null
-                  ? Icon(Icons.wb_incandescent, size: w * .46, color: WColors.ink)
-                  : Text('$number',
-                      textScaler: TextScaler.noScaling,
-                      style: WText.heading.copyWith(fontSize: w * .56, height: 1, color: WColors.ink)),
-            ),
-          ),
-        ]);
-      });
 }
 
 /// The sky behind the islands: day down at the Shore, evening blue with stars

@@ -59,7 +59,7 @@ void main() {
   }
 
   Future<void> open(WidgetTester tester,
-      {String level = 'explorer', int hearts = 1, Map<String, Object>? garden, double text = 1, bool people = true,
+      {String level = 'explorer', int hearts = 1, int part = 0, Map<String, Object>? garden, double text = 1, bool people = true,
       List<(String, int, int, bool)> village = _village, List<String> also = const []}) async {
     final board = List<String?>.filled(_n * _n, null), used = <int>{};
     for (final (w, r, c, down) in village) {
@@ -93,7 +93,7 @@ void main() {
         turn: harborTurn(0),
         discoveredWords: identical(village, _village) ? const {'GARDEN'} : words,
         regionsDone: const {0, 1, 2, 3, 4, 5, 6, 7},
-        villagers: VillagerBook([if (people) Villager(id: 'v3', name: 'Pip', cell: used.first, hearts: hearts),
+        villagers: VillagerBook([if (people) Villager(id: 'v3', name: 'Pip', cell: used.first, hearts: hearts, part: part),
           for (final (i, n) in also.indexed) Villager(id: 'v${4 + i}', name: n, cell: used.last),
         ]),
         cleared: FogMap.empty().clearAround(used.toList(), radius: 6).toBase64(),
@@ -191,7 +191,8 @@ void main() {
       expect(g.doneToday(DateTime.now()), isTrue);
       expect(g.reviews.single.word, 'REPLAY');
       final save = (await tester.runAsync(SharedPreferences.getInstance))!.getString('infiniteEstateVillageSave')!;
-      expect(VillageSaveData.fromJson(jsonDecode(save) as Map<String, dynamic>).villagers.byId('v3')!.hearts, 2);
+      final pip = VillageSaveData.fromJson(jsonDecode(save) as Map<String, dynamic>).villagers.byId('v3')!;
+      expect((pip.hearts, pip.part), (1, 1), reason: 'the second heart takes two days');
       expect(tester.takeException(), isNull);
     });
   }
@@ -228,7 +229,7 @@ void main() {
   });
 
   testWidgets('the fifth heart is a best friend, with their present', (tester) async {
-    await open(tester, level: 'sprout', hearts: kMaxHearts - 1);
+    await open(tester, level: 'sprout', hearts: kMaxHearts - 1, part: kMaxHearts - 1);
     await toPlanet(tester);
     await tap(tester, find.byKey(const ValueKey('globe-need')));
     await tap(tester, find.text('Help'));

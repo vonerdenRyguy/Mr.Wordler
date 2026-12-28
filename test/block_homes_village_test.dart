@@ -126,7 +126,7 @@ void main() {
   test('a wish from someone with a home pays a little more', () {
     const v = Villager(id: 'v0', name: 'Pip', cell: 5);
     const g = WishGranted(
-        villager: v, wish: Wish.length(4), word: 'WELL', becameBestFriend: false);
+        villager: v, wish: Wish.length(4), word: 'WELL', kindness: Kindness(book: VillagerBook()));
     expect(g.withHome(HomeKind.manor.wishBonus).coins, g.coins + 3);
     expect(g.withHome(0).coins, g.coins);
   });

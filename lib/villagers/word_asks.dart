@@ -28,8 +28,7 @@ const kAskRounds = 3;
 const kRoundGap = Duration(minutes: int.fromEnvironment('ROUND_GAP_MINUTES', defaultValue: 60));
 
 /// Coins for a building's job done again the same day (the first time pays
-/// [kWordJobCoins] and a heart; later ones pay this and no heart, so best
-/// friends come no sooner).
+/// [kWordJobCoins]).
 const kLaterRoundCoins = 3;
 
 /// Who asks when nobody has moved in yet: the first building still has its job.

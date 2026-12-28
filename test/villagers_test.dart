@@ -6,6 +6,7 @@ import 'package:namer_app/explore/island_map.dart';
 import 'package:namer_app/game/word_runs.dart';
 import 'package:namer_app/settings/word_level.dart';
 import 'package:namer_app/villagers/topic_words.dart';
+import 'package:namer_app/villagers/town_story.dart';
 import 'package:namer_app/villagers/village_book.dart';
 import 'package:namer_app/villagers/villager_names.dart';
 import 'package:namer_app/villagers/wish.dart';
@@ -244,7 +245,7 @@ void main() {
     });
 
     test('5 hearts: best friend and the present exactly once', () {
-      var b = book(v0.copyWith(hearts: 4));
+      var b = book(v0.copyWith(hearts: 4, part: 4));
       var r = check(b, [_run('RAIN')]);
       expect(r.granted.single.becameBestFriend, isTrue);
       expect(r.granted.single.coins, kWishCoins + kBestFriendCoins);
@@ -255,6 +256,36 @@ void main() {
       expect(r.granted.single.becameBestFriend, isFalse);
       expect(r.granted.single.coins, kWishCoins);
       expect(r.book.byId('v0')!.hearts, 5);
+    });
+
+    test('a heart fills once a day, and each takes a day longer than the last', () {
+      var b = book(), days = 0;
+      final full = <int>[];
+      while (!b.byId('v0')!.bestFriend) {
+        final day = now.add(Duration(days: days++));
+        final k = b.thank('v0', day);
+        expect(k.gained, isTrue);
+        expect(k.book.thank('v0', day.add(const Duration(hours: 3))).gained, isFalse, reason: 'once a day');
+        b = k.book;
+        if (k.newHeart) full.add(days);
+      }
+      expect(full, [1, 3, 6, 10, 15]);
+      expect(b.byId('v0')!.filling, 0);
+      expect(b.thank('v0', now.add(const Duration(days: 99))).gained, isFalse);
+    });
+
+    test('found today, here tomorrow, and one a day', () {
+      final next = now.add(const Duration(days: 1)), after = now.add(const Duration(days: 2));
+      var b = book().came('v0', now).pack('v1', 'CAT', now).pack('v2', 'DOG', now).pack('v1', 'CAT', now);
+      expect(b.notes.packing, hasLength(2));
+      expect(b.arriving(now), isNull);
+      b = VillagerBook.fromJson(b.toJson());
+      expect(b.count, 1);
+      expect(b.isPacking('v2'), isTrue);
+      expect(b.arriving(next)!.id, 'v1');
+      b = b.moveIn(const Villager(id: 'v1', name: 'Bo', cell: 5)).came('v1', next);
+      expect(b.arriving(next), isNull);
+      expect(b.arriving(after)!.word, 'DOG');
     });
 
     test('Different wish is free, any number of times, only while a wish is open', () {

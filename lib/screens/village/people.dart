@@ -150,31 +150,54 @@ extension _People on _InfiniteEstateBodyState {
     );
   }
 
+  // [tile]'s villager moves in and gets a name. False: the page has closed.
+  Future<bool> _welcome(SpecialTile tile, String word, List<WordRun> runs) async {
+    final names = nameChoicesFor(tile.id, taken: _book.names);
+    final villager = Villager(
+      id: tile.id,
+      name: names.first,
+      cell: tile.cell,
+      movedInWord: word,
+      wish: _newWishFor(tile.cell, runs),
+    );
+    _setBook(_book.moveIn(villager).came(villager.id, DateTime.now()));
+    final name = await _inTurn(() => showMoveIn(context, villager: villager, word: word, nameChoices: names));
+    if (!mounted || name == null) return false;
+    _setBook(_book.rename(villager.id, name));
+    return true;
+  }
+
   // Villagers: anyone whose square now holds a letter of a real word moves
   // in; wishes whose day has come arrive; wishes the board now answers come
   // true. All three work from the words on the board, so an older village
   // (or a word that was already there) counts too.
   Future<void> _processVillagers(List<WordRun> runs) async {
-    // 1. Move in.
+    // 1. Move in: the very first at once, everyone after that the day after you
+    // found them, one a day.
     for (final tile in _islandMap.villagers) {
-      if (_book.isMet(tile.id)) continue;
+      if (_book.isMet(tile.id) || _book.isPacking(tile.id)) continue;
       // A word of 3+ letters, so a 2-letter word on the way to a longer one
       // doesn't interrupt the player.
       final hit = runs.where((r) => r.word.length >= 3 && r.positions.contains(tile.cell)).toList();
       if (hit.isEmpty) continue;
-      final names = nameChoicesFor(tile.id, taken: _book.names);
-      final villager = Villager(
-        id: tile.id,
-        name: names.first,
-        cell: tile.cell,
-        movedInWord: hit.first.word,
-        wish: _newWishFor(tile.cell, runs),
-      );
-      _setBook(_book.moveIn(villager));
-      final name = await _inTurn(
-          () => showMoveIn(context, villager: villager, word: hit.first.word, nameChoices: names));
-      if (!mounted || name == null) return;
-      _setBook(_book.rename(villager.id, name));
+      final word = hit.first.word;
+      if (_book.isEmpty) {
+        if (!await _welcome(tile, word, runs)) return;
+        continue;
+      }
+      final ahead = _book.notes.packing.length;
+      _setBook(_book.pack(tile.id, word, DateTime.now()));
+      await _inTurn(() => showPacking(context, tile.id, word, ahead: ahead));
+      if (!mounted) return;
+    }
+    if (_book.arriving(DateTime.now()) case final guest?) {
+      final tile = _islandMap.villagers.where((t) => t.id == guest.id).firstOrNull;
+      if (tile == null) {
+        // Not on this planet any more: nobody waits behind them.
+        _setBook(_book.came(guest.id, DateTime.now()));
+      } else if (!await _welcome(tile, guest.word, runs)) {
+        return;
+      }
     }
     if (_book.isEmpty) return;
 
@@ -192,7 +215,7 @@ extension _People on _InfiniteEstateBodyState {
       // Someone with a home of their own is a little more generous.
       granted: [for (final g in checked.granted) g.withHome(_livesIn[g.villager.id]?.kind.wishBonus ?? 0)],
     );
-    if (result.granted.isEmpty) return _familyNews();
+    if (result.granted.isEmpty) return _tellStory();
     _setBook(result.book);
     final portfolio = ref.read(portfolioProvider.notifier);
     for (final g in result.granted) {
@@ -205,7 +228,7 @@ extension _People on _InfiniteEstateBodyState {
     for (final g in result.granted) {
       await _giveXp(g.xp);
     }
-    await _familyNews();
+    await _tellStory();
   }
 
   // A villager tapped in the village: their card also leads to the others.
@@ -215,7 +238,7 @@ extension _People on _InfiniteEstateBodyState {
   // met yet.
   List<GroundMark> _markers() => [
         for (final sp in _islandMap.specials)
-          if (sp.kind == SpecialKind.villager ? !_book.isMet(sp.id) : !_foundSpecials.contains(sp.id))
+          if (sp.kind == SpecialKind.villager ? !_book.isMet(sp.id) && !_book.isPacking(sp.id) : !_foundSpecials.contains(sp.id))
             GroundMark(sp.cell, specialMarkerColor(sp.kind),
                 seen: _seenFog.canSee(sp.cell), find: findScene(sp, _islandMap.bandAtIndex(sp.cell), _slot)),
       ];
@@ -349,7 +372,7 @@ extension _People on _InfiniteEstateBodyState {
     }
     final sp = _islandMap.specialAt(index);
     if (sp == null) return null;
-    final unfound = sp.kind == SpecialKind.villager ? !_book.isMet(sp.id) : !_foundSpecials.contains(sp.id);
+    final unfound = sp.kind == SpecialKind.villager ? !_book.isMet(sp.id) && !_book.isPacking(sp.id) : !_foundSpecials.contains(sp.id);
     if (!unfound) return null;
     if (_family.containsKey(index)) return null;
     final seen = _seenFog.canSee(index);
@@ -512,7 +535,8 @@ extension _People on _InfiniteEstateBodyState {
   Future<void> _openWordJob(WordJobKind kind) async {
     final who = _askAt(kind.building)?.who;
     final round = ref.read(wordJobsProvider)?.roundsToday(kind, DateTime.now()) ?? 0;
-    var best = false, helped = false;
+    Kindness? kindness;
+    var helped = false;
     await showVillageSheet<void>(
       context,
       WordJobCard(
@@ -524,28 +548,37 @@ extension _People on _InfiniteEstateBodyState {
             return (coins: 0, heart: false);
           }
           helped = true;
-          if (round > 0) {
-            ref.read(portfolioProvider.notifier).addCurrency(kLaterRoundCoins);
-            return (coins: kLaterRoundCoins, heart: false);
-          }
-          var heart = false;
-          if (who != null) {
-            final thanks = _book.thank(who.id);
-            best = thanks.becameBestFriend;
-            heart = thanks.gained;
-            if (thanks.gained) {
-              _setBook(thanks.book);
-              unawaited(_saveVillage());
-            }
-          }
-          ref.read(portfolioProvider.notifier).addCurrency(kWordJobCoins + (best ? kBestFriendCoins : 0));
-          return (coins: kWordJobCoins, heart: heart);
+          if (who != null) kindness = _beKind(who.id);
+          final coins = round > 0 ? kLaterRoundCoins : kWordJobCoins;
+          ref.read(portfolioProvider.notifier).addCurrency(coins);
+          return (coins: coins, heart: kindness?.gained ?? false);
         },
       ),
     );
     if (!mounted) return;
-    if (best && who != null) await _bestFriendMoment(who);
+    if (kindness != null) await _tellKindness(who!.id, kindness!);
     if (helped && who != null && mounted) await _promisePresent(who, kind.building);
+  }
+
+  /// [id] was helped just now: their heart, and the story they are in. A best
+  /// friend's present is paid here, before its moment.
+  Kindness _beKind(String id) {
+    final kindness = _book.thank(id, DateTime.now());
+    if (!identical(kindness.book, _book)) _setBook(kindness.book);
+    if (kindness.becameBestFriend) ref.read(portfolioProvider.notifier).addCurrency(kBestFriendCoins);
+    return kindness;
+  }
+
+  /// What came of it: a full heart, a best friend, the next step of a story.
+  Future<void> _tellKindness(String id, Kindness kindness) async {
+    final v = _book.byId(id);
+    if (v == null || !mounted) return;
+    if (kindness.becameBestFriend) {
+      await _bestFriendMoment(v);
+    } else if (kindness.newHeart) {
+      await _inTurn(() => showNewHeart(context, v));
+    }
+    if (mounted) await _tellStory();
   }
 
   Future<void> _bestFriendMoment(Villager who) async {
@@ -604,7 +637,8 @@ extension _People on _InfiniteEstateBodyState {
     _update(() => _planetBusy = true);
     await look(GardenStage.ask);
     if (!mounted) return;
-    var best = false, gardenHelped = false;
+    Kindness? kindness;
+    var gardenHelped = false;
     final reduce = ref.read(settingsProvider).reduceMotion;
     await Navigator.of(context).push(PageRouteBuilder<void>(
       opaque: false,
@@ -619,31 +653,14 @@ extension _People on _InfiniteEstateBodyState {
         onDone: () {
           if (!garden.finish(DateTime.now())) return (coins: 0, heart: false);
           gardenHelped = true;
-          final thanks = _book.thank(need.who.id);
-          best = thanks.becameBestFriend;
-          ref.read(portfolioProvider.notifier).addCurrency(kGardenCoins + (best ? kBestFriendCoins : 0));
-          if (thanks.gained) {
-            _setBook(thanks.book);
-            unawaited(_saveVillage());
-          }
-          return (coins: kGardenCoins, heart: thanks.gained);
+          ref.read(portfolioProvider.notifier).addCurrency(kGardenCoins);
+          kindness = _beKind(need.who.id);
+          return (coins: kGardenCoins, heart: kindness!.gained);
         },
       ),
     ));
     if (!mounted) return;
-    if (best) {
-      final v = _book.byId(need.who.id)!;
-      await showRewardMoment(
-        context,
-        ribbon: 'Best friends!',
-        title: '${v.name} loves your village',
-        message: '${v.name} is now your best friend and brought a present!',
-        coins: kBestFriendCoins,
-        picture: VillagerFace(id: v.id, name: v.name, size: 80, happy: true),
-        buttonLabel: 'Hooray!',
-      );
-      if (!mounted) return;
-    }
+    if (kindness != null) await _tellKindness(need.who.id, kindness!);
     if (gardenHelped && mounted) await _promisePresent(need.who, 'GARDEN');
     if (!mounted) return;
     _update(() {

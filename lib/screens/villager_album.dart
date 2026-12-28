@@ -12,13 +12,14 @@ import '../ui/wordler_scaffold.dart';
 import '../village/block_homes.dart' show HomeKind;
 import '../village/magic_word.dart' show whereToBuild;
 import '../villagers/families.dart';
+import '../villagers/town_story.dart';
 import '../villagers/village_book.dart';
 import '../villagers/villager_look.dart';
 import '../villagers/word_asks.dart';
 import '../ui/ambient_loop.dart';
 import 'homes_screens.dart';
 import 'villager_figure.dart';
-import 'villagers_screens.dart' show VillagerHomes, VillagerHost;
+import 'villagers_screens.dart' show StoryCard, VillagerHomes, VillagerHost;
 
 // Your villagers (spec-35, on shelves since 2026-12-24): everyone you have met
 // stands on a wooden shelf with their name and hearts. Whoever wants something
@@ -64,7 +65,9 @@ class _VillagerAlbumPageState extends ConsumerState<VillagerAlbumPage> with Sing
         // The nearest to the shore first: those can be reached soonest.
         double far(int cell) => math.sqrt(math.pow(cell ~/ host.islandMap.boardWidth - kLanternRow, 2) + math.pow(cell % host.islandMap.boardWidth - kLanternCol, 2));
         final hidden = [for (final s in slots) if (book.byId(s.id) == null) s]
-          ..sort((a, b) => far(b.cell).compareTo(far(a.cell)));
+          ..sort((a, b) => book.isPacking(a.id) != book.isPacking(b.id)
+              ? (book.isPacking(a.id) ? -1 : 1)
+              : far(b.cell).compareTo(far(a.cell)));
         final places = <Widget>[
           for (final v in met)
             _Met(
@@ -74,7 +77,12 @@ class _VillagerAlbumPageState extends ConsumerState<VillagerAlbumPage> with Sing
               ask: asks[v.id],
               onTap: () => host.openVillagerCard(v.id),
             ),
-          for (final s in hidden) _Hidden(id: s.id, hint: whereToBuild(host.islandMap.bandAtIndex(s.cell))),
+          for (final s in hidden)
+            _Hidden(
+              id: s.id,
+              hint: whereToBuild(host.islandMap.bandAtIndex(s.cell)),
+              packing: book.isPacking(s.id),
+            ),
         ];
         return WordlerScaffold(
           title: 'Your villagers',
@@ -99,6 +107,10 @@ class _VillagerAlbumPageState extends ConsumerState<VillagerAlbumPage> with Sing
                         '${book.kids.isEmpty ? '' : ', and ${book.kids.length} little ${book.kids.length == 1 ? 'one' : 'ones'}'}. Tap one to say hello.',
                 style: WText.body,
               ),
+              if (book.story case final story?) ...[
+                const SizedBox(height: WSize.gap3),
+                StoryCard(book: book, story: story, faces: true),
+              ],
               for (var i = 0; i < places.length; i += 3) _Shelf(places.skip(i).take(3).toList()),
               if (host case final VillagerHomes homes) ...[
                 const SizedBox(height: WSize.gap5),
@@ -237,7 +249,7 @@ class _Met extends StatelessWidget {
           const SizedBox(height: 18),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: _NameTag(v.name, gold: v.bestFriend)),
           const SizedBox(height: 4),
-          if (!isKid(v.id)) Hearts(filled: v.hearts, size: 14),
+          if (!isKid(v.id)) Hearts(filled: v.hearts, part: v.filling, size: 14),
         ]),
       ),
     );
@@ -246,13 +258,16 @@ class _Met extends StatelessWidget {
 
 /// Somebody still hiding: their shape, and where to look.
 class _Hidden extends StatelessWidget {
-  const _Hidden({required this.id, required this.hint});
+  const _Hidden({required this.id, required this.hint, this.packing = false});
 
   final String id, hint;
 
+  /// Found already: they come tomorrow.
+  final bool packing;
+
   @override
   Widget build(BuildContext context) => Semantics(
-        label: 'Not met yet. Somewhere $hint.',
+        label: packing ? 'Packing a bag. They move in soon.' : 'Not met yet. Somewhere $hint.',
         excludeSemantics: true,
         child: Column(key: ValueKey('hidden-$id'), children: [
           SizedBox(
@@ -266,10 +281,11 @@ class _Hidden extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 18),
-          const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 3), child: Opacity(opacity: .75, child: _NameTag('Not met yet'))),
+          Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: Opacity(opacity: packing ? 1 : .75, child: _NameTag(packing ? 'Packing' : 'Not met yet', gold: packing))),
           const SizedBox(height: 3),
-          Text('${hint[0].toUpperCase()}${hint.substring(1)}', textAlign: TextAlign.center, style: WText.label),
+          Text(packing ? 'Moves in soon' : '${hint[0].toUpperCase()}${hint.substring(1)}', textAlign: TextAlign.center, style: WText.label),
         ]),
       );
 }

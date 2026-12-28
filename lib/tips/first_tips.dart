@@ -82,7 +82,7 @@ extension FirstTipText on FirstTip {
             icon: Icons.map_rounded),
         FirstTip.villager => const FirstTipInfo(
             title: 'A villager moved in!',
-            text: 'Villagers move in when a word reaches them. Spell a word they wish for to make them happy.',
+            text: 'Help them a little each day: grant a wish, or tap a !. Each day fills their heart a bit more.',
             icon: Icons.emoji_people_rounded),
         FirstTip.villagerHome => const FirstTipInfo(
             title: 'Letters remember homes',

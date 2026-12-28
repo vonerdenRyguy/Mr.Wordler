@@ -6,7 +6,7 @@ import '../daily/daily_seed.dart' show dailyDateKey;
 import '../daily/word_of_the_day.dart';
 import '../explore/explore_rules.dart' show minLength;
 import '../explore/island_map.dart' show IslandMap;
-import '../fair/carnival.dart' show WaitingDot, kRaftPicture;
+import '../fair/carnival.dart' show kRaftPicture;
 import '../fair/fair_controller.dart' show fairWaitingGamesProvider, fairWaitingProvider, playTogetherLine;
 import '../fair/fair_screen.dart' show FairScreen;
 import '../game/letter_tile.dart';
@@ -23,8 +23,8 @@ import '../players/player_summary.dart';
 import '../players/players.dart';
 import '../settings/settings_controller.dart';
 import '../ui/chunky_button.dart';
-import '../ui/chunky_card.dart';
 import '../ui/next_card.dart';
+import '../ui/picture_tile.dart';
 import '../ui/tokens.dart';
 import 'climb_view.dart';
 import 'family_online_screens.dart' show FamilyCodeScreen, FamilyOnlineScreen;
@@ -160,7 +160,7 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
       shown: day.revealed,
       solved: day.solved,
       waiting: waiting,
-      third: _Tile(
+      third: PictureTile(
         key: const ValueKey('family-goal'),
         label: 'Our goal',
         says: week?.goal == null
@@ -248,7 +248,7 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
       shown: data.revealed,
       solved: data.solved,
       waiting: waiting,
-      third: _Tile(
+      third: PictureTile(
         key: const ValueKey('family-pass'),
         label: 'Pass phone',
         says: 'Pass the phone to someone else',
@@ -346,7 +346,7 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
                 IntrinsicHeight(
                   child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Expanded(
-                      child: _Tile(
+                      child: PictureTile(
                         key: const ValueKey('family-word-card'),
                         label: 'Our word',
                         says: word == null
@@ -362,7 +362,7 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: _Tile(
+                      child: PictureTile(
                         key: const ValueKey('play-together'),
                         label: 'Games',
                         says: waiting == 0 ? 'Games' : 'Games, $waiting waiting for you',
@@ -475,80 +475,6 @@ class _TwoTiles extends StatelessWidget {
               bottom: 0,
               child: Transform.rotate(
                   angle: .1, child: const SizedBox.square(dimension: 34, child: LetterTile(letter: '?', fontSize: 22)))),
-        ]),
-      );
-}
-
-/// A big picture with one word under it: a green tick once it is done, a red
-/// number when something waits, a bar for how far it is.
-class _Tile extends StatelessWidget {
-  const _Tile({
-    super.key,
-    required this.label,
-    required this.says,
-    required this.picture,
-    required this.onTap,
-    this.done = false,
-    this.waiting = 0,
-    this.fill,
-  });
-
-  final String label;
-
-  /// For a screen reader.
-  final String says;
-  final Widget picture;
-  final VoidCallback? onTap;
-  final bool done;
-  final int waiting;
-
-  /// How far it is, 0 to 1 (no bar when null, or once it is done).
-  final double? fill;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        label: says,
-        button: true,
-        excludeSemantics: true,
-        onTap: onTap,
-        child: Stack(clipBehavior: Clip.none, children: [
-          Positioned.fill(
-            child: ChunkyCard(padding: EdgeInsets.zero, onTap: onTap ?? () {}, child: const SizedBox.expand()),
-          ),
-          IgnorePointer(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 10, 8, 14),
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
-                SizedBox(height: 56, width: double.infinity, child: Center(child: picture)),
-                const SizedBox(height: 4),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(label, maxLines: 1, style: WText.buttonSmall.copyWith(color: WColors.ink)),
-                ),
-                if (fill case final f? when !done)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 5, 10, 0),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                          value: f.clamp(0.0, 1.0), minHeight: 8, color: WColors.grass, backgroundColor: WColors.boardCell),
-                    ),
-                  ),
-              ]),
-            ),
-          ),
-          if (done)
-            const Positioned(
-              right: -4,
-              top: -6,
-              child: DecoratedBox(
-                key: ValueKey('tile-done'),
-                decoration: BoxDecoration(color: WColors.grass, shape: BoxShape.circle),
-                child: Padding(padding: EdgeInsets.all(3), child: Icon(Icons.check_rounded, size: 22, color: WColors.white)),
-              ),
-            )
-          else if (waiting > 0)
-            Positioned(right: -4, top: -8, child: WaitingDot(waiting)),
         ]),
       );
 }

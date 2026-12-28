@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide ChangeNotifierProvider;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/daily/daily_seed.dart';
+import 'package:namer_app/daily/today_list.dart';
 import 'package:namer_app/daily/word_of_the_day.dart';
 import 'package:namer_app/main.dart';
 import 'package:namer_app/players/players.dart';
@@ -44,6 +45,17 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  // Both of today's things done, so Play has room for a tip.
+  final todayDone = {
+    'wordLevel': 'wordsmith',
+    'dailyChallengeData': jsonEncode({'lastPlayedDateKey': dailyDateKey(DateTime.now()), 'streak': 1}),
+    'todayListData': jsonEncode(TodayData(
+      day: dailyDateKey(DateTime.now()),
+      words: const ['CAT', 'DOG', 'HEN'],
+      earned: true,
+      daysDone: 1,
+    ).toJson()),
+  };
   const playTip = 'Visit your village and spell HUT or BOAT on the Sunny Shore to raise your first building.';
 
   testWidgets('the first time, a tour points at the real things; Skip hides it for good', (tester) async {
@@ -193,7 +205,7 @@ void main() {
   });
 
   testWidgets("Mr. W's tip shows on Play; the X hides it for today", (tester) async {
-    SharedPreferences.setMockInitialValues({SettingsController.homeIntroSeenKey: true});
+    SharedPreferences.setMockInitialValues({SettingsController.homeIntroSeenKey: true, ...todayDone});
     await pumpHome(tester);
     expect(find.text(playTip), findsOneWidget);
 
@@ -233,6 +245,7 @@ void main() {
   testWidgets('a tip hidden yesterday comes back; Show tips off hides them all', (tester) async {
     SharedPreferences.setMockInitialValues({
       SettingsController.homeIntroSeenKey: true,
+      ...todayDone,
       HiddenTipsController.prefsKey: jsonEncode({
         'day': dailyDateKey(DateTime.now().subtract(const Duration(days: 1))),
         'ids': ['first-building'],
@@ -320,16 +333,18 @@ void main() {
       }
     }
 
-    testWidgets('the Today bar names the Daily first, and its list opens it', (tester) async {
+    testWidgets("today's two things are on the screen, and Play opens the Daily", (tester) async {
       SharedPreferences.setMockInitialValues(prefs());
       await pumpHome(tester);
       expect(find.text('!'), findsNothing);
-      expect(find.text('Next: Daily puzzle'), findsOneWidget);
+      expect(find.text('Do both for a present'), findsOneWidget);
+      expect(find.text('Daily puzzle'), findsOneWidget);
+      expect(find.text('3 new words'), findsOneWidget);
       expect(find.byKey(const ValueKey('home-build')), findsOneWidget);
       expect(find.text('Build'), findsOneWidget);
       expect(find.text('PLAY'), findsNothing);
-      fitsBetweenBars(tester, ['Next: Daily puzzle', 'Build']);
-      await openDailyFromToday(tester);
+      fitsBetweenBars(tester, ['Do both for a present', 'Daily puzzle', 'Build']);
+      await tester.tap(find.descendant(of: find.byKey(const ValueKey('play-daily')), matching: find.text('Play')));
       await tester.pumpAndSettle();
       expect(find.text('16 letters, 3 minutes'), findsOneWidget); // the Daily's start page
     });
@@ -348,14 +363,17 @@ void main() {
       SharedPreferences.setMockInitialValues(prefs(played: true));
       await pumpHome(tester);
       expect(find.text('Time Attack'), findsNothing);
-      expect(find.text('Next: 3 new village words'), findsOneWidget);
+      // Done: a tick, and no button to press.
+      final daily = find.byKey(const ValueKey('play-daily'));
+      expect(find.descendant(of: daily, matching: find.text('Done!')), findsOneWidget);
+      expect(find.descendant(of: daily, matching: find.text('Play')), findsNothing);
       await openDailyFromToday(tester);
       await tester.pumpAndSettle();
       expect(find.text("You've already played today!"), findsOneWidget);
     });
 
     testWidgets('fits the Samsung at text 1.15, tip showing', (tester) async {
-      SharedPreferences.setMockInitialValues(prefs());
+      SharedPreferences.setMockInitialValues({...prefs(), ...todayDone});
       tester.platformDispatcher.textScaleFactorTestValue = 1.15;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await pumpHome(tester, size: const Size(411, 891));
@@ -381,6 +399,8 @@ void main() {
       expect(homeTipFor(HomePage.play, facts(waiting: 2))!.id, 'family-waiting');
       expect(homeTipFor(HomePage.play, facts()), isNull);
       expect(homeTipFor(HomePage.play, facts(buildings: 0))!.id, 'first-building');
+      // Today's things come before any tip.
+      expect(homeTipFor(HomePage.play, const TipFacts(buildings: 0, waitingFromFamily: 2, todayDone: false)), isNull);
       // Still loading the village: say nothing yet.
       expect(homeTipFor(HomePage.play, facts(buildings: null)), isNull);
     });

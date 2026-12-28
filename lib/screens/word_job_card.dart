@@ -258,7 +258,7 @@ class _WordJobCardState extends ConsumerState<WordJobCard> {
           Text(
             reward == null || reward.coins == 0
                 ? 'Done for today. Come back tomorrow for more!'
-                : '+${reward.coins} coins${reward.heart ? ' and a heart from ${widget.who}' : ''}!',
+                : '+${reward.coins} coins!${reward.heart ? ' ${widget.who} likes you a little more.' : ''}',
             key: const ValueKey('job-reward'),
             textAlign: TextAlign.center,
             style: WText.heading,

@@ -16,6 +16,8 @@ import 'package:namer_app/util/theme_notifier.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../test/home_test_helpers.dart' show todayOpener;
+
 // Pictures of the Today bar, its list and the present, to build/shots/today-*.png:
 //   flutter test tool/today_shots_test.dart
 void main() {
@@ -48,6 +50,9 @@ void main() {
     ('all-done', true, three, true, false, 'Play', const Size(411, 891), 1.15),
     ('small', true, const ['CAT'], false, false, 'Play', const Size(360, 640), 1.15),
     ('list-small-big', false, const ['CAT'], false, true, 'Play', const Size(360, 640), 1.7),
+    ('village-done', false, three, false, false, 'Play', const Size(411, 891), 1.15),
+    ('a53', false, const <String>[], false, false, 'Play', const Size(384, 853), 1.1),
+    ('small-big', false, const ['CAT'], false, false, 'Play', const Size(360, 640), 1.7),
     ('me', false, const <String>[], false, false, 'Me', const Size(411, 891), 1.15),
   ]) {
     testWidgets(name, (tester) async {
@@ -72,7 +77,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
       if (page != 'Play') await tester.tap(find.text(page).last);
-      if (open) await tester.tap(find.byKey(const ValueKey('today-bar')));
+      if (open) await tester.tap(todayOpener());
       // Pictures decode outside the test's clock.
       for (var i = 0; i < 6; i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));

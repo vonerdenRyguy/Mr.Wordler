@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'villager_figure.dart';
 import '../explore/island_map.dart';
-import '../daily/daily_seed.dart' show dayNumber;
+import '../daily/daily_seed.dart' show dailyDateKey, dayNumber;
 import '../settings/word_level.dart';
 import 'villager_maker.dart';
 import '../ui/chunky_button.dart';
@@ -14,6 +14,8 @@ import '../ui/tokens.dart';
 import '../ui/wordler_dialog.dart';
 import '../village/village_cards.dart' show showVillageSheet;
 import '../villagers/families.dart';
+import '../villagers/heart_tales.dart';
+import '../villagers/town_story.dart';
 import '../villagers/village_book.dart';
 import '../villagers/villager_look.dart';
 import '../villagers/villager_names.dart';
@@ -85,6 +87,41 @@ Future<String> showMoveIn(
   return name ?? nameChoices.first;
 }
 
+/// Someone was found, and comes tomorrow, or later with others packing already
+/// ([ahead]): one a day.
+Future<void> showPacking(BuildContext context, String id, String word, {int ahead = 0}) => showRewardMoment(
+      context,
+      ribbon: 'You found someone!',
+      title: 'They are packing a bag',
+      message: 'Your word $word set them free. '
+          '${ahead == 0 ? 'They will move in tomorrow, so come back and say hello!' : 'One friend moves in each day, and they are next in line!'}',
+      picture: VillagerFace(id: id, name: '', size: 92, wave: 0.2),
+      buttonLabel: ahead == 0 ? 'See you tomorrow!' : 'See you soon!',
+    );
+
+/// A friend's heart is full, and they tell you something.
+Future<void> showNewHeart(BuildContext context, Villager v) => showRewardMoment(
+      context,
+      ribbon: 'A new heart!',
+      title: '${v.name}: ${v.friendName}',
+      message: '"${heartTale(v)}"\n\n${nextHeartLine(v)}',
+      picture: Column(mainAxisSize: MainAxisSize.min, children: [
+        VillagerFace(id: v.id, name: v.name, size: 84, wave: 0.2),
+        const SizedBox(height: 6),
+        Hearts(filled: v.hearts, size: 26),
+      ]),
+      buttonLabel: 'Aww!',
+    );
+
+/// How long the next heart takes.
+String nextHeartLine(Villager v) => v.bestFriend
+    ? 'Best friends, for good.'
+    : v.hearts == 0
+        ? 'Help them once for their first heart.'
+        : v.daysLeft == 1
+            ? 'Help them on 1 more day for the next heart.'
+            : 'Help them on ${v.daysLeft} more days for the next heart.';
+
 /// Two of them in one picture, a heart between.
 class _Together extends StatelessWidget {
   const _Together(this.a, this.b, {this.kid});
@@ -107,6 +144,79 @@ class _Together extends StatelessWidget {
             const Positioned(top: 8, child: Icon(Icons.favorite, color: Color(0xFFE2557A), size: 32)),
         ]),
       );
+}
+
+/// The days of a story, those done with a heart in them.
+class StorySteps extends StatelessWidget {
+  const StorySteps(this.story, {super.key, this.size = 22});
+
+  final TownStory story;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: story.count,
+        excludeSemantics: true,
+        child: Wrap(alignment: WrapAlignment.center, spacing: 4, runSpacing: 4, children: [
+          for (var i = 0; i < story.need; i++)
+            Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                color: i < story.steps ? Hearts.pink : WColors.white,
+                shape: BoxShape.circle,
+                border: Border.all(color: i < story.steps ? Hearts.pink : WColors.muted, width: 2),
+              ),
+              child: i < story.steps
+                  ? Icon(story.kid ? Icons.cottage_rounded : Icons.favorite, size: size * .58, color: WColors.white)
+                  : null,
+            ),
+        ]),
+      );
+}
+
+/// Someone asks you to help a story along. True: yes.
+Future<bool> showStoryStart(BuildContext context, Villager a, Villager b, TownStory story, {String? home}) async {
+  var yes = true;
+  await showRewardMoment(
+    context,
+    ribbon: story.kid ? 'A big idea!' : 'Psst! A secret',
+    title: story.kid ? '${a.name} and ${b.name}' : '${a.name} likes ${b.name}',
+    message: story.kid
+        ? 'The empty ${home ?? 'house'} would be just right for a little one. Shall they get it ready?\n\n'
+            'It takes ${story.need} days. It goes on each day you help ${a.name} or ${b.name}.'
+        : 'Shall ${a.name} ask ${b.name} on a date?\n\n'
+            'They have one each day you help either of them. After ${story.need} dates they move in together!',
+    picture: _Together(a, b),
+    buttonLabel: story.kid ? "Yes, let's!" : 'Yes, ask!',
+    secondLabel: 'Not yet',
+    onSecond: () => yes = false,
+  );
+  return yes;
+}
+
+/// Today's step of the story.
+Future<void> showStoryStep(BuildContext context, Villager a, Villager b, TownStory story) => showRewardMoment(
+      context,
+      ribbon: story.kid ? 'Getting ready' : 'A date!',
+      title: '${a.name} and ${b.name}',
+      message: 'They ${story.did}.\n\n${storyNext(a, b, story, today: true)}',
+      picture: Column(mainAxisSize: MainAxisSize.min, children: [
+        _Together(a, b),
+        const SizedBox(height: 8),
+        StorySteps(story),
+      ]),
+      buttonLabel: 'Lovely!',
+    );
+
+/// What to do for the next step. [today]: today's is done.
+String storyNext(Villager a, Villager b, TownStory story, {required bool today}) {
+  final left = story.need - story.steps;
+  final end = story.kid ? 'a little one comes' : 'they move in together';
+  return [
+    if (today) 'Help ${a.name} or ${b.name} again tomorrow.' else 'Help ${a.name} or ${b.name} today.',
+    left == 1 ? 'Just one more, and $end!' : '$left more, and $end.',
+  ].join(' ');
 }
 
 /// Two friends moved in together ([home] is where, if they have one).
@@ -290,12 +400,14 @@ class _RenameDialogState extends State<_RenameDialog> {
 /// paid (the moment's rule); [g] says how many.
 Future<void> showWishGranted(BuildContext context, WishGranted g) {
   final v = g.villager;
+  final kind = g.kindness, tale = kind.newHeart ? heartTale(v) : null;
   final lines = <String>[
     '${v.name} wished for ${g.wish.describe()}, and ${g.word} did it.',
     if (g.becameBestFriend) '${v.name} is now your best friend and brought a present!',
+    if (tale != null) 'A new heart! "$tale"',
+    if (kind.gained && !kind.newHeart) nextHeartLine(v),
     if (g.homeBonus > 0) 'A cosy home: +${g.homeBonus} more ${g.homeBonus == 1 ? 'coin' : 'coins'}.',
-    '+1 heart  ·  +${g.xp} XP${g.becameBestFriend ? '  ·  +$kBestFriendCoins present' : ''}',
-    if (!g.becameBestFriend) 'A new wish comes tomorrow.',
+    '+${g.xp} XP${g.becameBestFriend ? '  ·  +$kBestFriendCoins present' : ''}',
   ];
   return showRewardMoment(
     context,
@@ -308,11 +420,47 @@ Future<void> showWishGranted(BuildContext context, WishGranted g) {
       children: [
         VillagerFace(id: v.id, name: v.name, size: 80, happy: g.becameBestFriend),
         const SizedBox(height: 6),
-        Hearts(filled: v.hearts, size: 26),
+        Hearts(filled: v.hearts, part: v.filling, size: 26),
       ],
     ),
     buttonLabel: 'Hooray!',
   );
+}
+
+// ── The story going on ───────────────────────────────────────────────────────
+
+/// Who it is about, how far it is, and what to do next.
+class StoryCard extends StatelessWidget {
+  const StoryCard({super.key, required this.book, required this.story, this.faces = false});
+
+  final VillagerBook book;
+  final TownStory story;
+
+  /// Shows the two as well (their own card already has a face).
+  final bool faces;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = book.byId(story.a), b = book.byId(story.b);
+    if (a == null || b == null) return const SizedBox.shrink();
+    return ChunkyCard(
+      key: const ValueKey('town-story'),
+      color: const Color(0xFFFFEAF0),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (faces) ...[Center(child: _Together(a, b)), const SizedBox(height: 6)],
+        Text(
+          story.kid ? '${a.name} and ${b.name} are getting a house ready' : '${a.name} and ${b.name} are going on dates',
+          textAlign: TextAlign.center,
+          style: WText.heading.copyWith(fontSize: 20),
+        ),
+        const SizedBox(height: 8),
+        StorySteps(story),
+        const SizedBox(height: 8),
+        Text(storyNext(a, b, story, today: story.on == dailyDateKey(DateTime.now())),
+            textAlign: TextAlign.center, style: WText.label),
+      ]),
+    );
+  }
 }
 
 // ── The card (N164) ──────────────────────────────────────────────────────────
@@ -379,16 +527,16 @@ class VillagerCard extends ConsumerWidget {
                       const SizedBox(height: 4),
                       if (!kid) ...[
                         Row(children: [
-                          Hearts(filled: v.hearts),
+                          Hearts(filled: v.hearts, part: v.filling),
                           const SizedBox(width: 6),
-                          Flexible(child: Text(v.bestFriend ? 'Best friend' : 'Friends', style: WText.label)),
+                          Flexible(child: Text(v.friendName, style: WText.label)),
                         ]),
                         const SizedBox(height: 2),
                         Text(
-                          [
-                            if (v.movedInWord.isNotEmpty) 'Moved in near ${v.movedInWord}',
-                            '${v.granted} ${v.granted == 1 ? 'wish' : 'wishes'} granted',
-                          ].join(' · '),
+                          v.helpedToday(DateTime.now()) && !v.bestFriend
+                              ? 'You helped today. ${v.daysLeft} more ${v.daysLeft == 1 ? 'day' : 'days'} to the next heart.'
+                              : nextHeartLine(v),
+                          key: const ValueKey('villager-next-heart'),
                           style: WText.label,
                         ),
                       ],
@@ -418,6 +566,10 @@ class VillagerCard extends ConsumerWidget {
                   style: WText.bodyBold.copyWith(fontStyle: FontStyle.italic)),
             ],
             const SizedBox(height: WSize.gap3),
+            if (book.story case final story? when story.about(v.id)) ...[
+              StoryCard(book: book, story: story),
+              const SizedBox(height: WSize.gap3),
+            ],
             if (!kid) ChunkyCard(
               color: WColors.white,
               child: Column(

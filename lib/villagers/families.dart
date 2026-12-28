@@ -4,16 +4,15 @@ import 'village_book.dart';
 
 // Villager families (Ryan, 2026-12-27). Two good friends move in together, and
 // later their laughter calls a little one home out of the Hush, who takes an
-// empty house for a playhouse. A child asks for nothing: no wishes, no jobs.
+// empty house for a playhouse. Both take many days (town_story.dart). A child
+// asks for nothing: no wishes, no jobs.
 
 /// Most children two villagers can have.
 const kMaxKids = 2;
 
-/// Days between a family's first child and the next.
-const kDaysBetweenKids = 2;
-
-/// Hearts both need before they move in together.
-const kPairHearts = 1;
+/// Hearts both need before they start going on dates, and before a couple
+/// thinks of a little one.
+const kPairHearts = 3;
 
 /// The id of the [n]th child of [a] and [b]. The parents are in the id, so
 /// anyone who sees it (a family member's phone too) knows whose child it is and
@@ -51,37 +50,38 @@ extension VillagerFamilies on VillagerBook {
           if (v.partner case final p? when isMet(p)) v.id: p,
       };
 
-  /// The two best friends who still live apart, if both like it here.
-  (Villager, Villager)? get nextCouple {
+  /// Two good friends who still live apart. Another day, another two: if you
+  /// said "not yet" to these, someone else may ask.
+  (Villager, Villager)? nextCouple(DateTime now) {
     final alone = [for (final v in grownUps) if (v.partner == null && v.hearts >= kPairHearts) v];
     if (alone.length < 2) return null;
-    final order = {for (final (i, v) in alone.indexed) v.id: i};
-    alone.sort((a, b) => a.hearts != b.hearts ? b.hearts - a.hearts : order[a.id]! - order[b.id]!);
-    return (alone[0], alone[1]);
+    final first = dayNumber(now) % alone.length;
+    return (alone[first], alone[(first + 1) % alone.length]);
   }
 
-  /// The couple whose next child can come now, and the child's id. The family
-  /// with the fewest goes first.
-  (Villager, Villager, String)? nextKid(DateTime now) {
-    (Villager, Villager, String)? best;
+  /// The couple with room for a child: the one with the fewest.
+  (Villager, Villager)? get nextParents {
+    (Villager, Villager)? best;
     var least = kMaxKids;
-    final latest = dailyDateKey(addCalendarDays(now, -kDaysBetweenKids));
     for (final a in grownUps) {
       final b = a.partner == null ? null : byId(a.partner!);
       if (b == null || a.id.compareTo(b.id) > 0) continue;
-      final kids = kidsOf(a.id);
-      if (kids.length >= least || kids.any((k) => (k.since ?? '').compareTo(latest) > 0)) continue;
-      least = kids.length;
-      best = (a, b, kidId(kids.length, a.id, b.id));
+      final kids = kidsOf(a.id).length;
+      if (kids >= least || a.hearts < kPairHearts || b.hearts < kPairHearts) continue;
+      least = kids;
+      best = (a, b);
     }
     return best;
   }
+
+  /// The id of [a]'s and [b]'s next child.
+  String nextKidId(String a, String b) => kidId(kidsOf(a).length, a, b);
 
   /// [a] and [b] live together from [now] on.
   VillagerBook pair(String a, String b, DateTime now) => VillagerBook([
         for (final v in villagers)
           if (v.id == a || v.id == b) v.copyWith(partner: v.id == a ? b : a, since: dailyDateKey(now)) else v,
-      ]);
+      ], notes);
 
   /// Their child [id] comes home, called [name].
   VillagerBook addKid(String id, String name, DateTime now) {
