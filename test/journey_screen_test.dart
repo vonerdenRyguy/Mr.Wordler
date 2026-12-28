@@ -78,12 +78,12 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  /// The area in the middle.
+  /// The area at the front.
   String area(WidgetTester tester) => tester.widget<Text>(find.byKey(const ValueKey('map-area'))).data!;
 
   testWidgets('a swipe always comes to rest on an area, one at a time', (tester) async {
     await _open(tester, _save({'HUT', 'WELL'}), size: const Size(384, 854));
-    final map = find.byKey(const ValueKey('map'));
+    final map = find.byKey(const ValueKey('map-swipe'));
     expect(area(tester), 'Meadow');
     // A little pull springs back; a flick goes one area on.
     await tester.drag(map, const Offset(-40, 0));
@@ -114,10 +114,17 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await on();
     }
-    expect(find.byKey(const ValueKey('map-on')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('island-peak')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('stop-peak')), findsOneWidget);
+    Navigator.of(tester.element(find.byKey(const ValueKey('stop-peak')))).pop();
+    await tester.pumpAndSettle();
+    // It is a ring: on from the Lantern is the Shore again, and back.
+    await on();
+    expect(area(tester), 'Sunny Shore');
+    await tester.tap(find.byKey(const ValueKey('map-back')));
+    await tester.pumpAndSettle();
+    expect(area(tester), 'The Lantern');
   });
 
   testWidgets('all of the Shore built: on you go to the Meadow; all of that too, and it says where next', (tester) async {
@@ -177,18 +184,22 @@ void main() {
     }
   });
 
-  testWidgets('something new was built: you walk on to the next stop', (tester) async {
-    double you() => tester.getCenter(find.byKey(const ValueKey('me-you'))).dx;
-    await _open(tester, _save({'HUT', 'WELL'}));
-    final before = you();
-    await _open(tester, _save({'HUT', 'WELL', 'FARM'}));
-    expect(you(), greaterThan(before + 20));
-    expect(find.text('2 of 5 built'), findsOneWidget);
+  testWidgets('the Shore is finished: the ring turns to the Meadow, with you on it', (tester) async {
+    double x(String key) => tester.getCenter(find.byKey(ValueKey(key))).dx;
+    final shore = {for (final d in buildingsOf(Band.sunnyShore)) d.word};
+    await _open(tester, _save(shore.skip(1).toSet()));
+    final middle = x('area-0');
+    expect(area(tester), 'Sunny Shore');
+    await _open(tester, _save(shore));
+    expect(area(tester), 'Meadow');
+    expect(x('area-1'), closeTo(middle, 1));
+    expect(find.descendant(of: find.byKey(const ValueKey('area-1')), matching: find.byKey(const ValueKey('me-you'))),
+        findsOneWidget);
   });
 }
 
 Future<void> _island(WidgetTester tester, Band band) async {
-  // Near the top, clear of you and the path.
+  // Near the top, clear of you.
   final island = tester.getRect(find.byKey(ValueKey('island-${band.name}')));
   await tester.tapAt(island.topCenter + Offset(0, island.height * .28));
   await tester.pumpAndSettle();

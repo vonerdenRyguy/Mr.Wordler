@@ -1094,6 +1094,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
           child: FamilyPageView(
             onOpen: _open,
             onGoToPane: (cell) => _open(InfiniteEstateScreen(focusCell: cell, planet: _planet)),
+            onBuild: () => _open(InfiniteEstateScreen(planet: _planet)),
           ),
         ),
     ];

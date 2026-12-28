@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../letterra/town_layer.dart';
 import '../daily/daily_seed.dart' show dailyDateKey;
 import '../daily/word_of_the_day.dart';
-import '../dictionary/word_speaker.dart';
 import '../online/family_online_controller.dart';
 import '../online/family_online_models.dart';
 import '../players/family_widgets.dart';
@@ -15,7 +14,6 @@ import '../players/players.dart';
 import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
 import '../ui/tokens.dart';
-import '../ui/wordler_dialog.dart';
 import '../ui/wordler_scaffold.dart';
 import '../village/magic_word.dart';
 import 'family_screens.dart' show VisitVillageScreen;
@@ -32,34 +30,18 @@ Color memberColor(OnlineMember m) => kPlayerColors[m.colorIndex % kPlayerColors.
 
 Player _asPlayer(OnlineMember m) => Player(id: m.uid, name: m.name, colorIndex: m.colorIndex, look: m.look);
 
-/// Today's online family word as the tile row's data.
+/// Today's online family word, as the page reads it.
 FamilyWordData familyWordDataOf(FamilyDay day) =>
-    FamilyWordData(found: day.found, solved: day.solved, solvedEarly: day.solvedEarly, streak: day.streak);
-
-/// The tile row for the online family word, striped in each finder's color.
-class OnlineFamilyWordSlots extends ConsumerWidget {
-  const OnlineFamilyWordSlots({super.key, required this.word, required this.day, required this.family, this.tileSize = 42});
-
-  final String word;
-  final FamilyDay day;
-  final OnlineFamily family;
-  final double tileSize;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return FamilyWordSlots(
-      word: word,
-      data: familyWordDataOf(day),
-      players: ref.watch(playersProvider),
-      tileSize: tileSize,
-      colorOf: (uid) {
-        final m = family.member(uid);
-        return m == null ? null : memberColor(m);
-      },
+    FamilyWordData(
+      found: day.found,
+      solved: day.solved,
+      solvedEarly: day.solvedEarly,
+      streak: day.streak,
+      missed: day.missed,
+      guesses: day.guesses,
     );
-  }
-}
 
+/// Our word for an online family; the page is [FamilyWordPage].
 class OnlineFamilyWordScreen extends ConsumerStatefulWidget {
   const OnlineFamilyWordScreen({super.key});
 
@@ -68,9 +50,6 @@ class OnlineFamilyWordScreen extends ConsumerStatefulWidget {
 }
 
 class _OnlineFamilyWordScreenState extends ConsumerState<OnlineFamilyWordScreen> {
-  /// uid -> player id, for members who share this phone.
-  Map<String, String> _local = const {};
-
   @override
   void initState() {
     super.initState();
@@ -79,54 +58,17 @@ class _OnlineFamilyWordScreenState extends ConsumerState<OnlineFamilyWordScreen>
       ref.read(familyOnlineProvider.notifier).watchToday();
       claimFamilyCoins(ref, context);
     });
-    FamilyOnlineController.localUids(ref.read(playersProvider).players).then((m) {
-      if (mounted) setState(() => _local = m);
-    });
   }
 
-  void _offline() {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Couldn't reach the family just now. Check the internet and try again.")),
-    );
-  }
-
-  Future<void> _letter(String word, String letter) async {
+  /// Runs a guess and pays out if it found the word; null when the family
+  /// can't be reached.
+  Future<bool?> _try(Future<bool> Function(FamilyOnlineController online) guess) async {
     try {
-      final day = await ref
-          .read(familyOnlineProvider.notifier)
-          .guessLetter(letter: letter, now: DateTime.now(), word: word);
-      if (!mounted) return;
-      final hit = day.revealed.any((i) => word[i].toUpperCase() == letter);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(hit ? 'Yes! $letter is in the word.' : 'No $letter this time. The family can see it.')),
-      );
-      if (day.solved) claimFamilyCoins(ref, context);
+      final right = await guess(ref.read(familyOnlineProvider.notifier));
+      if (mounted && (ref.read(familyOnlineProvider).day?.solved ?? false)) claimFamilyCoins(ref, context);
+      return right;
     } catch (_) {
-      _offline();
-    }
-  }
-
-  Future<void> _guess(String word) async {
-    final guess = await askFamilyWordGuess(context, word);
-    if (guess == null || guess.trim().isEmpty || !mounted) return;
-    bool right;
-    try {
-      right = await ref.read(familyOnlineProvider.notifier).guess(text: guess, now: DateTime.now(), word: word);
-    } catch (_) {
-      _offline();
-      return;
-    }
-    if (!mounted) return;
-    if (right) {
-      claimFamilyCoins(ref, context);
-    } else {
-      showWordlerDialog<void>(
-        context,
-        title: 'Not that one',
-        bodyText: 'Good try! That used one of your guesses. The letters you find help everyone.',
-        actions: [WordlerDialogAction('OK', () {})],
-      );
+      return null;
     }
   }
 
@@ -141,75 +83,35 @@ class _OnlineFamilyWordScreenState extends ConsumerState<OnlineFamilyWordScreen>
     final me = online.me;
     final words = ref.watch(wordsOfTheDayProvider).valueOrNull;
     if (family == null || me == null || words == null || words.isEmpty) {
-      return const WordlerScaffold(title: "Today's family word", body: WordlerLoading());
+      return const WordlerScaffold(title: 'Our word', body: WordlerLoading());
     }
     final now = DateTime.now();
     final entry = familyWordFor(now, words);
     final word = entry.word;
     final day = online.day ?? const FamilyDay();
-    if (day.solved) return _OnlineFound(entry: entry, day: day, family: family, meUid: me.uid);
-
-    return WordlerScaffold(
-      title: "Today's family word",
-      body: ListView(
-        padding: const EdgeInsets.all(WSize.screenPadding),
-        children: [
-          Wrap(spacing: 8, runSpacing: 6, children: [
-            _Pill(family.name, WColors.white),
-            _Pill('Online: ${family.members.length} ${family.members.length == 1 ? 'person' : 'people'}', WColors.skyTint),
-          ]),
-          const SizedBox(height: WSize.gap3),
-          ChunkyCard(
-            color: WColors.skyTint,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('THE HINT', style: WText.label.copyWith(color: WColors.ink)),
-                const SizedBox(height: 4),
-                Text(entry.meaning, style: WText.heading.copyWith(fontSize: 21)),
-                const SizedBox(height: WSize.gap3),
-                OnlineFamilyWordSlots(word: word, day: day, family: family),
-                const SizedBox(height: WSize.gap2),
-                Text(
-                  '${day.revealed.length} of ${word.length} letters found. '
-                  'The colored edge shows who found each one.',
-                  style: WText.bodyBold.copyWith(fontSize: 15),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: WSize.gap3),
-          ChunkyCard(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Column(
-              children: [
-                for (final m in family.members)
-                  _OnlineMemberRow(
-                    member: m,
-                    isMe: m.uid == me.uid,
-                    onThisPhone: m.uid != me.uid && _local.containsKey(m.uid),
-                    letters: day.found[m.uid]?.map((i) => word[i]).toList(),
-                    played: (day.guesses[m.uid] ?? 0) > 0,
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: WSize.gap3),
-          WordGuessPanel(
-            found: {for (final i in day.revealed) word[i].toUpperCase()},
-            missed: day.missed,
-            guessesLeft: day.guessesLeft(me.uid),
-            onLetter: (l) => _letter(word, l),
-            onWord: () => _guess(word),
-          ),
-          const SizedBox(height: WSize.gap3),
-          const Text(
-            'Everyone has 2 guesses a day: a letter, or the whole word. Right letters show for the whole family. '
-            'Guess the word early: +$kFamilyWordEarlyCoins coins each. All letters out: +$kFamilyWordCoins each.',
-            style: WText.label,
-          ),
-        ],
-      ),
+    final by = family.member(day.solvedBy ?? '');
+    return FamilyWordPage(
+      entryWord: word,
+      meaning: entry.meaning,
+      data: familyWordDataOf(day),
+      people: [
+        for (final m in [me, ...family.members.where((m) => m.uid != me.uid)])
+          WordPerson(player: _asPlayer(m), name: m.uid == me.uid ? 'You' : m.name, guessesLeft: day.guessesLeft(m.uid)),
+      ],
+      colorOf: (uid) {
+        final m = family.member(uid);
+        return m == null ? null : memberColor(m);
+      },
+      foundBy: by == null
+          ? null
+          : by.uid == me.uid
+              ? 'You found it!'
+              : '${by.name} found it!',
+      onLetter: (letter) => _try((online) async {
+        final after = await online.guessLetter(letter: letter, now: DateTime.now(), word: word);
+        return after.revealed.any((i) => word[i].toUpperCase() == letter);
+      }),
+      onWord: (text) => _try((online) => online.guess(text: text, now: DateTime.now(), word: word)),
     );
   }
 }
@@ -221,152 +123,15 @@ class _Pill extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(WSize.radiusChip),
-        border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
-      ),
-      child: Text(text, style: WText.buttonSmall.copyWith(color: WColors.ink, fontSize: 15)),
-    );
-  }
-}
-
-class _OnlineMemberRow extends StatelessWidget {
-  const _OnlineMemberRow({
-    required this.member,
-    required this.isMe,
-    required this.onThisPhone,
-    required this.letters,
-    required this.played,
-  });
-
-  final OnlineMember member;
-  final bool isMe;
-  final bool onThisPhone;
-  final List<String>? letters;
-  final bool played;
-
-  @override
-  Widget build(BuildContext context) {
-    final found = letters;
-    final String status;
-    if (found != null && found.isNotEmpty) {
-      status = 'Found ${found.join(' and ')}';
-    } else if (found != null || played) {
-      status = 'Guessed today';
-    } else if (isMe) {
-      status = 'Your guesses are waiting';
-    } else {
-      status = onThisPhone ? 'On this phone: no guess yet' : 'No guess yet';
-    }
-    final done = found != null || played;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        children: [
-          PlayerAvatar(player: _asPlayer(member)),
-          const SizedBox(width: WSize.gap2),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(isMe ? '${member.name} (you)' : member.name, style: WText.bodyBold),
-                Text(status, style: WText.label),
-              ],
-            ),
-          ),
-          if (done)
-            const Icon(Icons.check_circle, color: WColors.grass, size: 28)
-          else
-            const _Pill('Any time today', WColors.white),
-        ],
-      ),
-    );
-  }
-}
-
-class _OnlineFound extends ConsumerWidget {
-  const _OnlineFound({required this.entry, required this.day, required this.family, required this.meUid});
-
-  final WordOfDay entry;
-  final FamilyDay day;
-  final OnlineFamily family;
-  final String meUid;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final coins = day.solvedEarly ? kFamilyWordEarlyCoins : kFamilyWordCoins;
-    final by = family.member(day.solvedBy ?? '');
-    final who = by == null
-        ? 'The family found it'
-        : by.uid == meUid
-            ? (day.solvedEarly ? 'You guessed it' : 'Your letter finished it')
-            : (day.solvedEarly ? '${by.name} guessed it' : "${by.name}'s letter finished it");
-    return WordlerScaffold(
-      title: "Today's family word",
-      body: ListView(
-        padding: const EdgeInsets.all(WSize.screenPadding),
-        children: [
-          ChunkyCard(
-            color: WColors.leafTint,
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                Text('FOUND!', style: WText.label.copyWith(color: WColors.ink)),
-                const SizedBox(height: WSize.gap2),
-                Center(child: OnlineFamilyWordSlots(word: entry.word, day: day, family: family, tileSize: 44)),
-                const SizedBox(height: WSize.gap3),
-                Text(entry.meaning, style: WText.body.copyWith(fontSize: 18), textAlign: TextAlign.center),
-                const SizedBox(height: WSize.gap2),
-                Text(who, style: WText.heading.copyWith(fontSize: 20), textAlign: TextAlign.center),
-                const SizedBox(height: WSize.gap3),
-                ChunkyButton(
-                  label: 'Hear the word',
-                  icon: Icons.volume_up,
-                  kind: ChunkyKind.secondary,
-                  expand: true,
-                  onPressed: () => ref.read(wordSpeakerProvider).speak(entry.word),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: WSize.gap3),
-          ChunkyCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [
-                  Text('+$coins', style: WText.number.copyWith(color: WColors.grass)),
-                  const SizedBox(width: WSize.gap3),
-                  const Expanded(child: Text('coins for everyone in the family', style: WText.bodyBold)),
-                ]),
-                const SizedBox(height: 4),
-                const Text(
-                  'Yours are added on this phone. Everyone else gets theirs the next time they open the app.',
-                  style: WText.label,
-                ),
-              ],
-            ),
-          ),
-          if (day.streak >= 2) ...[
-            const SizedBox(height: WSize.gap3),
-            ChunkyCard(
-              color: WColors.sunTint,
-              child: Row(children: [
-                const Expanded(child: Text('Family streak', style: WText.heading)),
-                _Pill('${day.streak} days', WColors.sun),
-              ]),
-            ),
-          ],
-          const SizedBox(height: WSize.gap4),
-          const Text('Come back tomorrow for a new family word.', style: WText.label, textAlign: TextAlign.center),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(WSize.radiusChip),
+          border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
+        ),
+        child: Text(text, style: WText.buttonSmall.copyWith(color: WColors.ink, fontSize: 15)),
+      );
 }
 
 // ---- The family map ---------------------------------------------------------

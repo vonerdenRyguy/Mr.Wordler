@@ -31,7 +31,8 @@ import 'family_online_screens.dart' show FamilyCodeScreen, FamilyOnlineScreen;
 import 'family_screens.dart' show FamilyScreen, FamilyWordScreen, VisitVillageScreen;
 import 'family_word_online_screens.dart' show PlotScreen;
 import 'helping_screens.dart' show FromFamilyScreen, sendLetter;
-import 'lantern_screens.dart' show GoalVoteScreen, LanternScreen;
+import 'goal_screen.dart';
+import 'lantern_screens.dart' show LanternScreen;
 
 // The Family tab (Ryan, 2026-12-28: easy enough for kids and grandparents, as
 // if they are handed what to do next). One screen, nothing to scroll: everyone
@@ -40,13 +41,16 @@ import 'lantern_screens.dart' show GoalVoteScreen, LanternScreen;
 // What the card says comes from family_step.dart.
 
 class FamilyPageView extends ConsumerStatefulWidget {
-  const FamilyPageView({super.key, required this.onOpen, required this.onGoToPane});
+  const FamilyPageView({super.key, required this.onOpen, required this.onGoToPane, required this.onBuild});
 
   /// Opens a screen from Home, which looks at the village again afterwards.
   final Future<void> Function(Widget screen) onOpen;
 
   /// The Lantern asked for a pane's square to be shown in the village.
   final ValueChanged<int> onGoToPane;
+
+  /// The goal's button: to the village, to help with it.
+  final VoidCallback onBuild;
 
   @override
   ConsumerState<FamilyPageView> createState() => _FamilyPageViewState();
@@ -76,6 +80,11 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
   Future<void> _open(Widget screen) async {
     await widget.onOpen(screen);
     if (mounted) await _readPlayers();
+  }
+
+  Future<void> _openGoal() async {
+    final build = await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(builder: (_) => const GoalScreen()));
+    if (build == true) widget.onBuild();
   }
 
   Future<void> _openLantern() async {
@@ -160,7 +169,7 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
         done: week?.done ?? false,
         fill: week?.goal == null || week!.target == 0 ? null : week.total / week.target,
         picture: const Icon(Icons.flag_rounded, size: 44, color: WColors.brick),
-        onTap: week == null ? null : () => _open(const GoalVoteScreen()),
+        onTap: week == null ? null : _openGoal,
       ),
       onStep: () {
         switch (step.what) {
@@ -180,7 +189,7 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
           case FamilyDo.word || FamilyDo.pass:
             _open(const FamilyWordScreen());
           case FamilyDo.vote:
-            _open(const GoalVoteScreen());
+            _openGoal();
           case FamilyDo.hello:
             _open(PlotScreen(uid: step.uid!));
         }

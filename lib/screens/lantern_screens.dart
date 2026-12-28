@@ -1,11 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../letterra/light_words.dart';
-import '../players/player_summary.dart';
 import '../portfolio/portfolio_controller.dart';
 import '../sound/sound_service.dart' show Sfx;
 import '../ui/reward_moment.dart';
@@ -20,10 +18,8 @@ import '../ui/wordler_scaffold.dart';
 import '../tips/first_tips.dart';
 import 'helping_screens.dart' show CheerScreen, GiveLetterScreen;
 import 'square_art.dart';
-import '../ui/loading_screen.dart';
 
-// spec-19: the family's side of one planet: the week's goal and its vote
-// (Z195), and the Lantern itself (Y263 and Y265): who has lit their pane, how
+// spec-19: the family's side of one planet: the Lantern itself (Y263 and Y265): who has lit their pane, how
 // to light yours, and lighting one for someone away. "Go to my pane" and
 // "Light it for ..." close the Lantern with the pane's square, for the village
 // to show. (The Family tab itself is family_page.dart.)
@@ -268,95 +264,6 @@ class LanternPainter extends CustomPainter {
   @override
   bool shouldRepaint(LanternPainter oldDelegate) =>
       oldDelegate.shines != shines || oldDelegate.panes.join() != panes.join();
-}
-
-// ---- This week's vote -----------------------------------------------------
-
-class GoalVoteScreen extends ConsumerWidget {
-  const GoalVoteScreen({super.key});
-
-  static const _icons = {
-    GoalKind.fog: Icons.cloud_off,
-    GoalKind.buildings: Icons.cottage,
-    GoalKind.words: Icons.abc,
-  };
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final online = ref.watch(familyOnlineProvider);
-    final family = online.family;
-    final me = online.account?.uid;
-    final week = online.week;
-    if (family == null || me == null || week == null) {
-      return const WordlerScaffold(title: "This week's goal", body: WordlerLoading());
-    }
-    final n = family.members.length;
-    final decided = week.goal;
-    return WordlerScaffold(
-      title: "This week's goal",
-      body: ListView(padding: const EdgeInsets.all(WSize.screenPadding), children: [
-        Text(
-          decided == null
-              ? 'The whole family works on it together. Finish it and everyone gets $kGoalCoins coins.'
-              : week.done
-                  ? 'Done! +$kGoalCoins coins each'
-                  : '${week.total} of ${week.target} so far. Everyone helps just by playing!',
-          style: WText.body.copyWith(fontSize: 17),
-        ),
-        const SizedBox(height: WSize.gap3),
-        for (final kind in FamilyWeek.choices)
-          if (decided == null || decided == kind)
-            Padding(
-              padding: const EdgeInsets.only(bottom: WSize.gap3),
-              child: Semantics(
-                button: decided == null,
-                checked: week.picks[me] == kind,
-                child: ChunkyCard(
-                  color: week.picks[me] == kind ? WColors.sunTint : WColors.card,
-                  onTap: decided != null
-                      ? null
-                      : () async {
-                          HapticFeedback.selectionClick();
-                          final ok = await ref.read(familyOnlineProvider.notifier).voteGoal(kind);
-                          if (!ok && context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                                content: Text("Couldn't vote. Check the internet and try again.")));
-                          }
-                        },
-                  child: Row(children: [
-                    Icon(_icons[kind], size: 36, color: WColors.ink),
-                    const SizedBox(width: WSize.gap3),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(goalTitle(kind, decided == null ? goalTarget(kind, n) : week.target),
-                            style: WText.heading.copyWith(fontSize: 21)),
-                        Text(goalNote(kind), style: WText.label),
-                        if (week.votesFor(kind) > 0) ...[
-                          const SizedBox(height: 4),
-                          Wrap(spacing: 4, runSpacing: 4, children: [
-                            for (final m in family.members)
-                              if (week.picks[m.uid] == kind)
-                                PlayerAvatar(player: familyPlayer(online, m.uid), size: 28),
-                          ]),
-                        ],
-                      ]),
-                    ),
-                    if (week.picks[me] == kind) const Icon(Icons.check_circle, color: WColors.grass, size: 30),
-                  ]),
-                ),
-              ),
-            ),
-        if (decided == null)
-          const Text(
-            'Voting closes when everyone has voted, or on Tuesday. A tie goes to the first pick.',
-            textAlign: TextAlign.center,
-            style: WText.label,
-          ),
-        const SizedBox(height: WSize.gap3),
-        ChunkyButton(label: 'Done', expand: true, onPressed: () => Navigator.of(context).pop()),
-      ]),
-    );
-  }
 }
 
 // ---- We built it! ---------------------------------------------------------

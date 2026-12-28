@@ -19,12 +19,14 @@ import 'package:namer_app/online/family_online_controller.dart';
 import 'package:namer_app/online/family_online_models.dart';
 import 'package:namer_app/online/fake_family_backend.dart';
 import 'package:namer_app/people/person_view.dart' show PeopleArt;
+import 'package:namer_app/players/family_word.dart';
 import 'package:namer_app/portfolio/portfolio_controller.dart';
 import 'package:namer_app/screens/family_online_screens.dart';
 import 'package:namer_app/screens/family_page.dart';
 import 'package:namer_app/screens/family_screens.dart';
 import 'package:namer_app/screens/family_word_online_screens.dart';
 import 'package:namer_app/screens/helping_screens.dart';
+import 'package:namer_app/screens/infinite_estate_screen.dart';
 import 'package:namer_app/screens/lantern_screens.dart';
 import 'package:namer_app/settings/word_level.dart';
 import 'package:namer_app/ui/home_nav.dart';
@@ -355,6 +357,68 @@ void main() {
     }
   });
 
+  testWidgets('Our word: a right letter opens its blocks, a wrong one is crossed out, then nothing is left to guess',
+      (tester) async {
+    await family(tester);
+    await pumpHome(tester, size: const Size(384, 853), text: 1.1);
+    await tester.tap(find.byKey(const ValueKey('family-word-card')));
+    await tester.pumpAndSettle();
+    final word = familyWordFor(DateTime.now(), words).word;
+    final wrong = 'QXZJVK'.split('').firstWhere((l) => !word.contains(l));
+    Future<void> guess(String letter) async {
+      await tester.tap(find.bySemanticsLabel('Letter $letter'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('word-guess')));
+      await tester.pumpAndSettle();
+      await tester.runAsync(settle);
+      await tester.pumpAndSettle();
+    }
+
+    expect(tester.state<ScrollableState>(find.byType(Scrollable).first).position.maxScrollExtent, 0);
+    await shot(tester, 'word_start');
+    await guess(word[0]);
+    expect(find.text('Yes! ${word[0]} is in the word!'), findsOneWidget);
+    await shot(tester, 'word_yes');
+    await tester.tap(find.text('I know the word!'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Letter E'));
+    await tester.pumpAndSettle();
+    await shot(tester, 'word_typing');
+    await tester.tap(find.text('Pick a letter instead'));
+    await tester.pumpAndSettle();
+    await guess(wrong);
+    expect(find.text('No $wrong in this word. Good try!'), findsOneWidget);
+    expect(find.text('Now the others can help.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('word-guess')), findsNothing);
+    await shot(tester, 'word_out');
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(go, findsOneWidget);
+  });
+
+  testWidgets('Our word and Our goal at a small size with big text, and the goal half way', (tester) async {
+    await family(tester, size: 5, more: () async {
+      for (var i = 0; i < 5; i++) {
+        await vote(i, GoalKind.fog);
+      }
+      await f.members[1].changeWeek(f.id, weekKeyFor(DateTime.now()),
+          (w) => addProgress(w, f.uid(1), {GoalKind.fog: 400}, memberUids: uids(), now: DateTime.now()));
+    });
+    await pumpHome(tester, size: const Size(360, 640), text: 1.7);
+    Future<void> look(Finder tile, String name) async {
+      await tester.ensureVisible(tile);
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await shot(tester, name);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
+
+    await look(find.byKey(const ValueKey('family-word-card')), 'word_small');
+    await look(goal, 'goal_small');
+  });
+
   testWidgets('the word found: a tick, the days in a row, and the next thing to do', (tester) async {
     await family(tester, played: true, more: () async {
       await changeDay(0, const FamilyDay(solved: true, streak: 3));
@@ -365,6 +429,12 @@ void main() {
     expect(find.descendant(of: find.byKey(const ValueKey('family-word-card')), matching: find.byKey(const ValueKey('tile-done'))),
         findsOneWidget);
     nextIs("Pick this week's goal", 'Pick');
+    await tester.tap(find.byKey(const ValueKey('family-word-card')));
+    await tester.pumpAndSettle();
+    expect(find.text('You found it together!'), findsOneWidget);
+    expect(find.text('3 days in a row'), findsOneWidget);
+    expect(find.text('?'), findsNothing);
+    await shot(tester, 'word_found');
   });
 
   testWidgets('all of it done: say hi to each, then a game', (tester) async {
@@ -397,10 +467,12 @@ void main() {
     await pumpHome(tester);
     await tester.tap(goal);
     await tester.pumpAndSettle();
+    await shot(tester, 'goal_pick');
     expect(find.text('Clear 540 squares of fog'), findsOneWidget);
     expect(find.text('Spell 21 words of 4+ letters'), findsOneWidget);
     await tester.tap(find.text('Build 4 buildings'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('Waiting for '), findsOneWidget);
     await shot(tester, 'goal_vote');
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
@@ -415,7 +487,14 @@ void main() {
     expect(find.bySemanticsLabel('Our goal: Build 4 buildings, 0 of 4'), findsOneWidget);
     await tester.tap(goal);
     await tester.pumpAndSettle();
-    expect(find.textContaining('0 of 4 so far.'), findsOneWidget);
+    expect(find.text('0 of 4'), findsOneWidget);
+    await shot(tester, 'goal_start');
+    // The button goes to the village.
+    await tester.tap(find.text('Go and help'));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.byType(InfiniteEstateScreen), findsOneWidget);
   });
 
   testWidgets('a road, progress, and the goal done: 20 coins once', (tester) async {
@@ -433,6 +512,11 @@ void main() {
     await collect(tester);
     expect(find.bySemanticsLabel('Our goal: Build 4 buildings, 2 of 4'), findsOneWidget);
     await shot(tester, 'family_goal');
+    await tester.tap(goal);
+    await tester.pumpAndSettle();
+    await shot(tester, 'goal_half');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     final container = ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
     final before = container.read(portfolioProvider).currency;
     expect(before, kRoadCoins + kSquareCoins);
@@ -449,6 +533,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.descendant(of: goal, matching: find.byKey(const ValueKey('tile-done'))), findsOneWidget);
     expect(find.text('The family did it!'), findsNothing);
+    await tester.tap(goal);
+    await tester.pumpAndSettle();
+    expect(find.text('We did it!'), findsOneWidget);
+    await shot(tester, 'goal_done');
   });
 
   testWidgets('the clouds open: the next thing is your pane, which leads to the Great Lantern', (tester) async {

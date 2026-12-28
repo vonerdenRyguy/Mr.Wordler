@@ -23,6 +23,8 @@ import 'package:namer_app/players/players.dart';
 import 'package:namer_app/portfolio/portfolio_controller.dart';
 import 'package:namer_app/screens/family_page.dart';
 import 'package:namer_app/screens/family_screens.dart';
+import 'package:namer_app/screens/players_screens.dart';
+import 'package:namer_app/ui/chunky_button.dart';
 import 'package:namer_app/settings/settings_controller.dart';
 import 'package:namer_app/settings/word_level.dart';
 import 'package:namer_app/util/theme_notifier.dart';
@@ -372,12 +374,17 @@ void main() {
     // Leo guesses the first letter from the family word screen.
     await tester.tap(find.byKey(const ValueKey('family-word-card')));
     await tester.pumpAndSettle();
-    expect(find.text("Today's family word"), findsOneWidget);
-    expect(find.text('Pass to Nana'), findsOneWidget);
+    expect(find.text('Our word'), findsOneWidget);
+    // A tap on Nana hands her the phone.
+    await tester.tap(find.byKey(const ValueKey('word-person-p1')));
+    await tester.pumpAndSettle();
+    expect(find.byType(PassPhoneScreen), findsOneWidget);
+    Navigator.of(tester.element(find.byType(PassPhoneScreen))).pop();
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.bySemanticsLabel('Letter ${familyWord[0]}'));
     await tester.tap(find.bySemanticsLabel('Letter ${familyWord[0]}'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Guess the letter ${familyWord[0]}'));
+    await tester.tap(find.text('Guess ${familyWord[0]}'));
     await tester.pumpAndSettle();
     final family = container.read(familyWordProvider);
     expect(family.found.keys, ['p2']);
@@ -387,11 +394,21 @@ void main() {
     final coinsBefore = container.read(portfolioProvider).currency;
 
     // Guess the whole word.
-    await tester.ensureVisible(find.text('We know it! Guess the word'));
-    await tester.tap(find.text('We know it! Guess the word'));
+    expect(find.text('Yes! ${familyWord[0]} is in the word!'), findsOneWidget);
+    await tester.ensureVisible(find.text('I know the word!'));
+    await tester.tap(find.text('I know the word!'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), familyWord.toLowerCase());
-    await tester.tap(find.text('Guess'));
+    // Typed into the blocks still closed; a letter too many can be taken back.
+    final shown = container.read(familyWordProvider).revealed;
+    for (var i = 0; i < familyWord.length; i++) {
+      if (!shown.contains(i)) await tester.tap(find.bySemanticsLabel('Letter ${familyWord[i]}'));
+    }
+    await tester.tap(find.bySemanticsLabel('Take back a letter'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<ChunkyButton>(find.byKey(const ValueKey('word-guess'))).onPressed, isNull);
+    await tester.tap(find.bySemanticsLabel('Letter ${familyWord[familyWord.length - 1]}'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Guess the word'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('You found it together!'), findsOneWidget);

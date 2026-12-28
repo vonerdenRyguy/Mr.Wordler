@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
-import 'package:flutter/gestures.dart' show Drag;
+import 'package:flutter/physics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -28,26 +29,16 @@ import 'island_spots.dart';
 import 'journey_screen.dart' show stopsFromSave;
 import 'villager_figure.dart';
 
-// Your map (Ryan, 2026-12-28): the Me tab as a game's world map, simple enough
-// for a small child or a grandparent. One area fills the screen, the one you
-// are in, and you stand on its path. Every stop on the path is a building:
-// gold once it is built, yours is the next one. The card at the bottom says
-// what to build, with one big button. Swipe or tap an arrow to look at the
-// other areas. The islands' pictures are made by
-// tool/me_climb_art/make_islands.py.
+// Your map (Ryan, 2026-12-28, after New Super Mario Bros. Wii's Select a
+// World): every area is a little island on one ring. The one at the front is
+// big, the others stand behind it, each with its number on a wooden sign, and
+// you stand on yours. Swipe anywhere, tap an arrow or tap an island to turn the
+// ring. The card at the bottom says what to build next, with one big button.
+// The islands' pictures are made by tool/me_climb_art/make_islands.py.
 
 /// The areas' pictures, in the order you reach them; the last is the Lantern.
 const _pictures = ['shore', 'meadow', 'woods', 'river', 'hills', 'mtn', 'cloud', 'peak'];
-const _lantern = 7;
-
-/// The path over an island's front, as parts of its picture: in on the left,
-/// out on the right.
-const _pathIn = Offset(.115, .55), _pathBend = Offset(.5, .765), _pathOut = Offset(.885, .55);
-
-Offset _onPath(double t) => Offset.lerp(Offset.lerp(_pathIn, _pathBend, t), Offset.lerp(_pathBend, _pathOut, t), t)!;
-
-/// Where stop [n] of [count] is along the path (0 to 1).
-double _stopAt(int n, int count) => count < 2 ? .5 : .17 + .66 * n / (count - 1);
+const _lantern = 7, _count = 8;
 
 /// Which area you are in: the furthest one in a row you have reached. The
 /// Meadow is open from the start, so you stay on the Shore until it is all
@@ -118,11 +109,16 @@ class MeMap extends ConsumerStatefulWidget {
   ConsumerState<MeMap> createState() => _MeMapState();
 }
 
-class _MeMapState extends ConsumerState<MeMap> with SingleTickerProviderStateMixin {
-  PageController? _pages;
-  Drag? _drag;
+class _MeMapState extends ConsumerState<MeMap> with TickerProviderStateMixin {
+  /// How far round the ring is: a whole number brings that area to the front,
+  /// and it goes on past the last one to the first.
+  late final _ring = AnimationController.unbounded(vsync: this)..addListener(_turned);
+  bool _placed = false;
 
-  /// The area in the middle of the screen, and yours.
+  /// Where the ring was when the finger came down.
+  double _from = 0;
+
+  /// The area at the front, and yours.
   int _focus = 0, _here = 0;
 
   List<RegionStop> _stops = const [];
@@ -132,13 +128,10 @@ class _MeMapState extends ConsumerState<MeMap> with SingleTickerProviderStateMix
   /// so it is made once, never while you swipe.
   final _folk = <Band, List<String>>{};
 
-  /// Walks you from the stop you stood on last time to the next one.
-  late final _walk = AnimationController(vsync: this, value: 1, duration: const Duration(milliseconds: 1100));
-  int _walkFrom = 0;
   Timer? _soon;
 
-  /// The area and how much was built when each player last saw their map.
-  static final _seen = <String, ({int area, int built})>{};
+  /// The area each player was in when they last saw their map.
+  static final _seen = <String, int>{};
 
   @override
   void initState() {
@@ -163,8 +156,7 @@ class _MeMapState extends ConsumerState<MeMap> with SingleTickerProviderStateMix
   @override
   void dispose() {
     _soon?.cancel();
-    _pages?.dispose();
-    _walk.dispose();
+    _ring.dispose();
     super.dispose();
   }
 
@@ -200,48 +192,50 @@ class _MeMapState extends ConsumerState<MeMap> with SingleTickerProviderStateMix
     _moveOn();
   }
 
-  /// Something was built, or a new area reached, since you last looked: the
-  /// map shows it, by walking you there.
+  /// A new area reached since you last looked: the ring starts at the old one
+  /// and turns to it.
   void _moveOn() {
-    final who = PlayerKeys.of('map'), built = _stops[_here].built.length;
-    final was = _seen[who];
-    _seen[who] = (area: _here, built: built);
-    final pages = _pages;
-    if (pages == null) {
-      // The first look at it: in your own area, or in the one you came from.
-      _focus = was != null && was.area < _here && !_still ? was.area : _here;
-      _pages = PageController(initialPage: _focus, viewportFraction: .62)..addListener(_turned);
+    final who = PlayerKeys.of('map'), was = _seen[who];
+    _seen[who] = _here;
+    if (!_placed) {
+      _placed = true;
+      _focus = was != null && was < _here && !_still ? was : _here;
+      _ring.value = _focus.toDouble();
     }
-    final moved = was != null && was.area != _here, more = was != null && !moved && was.built < built;
-    if (more && !_still) {
-      _walkFrom = was.built;
-      _walk.value = 0;
-    }
-    if (!moved && !more && pages == null) return;
-    // A moment to see where you were, then off you go.
+    if (_focus == _here) return;
     _soon?.cancel();
-    _soon = Timer(Duration(milliseconds: _still ? 0 : 350), () {
-      if (!mounted || !_pages!.hasClients) return;
-      if (_pages!.page!.round() != _here) _goTo(_here);
-      if (more && !_still) _walk.forward(from: 0);
+    _soon = Timer(Duration(milliseconds: _still ? 0 : 450), () {
+      if (mounted) _goTo(_here);
     });
   }
 
   void _turned() {
-    final now = _pages!.page!.round();
+    final now = _ring.value.round() % _count;
     if (now != _focus) setState(() => _focus = now);
   }
 
+  /// Turns the ring the short way round.
   void _goTo(int area) {
-    final pages = _pages!;
-    if (!pages.hasClients) return;
+    final at = _ring.value;
+    _settle(at + (area - at + _count / 2) % _count - _count / 2);
+  }
+
+  void _settle(double to, [double speed = 0]) {
     if (_still) {
-      pages.jumpToPage(area);
-    } else {
-      final far = (area - pages.page!).abs();
-      pages.animateToPage(area,
-          duration: Duration(milliseconds: 380 + (110 * far).round().clamp(0, 500)), curve: Curves.easeInOutCubic);
+      _ring.value = to;
+      return;
     }
+    _ring.animateWith(SpringSimulation(
+        SpringDescription.withDampingRatio(mass: 1, stiffness: 90, ratio: 1), _ring.value, to, speed,
+        tolerance: const Tolerance(distance: .001, velocity: .01)));
+  }
+
+  // One swipe, one area (or as many as the finger drags past).
+  void _dragEnd(double step, double pixelsPerSecond) {
+    final speed = -pixelsPerSecond / step, start = _from.roundToDouble();
+    final pulled = _ring.value.roundToDouble();
+    final flicked = speed.abs() < .8 ? pulled : start + speed.sign;
+    _settle((pulled - start).abs() >= 1 ? pulled : flicked, speed);
   }
 
   Future<void> _tapped(int i) async {
@@ -269,29 +263,43 @@ class _MeMapState extends ConsumerState<MeMap> with SingleTickerProviderStateMix
     ref.watch(settingsProvider.select((s) => s.reduceMotion));
     final pad = MediaQuery.paddingOf(context);
     return LayoutBuilder(builder: (context, box) {
-      final free = box.maxHeight - pad.vertical;
-      return Stack(fit: StackFit.expand, children: [
-        RepaintBoundary(child: CustomPaint(painter: _SkyPainter(_pages!))),
-        Padding(
-          padding: EdgeInsets.only(top: pad.top + 4, bottom: pad.bottom + 8),
-          child: Column(children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: WSize.screenPadding),
-              child: _header(),
-            ),
-            if (free > 540) ...[const SizedBox(height: 6), _Dots(focus: _focus, here: _here, look: widget.look, letter: widget.letter)],
-            Expanded(child: _map()),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: WSize.screenPadding),
-              child: ConstrainedBox(
-                // With very large text the card scrolls, so the island stays.
-                constraints: BoxConstraints(maxHeight: free * .56),
-                child: SingleChildScrollView(child: KeyedSubtree(key: widget.nextKey, child: KeyedSubtree(key: const ValueKey('map-card'), child: _card()))),
+      final free = box.maxHeight - pad.vertical, step = box.maxWidth * .5;
+      return GestureDetector(
+        // The whole page turns the ring, so a swipe here never changes tabs.
+        key: const ValueKey('map-swipe'),
+        behavior: HitTestBehavior.opaque,
+        onHorizontalDragStart: (_) {
+          _soon?.cancel();
+          _ring.stop();
+          _from = _ring.value;
+        },
+        onHorizontalDragUpdate: (d) => _ring.value -= d.delta.dx / step,
+        onHorizontalDragEnd: (d) => _dragEnd(step, d.velocity.pixelsPerSecond.dx),
+        onHorizontalDragCancel: () => _settle(_ring.value.roundToDouble()),
+        child: Stack(fit: StackFit.expand, children: [
+          RepaintBoundary(child: CustomPaint(painter: _SkyPainter(_ring))),
+          Padding(
+            padding: EdgeInsets.only(top: pad.top + 4, bottom: pad.bottom + 8),
+            child: Column(children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: WSize.screenPadding),
+                child: _header(),
               ),
-            ),
-          ]),
-        ),
-      ]);
+              Expanded(child: _map()),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: WSize.screenPadding),
+                child: ConstrainedBox(
+                  // With very large text the card scrolls, so the island stays.
+                  constraints: BoxConstraints(maxHeight: free * .56),
+                  child: SingleChildScrollView(
+                      child: KeyedSubtree(
+                          key: widget.nextKey, child: KeyedSubtree(key: const ValueKey('map-card'), child: _card()))),
+                ),
+              ),
+            ]),
+          ),
+        ]),
+      );
     });
   }
 
@@ -396,109 +404,100 @@ class _MeMapState extends ConsumerState<MeMap> with SingleTickerProviderStateMix
 
   Widget _map() => LayoutBuilder(builder: (context, box) {
         final size = box.biggest;
-        final wide = math.min(math.min(size.width * .96, 480.0), size.height / (kIslandAspect * .84));
+        final wide = math.min(math.min(size.width * .84, 460.0), size.height * .82);
         final high = wide * kIslandAspect;
-        // The rock under the island may hang behind the card.
-        final top = (size.height - high * .84) / 2 - high * .07;
-        final apart = size.width * .62;
-        final islands = [for (var i = 0; i <= _lantern; i++) _island(i, wide)];
-        Offset place(int i, double p) => Offset(size.width / 2 + (i - p) * apart, top + high * .53 + 10 * (i - p).abs().clamp(0.0, 1.0));
-        double scale(int i, double p) => 1 - .36 * (i - p).abs().clamp(0.0, 1.0);
-        return GestureDetector(
-          key: const ValueKey('map'),
-          behavior: HitTestBehavior.opaque,
-          onHorizontalDragStart: (d) => _drag = _pages!.position.drag(d, () => _drag = null),
-          onHorizontalDragUpdate: (d) => _drag?.update(d),
-          onHorizontalDragEnd: (d) => _drag?.end(d),
-          onHorizontalDragCancel: () => _drag?.cancel(),
-          child: Stack(clipBehavior: Clip.none, fit: StackFit.expand, children: [
-            // Only for how it turns: every swipe comes to rest on an area.
-            // (Home must not hear it scroll.)
-            NotificationListener<Notification>(
-              onNotification: (_) => true,
-              child: IgnorePointer(
-                child: ExcludeSemantics(
-                  child: PageView.builder(
-                    controller: _pages,
-                    physics: const _AreaPhysics(),
-                    itemCount: _lantern + 1,
-                    itemBuilder: (_, __) => const SizedBox.shrink(),
-                  ),
-                ),
-              ),
-            ),
-            AnimatedBuilder(
-              animation: _pages!,
-              builder: (context, _) {
-                final p = _pages!.hasClients && _pages!.position.haveDimensions ? _pages!.page! : _focus.toDouble();
-                final near = [for (var i = 0; i <= _lantern; i++) if ((i - p).abs() < 1.7) i]
-                  ..sort((a, b) => (b - p).abs().compareTo((a - p).abs()));
-                Offset edge(int i, Offset part) =>
-                    place(i, p) + Offset((part.dx - .5) * wide, (part.dy - .53) * high) * scale(i, p);
-                return Stack(clipBehavior: Clip.none, children: [
-                  Positioned.fill(
-                    child: CustomPaint(
-                      painter: _StonesPainter([
-                        for (var i = 0; i < _lantern; i++)
-                          if ((i + .5 - p).abs() < 1.6)
-                            (edge(i, _pathOut), edge(i + 1, _pathIn), i + 1 <= _here),
-                      ]),
-                    ),
-                  ),
-                  for (final i in near)
-                    Positioned(
+        // The front island's middle, and how far up the back of the ring is.
+        final front = Offset(size.width / 2, size.height - high * .40);
+        final back = math.max(0.0, front.dy - wide * .16), round = size.width * .42;
+        final islands = [for (var i = 0; i < _count; i++) RepaintBoundary(child: _picture(i))];
+        return Stack(clipBehavior: Clip.none, fit: StackFit.expand, children: [
+          AnimatedBuilder(
+            animation: _ring,
+            builder: (context, _) {
+              // How far each is from the front (in areas), the back ones first.
+              double away(int i) => (i - _ring.value + _count / 2) % _count - _count / 2;
+              final order = [for (var i = 0; i < _count; i++) i]
+                ..sort((a, b) => away(b).abs().compareTo(away(a).abs()));
+              return Stack(clipBehavior: Clip.none, children: [
+                for (final i in order)
+                  () {
+                    final d = away(i), angle = d * 2 * math.pi / _count, depth = (1 - math.cos(angle)) / 2;
+                    final scale = _sizeAt(d.abs()), near = (1 - d.abs() * 1.7).clamp(0.0, 1.0);
+                    final at = front + Offset(math.sin(angle) * round, -back * math.pow(depth, .44));
+                    return Positioned(
                       key: ValueKey('area-$i'),
-                      left: place(i, p).dx - wide / 2,
-                      top: place(i, p).dy - high * .53,
+                      left: at.dx - wide / 2,
+                      top: at.dy - high * .5,
                       width: wide,
                       height: high,
-                      child: Transform.scale(scale: scale(i, p), alignment: const Alignment(0, .06), child: islands[i]),
-                    ),
-                ]);
-              },
+                      child: Transform.scale(scale: scale, child: _island(i, wide, islands[i], near, scale, depth)),
+                    );
+                  }(),
+              ]);
+            },
+          ),
+          for (final onward in [false, true])
+            Positioned(
+              left: onward ? null : 10,
+              right: onward ? 10 : null,
+              bottom: 8,
+              child: _Arrow(
+                key: ValueKey(onward ? 'map-on' : 'map-back'),
+                onward: onward,
+                onTap: () => _goTo((_focus + (onward ? 1 : -1)) % _count),
+              ),
             ),
-            if (_focus > 0)
-              Positioned(
-                left: 8,
-                top: top + high * .53 - 28,
-                child: _Arrow(key: const ValueKey('map-back'), onward: false, onTap: () => _goTo(_focus - 1)),
-              ),
-            if (_focus < _lantern)
-              Positioned(
-                right: 8,
-                top: top + high * .53 - 28,
-                child: _Arrow(key: const ValueKey('map-on'), onward: true, onTap: () => _goTo(_focus + 1)),
-              ),
-          ]),
-        );
+        ]);
       });
 
-  /// One area's island, [wide] big: its buildings, its path, and you on it.
-  Widget _island(int i, double wide) {
-    final stop = i < _lantern ? _stops[i] : null, high = wide * kIslandAspect;
-    final ahead = stop == null ? !widget.lanternLighter : !_open(stop);
-    Widget still = _Island(picture: _pictures[i], built: stop?.built ?? const {});
-    if (ahead) still = ColorFiltered(colorFilter: ColorFilter.matrix(i == 6 ? _cloudHaze : _hazy), child: still);
-    final n = stop?.buildings.length ?? 0, built = stop?.built.length ?? 0;
+  // How big an island is, [away] areas from the front: the front one stands
+  // out, and the rest are close to one size.
+  static const _sizes = [1.0, .48, .41, .35, .32];
+  static double _sizeAt(double away) {
+    final i = math.min(away.floor(), _sizes.length - 2);
+    return ui.lerpDouble(_sizes[i], _sizes[i + 1], away - i)!;
+  }
+
+  bool _ahead(int i) => i == _lantern ? !widget.lanternLighter : !_open(_stops[i]);
+
+  /// An island and its buildings: nothing on it moves.
+  Widget _picture(int i) {
+    final picture = IslandPicture(picture: _pictures[i], built: i == _lantern ? const {} : _stops[i].built);
+    if (!_ahead(i)) return picture;
+    return ColorFiltered(colorFilter: ColorFilter.matrix(i == 6 ? _cloudHaze : _hazy), child: picture);
+  }
+
+  /// One area on the ring. [near] is 1 at the front and 0 one area away: only
+  /// up there do you see its clouds and who lives on it.
+  Widget _island(int i, double wide, Widget still, double near, double scale, double depth) {
+    final stop = i < _lantern ? _stops[i] : null, high = wide * kIslandAspect, ahead = _ahead(i);
     final folk = ahead ? const <String>[] : _folk[stop?.band] ?? const <String>[];
+    Widget show(Widget child) => near >= 1 ? child : Opacity(opacity: near, child: child);
+    // The signs shrink less than the islands, so every number can be read.
+    final sign = wide * .235 * math.pow(scale, -.45);
     return Stack(clipBehavior: Clip.none, children: [
-      if (stop == null)
+      if (stop == null && near > 0)
         Positioned(
           left: -wide * .02,
           top: -wide * .1,
           width: wide * 1.04,
           height: wide * .9,
-          child: const DecoratedBox(
-              decoration: BoxDecoration(gradient: RadialGradient(colors: [Color(0x99FFE08A), Color(0x00FFE08A)]))),
+          child: show(const DecoratedBox(
+              decoration: BoxDecoration(gradient: RadialGradient(colors: [Color(0x99FFE08A), Color(0x00FFE08A)])))),
         ),
-      Positioned.fill(
+      Positioned(
+        left: 0,
+        right: 0,
+        top: 0,
+        height: high * .82,
         child: Semantics(
           button: true,
           label: stop == null
               ? 'The Lantern, at the very top'
               : ahead
                   ? '${stop.band.displayName}, not here yet'
-                  : '${stop.band.displayName}, $built of $n built${i == _here ? '. You are here' : ''}',
+                  : '${stop.band.displayName}, ${stop.built.length} of ${stop.buildings.length} built'
+                      '${i == _here ? '. You are here' : ''}',
           child: GestureDetector(
             key: ValueKey('island-${stop?.band.name ?? 'peak'}'),
             behavior: HitTestBehavior.opaque,
@@ -513,79 +512,71 @@ class _MeMapState extends ConsumerState<MeMap> with SingleTickerProviderStateMix
             phase: i * .14,
             by: 3,
             child: Stack(clipBehavior: Clip.none, children: [
-              Positioned.fill(child: RepaintBoundary(child: still)),
-              for (final (j, id) in folk.take(2).indexed)
-                () {
-                  final tall = wide * .15, foot = Offset((j == 0 ? .84 : .16) * wide, .53 * high);
-                  return Positioned(
-                    left: foot.dx - tall * .55,
-                    top: foot.dy - tall * 1.19,
-                    child: VillagerFigure(id: id, height: tall, clock: widget.clock),
-                  );
-                }(),
-              if (stop != null)
-                Positioned.fill(
-                  child: CustomPaint(
-                    painter: _PathPainter(count: n, built: ahead ? 0 : built, here: i == _here, faint: ahead),
-                  ),
-                ),
-              if (ahead)
-                for (final (j, (x, y, w)) in const [(.12, .56, .5), (.88, .58, .52), (.5, .72, .6)].indexed)
+              Positioned.fill(child: still),
+              if (near > 0)
+                for (final (j, id) in folk.take(2).indexed)
+                  () {
+                    final tall = wide * .15, foot = Offset((j == 0 ? .84 : .14) * wide, .53 * high);
+                    return Positioned(
+                      left: foot.dx - tall * .55,
+                      top: foot.dy - tall * 1.19,
+                      child: show(VillagerFigure(id: id, height: tall, clock: widget.clock)),
+                    );
+                  }(),
+              if (ahead && near > 0)
+                for (final (j, (x, y, w)) in const [(.10, .57, .46), (.90, .58, .48), (.56, .70, .54)].indexed)
                   Positioned(
                     left: (x - w / 2) * wide,
                     top: y * high - w * .36 * wide,
                     width: w * wide,
-                    child: _Bobbing(
+                    child: show(_Bobbing(
                       clock: widget.clock,
                       phase: i * .2 + j * .37,
                       by: 8,
                       sideways: true,
-                      child: Opacity(opacity: .92, child: Image.asset('assets/islands/puff.webp')),
-                    ),
+                      child: Image.asset('assets/islands/puff.webp'),
+                    )),
                   ),
+              Positioned(
+                left: wide * .22 - sign / 2,
+                top: high * .665 - sign * 1.05,
+                width: sign,
+                height: sign * 1.05,
+                child: _Sign(number: stop == null ? null : i + 1),
+              ),
             ]),
           ),
         ),
       ),
-      if (i == _here) _you(wide, n, built),
+      if (i == _here) _you(wide),
     ]);
   }
 
-  /// You, on the stop of the next building. A tap changes how you look.
-  Widget _you(double wide, int n, int built) => AnimatedBuilder(
-        animation: _walk,
-        builder: (_, figure) {
-          double at(int k) => k >= n ? .97 : _stopAt(k, n);
-          final u = Curves.easeInOut.transform(_walk.value);
-          final t = at(_walkFrom) + (at(built) - at(_walkFrom)) * u;
-          final part = _onPath(_walk.value < 1 ? t : at(built));
-          final hop = math.sin(_walk.value * math.pi * 3).abs() * wide * .05 * (_walk.value < 1 ? 1 : 0);
-          final tall = wide * .30, foot = PersonFigure.footFor(tall);
-          return Positioned(
-            left: part.dx * wide - foot.dx,
-            top: part.dy * wide * kIslandAspect - foot.dy - hop,
-            child: figure!,
-          );
-        },
-        child: Semantics(
-          excludeSemantics: true,
-          child: GestureDetector(
-            key: const ValueKey('me-you'),
-            onTap: widget.onDress == null
-                ? null
-                : () {
-                    playSfx(context, Sfx.tap);
-                    widget.onDress!();
-                  },
-            child: _Bobbing(
-              clock: widget.clock,
-              phase: _here * .14,
-              by: 3,
-              child: PersonFigure(look: widget.look, letter: widget.letter, height: wide * .30, clock: widget.clock),
-            ),
+  /// You, on your own island. A tap changes how you look.
+  Widget _you(double wide) {
+    final tall = wide * .33, foot = PersonFigure.footFor(tall);
+    return Positioned(
+      left: wide * .61 - foot.dx,
+      top: wide * kIslandAspect * .655 - foot.dy,
+      child: ExcludeSemantics(
+        child: GestureDetector(
+          key: const ValueKey('me-you'),
+          onTap: widget.onDress == null || _focus != _here
+              ? () => _tapped(_here)
+              : () {
+                  playSfx(context, Sfx.tap);
+                  widget.onDress!();
+                },
+          child: _Bobbing(
+            clock: widget.clock,
+            phase: _here * .14,
+            by: 3,
+            child: PersonFigure(look: widget.look, letter: widget.letter, height: tall, clock: widget.clock),
           ),
         ),
-      );
+      ),
+    );
+  }
 
   // ---- The card: the one thing to do -----------------------------------------
 
@@ -779,44 +770,6 @@ class _Chip extends StatelessWidget {
       );
 }
 
-/// The whole way in one line: a dot for each area, your face on yours, and a
-/// ring round the one you are looking at.
-class _Dots extends StatelessWidget {
-  const _Dots({required this.focus, required this.here, required this.look, required this.letter});
-
-  final int focus, here;
-  final PersonLook look;
-  final String letter;
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-        child: SizedBox(
-          height: 34,
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            for (var i = 0; i <= _lantern; i++) ...[
-              if (i > 0)
-                Container(width: 10, height: 4, color: i <= here ? WColors.sun : WColors.white.withOpacity(.6)),
-              Container(
-                width: i == here ? 34 : (i == focus ? 22 : 16),
-                height: i == here ? 34 : (i == focus ? 22 : 16),
-                clipBehavior: Clip.antiAlias,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: i <= here ? WColors.sun : WColors.white,
-                  shape: BoxShape.circle,
-                ),
-                foregroundDecoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: WColors.ink, width: i == focus ? WSize.outline : 1.5),
-                ),
-                child: i == here ? PersonFace(look: look, letter: letter, size: 30) : null,
-              ),
-            ],
-          ]),
-        ),
-      );
-}
-
 /// To the area before, or the one after.
 class _Arrow extends StatelessWidget {
   const _Arrow({super.key, required this.onward, required this.onTap});
@@ -850,17 +803,6 @@ class _Arrow extends StatelessWidget {
       );
 }
 
-/// One swipe, one area.
-class _AreaPhysics extends PageScrollPhysics {
-  const _AreaPhysics({super.parent});
-
-  @override
-  _AreaPhysics applyTo(ScrollPhysics? ancestor) => _AreaPhysics(parent: buildParent(ancestor));
-
-  @override
-  SpringDescription get spring => SpringDescription.withDampingRatio(mass: 1, stiffness: 150, ratio: 1.05);
-}
-
 // ---- The pictures -------------------------------------------------------------
 
 // Paler and lighter: an island in the haze (saturation, then a little white).
@@ -880,8 +822,8 @@ const _ghost = <double>[
 ];
 
 /// An island and its buildings, those still to build as ghosts.
-class _Island extends StatelessWidget {
-  const _Island({required this.picture, required this.built});
+class IslandPicture extends StatelessWidget {
+  const IslandPicture({super.key, required this.picture, required this.built});
 
   final String picture;
   final Set<String> built;
@@ -930,97 +872,68 @@ class _Bobbing extends StatelessWidget {
       );
 }
 
-/// The path over an island and its stops: gold with a tick once built, the
-/// next one white with a gold ring, the rest pale.
-class _PathPainter extends CustomPainter {
-  const _PathPainter({required this.count, required this.built, required this.here, required this.faint});
+/// An area's number on a wooden sign (a light for the Lantern).
+class _Sign extends StatelessWidget {
+  const _Sign({required this.number});
 
-  final int count, built;
-  final bool here, faint;
+  final int? number;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    Offset at(double t) => Offset(_onPath(t).dx * size.width, _onPath(t).dy * size.height);
-    final path = Path()..moveTo(at(0).dx, at(0).dy);
-    for (var j = 1; j <= 24; j++) {
-      path.lineTo(at(j / 24).dx, at(j / 24).dy);
-    }
-    final u = size.width / 350;
-    Paint line(double wide, Color color) => Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = wide * u
-      ..color = color;
-    canvas
-      ..drawPath(path, line(17, WColors.wood.withOpacity(faint ? .25 : .75)))
-      ..drawPath(path, line(11, WColors.path.withOpacity(faint ? .5 : 1)));
-    if (faint) return;
-    for (var k = 0; k < count; k++) {
-      final c = at(_stopAt(k, count)), done = k < built, next = here && k == built;
-      final wide = (next ? 50 : 38) * u, high = wide * .64;
-      Rect disc(double grow, double down) =>
-          Rect.fromCenter(center: c.translate(0, down * u), width: wide + grow * u, height: high + grow * u);
-      canvas
-        ..drawOval(disc(5, 5), Paint()..color = WColors.ink)
-        ..drawOval(disc(5, 0), Paint()..color = WColors.ink)
-        ..drawOval(disc(0, 0), Paint()..color = done || next ? WColors.sun : WColors.card);
-      if (next) canvas.drawOval(disc(-14, 0), Paint()..color = WColors.white);
-      if (done) {
-        canvas.drawPath(
-            Path()
-              ..moveTo(c.dx - 7 * u, c.dy)
-              ..lineTo(c.dx - 2 * u, c.dy + 5 * u)
-              ..lineTo(c.dx + 8 * u, c.dy - 5 * u),
-            line(4.5, WColors.ink)..strokeJoin = StrokeJoin.round);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_PathPainter old) =>
-      old.count != count || old.built != built || old.here != here || old.faint != faint;
-}
-
-/// Stepping stones over the sky from one island to the next: gold once you
-/// have crossed them.
-class _StonesPainter extends CustomPainter {
-  const _StonesPainter(this.ways);
-
-  final List<(Offset, Offset, bool)> ways;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    for (final (from, to, crossed) in ways) {
-      if (to.dx - from.dx < 24) continue;
-      final n = ((to.dx - from.dx) / 20).round().clamp(2, 7);
-      for (var j = 1; j < n; j++) {
-        final u = j / n, c = Offset.lerp(from, to, u)!.translate(0, -math.sin(u * math.pi) * 10);
-        final stone = Rect.fromCenter(center: c, width: 13, height: 9);
-        canvas
-          ..drawOval(stone.inflate(2).translate(0, 2), Paint()..color = WColors.ink.withOpacity(crossed ? 1 : .45))
-          ..drawOval(stone, Paint()..color = crossed ? WColors.sun : WColors.card);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_StonesPainter old) => true;
+  Widget build(BuildContext context) => LayoutBuilder(builder: (_, box) {
+        final w = box.maxWidth;
+        return Stack(alignment: Alignment.topCenter, children: [
+          Positioned(
+            top: w * .4,
+            bottom: 0,
+            width: w * .17,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: const Color(0xFF9A6536),
+                borderRadius: BorderRadius.circular(w * .04),
+                border: Border.all(color: WColors.ink, width: w * .035),
+              ),
+            ),
+          ),
+          Transform.rotate(
+            angle: -.05,
+            child: Container(
+              width: w,
+              height: w * .68,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFFE9B878), Color(0xFFCB8F4C)]),
+                borderRadius: BorderRadius.circular(w * .13),
+                border: Border.all(color: WColors.ink, width: w * .045),
+              ),
+              child: number == null
+                  ? Icon(Icons.wb_incandescent, size: w * .46, color: WColors.ink)
+                  : Text('$number',
+                      textScaler: TextScaler.noScaling,
+                      style: WText.heading.copyWith(fontSize: w * .56, height: 1, color: WColors.ink)),
+            ),
+          ),
+        ]);
+      });
 }
 
 /// The sky behind the islands: day down at the Shore, evening blue with stars
 /// up by the Lantern.
 class _SkyPainter extends CustomPainter {
-  _SkyPainter(this.pages) : super(repaint: pages);
+  _SkyPainter(this.ring) : super(repaint: ring);
 
-  final PageController pages;
+  final Animation<double> ring;
 
   static const _low = [Color(0xFF4FA9E8), Color(0xFFA9DCF6), Color(0xFFFDECCF)];
   static const _high = [Color(0xFF7C9BE0), Color(0xFFA8C3F2), Color(0xFFE3E6FA)];
 
   @override
   void paint(Canvas canvas, Size size) {
-    final at = pages.hasClients && pages.position.haveDimensions ? pages.page! : pages.initialPage.toDouble();
-    final up = ((at - 4) / 3).clamp(0.0, 1.0);
+    // Up by the sixth area, and down again between the Lantern and the Shore.
+    final at = ring.value % _count;
+    final up = math.min((at - 4) / 3, _count - at).clamp(0.0, 1.0);
     final rect = Offset.zero & size;
     canvas.drawRect(
         rect,
@@ -1039,5 +952,5 @@ class _SkyPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SkyPainter old) => old.pages != pages;
+  bool shouldRepaint(_SkyPainter old) => old.ring != ring;
 }

@@ -113,7 +113,7 @@ void main() {
         await tester.pumpAndSettle();
       }
       if (act == 'half') {
-        final finger = await tester.startGesture(tester.getCenter(find.byKey(const ValueKey('map'))));
+        final finger = await tester.startGesture(tester.getCenter(find.byKey(const ValueKey('map-swipe'))));
         for (var i = 0; i < 6; i++) {
           await finger.moveBy(const Offset(-24, 0));
           await tester.pump(const Duration(milliseconds: 16));

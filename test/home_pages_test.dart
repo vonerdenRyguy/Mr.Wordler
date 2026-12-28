@@ -179,12 +179,15 @@ void main() {
     expect(find.byType(MeMap), findsOneWidget);
     expect(find.byKey(const ValueKey('home-build')), findsNothing);
 
-    // On the map a swipe goes to the next area; on the card, to Play.
-    await tester.fling(find.byKey(const ValueKey('map')), const Offset(-200, 0), 1000);
+    // On Me every swipe turns the islands, on the card too; the tabs leave.
+    await tester.fling(find.byKey(const ValueKey('map-swipe')), const Offset(-100, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('Meadow'), findsOneWidget);
+    await tester.fling(find.byKey(const ValueKey('map-card')), const Offset(-100, 0), 1000);
     await tester.pumpAndSettle();
     expect(find.byType(MeMap), findsOneWidget);
-    expect(find.text('Meadow'), findsOneWidget);
-    await tester.fling(find.byKey(const ValueKey('map-card')), const Offset(-300, 0), 1000);
+    expect(find.text('Whisper Woods'), findsOneWidget);
+    await tester.tap(find.text('Play').last);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('home-build')), findsOneWidget);
     await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
@@ -296,7 +299,7 @@ void main() {
     expect(find.byType(InfiniteEstateScreen), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tester.tapAt(tester.getCenter(find.byKey(const ValueKey('island-sunnyShore'))) + const Offset(60, 30));
+    await tester.tapAt(tester.getCenter(find.byKey(const ValueKey('island-sunnyShore'))) + const Offset(-40, -30));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('stop-sunnyShore')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('build-HUT')));
