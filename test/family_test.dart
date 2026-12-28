@@ -395,8 +395,8 @@ void main() {
 
     // Guess the whole word.
     expect(find.text('Yes! ${familyWord[0]} is in the word!'), findsOneWidget);
-    await tester.ensureVisible(find.text('I know the word!'));
-    await tester.tap(find.text('I know the word!'));
+    await tester.ensureVisible(find.text('I know it!'));
+    await tester.tap(find.text('I know it!'));
     await tester.pumpAndSettle();
     // Typed into the blocks still closed; a letter too many can be taken back.
     final shown = container.read(familyWordProvider).revealed;
@@ -408,7 +408,7 @@ void main() {
     expect(tester.widget<ChunkyButton>(find.byKey(const ValueKey('word-guess'))).onPressed, isNull);
     await tester.tap(find.bySemanticsLabel('Letter ${familyWord[familyWord.length - 1]}'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Guess the word'));
+    await tester.tap(find.text('Guess it'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('You found it together!'), findsOneWidget);

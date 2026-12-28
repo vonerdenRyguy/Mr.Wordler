@@ -19,7 +19,7 @@ import '../ui/tokens.dart';
 // phone and online. The hidden word is a row of blocks in the sky; a right
 // letter flips its block open for everyone. Your family stands under it, each
 // with a star for every guess they have left. One keyboard at the bottom does
-// both kinds of guess: a letter, or (after "I know the word!") the whole word,
+// both kinds of guess: a letter, or (after "I know it!") the whole word,
 // typed straight into the blocks.
 
 /// Someone on the grass.
@@ -331,34 +331,41 @@ class _FamilyWordPageState extends ConsumerState<FamilyWordPage>
           ]),
         ),
       const SizedBox(height: 4),
-      ChunkyButton(
-        key: const ValueKey('word-guess'),
-        label: typing
-            ? 'Guess the word'
-            : _picked == null
-                ? 'Pick a letter'
-                : 'Guess $_picked',
-        kind: ChunkyKind.mode,
-        modeColor: WColors.sun,
-        size: ChunkySize.big,
-        expand: true,
-        onPressed: _busy || (typing ? !full : _picked == null) ? null : _guess,
-      ),
-      const SizedBox(height: 10),
-      ChunkyButton(
-        key: const ValueKey('word-know'),
-        label: typing ? 'Pick a letter instead' : 'I know the word!',
-        kind: ChunkyKind.secondary,
-        expand: true,
-        onPressed: _busy
-            ? null
-            : () => setState(() {
-                  _typed = typing ? null : '';
-                  _picked = _news = null;
-                }),
+      _buttons(
+        ChunkyButton(
+          key: const ValueKey('word-guess'),
+          label: typing
+              ? 'Guess it'
+              : _picked == null
+                  ? 'Pick a letter'
+                  : 'Guess $_picked',
+          kind: ChunkyKind.mode,
+          modeColor: WColors.sun,
+          size: ChunkySize.big,
+          expand: true,
+          onPressed: _busy || (typing ? !full : _picked == null) ? null : _guess,
+        ),
+        ChunkyButton(
+          key: const ValueKey('word-know'),
+          label: typing ? 'Back' : 'I know it!',
+          kind: ChunkyKind.secondary,
+          size: ChunkySize.big,
+          expand: true,
+          onPressed: _busy
+              ? null
+              : () => setState(() {
+                    _typed = typing ? null : '';
+                    _picked = _news = null;
+                  }),
+        ),
       ),
     ]);
   }
+
+  /// Side by side, or one above the other when the text is very large.
+  Widget _buttons(Widget main, Widget other) => MediaQuery.textScalerOf(context).scale(1) > 1.3
+      ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [main, const SizedBox(height: 10), other])
+      : Row(children: [Expanded(flex: 11, child: main), const SizedBox(width: 10), Expanded(flex: 9, child: other)]);
 
   /// No guesses left: whose turn it is now.
   Widget _out() {
@@ -389,7 +396,7 @@ class _FamilyWordPageState extends ConsumerState<FamilyWordPage>
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (widget.foundBy != null) _News(widget.foundBy!),
       Text(
-        '+$coins coins for everyone. New word tomorrow!',
+        '+$coins coins each. New word tomorrow!',
         textAlign: TextAlign.center,
         style: WText.bodyBold.copyWith(color: WColors.card),
       ),

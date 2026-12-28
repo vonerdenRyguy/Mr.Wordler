@@ -360,6 +360,9 @@ void main() {
   testWidgets('Our word: a right letter opens its blocks, a wrong one is crossed out, then nothing is left to guess',
       (tester) async {
     await family(tester);
+    // The test phone, with its own bar at the top and buttons at the bottom.
+    tester.view.padding = const FakeViewPadding(top: 26, bottom: 48);
+    addTearDown(tester.view.resetPadding);
     await pumpHome(tester, size: const Size(384, 853), text: 1.1);
     await tester.tap(find.byKey(const ValueKey('family-word-card')));
     await tester.pumpAndSettle();
@@ -379,12 +382,12 @@ void main() {
     await guess(word[0]);
     expect(find.text('Yes! ${word[0]} is in the word!'), findsOneWidget);
     await shot(tester, 'word_yes');
-    await tester.tap(find.text('I know the word!'));
+    await tester.tap(find.text('I know it!'));
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('Letter E'));
     await tester.pumpAndSettle();
     await shot(tester, 'word_typing');
-    await tester.tap(find.text('Pick a letter instead'));
+    await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();
     await guess(wrong);
     expect(find.text('No $wrong in this word. Good try!'), findsOneWidget);

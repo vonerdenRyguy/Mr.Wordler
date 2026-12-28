@@ -98,7 +98,7 @@ class _GoalScreenState extends ConsumerState<GoalScreen> with SingleTickerProvid
         const SizedBox(height: 4),
         Text(
           mine == null
-              ? 'Do it together and everyone gets $kGoalCoins coins.'
+              ? "$kGoalCoins coins each when it's done!"
               : 'The most picks wins. It starts by Tuesday.',
           textAlign: TextAlign.center,
           style: WText.body.copyWith(color: WColors.card),
