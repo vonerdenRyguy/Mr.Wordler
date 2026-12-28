@@ -203,7 +203,12 @@ void main() {
   });
 
   group('one screen, nothing to scroll', () {
-    for (final screen in [(size: const Size(390, 844), text: 1.0), (size: const Size(411, 891), text: 1.15)]) {
+    for (final screen in [
+      (size: const Size(390, 844), text: 1.0),
+      (size: const Size(411, 891), text: 1.15),
+      // The A53, with its clock and its three buttons taking room.
+      (size: const Size(384, 853), text: 1.15),
+    ]) {
       for (final people in [2, 4, 8]) {
         testWidgets('$people people at ${screen.size.width.round()} text ${screen.text}', (tester) async {
           await family(tester, size: people, more: () async {
@@ -213,6 +218,12 @@ void main() {
             }
             await sendGift(1, 0, 'R');
           });
+          if (screen.size.width == 384) {
+            tester.view.padding = const FakeViewPadding(top: 31, bottom: 48);
+            tester.view.viewPadding = const FakeViewPadding(top: 31, bottom: 48);
+            addTearDown(tester.view.resetPadding);
+            addTearDown(tester.view.resetViewPadding);
+          }
           await pumpHome(tester, size: screen.size, text: screen.text);
           await collect(tester);
           expect(tester.takeException(), isNull);
@@ -448,6 +459,18 @@ void main() {
     // The clouds' own card first.
     expect(find.text('The clouds opened!'), findsOneWidget);
     await collect(tester);
+    // Down in the Meadow there is nothing to light yet.
+    nextIs('Guess the family word', 'Guess');
+    await tester.runAsync(() async {
+      final mine = (await f.members[0].getLands(f.id))[f.uid(0)]!;
+      const up = (kLanternRow + 20) * kPlanetBoard + kLanternCol;
+      await f.members[0].putLand(
+          f.id,
+          FamilyLand(
+              uid: mine.uid, slot: mine.slot, letters: {...mine.letters, up: 'C', up + 1: 'A', up + 2: 'T'}, fog: mine.fog));
+      await settle();
+    });
+    await tester.pumpAndSettle();
     nextIs('Light the Lantern', 'Light it');
     await shot(tester, 'family_clouds_open');
     await tester.tap(go);

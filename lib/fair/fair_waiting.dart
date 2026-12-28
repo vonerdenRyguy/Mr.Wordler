@@ -73,12 +73,12 @@ Future<void> receiveOnlineBottles(WidgetRef ref) async {
   }
 }
 
-/// The line under the Family page's "Play a game together".
-String playTogetherLine(List<FairWaiting> waiting) {
-  if (waiting.isEmpty) return 'Tug of Words and Helter Skelter';
-  if (waiting.length > 1) return '${waiting.length} games are waiting for you';
-  final one = waiting.single;
-  return one.finished || one.partner == null
+/// What the Family page says when [total] games wait for you (at least one);
+/// [waiting] are the ones with a partner to name.
+String playTogetherLine(List<FairWaiting> waiting, int total) {
+  if (total > 1) return '$total games are waiting for you';
+  final one = waiting.firstOrNull;
+  return one == null || one.finished || one.partner == null
       ? '1 game is waiting for you'
       : '${one.partner} has played, your turn';
 }

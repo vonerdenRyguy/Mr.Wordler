@@ -7,7 +7,7 @@ import '../daily/word_of_the_day.dart';
 import '../explore/explore_rules.dart' show minLength;
 import '../explore/island_map.dart' show IslandMap;
 import '../fair/carnival.dart' show WaitingDot, kRaftPicture;
-import '../fair/fair_controller.dart' show fairWaitingGamesProvider, playTogetherLine;
+import '../fair/fair_controller.dart' show fairWaitingGamesProvider, fairWaitingProvider, playTogetherLine;
 import '../fair/fair_screen.dart' show FairScreen;
 import '../game/letter_tile.dart';
 import '../letterra/planet.dart' show Band;
@@ -115,15 +115,16 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
         ? null
         : familyWordCard(
             solved: day.solved, guessesLeft: day.guessesLeft(me), found: day.revealed.length, total: word.length);
-    final waiting = ref.watch(fairWaitingGamesProvider);
+    final waiting = ref.watch(fairWaitingProvider);
     final week = online.week;
     final step = familyStep(
       me: me,
       lines: lines,
       join: joinLine([for (final r in family.requests) r.name]),
-      turns: waiting.length,
-      turnLine: playTogetherLine(waiting),
-      paneDark: planet.wallOpen && !planet.panes.containsKey(me),
+      turns: waiting,
+      turnLine: playTogetherLine(ref.watch(fairWaitingGamesProvider), waiting),
+      // Only once you are up there: until then there is nothing you can do.
+      paneDark: planet.wallOpen && !planet.panes.containsKey(me) && hasReached(regions[me], Band.cloudCap),
       word: card,
       voteOpen: week != null && week.goal == null && !week.picks.containsKey(me),
       cheered: {
@@ -149,7 +150,7 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
       word: word,
       shown: day.revealed,
       solved: day.solved,
-      waiting: waiting.length,
+      waiting: waiting,
       third: _Tile(
         key: const ValueKey('family-goal'),
         label: 'Our goal',
@@ -204,7 +205,7 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
         ),
     ];
     Player playerOf(String id) => players.byId(id) ?? players.current;
-    final waiting = ref.watch(fairWaitingGamesProvider);
+    final waiting = ref.watch(fairWaitingProvider);
     void pass() => ref.read(playerPickedProvider.notifier).state = false;
     // Handing it on only helps while someone still has a guess.
     final guessers = players.players.any((p) => data.guessesLeft(p.id) > 0);
@@ -220,8 +221,8 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
     final step = familyStep(
       me: me,
       lines: lines,
-      turns: waiting.length,
-      turnLine: playTogetherLine(waiting),
+      turns: waiting,
+      turnLine: playTogetherLine(ref.watch(fairWaitingGamesProvider), waiting),
       word: card,
       onePhone: true,
     );
@@ -237,7 +238,7 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
       word: word,
       shown: data.revealed,
       solved: data.solved,
-      waiting: waiting.length,
+      waiting: waiting,
       third: _Tile(
         key: const ValueKey('family-pass'),
         label: 'Pass phone',
@@ -310,7 +311,7 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
         ),
         ConstrainedBox(
           // With very large text this part scrolls, so the mountain stays.
-          constraints: BoxConstraints(maxHeight: free * .64),
+          constraints: BoxConstraints(maxHeight: free * .76),
           child: NotificationListener<Notification>(
             onNotification: (_) => true,
             child: SingleChildScrollView(
