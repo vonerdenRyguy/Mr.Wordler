@@ -185,8 +185,10 @@ Rect? giftRect(GlobeProjection proj, Size size, TinyTown town, int i, int spot) 
 const kGlobeHomeLat = 0.46;
 
 /// Where the camera looks to see the carnival, and from where on it is what
-/// you are looking at.
-const kCarnivalLat = -1.15, kCarnivalNear = -0.6;
+/// you are looking at. Not straight down on the pole: from there the land was
+/// a bare thread along the planet's edge, from here it is a real coast with
+/// its meadow and trees.
+const kCarnivalLat = -0.7, kCarnivalNear = -0.42;
 
 /// The camera latitude that suits a zoom: tilted to show the Lantern when the
 /// whole planet is in view, nearly level when zoomed into a village.
@@ -233,7 +235,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
 
   /// How far south the camera goes: down to the carnival where there is one,
   /// from far out. Zooming in there carries you back up to the shore.
-  double _minLatAt(double zoom) => widget.carnival == null || zoom > 3 ? -0.25 : -1.3 + 1.05 * ((zoom - 1.6) / 1.4).clamp(0.0, 1.0);
+  double _minLatAt(double zoom) => widget.carnival == null || zoom > 3 ? -0.25 : kCarnivalLat + (-0.25 - kCarnivalLat) * ((zoom - 1.6) / 1.4).clamp(0.0, 1.0);
   double get _minLat => _minLatAt(_zoom);
 
   /// The board square in the middle of the view.
@@ -325,7 +327,12 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
     }
   }
 
+  /// How much of what is marked on the land shows: down at the carnival the
+  /// land is only its backdrop, so the glows and the ! fade away.
+  double get _landMarks => ((_lat - kCarnivalNear) / 0.17).clamp(0.0, 1.0).toDouble();
+
   Widget? _glow(Size size, GlobeProjection proj, int cell) {
+    if (_landMarks == 0) return null;
     final s = standSpot(proj, size, Offset(cell % kPlanetBoard + 0.5, cell ~/ kPlanetBoard + 0.5));
     if (s == null) return null;
     final find = widget.marks.where((m) => m.cell == cell).firstOrNull?.find;
@@ -340,7 +347,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
         child: GestureDetector(
           key: ValueKey(cell == widget.glowCells.first ? 'globe-glow' : 'globe-glow-$cell'),
           onTap: widget.onGlowTap == null ? null : () => widget.onGlowTap!(cell),
-          child: FindGlow(find: find, px: px, still: widget.reduceMotion),
+          child: Opacity(opacity: _landMarks, child: FindGlow(find: find, px: px, still: widget.reduceMotion)),
         ),
       ),
     );
@@ -498,9 +505,12 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
     if (carnival == null || pole == null) return null;
     final wide = math.min(proj.radius, size.width * 0.62) * pole.grow;
     final high = CarnivalRaft.heightFor(wide);
+    // All of its ring on the water, never hanging over the planet's edge.
+    final sea = proj.silhouette().getBounds(), r = sea.width / 2;
+    final low = sea.center.dy + math.sqrt(math.max(0, r * r - wide * wide / 4)) - high * 0.22;
     return Positioned(
       left: pole.at.dx - wide / 2,
-      top: pole.at.dy - high * 0.6,
+      top: math.min(pole.at.dy, low) - high * 0.6,
       child: CarnivalRaft(waiting: carnival.waiting, width: wide, onTap: carnival.onTap),
     );
   }
@@ -509,11 +519,12 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
   /// would lie over each other, one stands for its neighbours too.
   List<Widget> _needBadges(GlobeProjection proj, Size size) {
     final out = <Widget>[], at = <Offset>[];
+    if (_landMarks == 0) return out;
     for (final (n, need) in widget.needs.indexed) {
       final badge = _needBadge(proj, size, need, n);
       if (badge == null || at.any((p) => (p - badge.rect.center).distance < 44)) continue;
       at.add(badge.rect.center);
-      out.add(Positioned.fromRect(rect: badge.rect, child: badge.child));
+      out.add(Positioned.fromRect(rect: badge.rect, child: Opacity(opacity: _landMarks, child: badge.child)));
     }
     return out;
   }

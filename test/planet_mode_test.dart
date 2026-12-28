@@ -211,6 +211,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(raft.hitTestable(), findsOneWidget);
     expect(find.byKey(const ValueKey('planet-goal')), findsNothing);
+    // The land above is a real coast, not a thread along the planet's edge,
+    // and the carnival floats on the sea, not half off the planet.
+    final paint = tester
+        .widgetList<CustomPaint>(find.descendant(of: globe, matching: find.byType(CustomPaint)))
+        .map((p) => p.painter)
+        .whereType<GlobePainter>()
+        .first;
+    final proj = GlobeProjection(
+        size: tester.getSize(globe), centerLon: paint.centerLon, centerLat: paint.centerLat, zoom: paint.zoom, closeUp: true);
+    final planet = proj.silhouette().getBounds();
+    expect(proj.harborAt(0)!.dy - planet.top, greaterThan(planet.height * 0.05));
+    final box = tester.getRect(raft).shift(-tester.getTopLeft(globe));
+    expect(box.bottom - 30, lessThanOrEqualTo(planet.bottom));
     await tester.tap(raft);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('fair-card-tug')), findsOneWidget);
