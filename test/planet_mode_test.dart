@@ -240,7 +240,7 @@ void main() {
     expect(find.byKey(const ValueKey('planet-visit')), findsOneWidget);
   });
 
-  testWidgets('dragging up goes down to the carnival; zooming in there comes back up to the shore', (tester) async {
+  testWidgets('dragging up goes down to the carnival, small at the edge; zooming in there makes it bigger, then stops', (tester) async {
     await start(tester);
     await tester.tap(globe);
     await tester.pumpAndSettle();
@@ -249,13 +249,24 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(raft.hitTestable(), findsOneWidget);
+    final far = tester.getSize(raft).width;
     for (var i = 0; i < 3; i++) {
       await tester.tap(find.byKey(const ValueKey('globe-zoom-in')));
       await tester.pumpAndSettle();
     }
-    expect(raft, findsNothing);
-    expect(find.byKey(const ValueKey('carnival-play')), findsNothing);
+    expect(tester.getSize(raft).width, greaterThan(far * 1.3));
+    expect(find.byKey(const ValueKey('carnival-play')), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  test('the carnival is part of the planet: gone round the back, small at the edge, bigger as you come to it', () {
+    double wide(double lat, [double zoom = 1]) =>
+        GlobeProjection(size: const Size(411, 891), centerLon: 0, centerLat: lat, zoom: zoom, closeUp: true).southPole?.wide ?? 0;
+    expect(wide(0.46), 0);
+    expect(wide(-0.3), 0);
+    expect(wide(-0.45), inExclusiveRange(1, wide(kCarnivalLat) * 0.5));
+    expect(wide(-0.6), inExclusiveRange(wide(-0.45), wide(kCarnivalLat)));
+    expect(wide(kCarnivalLat, 1.6), greaterThan(wide(kCarnivalLat) * 1.3));
   });
 
   testWidgets('empty harbors are waiting shores: land, a card, Invite family; tiles still refused there',

@@ -50,7 +50,8 @@ class CarnivalRaft extends StatelessWidget {
                     right: 0,
                     bottom: 0,
                     height: _nameHigh,
-                    child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
                         decoration: BoxDecoration(

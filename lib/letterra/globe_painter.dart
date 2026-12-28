@@ -118,6 +118,11 @@ const double kGlobeMinZoom = 1.0;
   return (row: kLanternRow + d * math.cos(lon), col: kLanternCol + d * math.sin(lon));
 }
 
+/// Where the camera looks to see the carnival at the South Pole. Not straight
+/// down on the pole: from there the land was a bare thread along the planet's
+/// edge, from here it is a real coast with its meadow and trees.
+const kCarnivalLat = -0.7;
+
 /// A perspective camera over the planet: far away it sees the whole globe from
 /// above; as you zoom in it comes down and tilts, so the village sits low on
 /// the screen and the horizon curves across the top, like zooming into a globe
@@ -286,12 +291,17 @@ class GlobeProjection {
     return r.front ? r.p : null;
   }
 
-  /// Where the carnival floats: the South Pole, and how much of its size it has
-  /// (it grows in over the planet's edge). Null out of sight.
-  ({Offset at, double grow})? get southPole {
+  /// Where the carnival floats: the South Pole, and how wide it looks from
+  /// here. It belongs to the planet, so it grows and shrinks with it, starts
+  /// small as it comes round the edge, and is whole seen from [kCarnivalLat].
+  /// Null round the back.
+  ({Offset at, double wide})? get southPole {
     final r = project(-math.pi / 2, 0);
-    final grow = ((r.depth * _eyeLen - 1) / (0.13 * (_eyeLen - 1))).clamp(0.0, 1.0).toDouble();
-    return !r.front || grow <= 0.05 ? null : (at: r.p, grow: grow);
+    if (!r.front) return null;
+    double turned(double down) => down * _eyeLen - 1;
+    final grow = (turned(r.depth) / turned(math.sin(-kCarnivalLat))).clamp(0.0, 1.0).toDouble();
+    final planet = focal / math.sqrt(_eyeLen * _eyeLen - 1);
+    return grow <= 0.08 ? null : (at: r.p, wide: planet * 1.12 * grow);
   }
 
   /// Where the Great Lantern sits.
