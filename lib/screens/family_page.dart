@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,13 +6,17 @@ import '../daily/daily_seed.dart' show dailyDateKey;
 import '../daily/word_of_the_day.dart';
 import '../explore/explore_rules.dart' show minLength;
 import '../explore/island_map.dart' show IslandMap;
+import '../fair/carnival.dart' show WaitingDot, kRaftPicture;
 import '../fair/fair_controller.dart' show fairWaitingGamesProvider, playTogetherLine;
 import '../fair/fair_screen.dart' show FairScreen;
+import '../game/letter_tile.dart';
 import '../letterra/planet.dart' show Band;
 import '../online/family_online_controller.dart';
 import '../online/family_online_models.dart';
 import '../online/family_page_lines.dart';
+import '../online/family_step.dart';
 import '../online/family_villages.dart';
+import '../people/person_view.dart';
 import '../players/family_widgets.dart';
 import '../players/family_word.dart';
 import '../players/player_summary.dart';
@@ -22,32 +24,26 @@ import '../players/players.dart';
 import '../settings/settings_controller.dart';
 import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
-import '../ui/home_rows.dart';
-import '../game/letter_tile.dart';
+import '../ui/next_card.dart';
 import '../ui/tokens.dart';
+import 'climb_view.dart';
 import 'family_online_screens.dart' show FamilyCodeScreen, FamilyOnlineScreen;
 import 'family_screens.dart' show FamilyScreen, FamilyWordScreen, VisitVillageScreen;
 import 'family_word_online_screens.dart' show PlotScreen;
-import 'climb_view.dart';
 import 'helping_screens.dart' show FromFamilyScreen, sendLetter;
 import 'lantern_screens.dart' show GoalVoteScreen, LanternScreen;
 
-// spec-24: the Family tab, brightened up (spec-43): a banner with everyone's
-// faces and who has played today, the family word in letter tiles, the
-// Letter Fair's games, one line for each person, then the goals. Today's
-// family word, the way into the Letter Fair (spec-25), one line for each
-// person, then (online) this week's goal and the card that grows toward the
-// Lantern. A family on one phone gets the same page without those last two.
-// The words come from family_page_lines.
+// The Family tab (Ryan, 2026-12-28: easy enough for kids and grandparents, as
+// if they are handed what to do next). One screen, nothing to scroll: everyone
+// on their mountain (tap someone to visit or cheer them), one card with the
+// one thing to do next and its button, and three big pictures for the rest.
+// What the card says comes from family_step.dart.
 
 class FamilyPageView extends ConsumerStatefulWidget {
-  const FamilyPageView({super.key, required this.onOpen, required this.onPlay, required this.onGoToPane});
+  const FamilyPageView({super.key, required this.onOpen, required this.onGoToPane});
 
   /// Opens a screen from Home, which looks at the village again afterwards.
   final Future<void> Function(Widget screen) onOpen;
-
-  /// Starts today's Daily.
-  final VoidCallback onPlay;
 
   /// The Lantern asked for a pane's square to be shown in the village.
   final ValueChanged<int> onGoToPane;
@@ -57,8 +53,6 @@ class FamilyPageView extends ConsumerStatefulWidget {
 }
 
 class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
-  final _scroll = ScrollController();
-
   /// On one phone: each player's saves (they may not be the one holding it).
   Map<String, PlayerSummary> _summaries = const {};
 
@@ -79,15 +73,16 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
   }
 
   // Coming back, a village or a Daily may have changed.
-  Future<void> _openThenRead(Widget screen) async {
+  Future<void> _open(Widget screen) async {
     await widget.onOpen(screen);
     if (mounted) await _readPlayers();
   }
 
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
+  Future<void> _openLantern() async {
+    final slot = ref.read(familyOnlineProvider).mySlot ?? 0;
+    final cell =
+        await Navigator.of(context).push<int>(MaterialPageRoute<int>(builder: (_) => LanternScreen(mySlot: slot)));
+    if (cell != null) widget.onGoToPane(cell);
   }
 
   @override
@@ -95,16 +90,15 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
     final online = ref.watch(familyOnlineProvider);
     ref.watch(dailyChallengeProvider);
     final now = DateTime.now();
-    final played = ref.read(dailyChallengeProvider.notifier).hasPlayedToday(now);
     final words = ref.watch(wordsOfTheDayProvider).valueOrNull;
-    final entry = (words == null || words.isEmpty) ? null : familyWordFor(now, words);
+    final word = (words == null || words.isEmpty) ? null : familyWordFor(now, words).word;
     final family = online.stage == OnlineStage.member ? online.family : null;
     final me = online.account?.uid;
-    if (family == null || me == null) return _onePhone(context, now: now, played: played, word: entry?.word);
-    final day = online.day ?? const FamilyDay();
-    final regions = <String, Band?>{for (final land in online.lands.values) land.uid: landRegion(land)};
+    if (family == null || me == null) return _onePhone(now, word);
 
-    final join = joinLine([for (final r in family.requests) r.name]);
+    final day = online.day ?? const FamilyDay(), dayKey = dailyDateKey(now);
+    final planet = online.planet ?? const PlanetState();
+    final regions = <String, Band?>{for (final land in online.lands.values) land.uid: landRegion(land)};
     final lines = familyLines(
       me: me,
       members: family.members,
@@ -112,88 +106,93 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
       notes: online.notes,
       seen: online.seenNotes,
       day: day,
-      dayKey: dailyDateKey(now),
-      playedHere: played,
+      dayKey: dayKey,
+      playedHere: ref.read(dailyChallengeProvider.notifier).hasPlayedToday(now),
     );
     final lantern = lanternCard(
-      me: me,
-      members: family.members,
-      roads: online.roads,
-      planet: online.planet ?? const PlanetState(),
-      regions: regions,
-      now: now,
-    );
-
-    Future<void> openLantern() async {
-      final cell = await Navigator.of(context)
-          .push<int>(MaterialPageRoute<int>(builder: (_) => LanternScreen(mySlot: online.mySlot ?? 0)));
-      if (cell != null) widget.onGoToPane(cell);
-    }
-
-    void openPerson(PersonLine line) => widget.onOpen(PlotScreen(uid: line.uid));
-    final word = entry == null
+        me: me, members: family.members, roads: online.roads, planet: planet, regions: regions, now: now);
+    final card = word == null
         ? null
-        : _Word(
-            word: entry.word,
-            revealed: day.revealed,
-            solved: day.solved,
-            card: familyWordCard(
-              solved: day.solved,
-              guessesLeft: day.guessesLeft(me),
-              found: day.revealed.length,
-              total: entry.word.length,
-            ),
-          );
-
-    final lit = family.members.isEmpty
-        ? 0.0
-        : (online.planet?.lanternLit ?? false)
-            ? 1.0
-            : (online.planet?.panes.length ?? 0) / family.members.length;
+        : familyWordCard(
+            solved: day.solved, guessesLeft: day.guessesLeft(me), found: day.revealed.length, total: word.length);
+    final waiting = ref.watch(fairWaitingGamesProvider);
+    final week = online.week;
+    final step = familyStep(
+      me: me,
+      lines: lines,
+      join: joinLine([for (final r in family.requests) r.name]),
+      turns: waiting.length,
+      turnLine: playTogetherLine(waiting),
+      paneDark: planet.wallOpen && !planet.panes.containsKey(me),
+      word: card,
+      voteOpen: week != null && week.goal == null && !week.picks.containsKey(me),
+      cheered: {
+        for (final n in online.notes)
+          if (n.from == me && n.kind == NoteKind.cheer && n.day == dayKey) n.to,
+      },
+    );
     return _page(
-      context,
       meId: me,
-      lanternLit: lit,
-      onLantern: openLantern,
-      join: join,
-      onLook: () => widget.onOpen(const FamilyOnlineScreen()),
       title: family.name,
       streak: day.solved ? day.streak : 0,
-      word: word,
+      lanternLit: family.members.isEmpty
+          ? 0
+          : planet.lanternLit
+              ? 1
+              : planet.panes.length / family.members.length,
+      onLantern: _openLantern,
+      lanternLine: lantern == null ? null : '${lantern.title}. ${lantern.line}',
       lines: lines,
       playerOf: (uid) => familyPlayer(online, uid),
-      onPerson: openPerson,
-      // Where two share a line, a red dot leads to what is waiting.
-      onSharedPerson: (line) => line.waiting ? widget.onOpen(const FromFamilyScreen()) : openPerson(line),
-      onButton: (line) {
-        if (line.button == PersonButton.open) {
-          widget.onOpen(const FromFamilyScreen());
-          return;
+      onPerson: (uid) => _open(PlotScreen(uid: uid)),
+      step: step,
+      word: word,
+      shown: day.revealed,
+      solved: day.solved,
+      waiting: waiting.length,
+      third: _Tile(
+        key: const ValueKey('family-goal'),
+        label: 'Our goal',
+        says: week?.goal == null
+            ? 'Our goal: pick one for this week'
+            : 'Our goal: ${goalTitle(week!.goal!, week.target)}, ${week.done ? 'done' : '${week.total} of ${week.target}'}',
+        done: week?.done ?? false,
+        fill: week?.goal == null || week!.target == 0 ? null : week.total / week.target,
+        picture: const Icon(Icons.flag_rounded, size: 44, color: WColors.brick),
+        onTap: week == null ? null : () => _open(const GoalVoteScreen()),
+      ),
+      onStep: () {
+        switch (step.what) {
+          case FamilyDo.join:
+            _open(const FamilyOnlineScreen());
+          case FamilyDo.invite:
+            _open(const FamilyCodeScreen());
+          case FamilyDo.open:
+            _open(const FromFamilyScreen());
+          case FamilyDo.turn || FamilyDo.play:
+            _open(const FairScreen());
+          case FamilyDo.pane:
+            _openLantern();
+          case FamilyDo.send:
+            final to = family.member(step.uid!);
+            if (to != null) sendLetter(context, ref, to, step.letter!);
+          case FamilyDo.word || FamilyDo.pass:
+            _open(const FamilyWordScreen());
+          case FamilyDo.vote:
+            _open(const GoalVoteScreen());
+          case FamilyDo.hello:
+            _open(PlotScreen(uid: step.uid!));
         }
-        final to = family.member(line.uid);
-        final letter = line.letter;
-        if (to != null && letter != null) sendLetter(context, ref, to, letter);
       },
-      onInvite: lines.length == 1 ? () => widget.onOpen(const FamilyCodeScreen()) : null,
-      below: [
-        FamilyWeekCard(
-          week: online.week,
-          me: me,
-          members: [for (final m in family.members) m.uid],
-          onTap: () => widget.onOpen(const GoalVoteScreen()),
-        ),
-        if (lantern != null) _TowardCard(card: lantern, onTap: openLantern),
-      ],
     );
   }
 
   /// A family sharing this phone.
-  Widget _onePhone(BuildContext context, {required DateTime now, required bool played, required String? word}) {
+  Widget _onePhone(DateTime now, String? word) {
     final players = ref.watch(playersProvider);
     ref.watch(familyWordProvider);
     final data = ref.read(familyWordProvider.notifier).today(now);
     final me = players.currentId;
-    bool playedBy(String id) => (data.guesses[id] ?? 0) > 0;
     final lines = [
       for (final p in [players.current, ...players.players.where((p) => p.id != me)])
         personLine(
@@ -201,157 +200,196 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
           isMe: p.id == me,
           name: p.name,
           region: _summaries[p.id]?.region,
-          played: playedBy(p.id),
+          played: (data.guesses[p.id] ?? 0) > 0,
         ),
     ];
     Player playerOf(String id) => players.byId(id) ?? players.current;
-    // Your own line goes to The family; anyone else's, to look at their village.
-    void open(PersonLine line) =>
-        _openThenRead(line.uid == me ? const FamilyScreen() : VisitVillageScreen(player: playerOf(line.uid)));
+    final waiting = ref.watch(fairWaitingGamesProvider);
+    void pass() => ref.read(playerPickedProvider.notifier).state = false;
+    // Handing it on only helps while someone still has a guess.
+    final guessers = players.players.any((p) => data.guessesLeft(p.id) > 0);
+    final card = word == null
+        ? null
+        : familyWordCard(
+            solved: data.solved,
+            guessesLeft: data.guessesLeft(me),
+            found: data.revealed.length,
+            total: word.length,
+            onePhone: guessers,
+          );
+    final step = familyStep(
+      me: me,
+      lines: lines,
+      turns: waiting.length,
+      turnLine: playTogetherLine(waiting),
+      word: card,
+      onePhone: true,
+    );
     return _page(
-      context,
       meId: me,
       title: 'Our family',
       streak: data.solved ? data.streak : 0,
-      word: word == null
-          ? null
-          : _Word(
-              word: word,
-              revealed: data.revealed,
-              solved: data.solved,
-              card: familyWordCard(
-                solved: data.solved,
-                guessesLeft: data.guessesLeft(me),
-                found: data.revealed.length,
-                total: word.length,
-                onePhone: true,
-              ),
-            ),
       lines: lines,
       playerOf: playerOf,
-      onPerson: open,
-      onSharedPerson: open,
-      onButton: (_) {},
+      // Yourself: The family. Anyone else: their village.
+      onPerson: (uid) => _open(uid == me ? const FamilyScreen() : VisitVillageScreen(player: playerOf(uid))),
+      step: step,
+      word: word,
+      shown: data.revealed,
+      solved: data.solved,
+      waiting: waiting.length,
+      third: _Tile(
+        key: const ValueKey('family-pass'),
+        label: 'Pass phone',
+        says: 'Pass the phone to someone else',
+        picture: const Icon(Icons.phonelink_ring_rounded, size: 44, color: WColors.grass),
+        onTap: pass,
+      ),
+      onStep: () {
+        switch (step.what) {
+          case FamilyDo.pass:
+            pass();
+          case FamilyDo.word:
+            _open(const FamilyWordScreen());
+          default:
+            _open(const FairScreen());
+        }
+      },
     );
   }
 
-  Widget _page(
-    BuildContext context, {
+  Widget _page({
     required String meId,
-    double lanternLit = 0,
-    VoidCallback? onLantern,
-    String? join,
-    VoidCallback? onLook,
     required String title,
     required int streak,
-    required _Word? word,
+    double lanternLit = 0,
+    VoidCallback? onLantern,
+    String? lanternLine,
     required List<PersonLine> lines,
     required Player Function(String uid) playerOf,
-    required ValueChanged<PersonLine> onPerson,
-    required ValueChanged<PersonLine> onSharedPerson,
-    required ValueChanged<PersonLine> onButton,
-    VoidCallback? onInvite,
-    List<Widget> below = const [],
+    required ValueChanged<String> onPerson,
+    required FamilyStep step,
+    required String? word,
+    required Set<int> shown,
+    required bool solved,
+    required int waiting,
+    required Widget third,
+    required VoidCallback onStep,
   }) {
     final pad = MediaQuery.paddingOf(context);
-    final games = playTogetherLine(ref.watch(fairWaitingGamesProvider));
-    // The page scrolls under The Climb, so one person a line until the family is big.
-    final shared = lines.length >= kBigFamily;
-    const gap = SizedBox(height: 12);
-    // Everyone has their own colour here, in the order they are listed.
-    final colors = {for (final (i, l) in lines.indexed) l.uid: kFaceColors[i % kFaceColors.length]};
-    Color colorOf(String uid) => colors[uid] ?? WColors.sun;
-    return ScrollConfiguration(
-      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-      child: SingleChildScrollView(
-        controller: _scroll,
-        // Clear of Home's bottom bars; The Climb's sky runs up under the top bar.
-        padding: EdgeInsets.only(bottom: pad.bottom + 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // The Climb (2026-12-21): everyone on the mountain, then today's
-            // word and games, the people, and the goals.
-            ClimbHero(
-              title: title,
-              topPadding: pad.top,
-              streak: streak,
-              lanternLit: lanternLit,
-              reduceMotion: ref.watch(settingsProvider).reduceMotion,
-              nextLine: _nextLine(lines.where((l) => l.uid == meId).firstOrNull?.region),
-              people: [
-                for (final l in lines)
-                  ClimbPerson(
-                    uid: l.uid,
-                    name: l.uid == meId ? 'You' : l.name,
-                    color: colorOf(l.uid),
-                    look: playerOf(l.uid).person,
-                    letter: playerOf(l.uid).initial,
-                    band: l.region,
-                    played: l.played,
-                    me: l.uid == meId,
-                  ),
-              ],
-              onPerson: (uid) {
-                final line = lines.where((l) => l.uid == uid).firstOrNull;
-                if (line != null) onPerson(line);
-              },
-              onLantern: onLantern,
-              layerLine: (band) {
-                final n = _wordsFor(band);
-                final here = lines.where((l) => climbStep(l.region) == climbStep(band)).length;
-                final who = here == 0
-                    ? 'Nobody here yet'
-                    : here == 1
-                        ? '1 of you here'
-                        : '$here of you here';
-                return '$n · $who';
-              },
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: WSize.screenPadding),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                const SizedBox(height: 6),
-                if (join != null) ...[_JoinCard(line: join, onLook: onLook!), const SizedBox(height: 10)],
-                GroupCard(children: [
-                  if (word != null)
-                    _WordRow(
-                      word: word,
-                      onTap: () => _openThenRead(const FamilyWordScreen()),
-                      onButton: switch (word.card.button) {
-                        WordButton.none => null,
-                        WordButton.play => widget.onPlay,
-                        WordButton.guess => () => widget.onOpen(const FamilyWordScreen()),
-                        WordButton.pass => () => ref.read(playerPickedProvider.notifier).state = false,
-                      },
-                    ),
-                  _GamesRow(line: games, onTap: () => _openThenRead(const FairScreen())),
-                ]),
-                gap,
-                const SectionHeading('OUR FAMILY'),
-                _PeopleCard(
-                  lines: lines,
-                  shared: shared,
-                  colorOf: colorOf,
-                  initialOf: (uid) => playerOf(uid).initial,
-                  onPerson: shared ? onSharedPerson : onPerson,
-                  onButton: onButton,
-                  onInvite: onInvite,
+    return LayoutBuilder(builder: (context, box) {
+      final free = box.maxHeight - pad.vertical;
+      return Column(children: [
+        // Everyone on the mountain, in all the room the rest leaves.
+        Expanded(
+          child: ClimbHero(
+            title: title,
+            topPadding: pad.top,
+            streak: streak,
+            lanternLit: lanternLit,
+            reduceMotion: ref.watch(settingsProvider.select((s) => s.reduceMotion)),
+            people: [
+              for (final (i, l) in lines.indexed)
+                ClimbPerson(
+                  uid: l.uid,
+                  name: l.uid == meId ? 'You' : l.name,
+                  color: _colors[i % _colors.length],
+                  look: playerOf(l.uid).person,
+                  letter: playerOf(l.uid).initial,
+                  band: l.region,
+                  played: l.played,
+                  me: l.uid == meId,
                 ),
-                if (below.isNotEmpty) ...[
-                  gap,
-                  const SectionHeading('GOALS'),
-                  GroupCard(children: below),
-                ],
+            ],
+            onPerson: onPerson,
+            onLantern: onLantern,
+            layerLine: (band) => (band == Band.cloudCap || band == Band.northPeak) && lanternLine != null
+                ? lanternLine
+                : _wordsFor(band),
+          ),
+        ),
+        ConstrainedBox(
+          // With very large text this part scrolls, so the mountain stays.
+          constraints: BoxConstraints(maxHeight: free * .64),
+          child: NotificationListener<Notification>(
+            onNotification: (_) => true,
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(WSize.screenPadding, 6, WSize.screenPadding, pad.bottom + 8),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                NextCard(
+                  key: const ValueKey('family-next'),
+                  picture: _picture(step, playerOf),
+                  title: step.title,
+                  text: step.text,
+                  below: step.what == FamilyDo.word && word != null ? _WordTiles(word: word, shown: shown) : null,
+                  button: ChunkyButton(
+                    key: const ValueKey('family-do'),
+                    label: step.button,
+                    kind: ChunkyKind.mode,
+                    modeColor: WColors.sun,
+                    size: ChunkySize.big,
+                    expand: true,
+                    onPressed: onStep,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                IntrinsicHeight(
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Expanded(
+                      child: _Tile(
+                        key: const ValueKey('family-word-card'),
+                        label: 'Our word',
+                        says: word == null
+                            ? 'Our word'
+                            : solved
+                                ? 'Our word, found: $word'
+                                : 'Our word: ${shown.length} of ${word.length} letters found',
+                        done: solved,
+                        fill: word == null ? null : shown.length / word.length,
+                        picture: const _TwoTiles(),
+                        onTap: () => _open(const FamilyWordScreen()),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _Tile(
+                        key: const ValueKey('play-together'),
+                        label: 'Games',
+                        says: waiting == 0 ? 'Games' : 'Games, $waiting waiting for you',
+                        waiting: waiting,
+                        picture: Image.asset(kRaftPicture, height: 54, cacheHeight: 216),
+                        onTap: () => _open(const FairScreen()),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(child: third),
+                  ]),
+                ),
               ]),
             ),
-          ],
+          ),
         ),
-      ),
-    );
+      ]);
+    });
   }
 
-  /// The words a layer asks for, at your word level.
+  Widget _picture(FamilyStep step, Player Function(String uid) playerOf) {
+    Widget icon(IconData icon, Color color) => Icon(icon, size: 50, color: color);
+    if (step.uid case final uid?) {
+      final who = playerOf(uid);
+      return PersonFace(look: who.person, letter: who.initial, size: 68);
+    }
+    return switch (step.what) {
+      FamilyDo.join || FamilyDo.invite => icon(Icons.group_add_rounded, WColors.grass),
+      FamilyDo.pane => icon(Icons.wb_incandescent, WColors.sun),
+      FamilyDo.word => const _TwoTiles(),
+      FamilyDo.pass => icon(Icons.phonelink_ring_rounded, WColors.grass),
+      FamilyDo.vote => icon(Icons.flag_rounded, WColors.brick),
+      _ => Image.asset(kRaftPicture, cacheHeight: 272),
+    };
+  }
+
+  /// The words a layer of the mountain asks for, at your word level.
   String _wordsFor(Band band) {
     if (band == Band.sunnyShore) return 'Where every village starts';
     if (band == Band.cloudCap) return 'Opens when the family is joined';
@@ -359,52 +397,10 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
     final len = minLength(IslandMap.ringForBand(band), ref.read(settingsProvider).wordLevel);
     return '$len-letter words';
   }
-
-  /// Under the mountain: where you are, and the next layer's word length.
-  String _nextLine(Band? band) {
-    final step = climbStep(band);
-    if (step == kClimbLayers.length - 1) return 'You made it! Help everyone up';
-    final next = kClimbLayers[step + 1];
-    final how = _wordsFor(next);
-    return 'Next: ${next.displayName} · ${how[0].toLowerCase()}${how.substring(1)}';
-  }
 }
 
-/// A yellow-or-plain card's small capitals.
-class _Label extends StatelessWidget {
-  const _Label(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Text(text, style: WText.label);
-}
-
-final _cardTitle = WText.heading.copyWith(fontSize: 19);
-const _cardPadding = EdgeInsets.symmetric(horizontal: 12, vertical: 6);
-
-/// Someone is asking to join (only grown-ups are told).
-class _JoinCard extends StatelessWidget {
-  const _JoinCard({required this.line, required this.onLook});
-
-  final String line;
-  final VoidCallback onLook;
-
-  @override
-  Widget build(BuildContext context) => ChunkyCard(
-        color: WColors.skyTint,
-        padding: _cardPadding,
-        child: Row(children: [
-          Expanded(child: Text(line, style: _cardTitle)),
-          const SizedBox(width: WSize.gap2),
-          ChunkyButton(label: 'Look', onPressed: onLook),
-        ]),
-      );
-}
-
-/// The family's name, and the days in a row.
-/// Everyone's colours on the Family page, in the order they are listed.
-const kFaceColors = [
+/// Everyone's colour on the mountain, in the order they are listed.
+const _colors = [
   WColors.sun,
   WColors.sky,
   WColors.coral,
@@ -415,476 +411,134 @@ const kFaceColors = [
   Color(0xFF80CBC4),
 ];
 
-/// A person's round face: their first letter on their colour, with a green
-/// tick once they have played today.
-class Face extends StatelessWidget {
-  const Face({super.key, required this.name, required this.color, this.played = false, this.size = 44});
-
-  /// Their first letter (yours, not "M" for "Me").
-  final String name;
-  final Color color;
-  final bool played;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: Stack(clipBehavior: Clip.none, children: [
-            Container(
-              width: size,
-              height: size,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: color,
-                shape: BoxShape.circle,
-                border: Border.all(color: WColors.ink, width: size >= 60 ? WSize.outline : WSize.outlineSmall),
-              ),
-              child: Text(
-                name.isEmpty ? '?' : name.characters.first.toUpperCase(),
-                textScaler: TextScaler.noScaling,
-                style: TextStyle(fontFamily: WFonts.display, fontSize: size * 0.52, color: WColors.ink, height: 1.0),
-              ),
-            ),
-            if (played)
-              Positioned(
-                right: -3,
-                bottom: -3,
-                child: Container(
-                  width: size * 0.42,
-                  height: size * 0.42,
-                  decoration: BoxDecoration(
-                    color: WColors.grass,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: WColors.white, width: 2),
-                  ),
-                  child: Icon(Icons.check_rounded, color: WColors.white, size: size * 0.3),
-                ),
-              ),
-          ]),
-        ),
-      );
-}
-
-/// A letter of the family word that nobody has found yet.
-class _BlankTile extends StatelessWidget {
-  const _BlankTile();
-
-  @override
-  Widget build(BuildContext context) => Container(
-        decoration: BoxDecoration(
-          color: WColors.boardCell,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: WColors.muted, width: 2),
-        ),
-        alignment: Alignment.center,
-        child: Text('?', textScaler: TextScaler.noScaling, style: WText.button.copyWith(color: WColors.muted)),
-      );
-}
-
-/// The way into the Letter Fair, with a little badge for each game.
-class _GamesRow extends StatelessWidget {
-  const _GamesRow({required this.line, required this.onTap});
-  final String line;
-  final VoidCallback onTap;
-
-  static const _games = [
-    (Icons.water, Color(0xFF86C5E8)), // Word Bridge
-    (Icons.local_drink, WColors.coral), // Bottle Words
-    (Icons.flutter_dash, WColors.sun), // Duck Pond
-    (Icons.air, WColors.lilac), // Big Balloon
-  ];
-
-  @override
-  Widget build(BuildContext context) => HomeRow(
-        key: const ValueKey('play-together'),
-        // Four of the Fair's games, in a little bunch.
-        leading: ExcludeSemantics(
-          child: SizedBox(
-            width: RowIcon.size,
-            height: RowIcon.size,
-            child: Stack(children: [
-              for (final (i, (icon, color)) in _games.indexed)
-                Positioned(
-                  left: (i % 2) * RowIcon.size / 2,
-                  top: (i ~/ 2) * RowIcon.size / 2,
-                  child: Container(
-                    width: RowIcon.size / 2,
-                    height: RowIcon.size / 2,
-                    decoration: BoxDecoration(
-                      color: color,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: WColors.ink, width: 1.5),
-                    ),
-                    child: Icon(icon, color: WColors.ink, size: RowIcon.size * 0.28),
-                  ),
-                ),
-            ]),
-          ),
-        ),
-        title: 'Play a game together',
-        subtitle: line,
-        onTap: onTap,
-      );
-}
-
-class _Word {
-  const _Word({required this.word, required this.revealed, required this.solved, required this.card});
+/// The family word so far: its letters, and an empty box for each still hidden.
+class _WordTiles extends StatelessWidget {
+  const _WordTiles({required this.word, required this.shown});
 
   final String word;
-  final Set<int> revealed;
-  final bool solved;
-  final ({String line, WordButton button}) card;
-
-  /// "C _ A _ _".
-  String get slots => [for (var i = 0; i < word.length; i++) solved || revealed.contains(i) ? word[i] : '_'].join(' ');
-}
-
-class _WordRow extends StatelessWidget {
-  const _WordRow({required this.word, required this.onTap, required this.onButton});
-
-  final _Word word;
-  final VoidCallback onTap;
-  final VoidCallback? onButton;
-
-  @override
-  Widget build(BuildContext context) {
-    final button = onButton;
-    return GestureDetector(
-      key: const ValueKey('family-word-card'),
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const _Label("TODAY'S FAMILY WORD"),
-          Row(children: [
-            Expanded(
-              child: Semantics(
-                label: word.solved
-                    ? 'Family word found: ${word.word}'
-                    : 'Family word, ${word.word.length} letters: ${word.slots}',
-                excludeSemantics: true,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      for (var i = 0; i < word.word.length; i++)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 4),
-                          child: SizedBox(
-                            width: 40,
-                            height: 40,
-                            child: word.solved || word.revealed.contains(i)
-                                ? LetterTile(letter: word.word[i])
-                                : const _BlankTile(),
-                          ),
-                        ),
-                    ]),
-                  ),
-                ),
-              ),
-            ),
-            if (button != null) ...[
-              const SizedBox(width: WSize.gap2),
-              ChunkyButton(
-                label: switch (word.card.button) {
-                  WordButton.play => 'Play',
-                  WordButton.guess => 'Guess',
-                  WordButton.pass => 'Pass',
-                  WordButton.none => '',
-                },
-                onPressed: button,
-              ),
-            ],
-          ]),
-          Text(word.card.line, style: HomeRow.subtitleStyle),
-        ]),
-      ),
-    );
-  }
-}
-
-/// The family: one line each, or two names to a line when there are many.
-class _PeopleCard extends StatelessWidget {
-  const _PeopleCard({
-    required this.lines,
-    required this.shared,
-    required this.colorOf,
-    required this.initialOf,
-    required this.onPerson,
-    required this.onButton,
-    this.onInvite,
-  });
-
-  final List<PersonLine> lines;
-  final bool shared;
-  final Color Function(String uid) colorOf;
-  final String Function(String uid) initialOf;
-  final ValueChanged<PersonLine> onPerson;
-  final ValueChanged<PersonLine> onButton;
-
-  /// Set when you are alone in the family.
-  final VoidCallback? onInvite;
-
-  @override
-  Widget build(BuildContext context) {
-    final rows = <Widget>[
-      if (shared)
-        for (var i = 0; i < lines.length; i += 2)
-          Row(children: [
-            for (var j = i; j < i + 2; j++) ...[
-              if (j > i) const SizedBox(width: WSize.gap3),
-              Expanded(
-                child: j < lines.length
-                    ? _SharedCell(
-                        line: lines[j],
-                        initial: initialOf(lines[j].uid),
-                        color: colorOf(lines[j].uid),
-                        onTap: () => onPerson(lines[j]))
-                    : const SizedBox.shrink(),
-              ),
-            ],
-          ])
-      else
-        for (final line in lines)
-          _PersonRow(
-            line: line,
-            initial: initialOf(line.uid),
-            color: colorOf(line.uid),
-            onTap: () => onPerson(line),
-            onButton: () => onButton(line),
-          ),
-      if (onInvite != null) _InviteRow(onTap: onInvite!),
-    ];
-    return GroupCard(children: rows);
-  }
-}
-
-class _PersonRow extends StatelessWidget {
-  const _PersonRow(
-      {required this.line, required this.initial, required this.color, required this.onTap, required this.onButton});
-
-  final PersonLine line;
-  final String initial;
-  final Color color;
-  final VoidCallback onTap;
-  final VoidCallback onButton;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      key: ValueKey('person-${line.uid}'),
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 60),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 7),
-          child: Row(children: [
-            Expanded(
-              child: Semantics(
-                button: true,
-                label: '${line.name}. ${line.text}',
-                excludeSemantics: true,
-                onTap: onTap,
-                child: Row(children: [
-                  Face(name: initial, color: color, played: line.played, size: RowIcon.size),
-                  const SizedBox(width: WSize.gap3),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(line.name, style: HomeRow.titleStyle),
-                      Text(line.text, style: HomeRow.subtitleStyle),
-                    ]),
-                  ),
-                ]),
-              ),
-            ),
-            const SizedBox(width: WSize.gap2),
-            if (line.button == PersonButton.none)
-              const Icon(Icons.chevron_right, color: WColors.ink)
-            else
-              ChunkyButton(
-                label: line.button == PersonButton.open ? 'Open' : 'Send',
-                kind: ChunkyKind.mode,
-                modeColor: WColors.sun,
-                onPressed: onButton,
-              ),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
-/// Half a line in a big family: circle, name and a short region.
-class _SharedCell extends StatelessWidget {
-  const _SharedCell({required this.line, required this.initial, required this.color, required this.onTap});
-
-  final PersonLine line;
-  final String initial;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final region = line.region;
-    final short = region == null ? null : shortRegionName(region);
-    Widget fitted(String text, TextStyle style) => FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(text, maxLines: 1, style: style),
-        );
-    return Semantics(
-      button: true,
-      label: [line.name, if (short != null) short, if (line.waiting) 'Something is waiting'].join('. '),
-      excludeSemantics: true,
-      onTap: onTap,
-      child: GestureDetector(
-        key: ValueKey('person-${line.uid}'),
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: WSize.tapTarget),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 2),
-            child: Row(children: [
-              Stack(clipBehavior: Clip.none, children: [
-                Face(name: initial, color: color, played: line.played, size: 34),
-                if (line.waiting)
-                  Positioned(
-                    right: -4,
-                    top: -4,
-                    child: Container(
-                      key: ValueKey('waiting-${line.uid}'),
-                      width: 15,
-                      height: 15,
-                      decoration: BoxDecoration(
-                        color: WColors.brick,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: WColors.white, width: 2),
-                      ),
-                    ),
-                  ),
-              ]),
-              const SizedBox(width: WSize.gap2),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    fitted(line.name, WText.heading.copyWith(fontSize: 18)),
-                    if (short != null) fitted(short, WText.label.copyWith(height: 1.2)),
-                  ],
-                ),
-              ),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _InviteRow extends StatelessWidget {
-  const _InviteRow({required this.onTap});
-
-  final VoidCallback onTap;
+  final Set<int> shown;
 
   @override
   Widget build(BuildContext context) => Semantics(
-        button: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 52),
-            child: Row(children: [
-              Expanded(child: Text('Invite your family', style: _cardTitle)),
-              const Icon(Icons.chevron_right, color: WColors.ink),
-            ]),
-          ),
+        label: [for (var i = 0; i < word.length; i++) shown.contains(i) ? word[i] : 'hidden'].join(', '),
+        excludeSemantics: true,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            for (var i = 0; i < word.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: SizedBox.square(
+                  dimension: 28,
+                  child: shown.contains(i)
+                      ? LetterTile(letter: word[i], fontSize: 18)
+                      : DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: WColors.white,
+                            border: Border.all(color: WColors.muted, width: 1.5),
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                        ),
+                ),
+              ),
+          ]),
         ),
       );
 }
 
-/// This week's goal, from day one.
-class FamilyWeekCard extends StatelessWidget {
-  const FamilyWeekCard({super.key, required this.week, required this.me, required this.members, required this.onTap});
-
-  final FamilyWeek? week;
-  final String me;
-  final List<String> members;
-  final VoidCallback onTap;
+/// Two letter tiles, one still a question: the family word.
+class _TwoTiles extends StatelessWidget {
+  const _TwoTiles();
 
   @override
-  Widget build(BuildContext context) {
-    final week = this.week;
-    const icon = RowIcon(icon: Icons.flag_rounded, color: WColors.sunTint);
-    if (week == null) {
-      return const HomeRow(leading: icon, title: 'This week', subtitle: "This week's goal is on its way.");
-    }
-    final goal = week.goal;
-    if (goal == null) {
-      final mine = week.picks.containsKey(me);
-      final voted = members.where(week.picks.containsKey).length;
-      return HomeRow(
-        leading: icon,
-        title: 'Pick our family goal',
-        subtitle: mine ? '$voted of ${members.length} voted' : '+$kGoalCoins coins each when done',
-        // The whole line is the button; the chip says what it does.
-        trailing: RowChip(text: mine ? 'Change' : 'Vote', color: mine ? WColors.card : WColors.sun),
-        onTap: onTap,
+  Widget build(BuildContext context) => SizedBox(
+        width: 62,
+        height: 50,
+        child: Stack(children: [
+          Positioned(
+              left: 0,
+              top: 2,
+              child: Transform.rotate(
+                  angle: -.12, child: const SizedBox.square(dimension: 34, child: LetterTile(letter: 'W', fontSize: 22)))),
+          Positioned(
+              right: 0,
+              bottom: 0,
+              child: Transform.rotate(
+                  angle: .1, child: const SizedBox.square(dimension: 34, child: LetterTile(letter: '?', fontSize: 22)))),
+        ]),
       );
-    }
-    final total = math.min(week.total, week.target);
-    final bar = ClipRRect(
-      borderRadius: BorderRadius.circular(6),
-      child: LinearProgressIndicator(
-        value: week.done || week.target == 0 ? 1 : total / week.target,
-        minHeight: 10,
-        color: WColors.grass,
-        backgroundColor: WColors.boardCell,
-      ),
-    );
-    return HomeRow(
-      leading: icon,
-      title: goalTitle(goal, week.target),
-      subtitleWidget: Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: week.done
-            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                bar,
-                const SizedBox(height: 2),
-                Text('Done! +$kGoalCoins coins each', style: HomeRow.subtitleStyle),
-              ])
-            : Row(children: [
-                Expanded(child: bar),
-                const SizedBox(width: WSize.gap2),
-                Text('$total of ${week.target}', style: HomeRow.subtitleStyle),
-              ]),
-      ),
-      onTap: onTap,
-    );
-  }
 }
 
-/// The card that grows with the family: roads, the clouds, the Great Lantern.
-class _TowardCard extends StatelessWidget {
-  const _TowardCard({required this.card, required this.onTap});
+/// A big picture with one word under it: a green tick once it is done, a red
+/// number when something waits, a bar for how far it is.
+class _Tile extends StatelessWidget {
+  const _Tile({
+    super.key,
+    required this.label,
+    required this.says,
+    required this.picture,
+    required this.onTap,
+    this.done = false,
+    this.waiting = 0,
+    this.fill,
+  });
 
-  final LanternCard card;
-  final VoidCallback onTap;
+  final String label;
+
+  /// For a screen reader.
+  final String says;
+  final Widget picture;
+  final VoidCallback? onTap;
+  final bool done;
+  final int waiting;
+
+  /// How far it is, 0 to 1 (no bar when null, or once it is done).
+  final double? fill;
 
   @override
-  Widget build(BuildContext context) => HomeRow(
-        key: const ValueKey('toward-the-lantern'),
-        leading: const RowIcon(icon: Icons.wb_incandescent, color: WColors.sunTint),
-        title: card.title,
-        subtitle: card.line,
-        onTap: card.opensLantern ? onTap : null,
+  Widget build(BuildContext context) => Semantics(
+        label: says,
+        button: true,
+        excludeSemantics: true,
+        onTap: onTap,
+        child: Stack(clipBehavior: Clip.none, children: [
+          Positioned.fill(
+            child: ChunkyCard(padding: EdgeInsets.zero, onTap: onTap ?? () {}, child: const SizedBox.expand()),
+          ),
+          IgnorePointer(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 10, 8, 14),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
+                SizedBox(height: 56, width: double.infinity, child: Center(child: picture)),
+                const SizedBox(height: 4),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(label, maxLines: 1, style: WText.buttonSmall.copyWith(color: WColors.ink)),
+                ),
+                if (fill case final f? when !done)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 5, 10, 0),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                          value: f.clamp(0.0, 1.0), minHeight: 8, color: WColors.grass, backgroundColor: WColors.boardCell),
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+          if (done)
+            const Positioned(
+              right: -4,
+              top: -6,
+              child: DecoratedBox(
+                key: ValueKey('tile-done'),
+                decoration: BoxDecoration(color: WColors.grass, shape: BoxShape.circle),
+                child: Padding(padding: EdgeInsets.all(3), child: Icon(Icons.check_rounded, size: 22, color: WColors.white)),
+              ),
+            )
+          else if (waiting > 0)
+            Positioned(right: -4, top: -8, child: WaitingDot(waiting)),
+        ]),
       );
 }

@@ -80,7 +80,6 @@ void main() {
         title: 'Our family',
         people: [_p('me', Band.meadow, me: true), _p('leo', Band.whisperWoods, played: true)],
         onPerson: (uid) => opened = uid,
-        nextLine: 'next',
         now: DateTime(2026, 12, 21, 12),
       ),
     );
@@ -103,13 +102,11 @@ void main() {
       ClimbHero(
         title: 'Our family',
         people: [_p('me', Band.meadow, me: true), _p('leo', Band.ribbonRiver)],
-        nextLine: 'next',
         now: DateTime(2026, 12, 21, 12),
       ),
     );
     expect(find.byKey(const ValueKey('climb-news')), findsOneWidget);
     expect(find.text('LEO reached Ribbon River!'), findsOneWidget);
-    expect(find.byKey(const ValueKey('climb-next')), findsNothing);
   });
 
   testWidgets('a tap on a layer names it and its words', (tester) async {

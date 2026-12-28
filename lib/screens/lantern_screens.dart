@@ -298,7 +298,9 @@ class GoalVoteScreen extends ConsumerWidget {
         Text(
           decided == null
               ? 'The whole family works on it together. Finish it and everyone gets $kGoalCoins coins.'
-              : "It's decided: ${goalTitle(decided, week.target)}. Everyone's play counts.",
+              : week.done
+                  ? 'Done! +$kGoalCoins coins each'
+                  : '${week.total} of ${week.target} so far. Everyone helps just by playing!',
           style: WText.body.copyWith(fontSize: 17),
         ),
         const SizedBox(height: WSize.gap3),

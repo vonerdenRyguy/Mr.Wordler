@@ -110,8 +110,7 @@ extension FirstTipText on FirstTip {
             icon: Icons.storefront_rounded),
         FirstTip.family => const FirstTipInfo(
             title: 'Your family',
-            text: "Everyone stands on the region they've reached. Tap someone or a layer, and climb together "
-                'to the Lantern at the top!',
+            text: "The big button says what to do next. Tap someone on the mountain to say hi or visit them!",
             icon: Icons.groups_rounded),
         FirstTip.villagerAsk => const FirstTipInfo(
             title: 'Someone needs a hand!',

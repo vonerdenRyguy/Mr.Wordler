@@ -1,4 +1,4 @@
-// spec-24: what the plain Family page says. Everything here is worked out from
+// spec-24: what the Family page says. Everything here is worked out from
 // data alone (no widgets), so tests can check the words.
 
 import '../explore/fog.dart';
@@ -51,25 +51,12 @@ Band? savedRegion(VillageSaveData saved, {required int rackSize}) {
   );
 }
 
-/// A region's name where two people share a line.
-String shortRegionName(Band band) => switch (band) {
-      Band.sunnyShore => 'Shore',
-      Band.meadow => 'Meadow',
-      Band.whisperWoods => 'Woods',
-      Band.ribbonRiver => 'River',
-      Band.ruinHills => 'Hills',
-      Band.echoMountains => 'Mountains',
-      Band.cloudCap => 'Cloud Cap',
-      Band.northPeak => 'Peak',
-      Band.deep => 'Shore',
-    };
-
 /// Whether [band] is as far up as [target], or further.
 bool hasReached(Band? band, Band target) => band != null && band.index <= target.index;
 
 // ---- One person's line ------------------------------------------------------
 
-/// The button at the right end of a person's line; with none it is an arrow.
+/// What someone's news asks you to do.
 enum PersonButton { none, open, send }
 
 class PersonLine {
@@ -80,7 +67,6 @@ class PersonLine {
     this.region,
     this.button = PersonButton.none,
     this.letter,
-    this.waiting = false,
     this.played = false,
   });
 
@@ -89,7 +75,7 @@ class PersonLine {
   /// "Me" on your own line.
   final String name;
 
-  /// The small line under the name.
+  /// What they did or need, to follow their name.
   final String text;
 
   /// How far they have climbed; null when nothing says yet.
@@ -99,10 +85,6 @@ class PersonLine {
 
   /// The letter [PersonButton.send] sends.
   final String? letter;
-
-  /// A gift, a cheer or a request is waiting (the red dot where two people
-  /// share a line).
-  final bool waiting;
 
   /// They have played today (a green tick on their face).
   final bool played;
@@ -122,7 +104,6 @@ PersonLine personLine({
 }) {
   var status = played ? 'guessed today' : 'no guess yet';
   var button = PersonButton.none;
-  var waiting = false;
   if (isMe) {
     if (wants != null) status = 'you asked for ${withArticle(wants)}';
   } else if (news.isNotEmpty) {
@@ -132,20 +113,17 @@ PersonLine personLine({
             ? 'sent you ${withArticle(news.single.letter ?? '')}'
             : 'cheered you';
     button = PersonButton.open;
-    waiting = true;
   } else if (wants != null) {
     status = 'needs ${withArticle(wants)}';
     if (canSend) button = PersonButton.send;
-    waiting = true;
   }
   return PersonLine(
     uid: uid,
     name: isMe ? 'Me' : name,
-    text: region == null ? '${status[0].toUpperCase()}${status.substring(1)}' : '${region.displayName} · $status',
+    text: status,
     region: region,
     button: button,
     letter: button == PersonButton.send ? wants : null,
-    waiting: waiting,
     played: played,
   );
 }
@@ -183,7 +161,7 @@ List<PersonLine> familyLines({
 
 // ---- Today's family word -----------------------------------------------------
 
-enum WordButton { none, play, guess, pass }
+enum WordButton { none, guess, pass }
 
 /// The one line under the family word, and its button (spec-38: a shared
 /// guessing game). [guessesLeft] is the person holding the phone's; [found] and
@@ -245,9 +223,6 @@ class LanternCard {
   final LanternStage stage;
   final String title;
   final String line;
-
-  /// Tapping it opens the Great Lantern, once the clouds are open.
-  bool get opensLantern => stage == LanternStage.open || stage == LanternStage.shines;
 }
 
 /// "Sam", "Nana and Sam", "Nana, Sam and Leo".

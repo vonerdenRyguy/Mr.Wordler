@@ -72,7 +72,7 @@ import 'today_view.dart';
 import '../shop/shop_controller.dart';
 import 'word_level_screen.dart';
 import '../ui/reward_moment.dart';
-import 'me_climb.dart';
+import 'me_map.dart';
 import '../reminders/reminder_controller.dart';
 import '../reminders/game_notes_watch.dart' show FairOpen;
 import '../reminders/reminder_screens.dart' show askAboutGames, askAboutReminders;
@@ -1049,7 +1049,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     }
 
     final pages = <Widget>[
-      MeClimb(
+      MeMap(
         save: _saved,
         clock: _clock,
         playerName: players.current.name,
@@ -1059,7 +1059,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
             : ref.watch(openAsksProvider).keys.where((id) => _saved!.villagers.byId(id) != null).length,
         look: players.current.person,
         letter: players.current.initial,
-        onRename: _dressMe,
+        onDress: _dressMe,
         dressKey: _dressKey,
         nextKey: _nextKey,
         onVillagers: _openVillagers,
@@ -1093,7 +1093,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
           clock: _clock,
           child: FamilyPageView(
             onOpen: _open,
-            onPlay: () => _openDaily(playedToday),
             onGoToPane: (cell) => _open(InfiniteEstateScreen(focusCell: cell, planet: _planet)),
           ),
         ),

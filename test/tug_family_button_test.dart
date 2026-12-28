@@ -1,4 +1,4 @@
-// spec-25 commit 6: "Play a game together" on the Family page.
+// The Games picture on the Family page, and its card when it is your turn.
 
 import 'dart:convert';
 
@@ -69,19 +69,20 @@ void main() {
 
   for (final size in const [Size(390, 844), Size(411, 891)]) {
     for (final people in [2, 4]) {
-      testWidgets('one phone, $people people: under the family word ($size)', (tester) async {
+      testWidgets('one phone, $people people: a game waits, and both ways lead to it ($size)', (tester) async {
         await pumpHome(tester, {
           'playersData': _players(people),
           FairPhoneTugController.prefsKey: jsonEncode([_fromSam('tf1').toJson()]),
         }, size);
         final card = find.byKey(const ValueKey('play-together'));
-        expect(find.text('Play a game together'), findsOneWidget);
-        expect(find.text('Sam has played, your turn'), findsOneWidget);
-        expect(tester.getRect(card).top,
-            greaterThanOrEqualTo(tester.getRect(find.byKey(const ValueKey('family-word-card'))).bottom));
-        expect(tester.getRect(card).height, greaterThanOrEqualTo(48));
+        expect(find.bySemanticsLabel('Games, 1 waiting for you'), findsOneWidget);
+        expect(find.text('Your turn!'), findsOneWidget);
+        expect(find.text('Sam has played, your turn.'), findsOneWidget);
         expect(tester.takeException(), isNull);
-        await tester.ensureVisible(card);
+        await tester.tap(find.byKey(const ValueKey('family-do')));
+        await tester.pumpAndSettle();
+        expect(find.byType(FairScreen), findsOneWidget);
+        await tester.pageBack();
         await tester.pumpAndSettle();
         await tester.tap(card);
         await tester.pumpAndSettle();
@@ -93,6 +94,6 @@ void main() {
 
   testWidgets('no family, no button', (tester) async {
     await pumpHome(tester, {}, const Size(411, 891));
-    expect(find.text('Play a game together'), findsNothing);
+    expect(find.byKey(const ValueKey('play-together')), findsNothing);
   });
 }

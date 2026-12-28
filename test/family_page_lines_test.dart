@@ -95,11 +95,6 @@ void main() {
       expect(found, [Band.meadow, Band.meadow]);
     });
 
-    test('every region has a short name', () {
-      expect([for (final b in Band.values.where((b) => b != Band.deep)) shortRegionName(b)],
-          ['Peak', 'Cloud Cap', 'Mountains', 'Hills', 'River', 'Woods', 'Meadow', 'Shore']);
-    });
-
     test('reaching a region includes everything past it', () {
       expect(hasReached(null, Band.ruinHills), isFalse);
       expect(hasReached(Band.ribbonRiver, Band.ruinHills), isFalse);
@@ -146,46 +141,44 @@ void main() {
       final l = lines(today: const FamilyDay(guesses: {'s': 1, 'me': 2}), playedHere: true);
       expect([for (final p in l) p.name], ['Me', 'Nana', 'Sam']);
       expect([for (final p in l) p.text], [
-        'Meadow · guessed today',
-        'Ruin Hills · no guess yet',
-        'Whisper Woods · guessed today',
+        'guessed today',
+        'no guess yet',
+        'guessed today',
       ]);
-      expect(l.every((p) => p.button == PersonButton.none && !p.waiting), isTrue);
+      expect(l.every((p) => p.button == PersonButton.none), isTrue);
     });
 
     test('no land shared yet: only played or not', () {
-      expect(lines(far: const {})[1].text, 'No guess yet');
-      expect(lines(far: const {}, notes: [gift('g', 'R')])[1].text, 'Sent you an R');
+      expect(lines(far: const {})[1].text, 'no guess yet');
+      expect(lines(far: const {}, notes: [gift('g', 'R')])[1].text, 'sent you an R');
     });
 
     test('a new gift, a new cheer, several', () {
       final nana = lines(notes: [gift('g', 'R')])[1];
-      expect(nana.text, 'Ruin Hills · sent you an R');
+      expect(nana.text, 'sent you an R');
       expect(nana.button, PersonButton.open);
-      expect(nana.waiting, isTrue);
-      expect(lines(notes: [cheer('c')])[1].text, 'Ruin Hills · cheered you');
+      expect(lines(notes: [cheer('c')])[1].text, 'cheered you');
       expect(lines(notes: [gift('g', 'R'), gift('h', 'B'), cheer('c')])[1].text,
-          'Ruin Hills · sent you 3 things');
+          'sent you 3 things');
     });
 
     test("looked at: the arrow is back; someone else's gifts are not yours", () {
       final seen = lines(notes: [gift('g', 'R')], seen: {'g'})[1];
       expect(seen.button, PersonButton.none);
-      expect(seen.text, 'Ruin Hills · no guess yet');
+      expect(seen.text, 'no guess yet');
       expect(lines(notes: [gift('g', 'R', to: 's')])[1].button, PersonButton.none);
     });
 
     test('a request: Send, or the arrow with no letters left', () {
       final who = [members[0], members[1], asking(members[2], 'E')];
       var sam = lines(who: who)[2];
-      expect(sam.text, 'Whisper Woods · needs an E');
+      expect(sam.text, 'needs an E');
       expect(sam.button, PersonButton.send);
       expect(sam.letter, 'E');
       final spent = [for (var i = 0; i < kGiftsPerDay; i++) gift('x$i', 'A', from: 'me', to: 'n')];
       sam = lines(who: who, notes: spent)[2];
-      expect(sam.text, 'Whisper Woods · needs an E');
+      expect(sam.text, 'needs an E');
       expect(sam.button, PersonButton.none);
-      expect(sam.waiting, isTrue);
     });
 
     test('a gift comes before a request; once seen the request shows', () {
@@ -194,16 +187,15 @@ void main() {
       expect(nana.button, PersonButton.open);
       nana = lines(who: who, notes: [gift('g', 'R')], seen: {'g'})[1];
       expect(nana.button, PersonButton.send);
-      expect(nana.text, 'Ruin Hills · needs a B');
+      expect(nana.text, 'needs a B');
     });
 
     test('your own line says what you asked for, until someone sends it', () {
       final who = [members[0], asking(members[1], 'E'), members[2]];
       final me = lines(who: who)[0];
-      expect(me.text, 'Meadow · you asked for an E');
+      expect(me.text, 'you asked for an E');
       expect(me.button, PersonButton.none);
-      expect(me.waiting, isFalse);
-      expect(lines(who: who, notes: [gift('g', 'E', from: 's', to: 'me')])[0].text, 'Meadow · no guess yet');
+      expect(lines(who: who, notes: [gift('g', 'E', from: 's', to: 'me')])[0].text, 'no guess yet');
     });
   });
 
@@ -277,7 +269,6 @@ void main() {
     test('the Hills: no roads, your road, other people\'s road', () {
       var c = card(regions: hills)!;
       expect(words(c), ['No roads yet', "Spell a word that touches a family member's letters."]);
-      expect(c.opensLantern, isFalse);
       c = card(regions: hills, roads: [road('me', 'n')])!;
       expect(words(c), ['Me and Nana have a road', "Sam doesn't have one yet."]);
       c = card(regions: hills, roads: [road('n', 's')])!;
@@ -314,7 +305,6 @@ void main() {
     test('clouds open: panes lit, and whose is dark', () {
       var c = card(planet: lit(['me', 'n']))!;
       expect(words(c), ['Great Lantern: 2 of 3 lit', "Sam's pane is still dark."]);
-      expect(c.opensLantern, isTrue);
       expect(card(planet: lit(['n', 's']))!.line, 'Your pane is still dark.');
       expect(card(planet: lit(['n']))!.line, '2 panes are still dark.');
     });
@@ -322,7 +312,6 @@ void main() {
     test('all lit', () {
       final c = card(planet: lit(['me', 'n', 's']).copyWith(lanternLit: true))!;
       expect(words(c), ['The Lantern shines!', 'More of Letterra is coming.']);
-      expect(c.opensLantern, isTrue);
     });
   });
 

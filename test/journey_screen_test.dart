@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:namer_app/screens/journey_screen.dart' show stopsFromSave;
-import 'package:namer_app/screens/me_climb.dart';
-import 'package:namer_app/settings/word_level.dart';
+import 'package:namer_app/screens/me_map.dart';
 import 'package:namer_app/village/magic_word.dart';
 import 'package:namer_app/village/village_save.dart';
 import 'package:namer_app/letterra/planet.dart';
@@ -24,30 +22,33 @@ Future<void> _open(WidgetTester tester, VillageSaveData save, {Size size = const
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(ProviderScope(child: MaterialApp(home: _Climb(save))));
+  await tester.pumpWidget(ProviderScope(child: MaterialApp(home: _Map(save))));
+  // It may start where you last were, and take you on after a moment.
+  await tester.pump(const Duration(milliseconds: 400));
   await tester.pumpAndSettle();
 }
 
-/// Your climb on its own, as Me shows it.
-class _Climb extends StatelessWidget {
-  const _Climb(this.save);
+void Function(Band) _onBuild = (_) {};
+
+/// Your map on its own, as Me shows it.
+class _Map extends StatelessWidget {
+  const _Map(this.save);
   final VillageSaveData save;
 
   @override
   Widget build(BuildContext context) =>
-      Scaffold(body: MeClimb(save: save, clock: const AlwaysStoppedAnimation(0), onBuild: (_) {}));
+      Scaffold(body: MeMap(save: save, clock: const AlwaysStoppedAnimation(0), onBuild: (band) => _onBuild(band)));
 }
 
 void main() {
   loreBookTests();
   testWidgets('a new village stands on the Shore; its list has clues, never the hidden words', (tester) async {
     await _open(tester, _save({}));
-    expect(find.text('Next: your first building'), findsOneWidget);
+    expect(find.text('Your first building'), findsOneWidget);
     await _island(tester, Band.sunnyShore);
     expect(find.byKey(const ValueKey('b-HUT')), findsOneWidget);
     expect(find.byKey(const ValueKey('build-HUT')), findsOneWidget);
     expect(find.text('0 of 4'), findsOneWidget);
-    expect(find.text('HUT'), findsNothing);
 
     // Another building's picture tells about that one instead.
     await tester.tap(find.byKey(const ValueKey('b-DOCK')));
@@ -67,8 +68,7 @@ void main() {
       () => tester.fling(card, const Offset(0, 300), 1200),
       () => tester.tapAt(const Offset(190, 120)),
     ]) {
-      await tester.tap(find.byKey(const ValueKey('climb-next')));
-      await tester.pumpAndSettle();
+      await _island(tester, Band.meadow);
       expect(card, findsOneWidget);
       expect(tester.getSize(card).height, lessThan(480));
       await close();
@@ -78,85 +78,119 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a swipe always comes to rest on an island', (tester) async {
+  /// The area in the middle.
+  String area(WidgetTester tester) => tester.widget<Text>(find.byKey(const ValueKey('map-area'))).data!;
+
+  testWidgets('a swipe always comes to rest on an area, one at a time', (tester) async {
     await _open(tester, _save({'HUT', 'WELL'}), size: const Size(384, 854));
-    final list = find.byKey(const ValueKey('climb'));
-    double at() => tester.state<ScrollableState>(find.descendant(of: list, matching: find.byType(Scrollable)).first).position.pixels;
-    final home = at();
-    // A little pull springs back; a flick goes one island up.
-    await tester.drag(list, const Offset(0, 40));
+    final map = find.byKey(const ValueKey('map'));
+    expect(area(tester), 'Meadow');
+    // A little pull springs back; a flick goes one area on.
+    await tester.drag(map, const Offset(-40, 0));
     await tester.pumpAndSettle();
-    expect(at(), closeTo(home, 1));
-    await tester.fling(list, const Offset(0, 60), 700);
+    expect(area(tester), 'Meadow');
+    await tester.fling(map, const Offset(-80, 0), 900);
     await tester.pumpAndSettle();
-    final step = home - at();
-    expect(step, closeTo(292 * 384 / 390, 2));
-    await tester.fling(list, const Offset(0, -60), 700);
+    expect(area(tester), 'Whisper Woods');
+    await tester.fling(map, const Offset(80, 0), 900);
     await tester.pumpAndSettle();
-    expect(at(), closeTo(home, 1));
+    expect(area(tester), 'Meadow');
   });
 
   testWidgets('the next island teases its buildings as shapes; the Lantern is on top', (tester) async {
     await _open(tester, _save({}));
+    Future<void> on() async {
+      await tester.tap(find.byKey(const ValueKey('map-on')));
+      await tester.pumpAndSettle();
+    }
+
+    await on();
+    await on();
     await _island(tester, Band.whisperWoods);
     expect(find.byKey(const ValueKey('shape-DEN')), findsOneWidget);
     expect(find.textContaining('4 new buildings wait here'), findsOneWidget);
     Navigator.of(tester.element(find.byKey(const ValueKey('shape-DEN')))).pop();
     await tester.pumpAndSettle();
+    for (var i = 0; i < 5; i++) {
+      await on();
+    }
+    expect(find.byKey(const ValueKey('map-on')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('island-peak')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('stop-peak')), findsOneWidget);
   });
 
-  testWidgets('a region with everything built says so', (tester) async {
-    await _open(tester, _save({for (final d in buildingsOf(Band.sunnyShore)) d.word}));
-    expect(find.text('4/4'), findsOneWidget);
+  testWidgets('all of the Shore built: on you go to the Meadow; all of that too, and it says where next', (tester) async {
+    final shore = {for (final d in buildingsOf(Band.sunnyShore)) d.word};
+    await _open(tester, _save({'HUT'}));
+    expect(area(tester), 'Sunny Shore');
+    await _open(tester, _save(shore));
+    expect(area(tester), 'Meadow');
+    await tester.tap(find.byKey(const ValueKey('map-back')));
+    await tester.pumpAndSettle();
+    expect(find.text('All built!'), findsNWidgets(2)); // under its name, and on the card
     await _island(tester, Band.sunnyShore);
-    expect(find.text('All built!'), findsOneWidget);
     expect(find.byKey(const ValueKey('build-HUT')), findsNothing);
+    Navigator.of(tester.element(find.byKey(const ValueKey('stop-sunnyShore')))).pop();
+    await tester.pumpAndSettle();
+    await _open(tester, _save({...shore, for (final d in buildingsOf(Band.meadow)) d.word}));
+    expect(find.textContaining('Now climb to Whisper Woods.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('map-build')), findsOneWidget);
   });
 
-  testWidgets('scrolled away, Back to me brings you home; two fingers show the whole climb', (tester) async {
+  testWidgets('one thing to do: the card builds here, and away from home it brings you back', (tester) async {
+    final built = <Band>[];
+    _onBuild = built.add;
+    addTearDown(() => _onBuild = (_) {});
     await _open(tester, _save({'HUT', 'WELL'}), size: const Size(411, 891));
-    expect(find.text('Next: 4 more to build here'), findsOneWidget);
-    final list = find.byKey(const ValueKey('climb'));
-    await tester.drag(list, const Offset(0, 900));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('climb-next')), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('climb-back')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('climb-next')), findsOneWidget);
+    expect(find.text('Build this next'), findsOneWidget);
+    expect(find.text('1 of 5 built'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('map-build')));
+    expect(built, [Band.meadow]);
 
-    final a = await tester.startGesture(const Offset(200, 250)), b = await tester.startGesture(const Offset(200, 600));
-    await a.moveTo(const Offset(200, 380));
-    await b.moveTo(const Offset(200, 480));
-    await a.up();
-    await b.up();
+    await tester.tap(find.byKey(const ValueKey('map-on')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('climb-whole')), findsOneWidget);
-    // Every island is there; a tap goes in on it.
-    await tester.tap(find.byKey(const ValueKey('island-ruinHills')));
+    expect(find.text('Not here yet'), findsOneWidget);
+    expect(find.byKey(const ValueKey('map-build')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('map-home')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('climb-whole')), findsNothing);
-    expect(find.text('Ruin Hills'), findsOneWidget);
-    expect(find.byKey(const ValueKey('climb-back')), findsOneWidget);
+    expect(area(tester), 'Meadow');
     expect(tester.takeException(), isNull);
   });
 
-  test('the bar never names a hidden word', () {
-    for (final built in [<String>{}, {'HUT'}, {for (final d in buildingsOf(Band.meadow)) d.word}]) {
-      final stops = stopsFromSave(_save(built), cloudsOpen: false, level: WordLevel.wordsmith);
-      final line = climbNextLine(stops).toUpperCase();
-      for (final d in kMagicWords) {
-        expect(line.split(' '), isNot(contains(d.word)));
+  testWidgets('the card never names a hidden word (only the very first one)', (tester) async {
+    for (final built in [
+      {'HUT'},
+      {for (final d in buildingsOf(Band.meadow)) d.word},
+    ]) {
+      await _open(tester, _save(built));
+      final said = [
+        for (final t in tester.widgetList<Text>(find.descendant(
+            of: find.byKey(const ValueKey('map-card')), matching: find.byType(Text))))
+          (t.data ?? '').toUpperCase(),
+      ];
+      final words = said.join(' ').split(RegExp('[^A-Z]+'));
+      for (final d in kMagicWords.where((d) => !built.contains(d.word))) {
+        expect(words, isNot(contains(d.word)));
       }
+      await tester.pumpWidget(const SizedBox());
     }
+  });
+
+  testWidgets('something new was built: you walk on to the next stop', (tester) async {
+    double you() => tester.getCenter(find.byKey(const ValueKey('me-you'))).dx;
+    await _open(tester, _save({'HUT', 'WELL'}));
+    final before = you();
+    await _open(tester, _save({'HUT', 'WELL', 'FARM'}));
+    expect(you(), greaterThan(before + 20));
+    expect(find.text('2 of 5 built'), findsOneWidget);
   });
 }
 
 Future<void> _island(WidgetTester tester, Band band) async {
-  // Beside the middle, where your gold piece may stand.
-  await tester.tapAt(tester.getCenter(find.byKey(ValueKey('island-${band.name}'))) + const Offset(75, 20));
+  // Near the top, clear of you and the path.
+  final island = tester.getRect(find.byKey(ValueKey('island-${band.name}')));
+  await tester.tapAt(island.topCenter + Offset(0, island.height * .28));
   await tester.pumpAndSettle();
 }
 
