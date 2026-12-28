@@ -195,7 +195,7 @@ void main() {
     await skipHomeIntro();
     await pumpHome(tester);
     await goToHomePage(tester, 'Me');
-    await tester.tap(find.byKey(const ValueKey('me-rename')));
+    await tester.tap(find.byKey(const ValueKey('me-look')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('person-tab-hat')));
     await tester.pumpAndSettle();

@@ -116,7 +116,6 @@ void main() {
             streak: 3,
             lanternLit: .4,
             reduceMotion: true,
-            nextLine: 'Next: Ribbon River',
             onPerson: (_) {},
             people: [
               for (final (i, n) in _names.take(6).indexed)

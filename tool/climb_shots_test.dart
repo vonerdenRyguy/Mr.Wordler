@@ -61,7 +61,6 @@ void main() {
           people: _people,
           streak: 5,
           lanternLit: name == 'night' ? 1 : .4,
-          nextLine: 'You\'re in Whisper Woods · next, the Ribbon River: 5-letter words',
           topPadding: 24,
           now: DateTime(2026, 12, 21, hour),
           atTime: 2.3,

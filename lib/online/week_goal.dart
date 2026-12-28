@@ -29,12 +29,6 @@ String goalTitle(GoalKind kind, int target) => switch (kind) {
       GoalKind.words => 'Spell $target words of 4+ letters',
     };
 
-String goalNote(GoalKind kind) => switch (kind) {
-      GoalKind.fog => 'Any words, anywhere',
-      GoalKind.buildings => 'Any region',
-      GoalKind.words => "Everyone's words count",
-    };
-
 /// The week a goal belongs to: the date key of that week's Monday (UTC).
 String weekKeyFor(DateTime now) {
   final utc = now;

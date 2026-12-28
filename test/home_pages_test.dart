@@ -17,7 +17,7 @@ import 'package:namer_app/main.dart';
 import 'package:namer_app/players/players.dart';
 import 'package:namer_app/screens/home_tips.dart';
 import 'package:namer_app/screens/infinite_estate_screen.dart';
-import 'package:namer_app/screens/me_climb.dart';
+import 'package:namer_app/screens/me_map.dart';
 import 'package:namer_app/settings/settings_controller.dart';
 import 'package:namer_app/tour/home_tour.dart';
 import 'package:namer_app/ui/home_nav.dart';
@@ -112,7 +112,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     await goToHomePage(tester, 'Me');
-    expect(find.byType(MeClimb), findsOneWidget);
+    expect(find.byType(MeMap), findsOneWidget);
     expect(find.text('Shop'), findsNothing);
   });
 
@@ -122,7 +122,7 @@ void main() {
     await pumpHome(tester);
     await goToHomePage(tester, 'Me');
     expect(find.text('Me'), findsWidgets);
-    await tester.tap(find.byKey(const ValueKey('me-rename')));
+    await tester.tap(find.byKey(const ValueKey('me-look')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('person-rename')));
     await tester.pumpAndSettle();
@@ -176,11 +176,14 @@ void main() {
     // Swipe right: Me.
     await tester.fling(find.byType(PageView), const Offset(300, 0), 1000);
     await tester.pumpAndSettle();
-    expect(find.byType(MeClimb), findsOneWidget);
+    expect(find.byType(MeMap), findsOneWidget);
     expect(find.byKey(const ValueKey('home-build')), findsNothing);
 
-    // Swipe left twice: Play, then Family.
-    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+    // The islands turn with the arrows; a swipe over them goes back to Play.
+    await tester.tap(find.byKey(const ValueKey('map-on')));
+    await tester.pumpAndSettle();
+    expect(find.text('Meadow'), findsOneWidget);
+    await tester.flingFrom(tester.getCenter(find.byType(MeMap)), const Offset(-250, 0), 1000);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('home-build')), findsOneWidget);
     await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
@@ -219,7 +222,8 @@ void main() {
     await tester.pumpAndSettle();
     await goToHomePage(tester, 'Family');
     await tester.pumpAndSettle();
-    expect(find.text("TODAY'S FAMILY WORD"), findsOneWidget);
+    expect(find.byKey(const ValueKey('family-next')), findsOneWidget);
+    expect(find.text('Pass phone'), findsOneWidget);
     expect(find.byType(TipBar), findsNothing);
     for (final old in ['The family', 'Pass the phone', 'FROM YOUR FAMILY']) {
       expect(find.text(old), findsNothing, reason: old);
@@ -259,7 +263,7 @@ void main() {
     // Put away for now (2026-12-24).
     expect(find.text('Word to learn'), findsNothing);
     expect(find.byType(TipBar), findsNothing);
-    for (final label in ['Next: your first building', 'Villagers']) {
+    for (final label in ['Your first building', 'Villagers']) {
       final box = tester.getRect(find.text(label));
       expect(box.bottom, lessThan(tester.getRect(find.byType(HomeTabBar)).top), reason: label);
     }
@@ -281,12 +285,17 @@ void main() {
     }
   });
 
-  testWidgets("Me: the bar opens your island's list, and Build goes to the village", (tester) async {
+  testWidgets("Me: Build goes to the village, and so does the island's own card", (tester) async {
     SharedPreferences.setMockInitialValues({SettingsController.homeIntroSeenKey: true, 'wordLevel': 'sprout'});
     await pumpHome(tester);
     await goToHomePage(tester, 'Me');
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('climb-next')));
+    await tester.tap(find.byKey(const ValueKey('map-build')));
+    await tester.pumpAndSettle();
+    expect(find.byType(InfiniteEstateScreen), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tapAt(tester.getCenter(find.byKey(const ValueKey('island-sunnyShore'))) + const Offset(-40, -30));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('stop-sunnyShore')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('build-HUT')));

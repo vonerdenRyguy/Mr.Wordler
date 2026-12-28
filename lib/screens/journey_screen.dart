@@ -6,7 +6,7 @@ import '../settings/word_level.dart';
 import '../village/village_save.dart';
 
 // spec-34: where a village stands on its way up: its regions and next goal.
-// Me draws them (me_climb.dart); the planet's goal card opens one of them.
+// Me draws them (me_map.dart); the planet's goal card opens one of them.
 
 /// Works out the stops from a saved village (the village screen and Home both
 /// have one).

@@ -274,9 +274,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('A light you can carry.'), findsOneWidget);
-      expect(find.text('4 of 7 letters found. The colored edge shows who found each one.'), findsOneWidget);
-      expect(find.textContaining('Found '), findsOneWidget); // Sam's row
-      expect(find.text('Any time today'), findsOneWidget); // Nana's
+      expect(find.text('?'), findsNWidgets(3)); // 4 of the 7 blocks are open
+      expect(find.text('You have 2 guesses'), findsOneWidget);
+      expect(find.text('You'), findsOneWidget);
+      expect(find.text('Sam'), findsOneWidget);
       expect(find.text('Pick a letter'), findsOneWidget);
     });
   });

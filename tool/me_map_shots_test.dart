@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide ChangeNotifierProvider;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/explore/fog.dart';
@@ -11,6 +12,7 @@ import 'package:namer_app/explore/island_map.dart';
 import 'package:namer_app/letterra/globe_art.dart';
 import 'package:namer_app/letterra/planet.dart';
 import 'package:namer_app/main.dart';
+import 'package:namer_app/people/person_view.dart' show PeopleArt;
 import 'package:namer_app/settings/settings_controller.dart';
 import 'package:namer_app/util/theme_notifier.dart';
 import 'package:namer_app/village/village_save.dart';
@@ -20,8 +22,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test/widget_test.dart' show loadAppFonts;
 
-// Pictures of the Me tab's climb, to build/shots/me-*.png:
-//   flutter test tool/me_climb_shots_test.dart
+// Pictures of the Me tab's map, to build/shots/me-*.png:
+//   flutter test tool/me_map_shots_test.dart
 
 String _village() {
   final map = IslandMap.letterra(seed: VillageSaveData.kDefaultMapSeed);
@@ -53,16 +55,32 @@ String _village() {
   ).toJson());
 }
 
+/// The icons, which tests draw as empty squares otherwise.
+Future<void> loadIcons() async {
+  var dir = File(Platform.resolvedExecutable).parent;
+  File font() => File('${dir.path}/material_fonts/materialicons-regular.otf');
+  while (!font().existsSync() && dir.parent.path != dir.path) {
+    dir = dir.parent;
+    if (Directory('${dir.path}/artifacts').existsSync()) dir = Directory('${dir.path}/artifacts');
+  }
+  if (!font().existsSync()) return;
+  await (FontLoader('MaterialIcons')..addFont(Future.value(ByteData.view(font().readAsBytesSync().buffer)))).load();
+}
+
 void main() {
-  setUpAll(loadAppFonts);
+  setUpAll(() async {
+    await loadAppFonts();
+    await loadIcons();
+    PeopleArt.enabled = true;
+  });
   const phone = Size(411, 891);
   for (final (name, saved, size, text, act) in [
     ('new', false, phone, 1.15, null),
     ('climb', true, phone, 1.15, null),
-    ('up', true, phone, 1.15, 'up'),
-    ('hills', true, phone, 1.15, 'hills'),
-    ('down', true, phone, 1.15, 'down'),
-    ('whole', true, phone, 1.15, 'pinch'),
+    ('next', true, phone, 1.15, '1'),
+    ('later', true, phone, 1.15, '2'),
+    ('lantern', true, phone, 1.15, '5'),
+    ('before', true, phone, 1.15, '-1'),
     ('list', true, phone, 1.15, 'island-whisperWoods'),
     ('small', true, const Size(360, 640), 1.7, null),
     ('villagers', true, phone, 1.15, 'me-villagers'),
@@ -88,20 +106,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Me').last);
       await tester.pumpAndSettle();
-      final list = find.byKey(const ValueKey('climb'));
-      if (act == 'up') await tester.drag(list, const Offset(0, 5000));
-      if (act == 'hills') await tester.drag(list, const Offset(0, 640));
-      if (act == 'down') await tester.drag(list, const Offset(0, -5000));
-      if (act == 'pinch') {
-        final a = await tester.startGesture(const Offset(200, 300)), b = await tester.startGesture(const Offset(200, 600));
-        await a.moveTo(const Offset(200, 400));
-        await b.moveTo(const Offset(200, 500));
-        await a.up();
-        await b.up();
+      final steps = int.tryParse(act ?? '');
+      for (var i = 0; i < (steps ?? 0).abs(); i++) {
+        await tester.tap(find.byKey(ValueKey(steps! > 0 ? 'map-on' : 'map-back')));
+        await tester.pumpAndSettle();
       }
       if (act != null && act.startsWith('island')) {
-        await tester.tapAt(tester.getCenter(find.byKey(ValueKey(act))) + const Offset(70, 0));
-      } else if (act != null && act.contains('-')) {
+        await tester.tapAt(tester.getCenter(find.byKey(ValueKey(act))) + const Offset(-60, 30));
+      } else if (act != null && steps == null && act.contains('-')) {
         await tester.tap(find.byKey(ValueKey(act)));
       }
       // Pictures decode outside the test's clock.

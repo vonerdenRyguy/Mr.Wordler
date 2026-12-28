@@ -115,13 +115,13 @@ void main() {
     // No scroll bar anywhere.
     expect(find.byType(Scrollbar), findsNothing);
 
-    // Me: the climb, opening on the Shore.
+    // Me: the map, opening on the Shore.
     final words = parseWordsOfTheDay(File('assets/words/word_of_the_day.json').readAsStringSync());
     final today = wordOfDayFor(DateTime.now(), words);
     await goToHomePage(tester, 'Me');
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    onScreen(['Sunny Shore', 'Villagers', 'Next: your first building']);
+    onScreen(['Sunny Shore', 'Villagers', 'Your first building']);
     expect(find.text(today.word), findsNothing); // a bonus in Today's list now
 
     // Family, with no family yet: two ways to start one.

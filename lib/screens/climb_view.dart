@@ -146,7 +146,6 @@ class ClimbHero extends StatefulWidget {
     required this.people,
     this.streak = 0,
     this.lanternLit = 0,
-    this.nextLine,
     this.onPerson,
     this.onLantern,
     this.reduceMotion = false,
@@ -165,8 +164,6 @@ class ClimbHero extends StatefulWidget {
   /// How much of the Great Lantern is lit, 0 to 1.
   final double lanternLit;
 
-  /// Under the mountain: how far you are and what comes next.
-  final String? nextLine;
   final ValueChanged<String>? onPerson;
   final VoidCallback? onLantern;
   final bool reduceMotion;
@@ -287,13 +284,12 @@ class _ClimbHeroState extends State<ClimbHero> with TickerProviderStateMixin {
     final sky = climbSkyAt(widget.now ?? DateTime.now());
     return LayoutBuilder(builder: (context, box) {
       final w = box.maxWidth;
-      final imgW = w * 1.0;
-      final imgH = imgW / kClimbAspect;
       const header = 74.0;
       final top = widget.topPadding + header;
-      // room for the one-line pill under the picture, at any text size
-      final next = widget.nextLine == null ? 0.0 : 30 + MediaQuery.textScalerOf(context).scale(15) * 1.4;
-      final h = top + imgH + next;
+      // As wide as the screen, or as tall as the room there is.
+      final imgH = box.hasBoundedHeight ? math.min(w / kClimbAspect, math.max(60.0, box.maxHeight - top)) : w / kClimbAspect;
+      final imgW = imgH * kClimbAspect;
+      final h = box.hasBoundedHeight ? box.maxHeight : top + imgH;
       final img = Rect.fromLTWH((w - imgW) / 2, top, imgW, imgH);
       return SizedBox(
         height: h,
@@ -432,14 +428,7 @@ class _ClimbHeroState extends State<ClimbHero> with TickerProviderStateMixin {
       if (_tapped != null && widget.layerLine != null && (!_moving || _time.value - _tapped!.since < 3))
         _layerLabel(w, _tapped!, _moving ? _time.value - _tapped!.since : 1),
       if (_news.isNotEmpty && _climb.value > .6)
-        _newsBanner(img)
-      else if (widget.nextLine != null)
-        Positioned(
-          left: WSize.screenPadding,
-          right: WSize.screenPadding,
-          top: img.bottom - 6,
-          child: Center(child: _NextPill(text: widget.nextLine!)),
-        ),
+        _newsBanner(img),
     ]);
   }
 
@@ -515,6 +504,7 @@ class _ClimbHeroState extends State<ClimbHero> with TickerProviderStateMixin {
           label:
               '${p.me ? 'You' : p.name}, ${kClimbLayers[climbStep(p.band)].displayName}${p.played ? ', played today' : ''}',
           child: GestureDetector(
+            key: ValueKey('person-${p.uid}'),
             behavior: HitTestBehavior.opaque,
             onTap: widget.onPerson == null ? null : () => widget.onPerson!(p.uid),
             child: Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
@@ -641,7 +631,7 @@ class _ClimbHeroState extends State<ClimbHero> with TickerProviderStateMixin {
     return Positioned(
       left: WSize.screenPadding,
       right: WSize.screenPadding,
-      top: img.bottom - 8 + (1 - Curves.easeOutBack.transform(e)) * 24,
+      top: img.bottom - 46 + (1 - Curves.easeOutBack.transform(e)) * 24,
       child: IgnorePointer(
         child: Opacity(
           opacity: e,
@@ -777,28 +767,6 @@ class _NameTag extends StatelessWidget {
           textScaler: TextScaler.noScaling,
           style: const TextStyle(fontFamily: WFonts.display, fontSize: 14, color: WColors.ink, height: 1.15),
         ),
-      );
-}
-
-class _NextPill extends StatelessWidget {
-  const _NextPill({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        key: const ValueKey('climb-next'),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        decoration: BoxDecoration(
-          color: WColors.card.withOpacity(.92),
-          borderRadius: BorderRadius.circular(WSize.radiusChip),
-          border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
-        ),
-        child: Text(text,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: WText.label.copyWith(color: WColors.ink, fontSize: 15)),
       );
 }
 
