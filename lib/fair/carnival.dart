@@ -23,6 +23,10 @@ class CarnivalRaft extends StatelessWidget {
   /// How high it is with its name under it.
   static double heightFor(double width) => width / kRaftShape + _nameGap + _nameHigh;
 
+  /// How much its name and red number show. While the raft is still tiny they
+  /// would cover it, and the Carnival button says both already.
+  static double signsFor(double width) => ((width - 100) / 40).clamp(0.0, 1.0);
+
   final int waiting;
   final double width;
   final VoidCallback onTap;
@@ -50,18 +54,21 @@ class CarnivalRaft extends StatelessWidget {
                     right: 0,
                     bottom: 0,
                     height: _nameHigh,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: WColors.card,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
+                    child: Opacity(
+                      opacity: signsFor(width),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: WColors.card,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
+                          ),
+                          child: Text('Carnival',
+                              textScaler: TextScaler.noScaling,
+                              style: WText.buttonSmall.copyWith(fontSize: 16, color: WColors.ink)),
                         ),
-                        child: Text('Carnival',
-                            textScaler: TextScaler.noScaling,
-                            style: WText.buttonSmall.copyWith(fontSize: 16, color: WColors.ink)),
                       ),
                     ),
                   ),
@@ -69,7 +76,7 @@ class CarnivalRaft extends StatelessWidget {
                     Positioned(
                       right: 0,
                       top: width * .2,
-                      child: WaitingDot(waiting),
+                      child: Opacity(opacity: signsFor(width), child: WaitingDot(waiting)),
                     ),
                 ]),
               ),

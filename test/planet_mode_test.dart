@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/letterra/tiny_town.dart';
 import 'package:namer_app/game/word_runs.dart' show WordRun;
 import 'package:namer_app/explore/fog.dart';
+import 'package:namer_app/fair/carnival.dart';
 import 'package:namer_app/explore/island_map.dart';
 import 'package:namer_app/game/grid_board_widget.dart';
 import 'package:namer_app/game/word_landing.dart' show wordCheckProvider;
@@ -267,6 +268,9 @@ void main() {
     expect(wide(-0.45), inExclusiveRange(1, wide(kCarnivalLat) * 0.5));
     expect(wide(-0.6), inExclusiveRange(wide(-0.45), wide(kCarnivalLat)));
     expect(wide(kCarnivalLat, 1.6), greaterThan(wide(kCarnivalLat) * 1.3));
+    // Its name and red number wait until it is big enough to carry them.
+    expect(CarnivalRaft.signsFor(wide(-0.45)), 0);
+    expect(CarnivalRaft.signsFor(wide(kCarnivalLat)), 1);
   });
 
   testWidgets('empty harbors are waiting shores: land, a card, Invite family; tiles still refused there',
