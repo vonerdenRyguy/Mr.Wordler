@@ -19,7 +19,7 @@ extension ShrinePower on ShrineKind {
   String get power => switch (this) {
         ShrineKind.sight => 'Shows you the nearest hidden thing.',
         ShrineKind.wind => 'Blows the fog off something hidden.',
-        ShrineKind.songs => 'Sings to a villager, who gives you a heart.',
+        ShrineKind.songs => 'Sings to a villager, and fills their heart a little.',
         ShrineKind.plenty => 'Gives you any letter you want.',
       };
 

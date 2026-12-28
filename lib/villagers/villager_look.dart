@@ -375,12 +375,14 @@ void _hairFront(Canvas canvas, Offset head, double r, VillagerLook look, Color F
   }
 }
 
-/// 5 hearts, [filled] of them pink.
+/// 5 hearts, [filled] of them pink; the next one is [part] full.
 class Hearts extends StatelessWidget {
-  const Hearts({super.key, required this.filled, this.size = 20});
+  const Hearts({super.key, required this.filled, this.part = 0, this.size = 20});
 
   final int filled;
-  final double size;
+  final double part, size;
+
+  static const pink = Color(0xFFE2557A);
 
   @override
   Widget build(BuildContext context) {
@@ -393,14 +395,34 @@ class Hearts extends StatelessWidget {
           for (var i = 0; i < 5; i++)
             Padding(
               padding: const EdgeInsets.only(right: 3),
-              child: Icon(
-                i < filled ? Icons.favorite : Icons.favorite_border,
-                size: size,
-                color: i < filled ? const Color(0xFFE2557A) : WColors.muted,
-              ),
+              child: Stack(children: [
+                if (i == filled && part > 0)
+                  ClipRect(
+                    clipper: _FromBelow(part),
+                    child: Icon(Icons.favorite, size: size, color: pink.withOpacity(.55)),
+                  ),
+                Icon(
+                  i < filled ? Icons.favorite : Icons.favorite_border,
+                  size: size,
+                  color: i < filled || (i == filled && part > 0) ? pink : WColors.muted,
+                ),
+              ]),
             ),
         ],
       ),
     );
   }
+}
+
+/// The lowest [part] of a heart (which leaves a little room in its box).
+class _FromBelow extends CustomClipper<Rect> {
+  const _FromBelow(this.part);
+
+  final double part;
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(0, size.height * (.88 - .76 * part), size.width, size.height);
+
+  @override
+  bool shouldReclip(_FromBelow old) => old.part != part;
 }

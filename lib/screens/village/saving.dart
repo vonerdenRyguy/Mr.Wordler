@@ -225,7 +225,7 @@ extension _Saving on _InfiniteEstateBodyState {
   // came from, and every word kept from before the rule.
   Set<int> _protectedCells() => {
         for (final sp in _islandMap.specials)
-          if (sp.kind == SpecialKind.villager ? _book.isMet(sp.id) : _foundSpecials.contains(sp.id)) sp.cell,
+          if (sp.kind == SpecialKind.villager ? _book.isMet(sp.id) || _book.isPacking(sp.id) : _foundSpecials.contains(sp.id)) sp.cell,
         for (final r in _keptRuns) ...r.positions,
         for (final r in _wordRuns) ...r.positions,
       };

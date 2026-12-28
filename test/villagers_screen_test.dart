@@ -14,6 +14,7 @@ import 'package:namer_app/main.dart';
 import 'package:namer_app/portfolio/portfolio_controller.dart';
 import 'package:namer_app/util/theme_notifier.dart';
 import 'package:namer_app/village/village_save.dart';
+import 'package:namer_app/villagers/town_story.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -93,7 +94,7 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final saved = jsonDecode(prefs.getString('infiniteEstateVillageSave')!) as Map<String, dynamic>;
     expect(saved['saveVersion'], VillageSaveData.currentVersion);
-    final v = (saved['villagers'] as List).single as Map<String, dynamic>;
+    final v = (saved['villagers'] as List).first as Map<String, dynamic>;
     expect(v['id'], tile.id);
     expect(v['name'], 'Captain Zed');
     expect(v['cell'], tile.cell);
@@ -181,6 +182,83 @@ void main() {
     (village as VillagerHost).openVillagerCard(tile.id);
     await tester.pumpAndSettle();
     expect(find.text('A new wish comes tomorrow.'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  Map<String, Object> friend(int n, String name, {int hearts = 3, int part = 0}) => {
+        'id': _map.villagers[n].id,
+        'name': name,
+        'cell': _map.villagers[n].cell,
+        'hearts': hearts,
+        'part': part,
+        'granted': 0,
+        'movedInWord': 'SIPS',
+        'presentClaimed': false,
+        'nextWishOn': '2999-01-01',
+      };
+
+  Future<List<dynamic>> savedPeople() async =>
+      (jsonDecode((await SharedPreferences.getInstance()).getString('infiniteEstateVillageSave')!)
+          as Map<String, dynamic>)['villagers'] as List;
+
+  testWidgets('the second villager you find packs a bag and comes the next day', (tester) async {
+    final tile = _map.villagers[1];
+    final board = List<String?>.filled(_size * _size, null);
+    _across(board, _map.villagers.first.cell, 'SIPS');
+    _across(board, tile.cell, 'MOONS');
+    await openVillage(tester, _save(board, villagers: [friend(0, 'Pip', hearts: 0)]), {'SIPS', 'MOONS'});
+    expect(find.text('You found someone!'), findsOneWidget);
+    await tester.tap(find.text('See you tomorrow!'));
+    await tester.pumpAndSettle();
+    expect(find.text('Meet them'), findsNothing);
+    final village = tester.state(find.byWidgetPredicate((w) => '${w.runtimeType}' == '_InfiniteEstateBody'));
+    expect((village as VillagerHost).villagerBook.value.isPacking(tile.id), isTrue);
+
+    // Found yesterday: here today.
+    final people = await savedPeople();
+    ((people.last as Map)['notes'] as Map)['packing'][0]['on'] = '2020-01-01';
+    await tester.pumpWidget(const SizedBox());
+    await openVillage(tester, _save(board, villagers: [for (final p in people) (p as Map).cast<String, Object>()]),
+        {'SIPS', 'MOONS'});
+    expect(find.text('Someone moved in!'), findsOneWidget);
+    expect(find.textContaining('Your word MOONS set them free'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a wish coming true is a date for the two in the story, shown with their hearts', (tester) async {
+    final board = List<String?>.filled(_size * _size, null);
+    _across(board, _map.villagers.first.cell, 'SIPS');
+    _across(board, _size * 249 + 245, 'MOONS');
+    final pip = friend(0, 'Pip', part: 1)
+      ..remove('nextWishOn')
+      ..['wish'] = {'k': 'length', 'n': 5, 'f': true};
+    await openVillage(
+        tester,
+        _save(board, villagers: [
+          pip,
+          friend(1, 'Moss'),
+          {
+            'notes': {
+              'story': {'a': pip['id'], 'b': _map.villagers[1].id, 'kid': false, 'need': 5, 'steps': 2, 'told': 2, 'on': '2020-01-01'}
+            }
+          },
+        ]),
+        {'SIPS', 'MOONS'});
+    expect(find.textContaining('Help them on 2 more days'), findsOneWidget);
+    await tester.tap(find.text('Hooray!'));
+    await tester.pumpAndSettle();
+    expect(find.text('A date!'), findsOneWidget);
+    expect(find.textContaining('They counted the stars.'), findsOneWidget);
+    expect(find.textContaining('Help Pip or Moss again tomorrow. 2 more, and they move in together.'), findsOneWidget);
+    await tester.tap(find.text('Lovely!'));
+    await tester.pumpAndSettle();
+
+    final host = tester.state(find.byWidgetPredicate((w) => '${w.runtimeType}' == '_InfiniteEstateBody')) as VillagerHost;
+    host.openVillagerCard(pip['id'] as String);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('town-story')), findsOneWidget);
+    expect(find.text('Pip and Moss are going on dates'), findsOneWidget);
+    expect(find.text('Good friend'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

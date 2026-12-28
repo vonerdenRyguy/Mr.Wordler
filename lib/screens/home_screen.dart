@@ -91,6 +91,7 @@ import '../story/opening_story.dart';
 import '../villagers/villager_look.dart' show ownVillagerHarbor, setVillagerLooks;
 import '../tips/first_tips.dart';
 import '../tour/home_tour.dart';
+import '../villagers/town_story.dart';
 import '../daily/new_day.dart';
 
 typedef _Village = ({
@@ -548,7 +549,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         for (final sp in map.specials)
           if (saved == null ||
               (sp.kind == SpecialKind.villager
-                  ? !saved.villagers.isMet(sp.id)
+                  ? !saved.villagers.isMet(sp.id) && !saved.villagers.isPacking(sp.id)
                   : !saved.foundSpecials.contains(sp.id)))
             sp.cell,
       ],
@@ -734,7 +735,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         'This planet is yours to build on. Spell words, and climb up to the Lantern!'),
     TourStep('Your village', 'Tap Build to spell words here. Words like HUT and BOAT turn into real buildings.',
         target: () => _spot(_villageKey)),
-    TourStep('Today', 'A few small things to do each day, like the Daily puzzle. Finish them for a present.',
+    TourStep('Today', 'Two small things to do each day. Do both and you get a present!',
         target: () => _spot(_todayKey)),
     TourStep('Your planet', 'Tap it to look around. At the very bottom is a carnival, with games to play together!',
         target: _planetSpot, round: true),
@@ -1030,6 +1031,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     final facts = TipFacts(
       buildings: _village?.buildings,
       waitingFromFamily: unseen,
+      todayDone: today.allDone,
     );
     final hidden = ref.watch(hiddenTipsProvider);
     final tip = settings.showTips && settings.homeIntroSeen ? homeTipFor(HomePage.values[_page], facts) : null;
@@ -1073,6 +1075,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         badgePop: _badgePop,
         today: today,
         onToday: () => _openToday(today, wordOfDay),
+        onDaily: () => _openDaily(playedToday),
         onPlanet: _openPlanet,
         onVisit: () => _open(InfiniteEstateScreen(planet: _planet)),
       ),
@@ -1377,8 +1380,8 @@ class _RenderReportSize extends RenderProxyBox {
 // ---- Play ---------------------------------------------------------------------
 
 /// Play (spec-18b): the planet slowly turning by itself. Tap it for planet
-/// mode; the gold button goes straight into your village, and the slim
-/// bar above it opens Today's list. Swipes always change pages.
+/// mode; under it are today's two things with their buttons, or once they are
+/// done Today's slim bar and the gold Build button. Swipes always change pages.
 class _PlayPage extends ConsumerStatefulWidget {
   const _PlayPage({
     required this.planet,
@@ -1388,6 +1391,7 @@ class _PlayPage extends ConsumerStatefulWidget {
     required this.badgePop,
     required this.today,
     required this.onToday,
+    required this.onDaily,
     required this.onPlanet,
     required this.onVisit,
   });
@@ -1402,9 +1406,9 @@ class _PlayPage extends ConsumerStatefulWidget {
   final GlobalKey villageKey, todayKey;
   final int badgePop;
 
-  /// The slim bar: what is done today, and what is next.
+  /// What is done today, and what is next: on the screen until it is done.
   final TodayFacts today;
-  final VoidCallback onToday;
+  final VoidCallback onToday, onDaily;
   final VoidCallback onPlanet;
   final VoidCallback onVisit;
 
@@ -1413,6 +1417,9 @@ class _PlayPage extends ConsumerStatefulWidget {
 }
 
 class _PlayPageState extends ConsumerState<_PlayPage> {
+  /// How tall what is under the planet came out.
+  double? _under;
+
   // A ! over the buildings where a villager waits: only to be seen here.
   List<TownNeed> _needsOn(PlanetData data, Map<String, String> asks) => [
         for (final v in data.villages)
@@ -1432,8 +1439,9 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
     return LayoutBuilder(builder: (context, constraints) {
       // The planet's picture runs to the edges; its middle sits between the
       // top bar and the button (a little low, for the Lantern on top).
-      final banner = todayBarHeight(scale) + WSize.gap2;
-      final controlsTop = constraints.maxHeight - pad.bottom - 78 - 12 * scale - banner;
+      final open = !widget.today.allDone && !widget.today.present;
+      final under = _under ?? (open ? 150 + 60 * scale : 76 + 12 * scale + todayBarHeight(scale));
+      final controlsTop = constraints.maxHeight - pad.bottom - under - 14;
       final skyHeight = math.max(300.0, pad.top + controlsTop + 76);
       return Stack(
         fit: StackFit.expand,
@@ -1471,28 +1479,50 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
             bottom: pad.bottom + 10,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: WSize.screenPadding),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  KeyedSubtree(
-                    key: widget.todayKey,
-                    child: TodayBar(key: const ValueKey('today-bar'), facts: widget.today, pop: reduce ? 0 : widget.badgePop, onTap: widget.onToday),
-                  ),
-                  const SizedBox(height: WSize.gap2),
-                  KeyedSubtree(
-                    key: widget.villageKey,
-                    child: ChunkyButton(
-                    key: const ValueKey('home-build'),
-                    label: 'Build',
-                    icon: Icons.grid_view_rounded,
-                    kind: ChunkyKind.mode,
-                    modeColor: WColors.sun,
-                    size: ChunkySize.big,
-                    expand: true,
-                    onPressed: widget.onVisit,
-                  )),
-                ],
+              child: _ReportSize(
+                onSize: (size) {
+                  if (mounted && size.height != _under) setState(() => _under = size.height);
+                },
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    KeyedSubtree(
+                      key: widget.todayKey,
+                      child: open
+                          ? TodayCard(
+                              key: const ValueKey('today-card'),
+                              facts: widget.today,
+                              pop: reduce ? 0 : widget.badgePop,
+                              villageKey: widget.villageKey,
+                              onList: widget.onToday,
+                              onDaily: widget.onDaily,
+                              onVillage: widget.onVisit,
+                            )
+                          : TodayBar(
+                              key: const ValueKey('today-bar'),
+                              facts: widget.today,
+                              pop: reduce ? 0 : widget.badgePop,
+                              onTap: widget.onToday),
+                    ),
+                    if (!open) ...[
+                      const SizedBox(height: WSize.gap2),
+                      KeyedSubtree(
+                        key: widget.villageKey,
+                        child: ChunkyButton(
+                          key: const ValueKey('home-build'),
+                          label: 'Build',
+                          icon: Icons.grid_view_rounded,
+                          kind: ChunkyKind.mode,
+                          modeColor: WColors.sun,
+                          size: ChunkySize.big,
+                          expand: true,
+                          onPressed: widget.onVisit,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
           ),

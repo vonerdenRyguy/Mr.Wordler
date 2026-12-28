@@ -489,7 +489,7 @@ VillageSaveData _remapVillage(
 
   final villagers = VillagerBook([
     for (final v in data.villagers.villagers) v.moved(shift(v.cell) ?? atEdge(v.cell)),
-  ]);
+  ], data.villagers.notes);
 
   // Words kept from before the real-words rule move with the board.
   final kept = <WordRun>[];

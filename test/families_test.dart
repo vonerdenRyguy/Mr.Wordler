@@ -9,6 +9,7 @@ import 'package:namer_app/letterra/town_life.dart';
 import 'package:namer_app/village/block_homes.dart';
 import 'package:namer_app/villagers/families.dart';
 import 'package:namer_app/villagers/topic_words.dart';
+import 'package:namer_app/villagers/town_story.dart';
 import 'package:namer_app/villagers/village_book.dart';
 import 'package:namer_app/villagers/villager_look.dart';
 import 'package:namer_app/villagers/villager_scenes.dart';
@@ -22,31 +23,81 @@ void main() {
   final day = DateTime(2026, 12, 27);
   VillagerBook family() => VillagerBook([who('v1', hearts: 2), who('v2', hearts: 1), who('v3')]).pair('v1', 'v2', day);
 
-  test('the two who like it best move in together, never someone without a heart', () {
-    expect(VillagerBook([who('v1'), who('v2', hearts: 3)]).nextCouple, isNull);
-    final (a, b) = VillagerBook([who('v1', hearts: 1), who('v2', hearts: 1), who('v3', hearts: 4)]).nextCouple!;
-    expect([a.id, b.id], ['v3', 'v1']);
-    expect(family().partners, {'v1': 'v2', 'v2': 'v1'});
-    expect(family().nextCouple, isNull);
+  test('only good friends think of a date, and someone else may ask another day', () {
+    expect(VillagerBook([who('v1', hearts: 2), who('v2', hearts: 3)]).nextStory(day, emptyHouse: true), isNull);
+    final three = VillagerBook([who('v1', hearts: 3), who('v2', hearts: 4), who('v3', hearts: 5)]);
+    final pairs = {
+      for (var d = 0; d < 3; d++)
+        if (three.nextStory(day.add(Duration(days: d)), emptyHouse: false) case final s?) {s.a, s.b}.join(),
+    };
+    expect(pairs, hasLength(3));
+    expect(three.asked(day).askedToday(day), isTrue);
+    expect(three.asked(day).askedToday(day.add(const Duration(days: 1))), isFalse);
   });
 
-  test('a child comes, then another two days later, and no more', () {
-    var book = family();
-    final (_, _, first) = book.nextKid(day)!;
-    book = book.addKid(first, 'Dot', day);
-    expect(isKid(first), isTrue);
-    expect(parentsOf(first), ('v1', 'v2'));
-    expect(book.nextKid(day.add(const Duration(days: 1))), isNull);
-    final later = day.add(const Duration(days: 2));
-    book = book.addKid(book.nextKid(later)!.$3, 'Bo', later);
+  test('a story goes one step on for each day you help either of the two', () {
+    var book = VillagerBook([who('v1', hearts: 3), who('v2', hearts: 5), who('v3', hearts: 3)]);
+    book = book.begin(const TownStory(a: 'v1', b: 'v2', need: kDates));
+    expect(book.thank('v3', day).book.story!.steps, 0, reason: 'not about them');
+    // A best friend's hearts are full, and the story still goes on.
+    book = book.thank('v2', day).book;
+    book = book.thank('v1', day).book;
+    expect((book.story!.steps, book.story!.untold), (1, true));
+    book = VillagerBook.fromJson(book.told().toJson());
+    expect((book.story!.steps, book.story!.untold), (1, false));
+    for (var d = 1; d < kDates; d++) {
+      expect(book.story!.done, isFalse);
+      book = book.thank('v1', day.add(Duration(days: d))).book;
+    }
+    expect(book.story!.done, isTrue);
+    expect(book.told().story, isNull);
+  });
+
+  test('a little one needs two good friends, an empty house and many days', () {
+    final couple = VillagerBook([who('v1', hearts: 3), who('v2', hearts: 3)]).pair('v1', 'v2', day);
+    expect(couple.nextStory(day, emptyHouse: false), isNull);
+    final first = couple.nextStory(day, emptyHouse: true)!;
+    expect((first.kid, first.need), (true, 7));
+    var book = couple.addKid(couple.nextKidId('v1', 'v2'), 'Dot', day);
+    expect(parentsOf(book.kids.single.id), ('v1', 'v2'));
+    expect(book.nextStory(day, emptyHouse: true)!.need, 10);
+    book = book.addKid(book.nextKidId('v1', 'v2'), 'Bo', day);
     expect(book.kids.map((k) => k.name), ['Dot', 'Bo']);
-    expect(book.nextKid(day.add(const Duration(days: 40))), isNull);
+    expect(book.nextStory(day, emptyHouse: true), isNull);
     expect(book.familyLine('v1'), 'Lives with V2 · parent of Dot and Bo');
-    expect(book.familyLine(first), 'Child of V1 and V2');
+    expect(book.familyLine(book.kids.first.id), 'Child of V1 and V2');
     // Saved and read again.
     final again = VillagerBook.fromJson(book.toJson());
     expect(again.partners, book.partners);
     expect(again.kids.map((k) => k.since), book.kids.map((k) => k.since));
+  });
+
+  test('helping everyone every single day: how long it all takes', () {
+    var book = VillagerBook([who('v1'), who('v2'), who('v3'), who('v4')]);
+    final when = <String>[];
+    for (var d = 1; d <= 120; d++) {
+      final now = day.add(Duration(days: d - 1));
+      if (book.story == null) {
+        if (book.nextStory(now, emptyHouse: true) case final s?) book = book.begin(s);
+      }
+      for (final v in book.grownUps) {
+        book = book.thank(v.id, now).book;
+      }
+      final s = book.story;
+      if (s == null) continue;
+      book = book.told();
+      if (!s.done) continue;
+      if (s.kid) {
+        book = book.addKid(book.nextKidId(s.a, s.b), 'K', now);
+        when.add('child $d');
+      } else {
+        book = book.pair(s.a, s.b, now);
+        when.add('couple $d');
+      }
+    }
+    // ignore: avoid_print
+    print(when.join(', '));
+    expect(when, ['couple 11', 'couple 16', 'child 23', 'child 30', 'child 40', 'child 50']);
   });
 
   test('a child never wishes for anything, nor counts as a friend to win', () {
@@ -54,7 +105,7 @@ void main() {
     final wished = book.refreshWishes(day.add(const Duration(days: 9)), (_) => const Wish.topic('animals'));
     expect(wished.kids.single.wish, isNull);
     expect(wished.grownUps.every((v) => v.wish != null), isTrue);
-    expect(book.thank(book.kids.single.id).gained, isFalse);
+    expect(book.thank(book.kids.single.id, day).gained, isFalse);
   });
 
   test('couples share a home, a child takes an empty one or sleeps at theirs', () {

@@ -431,7 +431,7 @@ Future<void> showHowToPlay(BuildContext context) {
     ('WORD', 'Make real words across or down. Every word must touch another.'),
     ('HUT', 'Some words, like HUT and BOAT, turn into buildings. Each region of the planet has its own. Me shows them all.'),
     ('SWAP', 'Stuck? Swap gives you new letters. One is free every hour. Spare letters wait in your Bag.'),
-    ('HELP', 'Spell a word right over someone who is stuck, and they move in. Tap a ! to see what a villager needs.'),
+    ('HELP', 'Spell a word right over someone who is stuck, and they move in the next day. Tap a ! to help a villager. Each day you help fills their heart.'),
     ('HOME', 'Fill a square of 2 by 2 letters with real words and a house grows on it.'),
     ('LOOK', 'Tap Planet to see your village up close. Tap a word there to learn what it means. Build takes you back to your letters.'),
     ('CLUE', "The Daily puzzle has a theme and a secret word. Tap Clue if you'd like help."),

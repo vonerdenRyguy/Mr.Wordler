@@ -85,6 +85,7 @@ import '../villagers/word_asks.dart';
 import '../villagers/word_jobs.dart';
 import 'word_job_card.dart';
 import '../villagers/families.dart';
+import '../villagers/town_story.dart';
 import '../villagers/village_book.dart';
 import '../villagers/villager_scenes.dart' show TownNews;
 import 'garden_job_screen.dart';
@@ -640,7 +641,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 
   bool _claiming = false;
 
-  bool _familyNewsRead = false;
+  // Someone may ask to start a story once a visit.
+  bool _storyAsked = false;
 
   // VillagerHost: what the card and the Your villagers page ask of the screen.
   @override

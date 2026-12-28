@@ -158,7 +158,7 @@ void main() {
     expect(container.read(todayListProvider).words, ['CAT']);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Next: Daily puzzle'), findsOneWidget);
+    expect(find.byKey(const ValueKey('today-card')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('home-build')));
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate,
         const Duration(seconds: 20));

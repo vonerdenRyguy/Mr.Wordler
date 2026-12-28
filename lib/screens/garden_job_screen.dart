@@ -482,7 +482,7 @@ class _GardenJobScreenState extends ConsumerState<GardenJobScreen> {
               if (reward.heart) ...[
                 const SizedBox(width: WSize.gap4),
                 const Icon(Icons.favorite, color: WColors.brick, size: 28),
-                Text(' +1', style: WText.buttonBig.copyWith(color: WColors.ink)),
+                Text(' Fuller!', style: WText.buttonBig.copyWith(color: WColors.ink)),
               ],
             ]),
           ),

@@ -25,6 +25,7 @@ class TipFacts {
   const TipFacts({
     required this.buildings,
     required this.waitingFromFamily,
+    this.todayDone = true,
   });
 
   /// Buildings in your village; null while it loads.
@@ -32,12 +33,16 @@ class TipFacts {
 
   /// Gifts, cheers and requests from the online family.
   final int waitingFromFamily;
+
+  /// Until today's things are done, Play shows those and nothing else to read.
+  final bool todayDone;
 }
 
 /// The tip for [page], or null when there's nothing worth saying.
 HomeTip? homeTipFor(HomePage page, TipFacts f) {
   switch (page) {
     case HomePage.play:
+      if (!f.todayDone) return null;
       if (f.waitingFromFamily > 0) {
         return const HomeTip('family-waiting', 'Your family sent you something. Swipe to see it \u{1F449}');
       }

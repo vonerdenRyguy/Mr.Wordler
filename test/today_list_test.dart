@@ -133,7 +133,7 @@ void main() {
         child: ChangeNotifierProvider(create: (_) => ThemeNotifier(), child: const MyApp()),
       ));
       await tester.pumpAndSettle();
-      return ProviderScope.containerOf(tester.element(find.byKey(const ValueKey('today-bar'))));
+      return ProviderScope.containerOf(tester.element(find.byKey(const ValueKey('home-build'))));
     }
 
     final played = {
@@ -190,16 +190,16 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       expect(tester.takeException(), isNull);
-      expect(find.byKey(const ValueKey('today-bar')), findsNothing); // away from Home
+      expect(find.byKey(const ValueKey('home-build')), findsNothing); // away from Home
     });
 
     for (final (size, text) in [(const Size(360, 640), 1.0), (const Size(360, 640), 1.7), (const Size(411, 891), 2.0)]) {
       testWidgets('fits at ${size.width}x${size.height}, text $text', (tester) async {
         await pumpHome(tester, {'todayListData': list(['CAT'])}, size: size, text: text);
         expect(tester.takeException(), isNull);
-        final bar = tester.getRect(find.byKey(const ValueKey('today-bar')));
-        expect(bar.bottom, lessThan(tester.getRect(find.byKey(const ValueKey('home-build'))).top + 1));
-        expect(bar.top, greaterThan(60));
+        final card = tester.getRect(find.byKey(const ValueKey('today-card')));
+        expect(card.contains(tester.getCenter(find.byKey(const ValueKey('home-build')))), isTrue);
+        expect(card.top, greaterThan(60));
         await openToday(tester);
         expect(tester.takeException(), isNull);
       });

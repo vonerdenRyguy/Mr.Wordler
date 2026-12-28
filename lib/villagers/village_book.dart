@@ -2,6 +2,7 @@ import '../daily/daily_seed.dart';
 import '../explore/island_map.dart';
 import '../game/word_runs.dart';
 import 'families.dart' show isKid;
+import 'town_story.dart';
 import 'wish.dart';
 
 // The villagers who have moved in (spec-16), saved in the village save.
@@ -9,6 +10,13 @@ import 'wish.dart';
 // swap it in one setState and save it.
 
 const kMaxHearts = 5;
+
+/// Days of helping that fill the heart after the first [hearts]: the first
+/// takes one, the last five, and a day counts once. A best friend takes 15.
+int daysForHeart(int hearts) => hearts + 1;
+
+/// What each number of hearts makes someone.
+const kFriendNames = ['Just moved in', 'New friend', 'Friend', 'Good friend', 'Close friend', 'Best friend'];
 const kWishCoins = 5;
 const kWishXp = 10;
 const kBestFriendCoins = 25;
@@ -19,6 +27,8 @@ class Villager {
     required this.name,
     required this.cell,
     this.hearts = 0,
+    this.part = 0,
+    this.helpedOn,
     this.wish,
     this.nextWishOn,
     this.granted = 0,
@@ -36,6 +46,10 @@ class Villager {
   /// Where they moved in (their special tile's board cell). Never changes.
   final int cell;
   final int hearts;
+
+  /// Days of helping in the heart that is filling now, and the last such day.
+  final int part;
+  final String? helpedOn;
 
   /// The wish they have now; null while they wait for tomorrow's.
   final Wish? wish;
@@ -59,10 +73,22 @@ class Villager {
 
   bool get bestFriend => hearts >= kMaxHearts;
 
+  String get friendName => kFriendNames[hearts.clamp(0, kMaxHearts)];
+
+  /// How full the next heart is, 0 to 1.
+  double get filling => bestFriend ? 0 : part / daysForHeart(hearts);
+
+  /// Days of helping until the next heart (0 for a best friend).
+  int get daysLeft => bestFriend ? 0 : daysForHeart(hearts) - part;
+
+  bool helpedToday(DateTime now) => helpedOn == dailyDateKey(now);
+
   Villager copyWith({
     String? name,
     int? cell,
     int? hearts,
+    int? part,
+    String? helpedOn,
     Object? wish = _keep,
     Object? nextWishOn = _keep,
     int? granted,
@@ -76,6 +102,8 @@ class Villager {
         name: name ?? this.name,
         cell: cell ?? this.cell,
         hearts: hearts ?? this.hearts,
+        part: part ?? this.part,
+        helpedOn: helpedOn ?? this.helpedOn,
         wish: identical(wish, _keep) ? this.wish : wish as Wish?,
         nextWishOn: identical(nextWishOn, _keep) ? this.nextWishOn : nextWishOn as String?,
         granted: granted ?? this.granted,
@@ -96,6 +124,8 @@ class Villager {
         'name': name,
         'cell': cell,
         'hearts': hearts,
+        if (part > 0) 'part': part,
+        if (helpedOn != null) 'helpedOn': helpedOn,
         if (wish != null) 'wish': wish!.toJson(),
         if (nextWishOn != null) 'nextWishOn': nextWishOn,
         'granted': granted,
@@ -114,6 +144,8 @@ class Villager {
         name: raw['name'] as String,
         cell: raw['cell'] as int,
         hearts: ((raw['hearts'] as int?) ?? 0).clamp(0, kMaxHearts),
+        part: raw['part'] as int? ?? 0,
+        helpedOn: raw['helpedOn'] as String?,
         wish: Wish.fromJson(raw['wish']),
         nextWishOn: raw['nextWishOn'] as String?,
         granted: raw['granted'] as int? ?? 0,
@@ -129,13 +161,23 @@ class Villager {
   }
 }
 
+/// What helping someone did to your friendship.
+class Kindness {
+  const Kindness({required this.book, this.gained = false, this.newHeart = false, this.becameBestFriend = false});
+
+  final VillagerBook book;
+
+  /// Their heart is a day fuller (once a day), and it is full now.
+  final bool gained, newHeart, becameBestFriend;
+}
+
 /// A wish that just came true, for the reward moment.
 class WishGranted {
   const WishGranted({
     required this.villager,
     required this.wish,
     required this.word,
-    required this.becameBestFriend,
+    required this.kindness,
     this.homeBonus = 0,
   });
 
@@ -143,22 +185,28 @@ class WishGranted {
   final Villager villager;
   final Wish wish;
   final String word;
-  final bool becameBestFriend;
+  final Kindness kindness;
+  bool get becameBestFriend => kindness.becameBestFriend;
 
   /// Extra coins for living in a villager home (`HomeKind.wishBonus`).
   final int homeBonus;
 
   WishGranted withHome(int bonus) => WishGranted(
-      villager: villager, wish: wish, word: word, becameBestFriend: becameBestFriend, homeBonus: bonus);
+      villager: villager, wish: wish, word: word, kindness: kindness, homeBonus: bonus);
 
   int get coins => kWishCoins + homeBonus + (becameBestFriend ? kBestFriendCoins : 0);
   int get xp => kWishXp;
 }
 
 class VillagerBook {
-  const VillagerBook([this.villagers = const []]);
+  const VillagerBook([this.villagers = const [], this.notes = const TownNotes()]);
 
   final List<Villager> villagers;
+
+  /// The story going on, and who is on their way (town_story.dart).
+  final TownNotes notes;
+
+  VillagerBook noting(TownNotes notes) => VillagerBook(villagers, notes);
 
   bool get isEmpty => villagers.isEmpty;
   int get count => villagers.length;
@@ -175,10 +223,10 @@ class VillagerBook {
   Set<String> get names => {for (final v in villagers) v.name};
 
   VillagerBook _replace(Villager v) =>
-      VillagerBook([for (final o in villagers) o.id == v.id ? v : o]);
+      VillagerBook([for (final o in villagers) o.id == v.id ? v : o], notes);
 
   /// [villager] moves in (once; a second call for the same id changes nothing).
-  VillagerBook moveIn(Villager villager) => isMet(villager.id) ? this : VillagerBook([...villagers, villager]);
+  VillagerBook moveIn(Villager villager) => isMet(villager.id) ? this : VillagerBook([...villagers, villager], notes);
 
   VillagerBook rename(String id, String name) {
     final v = byId(id);
@@ -216,30 +264,31 @@ class VillagerBook {
       if (wish == null) continue;
       final hit = runs.where((r) => wishMetBy(wish, r, homeCell: v.cell, ringAt: ringAt, boardWidth: boardWidth));
       if (hit.isEmpty) continue;
-      final hearts = (v.hearts + 1).clamp(0, kMaxHearts);
-      final becameBestFriend = hearts >= kMaxHearts && !v.presentClaimed;
-      final updated = v.copyWith(
-        hearts: hearts,
-        wish: null,
-        nextWishOn: tomorrow,
-        granted: v.granted + 1,
-        presentClaimed: v.presentClaimed || becameBestFriend,
-      );
-      book = book._replace(updated);
-      granted.add(WishGranted(villager: updated, wish: wish, word: hit.first.word, becameBestFriend: becameBestFriend));
+      final kind = book.thank(v.id, now);
+      final updated = kind.book.byId(v.id)!.copyWith(wish: null, nextWishOn: tomorrow, granted: v.granted + 1);
+      book = kind.book._replace(updated);
+      granted.add(WishGranted(villager: updated, wish: wish, word: hit.first.word, kindness: kind));
     }
     return (book: book, granted: granted);
   }
 
-  /// A heart for [id], who was helped (spec-42); none once they are a best
-  /// friend.
-  ({VillagerBook book, bool gained, bool becameBestFriend}) thank(String id) {
+  /// [id] was helped: their heart fills a little, once a day, and so does the
+  /// story they are in. A best friend's hearts stay full.
+  Kindness thank(String id, DateTime now) {
     final v = byId(id);
-    if (v == null || v.bestFriend || isKid(id)) return (book: this, gained: false, becameBestFriend: false);
-    final hearts = v.hearts + 1, best = hearts >= kMaxHearts && !v.presentClaimed;
-    return (
-      book: _replace(v.copyWith(hearts: hearts, presentClaimed: v.presentClaimed || best)),
+    if (v == null || isKid(id)) return Kindness(book: this);
+    final today = dailyDateKey(now), on = story;
+    final book = on != null && on.about(id) && !on.done && (on.on ?? '').compareTo(today) < 0
+        ? noting(notes.copyWith(story: on.step(now)))
+        : this;
+    if (v.bestFriend || (v.helpedOn ?? '').compareTo(today) >= 0) return Kindness(book: book);
+    final full = v.daysLeft <= 1, hearts = v.hearts + (full ? 1 : 0);
+    final best = hearts >= kMaxHearts && !v.presentClaimed;
+    return Kindness(
+      book: book._replace(v.copyWith(
+          hearts: hearts, part: full ? 0 : v.part + 1, helpedOn: today, presentClaimed: v.presentClaimed || best)),
       gained: true,
+      newHeart: full,
       becameBestFriend: best,
     );
   }
@@ -259,13 +308,17 @@ class VillagerBook {
     return book;
   }
 
-  List<dynamic> toJson() => [for (final v in villagers) v.toJson()];
+  // The notes go in as one more entry, which an older version of the app skips.
+  List<dynamic> toJson() => [for (final v in villagers) v.toJson(), if (!notes.isEmpty) {'notes': notes.toJson()}];
 
   static VillagerBook fromJson(Object? raw) {
     if (raw is! List) return const VillagerBook();
     return VillagerBook([
       for (final e in raw)
         if (Villager.fromJson(e) case final v?) v,
-    ]);
+    ], [
+      for (final e in raw)
+        if (e case {'notes': final Map<dynamic, dynamic> n}) TownNotes.fromJson(n),
+    ].firstOrNull ?? const TownNotes());
   }
 }

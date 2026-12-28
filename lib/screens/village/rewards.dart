@@ -255,7 +255,7 @@ extension _Rewards on _InfiniteEstateBodyState {
   }
 
   // spec-44 B: a Letter Fair game played since the last visit, whose home
-  // building stands here, gives a villager a heart (once a day a game).
+  // building stands here, pleases a villager (once a day a game).
   Future<void> _takeFairHearts() async {
     if (!mounted || _book.isEmpty) return;
     // Still working out what stands: a heart taken now could be lost.
@@ -265,22 +265,21 @@ extension _Rewards on _InfiniteEstateBodyState {
     }
     final games = await takeFairHearts({for (final b in _structures) b.def.word});
     if (!mounted || games.isEmpty) return;
-    final lines = <String>[];
-    var present = 0;
+    final lines = <String>[], pleased = <(String, Kindness)>[];
     for (final g in games) {
       final who = _book.grownUps[(dayNumber(DateTime.now()) + g.index + 3) % _book.grownUps.length];
-      final thanks = _book.thank(who.id);
-      if (!thanks.gained) continue;
-      _setBook(thanks.book);
-      if (thanks.becameBestFriend) present += kBestFriendCoins;
-      lines.add('${who.name} loved your ${g.title} game at the ${g.homeName}: +1 heart'
-          '${thanks.becameBestFriend ? ', best friends now (+$kBestFriendCoins coins)' : ''}');
+      final kindness = _beKind(who.id);
+      if (!kindness.gained) continue;
+      pleased.add((who.id, kindness));
+      lines.add('${who.name} loved your ${g.title} game at the ${g.homeName}. Their heart is a little fuller!');
     }
     if (lines.isEmpty) return;
-    if (present > 0) ref.read(portfolioProvider.notifier).addCurrency(present);
     await _saveVillage();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(lines.join('\n'))));
+    for (final (id, kindness) in pleased) {
+      await _tellKindness(id, kindness);
+    }
   }
 
   // The goal card on the planet: that region's own card, right here. (The
@@ -579,19 +578,24 @@ extension _Rewards on _InfiniteEstateBodyState {
       ShrineKind.wind => _hiddenNear(inFog: true),
       _ => null,
     };
-    // Whoever is nearest to being a best friend.
+    final now = DateTime.now();
+    // Whoever is nearest to being a best friend, and had no help today.
     final friend = kind != ShrineKind.songs
         ? null
         : ([
             for (final v in _book.grownUps)
-              if (!v.bestFriend) v,
+              if (!v.bestFriend && !v.helpedToday(now)) v,
           ]..sort((a, b) => b.hearts.compareTo(a.hearts)))
             .firstOrNull;
     final waiting = switch (kind) {
       ShrineKind.sight when hidden == null => 'You have found everything!',
       ShrineKind.wind when hidden == null => 'No fog to blow away here. Climb to a new region first.',
       ShrineKind.songs when friend == null =>
-        _book.villagers.isEmpty ? 'It will sing when a villager moves in.' : 'Everyone is your best friend!',
+        _book.villagers.isEmpty
+          ? 'It will sing when a villager moves in.'
+          : _book.grownUps.every((v) => v.bestFriend)
+              ? 'Everyone is your best friend!'
+              : 'You helped everyone today. Come back tomorrow.',
       ShrineKind.plenty when _bagFull => 'Your bag is full. Use a letter first.',
       _ => null,
     };
@@ -632,13 +636,11 @@ extension _Rewards on _InfiniteEstateBodyState {
         used();
         say('Whoosh! The fog is gone from ${hiddenName(hidden!.kind)}.');
       case ShrineKind.songs:
-        final thanks = _book.thank(friend!.id);
-        if (!thanks.gained) return;
-        _setBook(thanks.book);
-        if (thanks.becameBestFriend) ref.read(portfolioProvider.notifier).addCurrency(kBestFriendCoins);
+        final kindness = _beKind(friend!.id);
+        if (!kindness.gained) return;
         used();
-        if (thanks.becameBestFriend) return _bestFriendMoment(_book.byId(friend.id)!);
-        say('${friend.name} loved the song. +1 heart!');
+        if (!kindness.newHeart) say('${friend.name} loved the song. Their heart is a little fuller!');
+        await _tellKindness(friend.id, kindness);
       case ShrineKind.plenty:
         ref.read(gridGameControllerProvider.notifier).addGiftLetter(picked);
         used();

@@ -13,8 +13,10 @@ import '../ui/next_daily.dart';
 import '../ui/tokens.dart';
 import '../villagers/presents.dart' show kPresentAsset;
 
-// The slim Today bar on Play and the list it opens (2026-12-24, canvas boards
-// TB1-TB4).
+// Today on Play. Until both daily things are done they stand on the screen
+// themselves, each with its own button, the next one gold (Ryan, 2026-12-28:
+// it should be obvious what to do). After that it is the slim bar of 2026-12-24.
+// Either one opens the whole list.
 
 /// What the bar and the list say, worked out in one place.
 class TodayFacts {
@@ -128,6 +130,186 @@ class TodayBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Today's two things, side by side, and the present for doing both.
+class TodayCard extends StatelessWidget {
+  const TodayCard({
+    super.key,
+    required this.facts,
+    required this.onList,
+    required this.onDaily,
+    required this.onVillage,
+    this.villageKey,
+    this.pop = 0,
+  });
+
+  final TodayFacts facts;
+  final VoidCallback onList, onDaily, onVillage;
+
+  /// For the first tour.
+  final GlobalKey? villageKey;
+
+  /// Goes up when a turn was just saved here for later.
+  final int pop;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = facts, big = MediaQuery.textScalerOf(context).scale(1) > 1.4;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
+      decoration: BoxDecoration(
+        color: WColors.card,
+        border: Border.all(color: WColors.ink, width: WSize.outline),
+        borderRadius: BorderRadius.circular(WSize.radiusHero),
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Semantics(
+          button: true,
+          label: 'Today. Do both for a present.${f.waiting > 0 ? ' ${f.waitingLine}.' : ''} See everything',
+          excludeSemantics: true,
+          onTap: onList,
+          child: GestureDetector(
+            key: const ValueKey('today-more'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              playSfx(context, Sfx.tap);
+              onList();
+            },
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(4, 2, 0, 6),
+              child: Row(children: [
+                Image.asset(kPresentAsset, width: 34, height: 34),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text('Do both for a present', maxLines: 1, style: WText.heading.copyWith(fontSize: 19)),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                if (f.waiting > 0) WaitingDot(f.waiting, pop: pop),
+                const Icon(Icons.keyboard_arrow_up_rounded, color: WColors.ink, size: 28),
+              ]),
+            ),
+          ),
+        ),
+        IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(
+              child: _TodayThing(
+                key: const ValueKey('play-daily'),
+                picture: big ? null : 'book',
+                color: WColors.sunTint,
+                title: 'Daily puzzle',
+                below: Text(f.dailyDone ? 'Done!' : 'A new one!', maxLines: 1, style: WText.label),
+                done: f.dailyDone,
+                next: !f.dailyDone,
+                button: f.dailyDone ? null : 'Play',
+                onTap: onDaily,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: KeyedSubtree(
+                key: villageKey,
+                child: _TodayThing(
+                  key: const ValueKey('play-village'),
+                  picture: big ? null : 'house',
+                  color: WColors.leafTint,
+                  title: '$kTodayWords new words',
+                  below: f.villageDone
+                      ? const Text('Done!', maxLines: 1, style: WText.label)
+                      : Semantics(
+                          label: '${f.words} of $kTodayWords done',
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            for (var i = 0; i < kTodayWords; i++)
+                              Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                                  child: TodayTick(done: i < f.words, size: 18)),
+                          ]),
+                        ),
+                  done: f.villageDone,
+                  next: f.dailyDone && !f.villageDone,
+                  // Building is always one tap away.
+                  button: 'Build',
+                  buttonKey: const ValueKey('home-build'),
+                  onTap: onVillage,
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// One of the two: a picture, its name, how far it is and its button.
+class _TodayThing extends StatelessWidget {
+  const _TodayThing({
+    super.key,
+    required this.picture,
+    required this.color,
+    required this.title,
+    required this.below,
+    required this.done,
+    required this.next,
+    required this.button,
+    required this.onTap,
+    this.buttonKey,
+  });
+
+  /// A picture's name in assets/fair/pictures (none with very large text).
+  final String? picture;
+  final Color color;
+  final String title;
+  final Widget below;
+
+  /// [next]: the one to do now, so its button is gold.
+  final bool done, next;
+  final String? button;
+  final Key? buttonKey;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Stack(clipBehavior: Clip.none, children: [
+          Container(
+            width: double.infinity,
+            height: double.infinity,
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
+            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(18)),
+            child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+              if (picture case final name?) ...[
+                Image.asset('assets/fair/pictures/$name.png', height: 46, excludeFromSemantics: true),
+                const SizedBox(height: 4),
+              ],
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(title, maxLines: 1, style: WText.heading.copyWith(fontSize: 18)),
+              ),
+              const SizedBox(height: 2),
+              below,
+              if (button case final label?) ...[
+                const SizedBox(height: 6),
+                ChunkyButton(
+                  key: buttonKey,
+                  label: label,
+                  kind: next ? ChunkyKind.mode : ChunkyKind.secondary,
+                  modeColor: WColors.sun,
+                  expand: true,
+                  onPressed: onTap,
+                ),
+              ],
+            ]),
+          ),
+          if (done) const Positioned(right: -4, top: -4, child: TodayTick(done: true, size: 28)),
+        ]),
+      );
 }
 
 /// An empty circle, or a green one with a tick.
