@@ -32,8 +32,8 @@ import 'villager_figure.dart';
 // Your map (Ryan, 2026-12-28, after New Super Mario Bros. Wii's Select a
 // World): every area is a little island on one ring. The one at the front is
 // big, the others stand behind it, each with its number on a wooden sign, and
-// you stand on yours. Swipe anywhere, tap an arrow or tap an island to turn the
-// ring. The card at the bottom says what to build next, with one big button.
+// you stand on yours. Tap an arrow or an island to turn the ring; a swipe
+// changes tabs, as everywhere on Home. The card at the bottom says what to build next, with one big button.
 // The islands' pictures are made by tool/me_climb_art/make_islands.py.
 
 /// The areas' pictures, in the order you reach them; the last is the Lantern.
@@ -115,8 +115,8 @@ class _MeMapState extends ConsumerState<MeMap> with TickerProviderStateMixin {
   late final _ring = AnimationController.unbounded(vsync: this)..addListener(_turned);
   bool _placed = false;
 
-  /// Where the ring was when the finger came down.
-  double _from = 0;
+  /// Where it is turning to.
+  double _aim = 0;
 
   /// The area at the front, and yours.
   int _focus = 0, _here = 0;
@@ -146,7 +146,10 @@ class _MeMapState extends ConsumerState<MeMap> with TickerProviderStateMixin {
   void didChangeDependencies() {
     super.didChangeDependencies();
     for (final p in [
-      for (final p in _pictures) ...[p, for (final b in kIslandBuildings[p] ?? const []) (b.$1 as String).toLowerCase()],
+      for (final p in _pictures) ...[
+        p,
+        for (final b in kIslandBuildings[p] ?? const []) (b.$1 as String).toLowerCase()
+      ],
       'puff',
     ]) {
       precacheImage(AssetImage('assets/islands/$p.webp'), context, onError: (_, __) {});
@@ -217,25 +220,25 @@ class _MeMapState extends ConsumerState<MeMap> with TickerProviderStateMixin {
   /// Turns the ring the short way round.
   void _goTo(int area) {
     final at = _ring.value;
-    _settle(at + (area - at + _count / 2) % _count - _count / 2);
+    _settle((at + (area - at + _count / 2) % _count - _count / 2).roundToDouble());
   }
 
-  void _settle(double to, [double speed = 0]) {
+  /// One area on or back from where the ring is heading, so quick taps on an
+  /// arrow all count.
+  void _step(int by) {
+    _soon?.cancel();
+    _settle((_ring.isAnimating ? _aim : _ring.value.roundToDouble()) + by);
+  }
+
+  void _settle(double to) {
+    _aim = to;
     if (_still) {
       _ring.value = to;
       return;
     }
     _ring.animateWith(SpringSimulation(
-        SpringDescription.withDampingRatio(mass: 1, stiffness: 90, ratio: 1), _ring.value, to, speed,
+        SpringDescription.withDampingRatio(mass: 1, stiffness: 90, ratio: 1), _ring.value, to, _ring.velocity,
         tolerance: const Tolerance(distance: .001, velocity: .01)));
-  }
-
-  // One swipe, one area (or as many as the finger drags past).
-  void _dragEnd(double step, double pixelsPerSecond) {
-    final speed = -pixelsPerSecond / step, start = _from.roundToDouble();
-    final pulled = _ring.value.roundToDouble();
-    final flicked = speed.abs() < .8 ? pulled : start + speed.sign;
-    _settle((pulled - start).abs() >= 1 ? pulled : flicked, speed);
   }
 
   Future<void> _tapped(int i) async {
@@ -263,43 +266,30 @@ class _MeMapState extends ConsumerState<MeMap> with TickerProviderStateMixin {
     ref.watch(settingsProvider.select((s) => s.reduceMotion));
     final pad = MediaQuery.paddingOf(context);
     return LayoutBuilder(builder: (context, box) {
-      final free = box.maxHeight - pad.vertical, step = box.maxWidth * .5;
-      return GestureDetector(
-        // The whole page turns the ring, so a swipe here never changes tabs.
-        key: const ValueKey('map-swipe'),
-        behavior: HitTestBehavior.opaque,
-        onHorizontalDragStart: (_) {
-          _soon?.cancel();
-          _ring.stop();
-          _from = _ring.value;
-        },
-        onHorizontalDragUpdate: (d) => _ring.value -= d.delta.dx / step,
-        onHorizontalDragEnd: (d) => _dragEnd(step, d.velocity.pixelsPerSecond.dx),
-        onHorizontalDragCancel: () => _settle(_ring.value.roundToDouble()),
-        child: Stack(fit: StackFit.expand, children: [
-          RepaintBoundary(child: CustomPaint(painter: _SkyPainter(_ring))),
-          Padding(
-            padding: EdgeInsets.only(top: pad.top + 4, bottom: pad.bottom + 8),
-            child: Column(children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: WSize.screenPadding),
-                child: _header(),
+      final free = box.maxHeight - pad.vertical;
+      return Stack(fit: StackFit.expand, children: [
+        RepaintBoundary(child: CustomPaint(painter: _SkyPainter(_ring))),
+        Padding(
+          padding: EdgeInsets.only(top: pad.top + 4, bottom: pad.bottom + 8),
+          child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: WSize.screenPadding),
+              child: _header(),
+            ),
+            Expanded(child: _map()),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: WSize.screenPadding),
+              child: ConstrainedBox(
+                // With very large text the card scrolls, so the island stays.
+                constraints: BoxConstraints(maxHeight: free * .56),
+                child: SingleChildScrollView(
+                    child: KeyedSubtree(
+                        key: widget.nextKey, child: KeyedSubtree(key: const ValueKey('map-card'), child: _card()))),
               ),
-              Expanded(child: _map()),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: WSize.screenPadding),
-                child: ConstrainedBox(
-                  // With very large text the card scrolls, so the island stays.
-                  constraints: BoxConstraints(maxHeight: free * .56),
-                  child: SingleChildScrollView(
-                      child: KeyedSubtree(
-                          key: widget.nextKey, child: KeyedSubtree(key: const ValueKey('map-card'), child: _card()))),
-                ),
-              ),
-            ]),
-          ),
-        ]),
-      );
+            ),
+          ]),
+        ),
+      ]);
     });
   }
 
@@ -318,7 +308,8 @@ class _MeMapState extends ConsumerState<MeMap> with TickerProviderStateMixin {
                 child: _RoundButton(
                   key: const ValueKey('me-look'),
                   label: 'My look',
-                  says: '${widget.playerName == null ? '' : 'You, ${widget.playerName}. '}Change how you look${widget.lanternLighter ? '. You lit the Lantern' : ''}',
+                  says:
+                      '${widget.playerName == null ? '' : 'You, ${widget.playerName}. '}Change how you look${widget.lanternLighter ? '. You lit the Lantern' : ''}',
                   onTap: widget.onDress!,
                   corner: Container(
                     key: widget.lanternLighter ? const ValueKey('lantern-badge') : null,
@@ -329,7 +320,8 @@ class _MeMapState extends ConsumerState<MeMap> with TickerProviderStateMixin {
                       shape: BoxShape.circle,
                       border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
                     ),
-                    child: Icon(widget.lanternLighter ? Icons.wb_incandescent : Icons.checkroom, size: 16, color: WColors.ink),
+                    child: Icon(widget.lanternLighter ? Icons.wb_incandescent : Icons.checkroom,
+                        size: 16, color: WColors.ink),
                   ),
                   child: PersonFace(look: widget.look, letter: widget.letter, size: 52),
                 ),
@@ -444,7 +436,7 @@ class _MeMapState extends ConsumerState<MeMap> with TickerProviderStateMixin {
               child: _Arrow(
                 key: ValueKey(onward ? 'map-on' : 'map-back'),
                 onward: onward,
-                onTap: () => _goTo((_focus + (onward ? 1 : -1)) % _count),
+                onTap: () => _step(onward ? 1 : -1),
               ),
             ),
         ]);
@@ -587,7 +579,8 @@ class _MeMapState extends ConsumerState<MeMap> with TickerProviderStateMixin {
       final first = _stops.every((s) => s.built.isEmpty);
       return NextCard(
         picture: BuildingPicture(next.word,
-            silhouette: first ? null : _shape, fallback: Icon(next.icon, size: 44, color: first ? WColors.ink : _shape)),
+            silhouette: first ? null : _shape,
+            fallback: Icon(next.icon, size: 44, color: first ? WColors.ink : _shape)),
         title: first ? 'Your first building' : 'Build this next',
         // The very first word is told outright; after that it is a riddle.
         text: first ? 'Spell this word:' : next.clue,
@@ -694,7 +687,8 @@ class _Letters extends StatelessWidget {
 
 /// A round picture with its name under it.
 class _RoundButton extends StatelessWidget {
-  const _RoundButton({super.key, required this.label, required this.says, required this.onTap, required this.child, this.corner});
+  const _RoundButton(
+      {super.key, required this.label, required this.says, required this.onTap, required this.child, this.corner});
 
   static const double wide = 78;
 
@@ -853,7 +847,8 @@ class IslandPicture extends StatelessWidget {
 
 /// Moves [child] slowly up and down (or from side to side) with [clock].
 class _Bobbing extends StatelessWidget {
-  const _Bobbing({required this.clock, required this.phase, required this.by, this.sideways = false, required this.child});
+  const _Bobbing(
+      {required this.clock, required this.phase, required this.by, this.sideways = false, required this.child});
 
   final Animation<double> clock;
   final double phase, by;
@@ -947,7 +942,8 @@ class _SkyPainter extends CustomPainter {
     if (up <= 0) return;
     final star = Paint()..color = Color.fromRGBO(255, 255, 255, .7 * up);
     for (var j = 0; j < 22; j++) {
-      canvas.drawCircle(Offset((j * 137 % 380) / 380 * size.width, (j * 61 % 330) / 844 * size.height), 1 + j % 3 * .5, star);
+      canvas.drawCircle(
+          Offset((j * 137 % 380) / 380 * size.width, (j * 61 % 330) / 844 * size.height), 1 + j % 3 * .5, star);
     }
   }
 

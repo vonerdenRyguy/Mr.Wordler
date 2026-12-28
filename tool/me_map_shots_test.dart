@@ -81,7 +81,6 @@ void main() {
     ('later', true, phone, 1.15, '2'),
     ('lantern', true, phone, 1.15, '5'),
     ('before', true, phone, 1.15, '-1'),
-    ('turning', true, phone, 1.15, 'half'),
     ('list', true, phone, 1.15, 'island-whisperWoods'),
     ('small', true, const Size(360, 640), 1.7, null),
     ('villagers', true, phone, 1.15, 'me-villagers'),
@@ -111,13 +110,6 @@ void main() {
       for (var i = 0; i < (steps ?? 0).abs(); i++) {
         await tester.tap(find.byKey(ValueKey(steps! > 0 ? 'map-on' : 'map-back')));
         await tester.pumpAndSettle();
-      }
-      if (act == 'half') {
-        final finger = await tester.startGesture(tester.getCenter(find.byKey(const ValueKey('map-swipe'))));
-        for (var i = 0; i < 6; i++) {
-          await finger.moveBy(const Offset(-24, 0));
-          await tester.pump(const Duration(milliseconds: 16));
-        }
       }
       if (act != null && act.startsWith('island')) {
         await tester.tapAt(tester.getCenter(find.byKey(ValueKey(act))) + const Offset(-60, 30));

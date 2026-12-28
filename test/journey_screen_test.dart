@@ -81,20 +81,26 @@ void main() {
   /// The area at the front.
   String area(WidgetTester tester) => tester.widget<Text>(find.byKey(const ValueKey('map-area'))).data!;
 
-  testWidgets('a swipe always comes to rest on an area, one at a time', (tester) async {
+  testWidgets('the arrows turn the ring one area at a time, and a tap on an island brings it to the front',
+      (tester) async {
     await _open(tester, _save({'HUT', 'WELL'}), size: const Size(384, 854));
-    final map = find.byKey(const ValueKey('map-swipe'));
     expect(area(tester), 'Meadow');
-    // A little pull springs back; a flick goes one area on.
-    await tester.drag(map, const Offset(-40, 0));
-    await tester.pumpAndSettle();
-    expect(area(tester), 'Meadow');
-    await tester.fling(map, const Offset(-80, 0), 900);
+    await tester.tap(find.byKey(const ValueKey('map-on')));
     await tester.pumpAndSettle();
     expect(area(tester), 'Whisper Woods');
-    await tester.fling(map, const Offset(80, 0), 900);
+    await tester.tap(find.byKey(const ValueKey('map-back')));
     await tester.pumpAndSettle();
     expect(area(tester), 'Meadow');
+    await tester.tap(find.byKey(const ValueKey('island-ribbonRiver')));
+    await tester.pumpAndSettle();
+    expect(area(tester), 'Ribbon River');
+    // Quick taps all count.
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byKey(const ValueKey('map-on')));
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    await tester.pumpAndSettle();
+    expect(area(tester), 'Cloud Cap');
   });
 
   testWidgets('the next island teases its buildings as shapes; the Lantern is on top', (tester) async {

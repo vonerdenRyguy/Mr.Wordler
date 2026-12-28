@@ -179,15 +179,11 @@ void main() {
     expect(find.byType(MeMap), findsOneWidget);
     expect(find.byKey(const ValueKey('home-build')), findsNothing);
 
-    // On Me every swipe turns the islands, on the card too; the tabs leave.
-    await tester.fling(find.byKey(const ValueKey('map-swipe')), const Offset(-100, 0), 1000);
+    // The islands turn with the arrows; a swipe over them goes back to Play.
+    await tester.tap(find.byKey(const ValueKey('map-on')));
     await tester.pumpAndSettle();
     expect(find.text('Meadow'), findsOneWidget);
-    await tester.fling(find.byKey(const ValueKey('map-card')), const Offset(-100, 0), 1000);
-    await tester.pumpAndSettle();
-    expect(find.byType(MeMap), findsOneWidget);
-    expect(find.text('Whisper Woods'), findsOneWidget);
-    await tester.tap(find.text('Play').last);
+    await tester.flingFrom(tester.getCenter(find.byType(MeMap)), const Offset(-250, 0), 1000);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('home-build')), findsOneWidget);
     await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
