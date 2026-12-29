@@ -213,7 +213,7 @@ class _ShopState extends ConsumerState<_Shop> with TickerProviderStateMixin {
             right: w * .14,
             top: h * .1,
             bottom: h * .1,
-            child: _hopping(DecorPicture(item?.part ?? 'carousel', trueSize: true), lift: h * .05),
+            child: _hopping(DecorPicture(item?.part ?? 'carousel', trueSize: true, horizon: .55), lift: h * .05),
           );
         } else if (_shelf == _Shelf.more) {
           show = Center(child: _hopping(_moreOnStage(item, shop, h), lift: h * .05));

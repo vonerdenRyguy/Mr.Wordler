@@ -5,7 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../letterra/globe_art.dart';
-import '../letterra/town_layer.dart' show paintTownPerson, paintTownThing;
+import '../letterra/town_layer.dart' show paintTownPerson, paintTownThing, paintUnderSky;
 import '../letterra/town_life.dart';
 import '../ui/tokens.dart';
 import '../villagers/town_story.dart';
@@ -229,27 +229,9 @@ class StoryScenePainter extends CustomPainter {
   void _thing(String pic, double x, double y, double size, {Color tint = Colors.white, bool mirror = false}) =>
       paintTownThing(_c, pic, Offset(_w * x, _h * y), _u * size, tint: tint, mirror: mirror);
 
-  // A tree or a house behind them. The long shadow in its picture may lie on
-  // the grass, but not on the sky: up there only what is solid is drawn.
-  static final _solid = Paint()
-    ..colorFilter = const ColorFilter.matrix([1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 3.4, -612]);
-
-  void _tall(String pic, double x, double y, double size, {Color tint = Colors.white}) {
-    final sky = Rect.fromLTRB(0, 0, _w, _h * .76);
-    _c
-      ..save()
-      ..clipRect(Rect.fromLTRB(0, sky.bottom, _w, _h));
-    _thing(pic, x, y, size, tint: tint);
-    _c
-      ..restore()
-      ..save()
-      ..clipRect(sky)
-      ..saveLayer(sky, _solid);
-    _thing(pic, x, y, size, tint: tint);
-    _c
-      ..restore()
-      ..restore();
-  }
+  // A tree or a house behind them, whose shadow stays off the sky.
+  void _tall(String pic, double x, double y, double size, {Color tint = Colors.white}) => paintUnderSky(
+      _c, Rect.fromLTWH(0, 0, _w, _h), _h * .76, () => _thing(pic, x, y, size, tint: tint));
 
   void _person(Villager v, double x, double y, String pose, {bool mirror = false, double hop = 0, String? held, bool shadow = true}) {
     final w = TownWalker.standing(TownFolk(id: v.id, name: v.name, best: v.bestFriend), pose: pose, hop: hop)
@@ -347,7 +329,7 @@ class StoryScenePainter extends CustomPainter {
     // Round each other, a turn every eight beats.
     final beat = _t * 2, turn = _wave(_t, 6), hop = .07 * (math.sin(beat * math.pi)).abs();
     void one(Villager v, double side, int from) => _person(
-        v, .5 + side * (.125 + .025 * turn), .9 + side * .02 * turn, 'dance_f${(beat * 2).floor() % 8}',
+        v, .5 + side * (.155 + .025 * turn), .9 + side * .02 * turn, 'dance_f${(beat * 2).floor() % 8}',
         mirror: from == 1, hop: hop);
     one(a, -1, 0);
     one(b!, 1, 1);

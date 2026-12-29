@@ -519,6 +519,29 @@ void paintTownPerson(Canvas canvas, ui.Image sheet, TownWalker w, Offset foot, d
   _draw(canvas, sheet, [...thing.quads, ...over]);
 }
 
+/// Draws [thing] in front of a picture whose sky ends at [horizon], inside
+/// [box]. The long soft shadow in its picture may lie on the grass, but not on
+/// the sky: up there only what is solid is drawn.
+void paintUnderSky(Canvas canvas, Rect box, double horizon, void Function() thing) {
+  final sky = Rect.fromLTRB(box.left, box.top, box.right, horizon);
+  canvas
+    ..save()
+    ..clipRect(Rect.fromLTRB(box.left, horizon, box.right, box.bottom));
+  thing();
+  canvas
+    ..restore()
+    ..save()
+    ..clipRect(sky)
+    ..saveLayer(sky, _solidOnly);
+  thing();
+  canvas
+    ..restore()
+    ..restore();
+}
+
+final _solidOnly = Paint()
+  ..colorFilter = const ColorFilter.matrix([1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 3.4, -612]);
+
 /// Draws one of the town's pictures by itself, standing at [foot]: a tree, a
 /// house, a decoration. A unit is [px] big, as for the people.
 void paintTownThing(Canvas canvas, String pic, Offset foot, double px,
@@ -697,22 +720,26 @@ void _drawFrom(Canvas canvas, ui.Image sheet, Map<String, (double, double, doubl
 /// A decoration's picture, for the shop and its card. Shows nothing until the
 /// art is loaded (and in tests, a plain flower icon).
 class DecorPicture extends StatelessWidget {
-  const DecorPicture(this.what, {super.key, this.trueSize = false});
+  const DecorPicture(this.what, {super.key, this.trueSize = false, this.horizon});
   final String what;
 
   /// Small things stay smaller than big ones, instead of filling the space.
   final bool trueSize;
 
+  /// Where the sky behind it ends, as a part of its height (null: no sky).
+  final double? horizon;
+
   @override
   Widget build(BuildContext context) => GlobeArt.loaded == null
       ? const Center(child: Icon(Icons.local_florist_rounded, size: 40, color: WColors.grass))
-      : CustomPaint(painter: _DecorPainter(what, trueSize), size: Size.infinite);
+      : CustomPaint(painter: _DecorPainter(what, trueSize, horizon), size: Size.infinite);
 }
 
 class _DecorPainter extends CustomPainter {
-  _DecorPainter(this.what, this.trueSize);
+  _DecorPainter(this.what, this.trueSize, this.horizon);
   final String what;
   final bool trueSize;
+  final double? horizon;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -724,11 +751,16 @@ class _DecorPainter extends CustomPainter {
     var k = math.min(size.width / wide, size.height / h);
     if (trueSize) k = math.min(k, size.height / tallest * 1.7);
     final foot = Offset(size.width / 2, size.height - (size.height - h * k) / 2 - (h - ay) * k);
-    _draw(canvas, art.life, [_Quad('d_$what', foot, k)]);
+    void piece() => _draw(canvas, art.life, [_Quad('d_$what', foot, k)]);
+    final sky = horizon;
+    // Its shadow may reach past its own box.
+    sky == null
+        ? piece()
+        : paintUnderSky(canvas, (Offset.zero & size).inflate(size.width), size.height * sky, piece);
   }
 
   @override
-  bool shouldRepaint(_DecorPainter old) => old.what != what;
+  bool shouldRepaint(_DecorPainter old) => old.what != what || old.horizon != horizon;
 }
 
 /// A building's picture for cards and the Journal, just as it stands in the
