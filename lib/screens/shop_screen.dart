@@ -31,8 +31,8 @@ import 'person_maker.dart' show MakerStage, StagePainter;
 
 // Mr. W's Shop (2026-12-28): shelves of pictures under a little stage. Tap
 // something and you see it: clothes on your own character, a bench on the
-// grass, your letters in a new colour. One big button at the bottom says what
-// it costs, and after that what you can do with it.
+// grass, your letters in a new colour. The bottom says one thing at a time: a
+// button when there is something to do, plain words when there isn't.
 
 enum _Shelf {
   clothes('Clothes', Icons.checkroom),
@@ -86,6 +86,13 @@ class _ShopState extends ConsumerState<_Shop> with TickerProviderStateMixin {
   late final _hop = AnimationController(vsync: this, duration: const Duration(milliseconds: 380), value: 1);
   late final _party = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500), value: 1);
 
+  /// Just bought: the button rests a moment, so a second quick tap can't land
+  /// on the next one.
+  late final _fresh = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200), value: 1)
+    ..addStatusListener((s) {
+      if (s == AnimationStatus.completed && mounted) setState(() {});
+    });
+
   bool get _still => ref.read(settingsProvider).reduceMotion;
 
   @override
@@ -108,6 +115,7 @@ class _ShopState extends ConsumerState<_Shop> with TickerProviderStateMixin {
     _clock.dispose();
     _hop.dispose();
     _party.dispose();
+    _fresh.dispose();
     super.dispose();
   }
 
@@ -139,6 +147,7 @@ class _ShopState extends ConsumerState<_Shop> with TickerProviderStateMixin {
   void _pick(ShopItem item) {
     playSfx(context, Sfx.tap);
     HapticFeedback.selectionClick();
+    _fresh.value = 1;
     setState(() => _picked = item);
     if (!_still) _hop.forward(from: 0);
   }
@@ -153,6 +162,7 @@ class _ShopState extends ConsumerState<_Shop> with TickerProviderStateMixin {
     if (why != null) return;
     playSfx(context, Sfx.reward);
     HapticFeedback.mediumImpact();
+    _fresh.forward(from: 0);
     if (item.kind == ShopKind.wear) _wear(_with(_me.person, item));
     if (_still) return;
     _hop.forward(from: 0);
@@ -340,6 +350,7 @@ class _ShopState extends ConsumerState<_Shop> with TickerProviderStateMixin {
                   onTap: () {
                     if (s == _shelf) return;
                     playSfx(context, Sfx.tap);
+                    _fresh.value = 1;
                     setState(() {
                       _shelf = s;
                       _picked = null;
@@ -469,19 +480,28 @@ class _ShopState extends ConsumerState<_Shop> with TickerProviderStateMixin {
 
   // ── The one big button ───────────────────────────────────────────────────
 
+  // Where the button stands, when there is nothing to press.
+  Widget _say(String text, {String? more, IconData? icon}) => Container(
+        constraints: const BoxConstraints(minHeight: 56),
+        alignment: Alignment.center,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            if (icon != null) ...[Icon(icon, size: 26, color: WColors.grass), const SizedBox(width: 6)],
+            Flexible(child: Text(text, textAlign: TextAlign.center, style: WText.heading.copyWith(fontSize: 20))),
+          ]),
+          if (more != null) Text(more, textAlign: TextAlign.center, style: WText.body.copyWith(fontSize: 16)),
+        ]),
+      );
+
   Widget _bottom(PersonLook look, ShopData shop, int coins) {
     final item = _picked;
     if (item == null) {
-      return ChunkyButton(
-        label: switch (_shelf) {
-          _Shelf.clothes || _Shelf.hats => 'Tap one to try it on',
-          _ => 'Tap one to see it',
-        },
-        size: ChunkySize.big,
-        expand: true,
-        onPressed: null,
-      );
+      return _say(switch (_shelf) {
+        _Shelf.clothes || _Shelf.hats => 'Tap one to try it on',
+        _ => 'Tap one to see it',
+      });
     }
+    if (_fresh.value < 1) return _say("It's yours!", icon: Icons.check_circle);
     final shopping = ref.read(shopProvider.notifier);
     Widget button(String label, VoidCallback? onPressed,
             {IconData? icon, ChunkyKind kind = ChunkyKind.primary, Key? key}) =>
@@ -490,7 +510,7 @@ class _ShopState extends ConsumerState<_Shop> with TickerProviderStateMixin {
 
     if (_inUse(item, look, shop)) {
       return switch (item.spot) {
-        null => button('In use', null),
+        null => _say('You are using these', icon: Icons.check_circle),
         final spot => button('Take it off', () {
             playSfx(context, Sfx.tap);
             _wear(switch (spot) {
@@ -513,33 +533,20 @@ class _ShopState extends ConsumerState<_Shop> with TickerProviderStateMixin {
               shopping.equipTile(item.id);
             }, icon: Icons.check_rounded, key: const ValueKey('shop-use'));
     }
-    final short = item.cost - coins;
-    final full = shop.heldOf(item.id) + item.grant > item.maxHeld;
-    final get = button(
-      full
-          ? 'You have enough of these'
-          : short > 0
-              ? '$short more coins to go'
-              : 'Get it for ${item.cost}',
-      full || short > 0 ? null : () => _buy(item),
-      icon: full ? null : Icons.monetization_on,
+    // One waits in your box: it goes out before you buy the next.
+    if (item.kind == ShopKind.decor && _inBox(item, shop) > 0) {
+      return button('Put it in your village', () => _putOut(item),
+          icon: Icons.yard_rounded, key: const ValueKey('shop-place'));
+    }
+    final short = item.cost - coins, held = shop.heldOf(item.id);
+    if (held + item.grant > item.maxHeld) return _say('You have enough of these', icon: Icons.check_circle);
+    if (short > 0) return _say('$short more coins to go', more: 'Words, the Daily and games earn coins.');
+    return button(
+      '${held > 0 ? 'Get another' : 'Get it'} for ${item.cost}',
+      () => _buy(item),
+      icon: Icons.monetization_on,
       key: const ValueKey('shop-buy'),
     );
-    if (item.kind != ShopKind.decor || _inBox(item, shop) == 0) return get;
-    return Row(children: [
-      Expanded(
-        flex: 3,
-        child: button('Place it', () => _putOut(item), icon: Icons.yard_rounded, key: const ValueKey('shop-place')),
-      ),
-      if (!full && short <= 0) ...[
-        const SizedBox(width: WSize.gap2),
-        Expanded(
-          flex: 2,
-          child: button('+1 for ${item.cost}', () => _buy(item),
-              kind: ChunkyKind.secondary, key: const ValueKey('shop-buy')),
-        ),
-      ],
-    ]);
   }
 }
 

@@ -418,7 +418,7 @@ Future<void> showHowToPlay(BuildContext context) {
     ('CLUE', "The Daily puzzle has a theme and a secret word. Tap Clue if you'd like help."),
     ('FAIR', 'Tap the planet, then Carnival, to play games with your family. It floats at the very bottom.'),
     ('EASY', 'Pick a word level in Settings for shorter or longer words.'),
-    ('COIN', "Words, the Daily and the games earn coins and XP. Tap your coins to open Mr. W's Shop."),
+    ('COIN', "Words, the Daily and the games earn coins and XP. Tap your coins for Mr. W's Shop: clothes, hats and things for your village."),
   ];
   return showVillageSheet<void>(
     context,

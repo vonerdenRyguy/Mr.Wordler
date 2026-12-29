@@ -180,9 +180,9 @@ Future<bool> showStoryStart(BuildContext context, Villager a, Villager b, TownSt
     title: story.kid ? '${a.name} and ${b.name}' : '${a.name} likes ${b.name}',
     message: story.kid
         ? 'The empty ${home ?? 'house'} would be just right for a little one. Shall they get it ready?\n\n'
-            'It takes ${story.need} days. It goes on each day you help ${a.name} or ${b.name}.'
+            'It takes ${story.need} days of helping ${a.name} or ${b.name}. Tap them to see what they need.'
         : 'Shall ${a.name} ask ${b.name} on a date?\n\n'
-            'They have one each day you help either of them. After ${story.need} dates they move in together!',
+            'Help one of them and they have a date that day. Tap them to see what they need. After ${story.need} dates they move in together!',
     picture: StoryScene(story.kid ? StoryPlay.idea : StoryPlay.secret, a, b: b),
     buttonLabel: story.kid ? "Yes, let's!" : 'Yes, ask!',
     secondLabel: 'Not yet',

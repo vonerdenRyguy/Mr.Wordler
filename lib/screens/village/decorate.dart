@@ -50,6 +50,7 @@ extension _Decorate on _InfiniteEstateBodyState {
         : town.roomNear(what, from, ok: (c) => _freeGround(what, c)) ??
             town.roomNear(what, town.middle, ok: (c) => _freeGround(what, c));
     if (cell == null) return _tell('No free grass here. Look at another part of your village first.');
+    _placeMissed = false;
     _update(() => _placing = (what: what, cell: cell, moving: moving));
     await _globe.currentState?.diveTo(_slot, cell: cell, zoom: kHouseZoom * 1.15, milliseconds: 900);
   }
@@ -57,10 +58,9 @@ extension _Decorate on _InfiniteEstateBodyState {
   void _tryPlace(Offset at) {
     final now = _placing!;
     final cell = _myTown().roomNear(now.what, at, ok: (c) => _freeGround(now.what, c));
-    if (cell == null || (TinyTown.spot(cell) - at).distance > 5) {
-      return _tell('It needs open grass near your words.');
-    }
+    if (cell == null || (TinyTown.spot(cell) - at).distance > 5) return _update(() => _placeMissed = true);
     ref.read(soundProvider).play(Sfx.tap);
+    _placeMissed = false;
     _update(() => _placing = (what: now.what, cell: cell, moving: now.moving));
   }
 
@@ -80,7 +80,7 @@ extension _Decorate on _InfiniteEstateBodyState {
     ref.read(soundProvider).play(Sfx.building);
     HapticFeedback.mediumImpact();
     await _saveVillage();
-    if (mounted) _tell('There! Your ${kDecorKinds[now.what]!.name} looks lovely.');
+    if (mounted) _tell('There! Tap your ${kDecorKinds[now.what]!.name} any time to move it.');
   }
 
   void _tell(String text) => ScaffoldMessenger.of(context)
@@ -98,7 +98,11 @@ extension _Decorate on _InfiniteEstateBodyState {
             IgnorePointer(
               child: ChunkyCard(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                child: Text('Tap where your ${kDecorKinds[now.what]!.name} should go',
+                // (Said up here: a message at the bottom would cover the buttons.)
+                child: Text(
+                    _placeMissed
+                        ? 'Not there. Tap open grass near your words.'
+                        : 'Tap where your ${kDecorKinds[now.what]!.name} should go',
                     textAlign: TextAlign.center, style: WText.bodyBold),
               ),
             ),
@@ -138,11 +142,13 @@ extension _Decorate on _InfiniteEstateBodyState {
   Widget _boxButton() {
     final n = _boxed().values.fold(0, (a, b) => a + b);
     return Stack(clipBehavior: Clip.none, children: [
-      ChunkyIconButton(
+      ChunkyButton(
         key: const ValueKey('planet-decorate'),
+        label: 'Decorate',
         icon: Icons.yard_rounded,
-        tooltip: 'Decorate your village',
-        fill: WColors.sunTint,
+        kind: ChunkyKind.secondary,
+        size: ChunkySize.big,
+        expand: true,
         onPressed: _openBox,
       ),
       Positioned(right: -6, top: -8, child: IgnorePointer(child: WaitingDot(n))),
@@ -162,6 +168,6 @@ extension _Decorate on _InfiniteEstateBodyState {
     if (move) return _startPlacing(what, moving: index);
     _update(() => _decor = [..._decor]..removeAt(index));
     await _saveVillage();
-    if (mounted) _tell('Back in your box. Put it out again any time.');
+    if (mounted) _tell('Put away. Tap Decorate to put it out again.');
   }
 }

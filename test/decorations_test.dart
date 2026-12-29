@@ -172,6 +172,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(scope.read(playersProvider).current.person.hat, isNot('cat'));
     await tester.tap(find.byKey(const ValueKey('shop-buy')));
+    await tester.pump(const Duration(milliseconds: 200));
+    // No button yet, for a second quick tap to land on.
+    expect(find.text("It's yours!"), findsOneWidget);
+    expect(find.byKey(const ValueKey('shop-off')), findsNothing);
     await tester.pumpAndSettle();
     expect(scope.read(playersProvider).current.person.hat, 'cat');
     expect(scope.read(portfolioProvider).currency, 40);
@@ -239,6 +243,7 @@ void main() {
     await settle(5);
     await tap('shop-decor_bench');
     await tap('shop-buy');
+    expect(find.byKey(const ValueKey('shop-buy')), findsNothing, reason: 'the first one goes out first');
     await tap('shop-place');
     for (var i = 0; i < 9; i++) {
       final ok = find.text('Hooray!').evaluate().isNotEmpty ? find.text('Hooray!') : find.text('Collect');
@@ -247,6 +252,7 @@ void main() {
       await settle(40);
     }
     expect(find.byKey(const ValueKey('place-here')), findsOneWidget);
+    expect(find.text('Tap where your garden bench should go'), findsOneWidget);
     await tap('place-here');
     expect(find.byKey(const ValueKey('place-here')), findsNothing);
     final first = await saved();
@@ -257,6 +263,6 @@ void main() {
     tester.state<NavigatorState>(find.byType(Navigator)).pop();
     await settle();
     expect(find.byKey(const ValueKey('shop-place')), findsNothing);
-    expect(find.text('Get it for 80'), findsOneWidget);
+    expect(find.text('Get another for 80'), findsOneWidget);
   });
 }

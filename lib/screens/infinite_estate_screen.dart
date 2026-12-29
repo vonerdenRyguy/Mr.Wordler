@@ -466,6 +466,9 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   List<Placed> _decor = const [];
   ({String what, int cell, int? moving})? _placing;
 
+  // The last tap was no place for it.
+  bool _placeMissed = false;
+
   int get _built => builtSoFar(_discoveredWords, _homesPaid ?? const []);
 
   Map<String, SpriteMeta> _spriteMeta = const {};

@@ -274,21 +274,28 @@ extension _Planet on _InfiniteEstateBodyState {
               else if (helper)
                 _firstBuildingHelper(cell)
               else if (!_restoring && !_onOthersGround(cell))
-                Row(children: [
-                  Expanded(
-                    child: ChunkyButton(
-                      key: const ValueKey('planet-build'),
-                      label: 'Build',
-                      icon: Icons.grid_view_rounded,
-                      kind: ChunkyKind.mode,
-                      modeColor: WColors.sun,
-                      size: ChunkySize.big,
-                      expand: true,
-                      onPressed: () => _openWordsAt(cell),
+                MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.15,
+                  child: Row(children: [
+                    Expanded(
+                      flex: 5,
+                      child: ChunkyButton(
+                        key: const ValueKey('planet-build'),
+                        label: 'Build',
+                        icon: Icons.grid_view_rounded,
+                        kind: ChunkyKind.mode,
+                        modeColor: WColors.sun,
+                        size: ChunkySize.big,
+                        expand: true,
+                        onPressed: () => _openWordsAt(cell),
+                      ),
                     ),
-                  ),
-                  if (_boxed().isNotEmpty) ...[const SizedBox(width: WSize.gap2), _boxButton()],
-                ]),
+                    if (_boxed().isNotEmpty) ...[
+                      const SizedBox(width: WSize.gap2),
+                      Expanded(flex: 6, child: _boxButton()),
+                    ],
+                  ]),
+                ),
             ],
           ),
         ),

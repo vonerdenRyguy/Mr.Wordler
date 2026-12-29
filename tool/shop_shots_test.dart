@@ -33,6 +33,7 @@ void main() {
 
   for (final (name, size, text, tab, taps, coins) in <(String, Size, double, String, List<String>, int)>[
     ('open', const Size(411, 891), 1.15, 'clothes', [], 260),
+    ('dear', const Size(411, 891), 1.15, 'clothes', ['shop-clothes_space'], 260),
     ('dino', const Size(411, 891), 1.15, 'clothes', ['shop-clothes_dino'], 260),
     ('bought', const Size(411, 891), 1.15, 'clothes', ['shop-clothes_bee', 'shop-buy'], 260),
     ('hats', const Size(411, 891), 1.15, 'hats', ['shop-hat_unicorn'], 460),
@@ -82,6 +83,8 @@ void main() {
         }
         await tester.tap(find.byKey(ValueKey(t)));
         await settle();
+        // ("It's yours!" stays in the picture of the bee costume.)
+        if (t == 'shop-buy' && name != 'bought') await settle();
       }
       expect(tester.takeException(), isNull);
       await tester.runAsync(() async {
@@ -172,10 +175,17 @@ void main() {
     await tester.tapAt(const Offset(120, 560));
     await settle(10);
     await shot();
+    await tester.tapAt(const Offset(30, 700));
+    await settle(10);
+    await shot();
     await tap('place-here');
     await shot();
-    await tester.tapAt(const Offset(120, 540));
+    await tester.tapAt(const Offset(40, 650));
     await settle(10);
+    await shot();
+    if (find.text('Put away').evaluate().isEmpty) return;
+    await tester.tap(find.text('Put away'));
+    await settle(60);
     await shot();
   });
 }
