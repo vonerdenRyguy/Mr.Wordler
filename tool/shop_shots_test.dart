@@ -19,6 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../test/big_test_village.dart';
 import '../test/home_test_helpers.dart';
 import '../test/widget_test.dart' show loadAppFonts;
+import 'me_map_shots_test.dart' show loadIcons;
 
 // Mr. W's Shop, shelf by shelf: build/shots/shop-*.png
 //   flutter test tool/shop_shots_test.dart
@@ -26,6 +27,7 @@ import '../test/widget_test.dart' show loadAppFonts;
 void main() {
   setUpAll(() async {
     await loadAppFonts();
+    await loadIcons();
     PeopleArt.enabled = true;
   });
 

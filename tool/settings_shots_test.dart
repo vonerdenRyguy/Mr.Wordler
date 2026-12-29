@@ -10,10 +10,14 @@ import 'package:namer_app/ui/tokens.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test/widget_test.dart' show loadAppFonts;
+import 'me_map_shots_test.dart' show loadIcons;
 
 // Settings and Help: build/shots/settings-*.png
 void main() {
-  setUpAll(loadAppFonts);
+  setUpAll(() async {
+    await loadAppFonts();
+    await loadIcons();
+  });
   for (final (name, page, size, text) in <(String, Widget, Size, double)>[
     ('main', const SettingsScreen(), const Size(411, 891), 1.15),
     ('help', const HelpScreen(), const Size(411, 891), 1.15),

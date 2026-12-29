@@ -519,6 +519,15 @@ void paintTownPerson(Canvas canvas, ui.Image sheet, TownWalker w, Offset foot, d
   _draw(canvas, sheet, [...thing.quads, ...over]);
 }
 
+/// Draws one of the town's pictures by itself, standing at [foot]: a tree, a
+/// house, a decoration. A unit is [px] big, as for the people.
+void paintTownThing(Canvas canvas, String pic, Offset foot, double px,
+    {Color tint = const Color(0xFFFFFFFF), bool mirror = false, double lean = 0}) {
+  final sheet = GlobeArt.loaded?.life;
+  if (sheet == null || !_onSheet(pic)) return;
+  _draw(canvas, sheet, [_Quad(pic, foot, px / kLifeUnit, tint: tint.value, mirror: mirror, lean: lean)]);
+}
+
 /// Draws [find] standing at [foot], a unit [px] big. Whoever is stuck waves both
 /// arms and wriggles as [time] goes by, with a "!" over their head. [seen] is
 /// less than 1 in the fog (people stay solid).

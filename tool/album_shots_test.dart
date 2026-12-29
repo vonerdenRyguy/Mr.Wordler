@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/explore/island_map.dart';
+import 'package:namer_app/letterra/globe_art.dart';
 import 'package:namer_app/people/person_view.dart' show PeopleArt;
 import 'package:namer_app/screens/villager_album.dart';
 import 'package:namer_app/screens/villagers_screens.dart';
@@ -41,6 +42,8 @@ void main() {
   setUpAll(() async {
     await loadAppFonts();
     await loadIcons();
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await GlobeArt.load();
     PeopleArt.enabled = true;
   });
   final map = IslandMap.letterra(seed: 7), vs = map.villagers;
