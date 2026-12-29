@@ -89,7 +89,7 @@ enum GlobeSprite {
 }
 
 class GlobeArt {
-  GlobeArt._(this._land, this.sprites, this.town, this.life, this.grass, this.bits, this.sand, this.rock, this.water);
+  GlobeArt._(this._land, this.sprites, this.town, this.life, this.grass, this.bits, this.sand, this.rock, this.water, this.decor);
 
   final ui.Image _land;
   final ui.Image sprites;
@@ -111,6 +111,10 @@ class GlobeArt {
   /// gives each its colour.
   final ui.Image sand, rock, water;
 
+  /// What the shop sells for the village, and a few more poses for its people
+  /// (decor_sheet.dart).
+  final ui.Image decor;
+
   /// The art once it is loaded (null until then, and always in tests).
   static GlobeArt? loaded;
   static Future<GlobeArt>? _loading;
@@ -131,11 +135,11 @@ class GlobeArt {
     final all = await Future.wait(
         [
           for (final n in const [
-            'map_land.jpg', 'sprites.webp', 'town.webp', 'life.webp', 'grass.webp', 'bits.webp', 'sand.webp', 'rock.webp', 'water.webp' //
+            'map_land.jpg', 'sprites.webp', 'town.webp', 'life.webp', 'grass.webp', 'bits.webp', 'sand.webp', 'rock.webp', 'water.webp', 'decor.webp' //
           ])
             _picture(n)
         ]);
-    return loaded = GlobeArt._(all[0], all[1], all[2], all[3], all[4], all[5], all[6], all[7], all[8]);
+    return loaded = GlobeArt._(all[0], all[1], all[2], all[3], all[4], all[5], all[6], all[7], all[8], all[9]);
   }
 
   static Future<ui.Image> _picture(String name) async {

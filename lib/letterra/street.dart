@@ -35,6 +35,12 @@ class StreetBuilding extends StreetHit {
   final int run;
 }
 
+/// A decoration, by its place in [GlobeVillage.decor].
+class StreetDecor extends StreetHit {
+  const StreetDecor(this.index);
+  final int index;
+}
+
 /// A shrine, by its picture.
 class StreetShrine extends StreetHit {
   const StreetShrine(this.pic);

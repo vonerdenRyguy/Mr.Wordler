@@ -8,11 +8,12 @@ in lib/letterra/life_sheet.dart. Needs Edge, Pillow and the internet (three.js).
     python tool/globe_art/make_town_life.py --shrines (only the shrines; the rest is kept)
     python tool/globe_art/make_town_life.py --finds   (only what waits to be found; the rest is kept)
     python tool/globe_art/make_town_life.py --land    (peaks, rocks, clouds and the harbor, for leafy_sprites.py)
+    python tool/globe_art/make_town_life.py --decor   (what the shop sells for the village: assets/globe/decor.webp)
     python tool/globe_art/make_town_life.py --raft    (the carnival raft, into assets/fair: raft, tower and tug)
 """
 import http.server, io, json, os, re, subprocess, sys, tempfile, threading, time
 
-from PIL import Image, ImageChops, ImageEnhance
+from PIL import Image, ImageChops, ImageEnhance, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -23,6 +24,7 @@ SHRINES = '--shrines' in sys.argv
 LAND = '--land' in sys.argv
 FINDS = '--finds' in sys.argv
 RAFT = '--raft' in sys.argv
+DECOR = '--decor' in sys.argv
 TRY = sys.argv[sys.argv.index('--try') + 1].split(',') if '--try' in sys.argv else []
 
 
@@ -54,7 +56,7 @@ garden = block(show, '{const g=new T.Group(),w=3.5,d=2.7;put(g,...GA);').replace
 models.append('function gardenG()' + garden[:-1] + ';return g}')
 well = block(show, '{const g=new T.Group();add(g,cyl(.46,.5,.5,26)').replace('put(g,-1.85,.35,0,.95)', '')
 models.append('function wellG()' + well[:-1] + ';return g}')
-page = sprites[:sprites.index('const cam=new T.Perspective')] + town + block(sprites, 'function ruin(') + '\n' + '\n'.join(models) + '\n' + read('town_buildings_part.js') + '\n' + read('harbor_part.js') + '\n' + read('shrines_part.js') + '\n' + read('finds_part.js') + '\n' + read('raft_part.js') + f'\nconst RAFT={str(RAFT).lower()},HEADS={str(HEADS).lower()},SHRINES={str(SHRINES).lower()},LANDS={str(LAND).lower()},FINDS={str(FINDS).lower()},TRY={json.dumps(TRY)};\n' + read('town_life_part.js').replace('__UNIT__', str(UNIT))
+page = sprites[:sprites.index('const cam=new T.Perspective')] + town + block(sprites, 'function ruin(') + '\n' + '\n'.join(models) + '\n' + read('town_buildings_part.js') + '\n' + read('harbor_part.js') + '\n' + read('shrines_part.js') + '\n' + read('finds_part.js') + '\n' + read('raft_part.js') + '\n' + f'\nconst DECO={str(DECOR).lower()},RAFT={str(RAFT).lower()},HEADS={str(HEADS).lower()},SHRINES={str(SHRINES).lower()},LANDS={str(LAND).lower()},FINDS={str(FINDS).lower()},TRY={json.dumps(TRY)};\n' + read('town_life_part.js').replace('/*DECOR*/', read('decor_part.js')).replace('__UNIT__', str(UNIT))
 page = (page + '\n</script></body></html>').replace('../../assets/', '/assets/')
 pics, info, done = {}, [], threading.Event()
 
@@ -93,7 +95,7 @@ edge = subprocess.Popen(['C:/Program Files (x86)/Microsoft/Edge/Application/msed
                          '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--hide-scrollbars', '--window-size=800,800',
                          '--disable-background-timer-throttling', '--user-data-dir=' + tempfile.mkdtemp(),
                          f'http://127.0.0.1:{srv.server_port}/'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-done.wait(100 if HEADS or SHRINES or FINDS or RAFT or TRY else 900)
+done.wait(300 if DECOR else 100 if HEADS or SHRINES or FINDS or RAFT or TRY else 900)
 edge.terminate()
 for _ in range(100):  # (the last picture may still be on its way in)
     if all(i['name'] in pics for i in info):
@@ -106,6 +108,64 @@ if RAFT:
         im = im.crop(im.getchannel('A').point(lambda a: 255 if a > 12 else 0).getbbox())
         print(name, im.size)
         im.save(f'{ROOT}/assets/fair/{name}.webp', quality=90, method=6)
+    sys.exit()
+if DECOR:  # rows, tallest first, on a sheet of their own
+    parts, still = [], {}
+    for i in info:
+        name, im = i['name'], pics[i['name']]
+        if name.startswith('d_p_'):
+            name = name[2:]
+        else:
+            fade = Image.new('L', (im.width, 1), 255)  # (so a long shadow ends softly)
+            for n in range(110):
+                fade.putpixel((im.width - 1 - n, 0), int(255 * n / 110))
+            # (Nor does the faint haze round a shadow show as a box.)
+            soft = im.getchannel('A').point(lambda a: max(0, a - 14) * 255 // 241)
+            im.putalpha(ImageChops.multiply(soft, fade.resize(im.size)))
+        # A moving one is its first picture, and over it only what has changed.
+        base, _, frame = name.rpartition('_')
+        if name.startswith('d_') and frame.isdigit():
+            if frame == '0':
+                same = [pics[k] for k in pics if re.fullmatch(base + r'_\d+', k)]
+                moved = Image.new('L', im.size, 0)
+                for other in same[1:]:
+                    for band in ImageChops.difference(im.convert('RGB'), other.convert('RGB')).split():
+                        moved = ImageChops.lighter(moved, band)
+                solid = im.getchannel('A').point(lambda a: 255 if a > 235 else 0)  # (not the shadow)
+                still[base] = ImageChops.multiply(moved.point(lambda a: 255 if a > 5 else 0), solid).filter(ImageFilter.MaxFilter(5))
+                name = base
+            else:
+                im.putalpha(ImageChops.multiply(im.getchannel('A'), still[base]))
+        box = im.getchannel('A').point(lambda a: 255 if a > 12 else 0).getbbox()
+        if box:
+            parts.append((name, im.crop(box), i['ax'] - box[0], i['ay'] - box[1]))
+    x = y = tall = 0
+    place = {}
+    for name, im, ax, ay in sorted(parts, key=lambda p: (-p[1].height, p[0])):
+        if x + im.width + 2 > 2048:
+            x, y, tall = 0, y + tall + 2, 0
+        place[name], x, tall = (x, y, im, ax, ay), x + im.width + 2, max(tall, im.height)
+    sheet = Image.new('RGBA', (2048, y + tall))
+    for x, y, im, _, _ in place.values():
+        sheet.paste(im, (x, y))
+    sheet.save(ROOT + '/assets/globe/decor.webp', quality=88, method=6)
+    with open(ROOT + '/lib/letterra/decor_sheet.dart', 'w', encoding='utf8', newline='\n') as f:
+        f.write('// Made by tool/globe_art/make_town_life.py --decor; do not edit.\n\n'
+                '/// What the shop sells for the village, on assets/globe/decor.webp: left, top,\n'
+                '/// width, height, then the point that stands on the ground, from its top left\n'
+                '/// corner. Pixels a unit are kLifeUnit; what moves on it is _1, _2... over it\n'
+                'const kDecorSheet = <String, (double, double, double, double, double, double)>{\n')
+        for n in sorted(place):
+            x, y, im, ax, ay = place[n]
+            f.write(f"  '{n}': ({x}, {y}, {im.width}, {im.height}, {ax:.1f}, {ay:.1f}),\n")
+        f.write('};\n\n/// More poses, as kLifeJoints has them.\n'
+                'const kMoreJoints = <String, (double, double, double, double)>{\n')
+        for i in info:
+            if 'head' in i:
+                (a, b), (c, d) = i['head'], i['hand']
+                f.write(f"  '{i['name'][4:-4]}': ({a}, {b}, {c}, {d}),\n")
+        f.write('};\n')
+    print(sheet.size, os.path.getsize(ROOT + '/assets/globe/decor.webp') // 1024, 'KB')
     sys.exit()
 if LAND:
     os.makedirs(ROOT + '/build/land', exist_ok=True)

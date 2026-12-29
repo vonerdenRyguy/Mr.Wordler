@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show mapEquals, setEquals;
 import 'package:flutter/material.dart';
 
+import '../village/decorations.dart';
 import '../explore/fog.dart';
 import '../game/word_runs.dart' show WordRun, readingOf;
 import '../village/block_homes.dart';
@@ -55,7 +56,11 @@ class GlobeVillage {
     this.mine = false,
     this.tile,
     this.shrines = const [],
+    this.decor = const [],
   });
+
+  /// What its player put on the grass (decorations.dart).
+  final List<Placed> decor;
 
   /// The shrines found: which picture, and the square each was found on.
   final List<ShrineSpot> shrines;
@@ -178,6 +183,16 @@ class GlobeProjection {
     _r = fwd.cross(north).unit();
     _u = _r.cross(fwd);
     _eyeLen = _eye.len();
+  }
+
+  /// The board spot (column, row) drawn at [p]; null for the sky.
+  Offset? boardUnder(Offset p) {
+    final ray = (_f + _r * ((p.dx - cx) / focal) + _u * ((cy - p.dy) / focal)).unit();
+    final b = _eye.dot(ray), c = _eyeLen * _eyeLen - 1, d = b * b - c;
+    if (d < 0) return null;
+    final hit = _eye + ray * (-b - math.sqrt(d));
+    final at = sphereToBoard(math.asin(hit.y.clamp(-1.0, 1.0).toDouble()), math.atan2(hit.x, hit.z));
+    return Offset(at.col, at.row);
   }
 
   static const double _e0 = 3.2;

@@ -334,6 +334,7 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
         loose: board?.looseCells ?? letters.keys.toSet(),
         footbridges: await footbridgesOf(widget.player),
         shrines: shrineSpots(IslandMap.letterra(seed: saved.mapSeed, slot: saved.planetSlot ?? 0), saved.shrines),
+        decor: saved.decor,
         tile: await tileOf(widget.player),
       ));
       focus = visitFocus(letters, _structures);

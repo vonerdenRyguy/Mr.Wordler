@@ -527,6 +527,10 @@ VillageSaveData _remapVillage(
     cleared: fog,
     everUsed: used,
     villagers: villagers,
+    decor: [
+      for (final d in data.decor)
+        if (shift(d.cell) case final to?) (what: d.what, cell: to),
+    ],
   );
 }
 

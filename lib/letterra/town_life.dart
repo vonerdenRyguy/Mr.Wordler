@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 
 import '../village/block_homes.dart';
+import '../village/decorations.dart';
 import '../villagers/families.dart';
 import '../villagers/villager_look.dart';
 import '../villagers/villager_scenes.dart';
@@ -68,8 +69,10 @@ class _Step {
         inside = -1,
         use = -1,
         up = null,
+        high = 0,
         hop = false;
-  _Step.act(this.pose, this.seconds, {this.bubble, this.hold, this.mirror, this.put, this.door, this.use = -1, this.hop = false})
+  _Step.act(this.pose, this.seconds,
+      {this.bubble, this.hold, this.mirror, this.put, this.door, this.use = -1, this.hop = false, this.high = 0})
       : path = null,
         up = null,
         inside = -1;
@@ -78,6 +81,7 @@ class _Step {
         put = null,
         door = null,
         hop = false,
+        high = 0,
         inside = -1;
   _Step.inside(this.inside, this.seconds, {this.bubble, this.hold})
       : path = null,
@@ -87,6 +91,7 @@ class _Step {
         mirror = null,
         put = null,
         door = null,
+        high = 0,
         hop = false;
 
   final List<Offset>? path;
@@ -106,6 +111,10 @@ class _Step {
   /// Which way round they stand (null: as they came).
   final bool? mirror;
   final bool hop;
+
+  /// How far off the ground they are (a bench to sit on), or below where they
+  /// would stand (down on a picnic rug).
+  final double high;
 
   /// The door they are using, and the house they are in (-1: out of doors).
   final TownDoor? door;
@@ -215,6 +224,12 @@ class TownLife {
         _places[town.things.length + _places.length] = c;
       }
     }
+    for (final (i, p) in town.placed.indexed) {
+      if (_wayTo(p.what, p.at) case final way?) {
+        _places[_firstPiece + i] = way.gate;
+        _pieces[_firstPiece + i] = (what: p.what, at: p.at, way: way.way);
+      }
+    }
     if (_places.isEmpty) return;
     for (final (n, f) in who.indexed) {
       final seed = f.id.codeUnits.fold((f.harbor ?? 0) * 7919 + 17, (a, b) => (a * 31 + b) & 0x3fffffff);
@@ -259,6 +274,52 @@ class TownLife {
   // Where one can go, and the square of road it is on: houses and buildings by
   // their place in the town, then the ends of roads.
   final _places = <int, int>{};
+
+  // The decorations near enough to a road to stroll over to, by their place
+  // number: the way there from the road square in [_places].
+  static const _firstPiece = 10000;
+  final _pieces = <int, ({String what, Offset at, List<Offset> way})>{};
+
+  // Where one stands before the decoration [what] at [at].
+  Offset _beforePiece(String what, Offset at, double lane) =>
+      at + town.front * (kDecorKinds[what]!.deep + 0.32) + town.right * (lane * 2.4);
+
+  // From the road to the decoration [what] at [at] over the grass: straight, or
+  // round its side. Null when there is no road near, or something in between.
+  ({int gate, List<Offset> way})? _wayTo(String what, Offset at) {
+    final k = kDecorKinds[what]!, to = _beforePiece(what, at, 0);
+    bool open(Offset a, Offset b) {
+      for (var i = 1; i <= 12; i++) {
+        final p = a + (b - a) * (i / 12);
+        if (town.things.any((t) => t.holds(p, town.front, town.right))) return false;
+        for (final o in town.placed) {
+          final q = p - o.at, wide = kDecorKinds[o.what]!.wide + 0.1, deep = kDecorKinds[o.what]!.deep + 0.1;
+          final s = (q.dx * town.right.dx + q.dy * town.right.dy) / wide, d = (q.dx * town.front.dx + q.dy * town.front.dy) / deep;
+          if (s * s + d * d < 1) return false;
+        }
+      }
+      return true;
+    }
+
+    final near = [
+      for (final c in town.cells)
+        if ((TinyTown.spot(c) - to).distance < 5 && !_under.containsKey(c) && !_inHome(c)) c,
+    ]..sort((a, b) => (TinyTown.spot(a) - to).distance.compareTo((TinyTown.spot(b) - to).distance));
+    for (final c in near.take(12)) {
+      final from = TinyTown.spot(c);
+      for (final way in [
+        const <Offset>[],
+        for (final side in [-1.0, 1.0]) ...[
+          [at + town.right * (side * (k.wide + 0.4)) + town.front * (k.deep + 0.32)],
+          [at + town.right * (side * (k.wide + 0.4)), at + town.right * (side * (k.wide + 0.4)) + town.front * (k.deep + 0.32)],
+        ],
+      ]) {
+        final all = [from, ...way, to];
+        if ([for (var i = 1; i < all.length; i++) open(all[i - 1], all[i])].every((ok) => ok)) return (gate: c, way: way);
+      }
+    }
+    return null;
+  }
 
   // Squares joined by words are one land: nobody crosses the grass.
   final _land = <int, int>{};
@@ -582,7 +643,7 @@ class TownLife {
     final s = w._steps.first;
     w._t += dt;
     w._in = s.inside;
-    w.hop = 0;
+    w.hop = s.high;
     w.put = s.put;
     w.perch = null;
     w.seen = 1;
@@ -626,6 +687,11 @@ class TownLife {
       case 'sit':
         // Legs out on the way forward, tucked in on the way back.
         w.pose = 'sit_s${(1 + 1.4 * math.sin(w._t * swinging)).round().clamp(0, 2)}';
+      case 'rest':
+        // The same, sitting on a bench.
+        w.pose = 'rest_f${(1 + 1.4 * math.sin(w._t * swinging)).round().clamp(0, 2)}';
+      case 'dance':
+        w.pose = 'dance_f${(w._t * 9).floor() % 8}';
       case 'bend':
         final low = (k * 4).round();
         w.pose = low == 0 ? 'idle_q' : 'bend_q$low';
@@ -684,7 +750,9 @@ class TownLife {
     double worth(int i) {
       if (i == w._where && !first) return 0;
       final t = _thing(i);
-      var k = t == null
+      var k = _pieces.containsKey(i)
+          ? 2.4
+          : t == null
           ? 0.5
           : t.block != null
               ? 0.7
@@ -713,6 +781,7 @@ class TownLife {
   // little to one side of a door.
   Offset _standAt(TownWalker w, int i) {
     final f = town.front, r = town.right, t = _thing(i);
+    if (_pieces[i] case final p?) return _beforePiece(p.what, p.at, w._lane);
     if (t == null) return TinyTown.spot(_places[i]!) + r * w._lane;
     return switch (t.pic) {
       'garden' => t.far + f * (t.size * 0.55),
@@ -825,9 +894,11 @@ class TownLife {
   List<_Step> _travel(TownWalker w, int to, {bool home = false}) {
     final line = _line(w._where, to), n = line.length;
     final spots = [for (final c in line) TinyTown.spot(c)];
-    Offset spot(int i) => i >= n - 1 ? _standAt(w, to) : _toSide(spots, i, w._lane);
+    final piece = _pieces[to], left = _pieces[w._where];
+    Offset spot(int i) => i < n - 1 ? _toSide(spots, i, w._lane) : piece == null ? _standAt(w, to) : spots.last;
     final out = <_Step>[];
-    var path = [w.at], i = 1;
+    // From a decoration back to the road first.
+    var path = [w.at, if (left != null) ...[...left.way.reversed, spots.first]], i = 1;
     if (w._in >= 0) {
       // Out of the house first, by the door nearest to where they are going.
       final from = w._in;
@@ -886,12 +957,80 @@ class TownLife {
       return [...out, _Step.walk([...path, _before(o)]), ..._enter(o)];
     }
     if (_thing(to)?.pic == 'garden') path.add(_by(to, 0, town.things[to].ground.front + 0.1));
+    if (piece != null) path.addAll([spots.last, ...piece.way]);
     return [...out, _Step.walk([...path, _standAt(w, to)])];
   }
 
   static Offset _toSide(List<Offset> line, int i, double lane) {
     final d = line[i + 1] - line[i - 1], l = d.distance;
     return l < 1e-6 ? line[i] : line[i] + Offset(-d.dy, d.dx) / l * lane;
+  }
+
+  // At the decoration [what], place [to]: everyone knows what it is for.
+  void _enjoy(TownWalker w, int to, String what, Offset at, double long) {
+    final out = w._steps, here = _standAt(w, to), left = w._lane < 0;
+    // The first free seat, by how far to the right of the middle it is.
+    double? seat(List<double> all) {
+      for (final (i, s) in all.indexed) {
+        final id = to * 4 + i;
+        if (walkers.any((o) => !identical(o, w) && o._sits == id)) continue;
+        w._sits = id;
+        return s;
+      }
+      return null;
+    }
+
+    void sitDown(double side, double front, double high, String pose, double seconds, {String? bubble, bool? mirror}) {
+      final foot = here + town.right * 0.0, on = at + town.right * side + town.front * front;
+      final step = _beforePiece(what, at, 0) + town.right * side;
+      out
+        ..add(_Step.walk([foot, step]))
+        ..add(_Step.act('idle_f', 0.25))
+        ..add(_Step.walk([step, on]))
+        ..add(_Step.act(pose, seconds, bubble: bubble, high: high, mirror: mirror ?? false))
+        ..add(_Step.walk([on, step, foot]));
+    }
+
+    switch (kDecorKinds[what]!.use) {
+      case DecorUse.smell:
+        out
+          ..add(_Step.act('bend', 2.6 + long, bubble: 'b_flower', mirror: !left))
+          ..add(_Step.act('cheer', 1.4, bubble: 'b_heart', hop: true));
+      case DecorUse.post:
+        out
+          ..add(_Step.act('idle_b', 1.2 + long))
+          ..add(_Step.act('cheer', 1.8, bubble: 'b_heart', hop: true));
+      case DecorUse.look:
+        out
+          ..add(_Step.act('idle_b', 1.8 + long, bubble: 'b_star'))
+          ..add(_Step.act('wave', 1.6));
+      case DecorUse.wave:
+        out
+          ..add(_Step.act('wave', 2.4, bubble: 'b_snow'))
+          ..add(_Step.act('dance', 2.2 + long));
+      case DecorUse.sit:
+        final s = seat(const [-0.3, 0.3]);
+        s == null ? out.add(_Step.act('wave', 2)) : sitDown(s, 0.1, 0.12, 'rest', 8 + long * 6, bubble: 'b_sun');
+      case DecorUse.picnic:
+        final s = seat(const [-0.55, 0.5]);
+        s == null ? out.add(_Step.act('wave', 2)) : sitDown(s, 0.25, -0.14, 'rest', 9 + long * 6, bubble: 'b_heart');
+      case DecorUse.ride:
+        final s = seat(const [-0.66, 0.66]);
+        s == null
+            ? out.add(_Step.act('cheer', 2, hop: true))
+            : sitDown(s, 0.06, s < 0 ? 0.12 : 0.42, 'sit', 7 + long * 4, bubble: 'b_music', mirror: s > 0);
+      case DecorUse.feed:
+        out
+          ..add(_Step.act('bend', 2.8 + long, mirror: !left))
+          ..add(_Step.act('wave', 1.8, bubble: 'b_heart'));
+      case DecorUse.cheer:
+        out
+          ..add(_Step.act('idle_b', 1.2 + long))
+          ..add(_Step.act('dance', 3 + long * 2, bubble: what == 'fountain' ? 'b_star' : 'b_music'))
+          ..add(_Step.act('cheer', 1.4, hop: true));
+      case DecorUse.dance:
+        out.add(_Step.act('dance', 6 + long * 4, bubble: 'b_music'));
+    }
   }
 
   void _plan(TownWalker w) {
@@ -922,6 +1061,7 @@ class TownLife {
     out.addAll(_travel(w, to));
     if (trip.isEmpty) out.add(_Step.act('idle_f', 0.3, hold: ''));
     w._where = to;
+    if (_pieces[to] case final piece?) return _enjoy(w, to, piece.what, piece.at, long);
     if (t == null) {
       // The end of a road: a look round, and now and then a wave.
       out.add(_Step.act(long < 0.5 ? 'idle_f' : 'idle_q', 1.5 + long * 2, mirror: long < 0.25));
