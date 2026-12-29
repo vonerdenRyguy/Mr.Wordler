@@ -1196,7 +1196,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                         player: players.isFamily ? players.current : null,
                         me: players.current,
                         onSwitch: () => ref.read(playerPickedProvider.notifier).state = false,
-                        onSettings: () => _open(SettingsScreen(onDress: _dressMe)),
+                        onSettings: () => _open(const SettingsScreen()),
                       ),
                     ),
                   ),

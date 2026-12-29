@@ -1211,26 +1211,33 @@ class FamilyOnlineRow extends ConsumerWidget {
       OnlineStage.member => online.family?.name ?? 'In a family',
       OnlineStage.waiting => 'Waiting for a yes',
       OnlineStage.unavailable => 'Coming soon',
-      _ => 'Play together on different phones',
+      _ => 'On different phones',
     };
-    return ChunkyCard(
-      color: requests > 0 ? WColors.sunTint : WColors.card,
-      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FamilyOnlineScreen())),
-      child: Row(
-        children: [
-          const Icon(Icons.cloud_outlined, color: WColors.ink, size: 28),
-          const SizedBox(width: WSize.gap3),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Family online', style: WText.heading.copyWith(fontSize: 22)),
-                Text(subtitle, style: WText.body.copyWith(color: WColors.muted)),
-              ],
-            ),
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FamilyOnlineScreen())),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            children: [
+              Icon(requests > 0 ? Icons.mark_email_unread_outlined : Icons.cloud_outlined, color: WColors.ink, size: 26),
+              const SizedBox(width: WSize.gap3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Family online', style: WText.heading.copyWith(fontSize: 20)),
+                    Text(subtitle,
+                        style: requests > 0 ? WText.bodyBold : WText.body.copyWith(color: WColors.muted)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: WColors.ink),
+            ],
           ),
-          const Icon(Icons.chevron_right, color: WColors.ink),
-        ],
+        ),
       ),
     );
   }

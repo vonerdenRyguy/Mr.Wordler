@@ -194,7 +194,10 @@ class _FamilyScreenState extends ConsumerState<FamilyScreen> with PlayerSummarie
               onPressed: () => _push(const AddPlayerScreen()),
             ),
           const SizedBox(height: WSize.gap4),
-          const FamilyOnlineRow(),
+          const ChunkyCard(
+            padding: EdgeInsets.symmetric(horizontal: WSize.gap4, vertical: 4),
+            child: FamilyOnlineRow(),
+          ),
         ],
       ),
     );

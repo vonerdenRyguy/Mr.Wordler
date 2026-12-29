@@ -25,198 +25,130 @@ import '../ui/wordler_scaffold.dart';
 import '../tips/first_tips.dart';
 import 'home_tips.dart';
 
-// Text size, Reduce motion and How to play. The Dark Mode switch stays
-// hidden until there's a proper dark palette; ThemeNotifier and its saved
-// value are kept as they are.
-class SettingsScreen extends ConsumerStatefulWidget {
-  const SettingsScreen({super.key, this.onDress});
-
-  /// Opens the character maker.
-  final VoidCallback? onDress;
+// One screen of what people really change (2026-12-28): sound, looks, who
+// plays, help. Everything about finding your way, and the small print, is one
+// tap further, in Help.
+//
+// The Dark Mode switch stays hidden until there's a proper dark palette;
+// ThemeNotifier and its saved value are kept as they are.
+class SettingsScreen extends ConsumerWidget {
+  const SettingsScreen({super.key});
 
   @override
-  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
-}
-
-class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
     final controller = ref.read(settingsProvider.notifier);
+    final reminders = ref.watch(reminderProvider);
+    void open(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+
     return WordlerScaffold(
       title: 'Settings',
       body: ListView(
-        padding: const EdgeInsets.all(WSize.screenPadding),
+        padding: const EdgeInsets.fromLTRB(WSize.screenPadding, WSize.gap2, WSize.screenPadding, WSize.screenPadding),
         children: [
-          if (widget.onDress case final dress?) ...[
-            ChunkyCard(
-              key: const ValueKey('settings-character'),
-              onTap: dress,
-              child: Row(children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                      color: WColors.sun,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: WColors.ink, width: WSize.outlineSmall)),
-                  child: const Icon(Icons.checkroom, size: 28, color: WColors.ink),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Your character', style: WText.heading.copyWith(fontSize: 22)),
-                    Text('Change your hair, clothes and name.', style: WText.body.copyWith(color: WColors.muted)),
-                  ]),
-                ),
-                const Icon(Icons.chevron_right, color: WColors.ink),
-              ]),
+          _Rows([
+            _SoundRow(
+              icon: Icons.music_note,
+              title: 'Music',
+              on: settings.musicOn,
+              volume: settings.musicVolume,
+              onOn: controller.setMusicOn,
+              onVolume: controller.setMusicVolume,
             ),
-            const SizedBox(height: WSize.gap3),
-          ],
-          ChunkyCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Text size', style: WText.heading.copyWith(fontSize: 22)),
+            _SoundRow(
+              icon: Icons.notifications_active,
+              title: 'Sounds',
+              on: settings.soundsOn,
+              volume: settings.soundsVolume,
+              onOn: controller.setSoundsOn,
+              onVolume: controller.setSoundsVolume,
+              onVolumeEnd: (_) => ref.read(soundProvider).play(Sfx.coin),
+            ),
+          ]),
+          const SizedBox(height: WSize.gap3),
+          _Rows([
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                const _RowTitle(icon: Icons.text_fields_rounded, title: 'Text size'),
                 const SizedBox(height: WSize.gap2),
                 _ThreeWayToggle(
                   labels: SettingsData.textSizeLabels,
                   selected: settings.textSizeStep,
                   onSelected: controller.setTextSizeStep,
                 ),
-              ],
+              ]),
             ),
-          ),
-          const SizedBox(height: WSize.gap3),
-          // Sprint 1: the Words board's grid.
-          ChunkyCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Board grid', style: WText.heading.copyWith(fontSize: 22)),
-                const SizedBox(height: WSize.gap2),
-                _ThreeWayToggle(
-                  key: const ValueKey('settings-grid'),
-                  labels: [for (final g in BoardGridStyle.values) g.label],
-                  selected: settings.boardGrid.index,
-                  semanticPrefix: 'Board grid',
-                  onSelected: (i) => controller.setBoardGrid(BoardGridStyle.values[i]),
-                ),
-              ],
+            _SwitchRow(
+              icon: Icons.motion_photos_off_outlined,
+              title: 'Reduce motion',
+              value: settings.reduceMotion,
+              onChanged: controller.setReduceMotion,
             ),
-          ),
-          const SizedBox(height: WSize.gap3),
-          ChunkyCard(
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Reduce motion', style: WText.heading.copyWith(fontSize: 22)),
-                      Text('No bouncing tiles. Words still glow.',
-                          style: WText.body.copyWith(color: WColors.muted)),
-                    ],
-                  ),
-                ),
-                Switch(value: settings.reduceMotion, onChanged: controller.setReduceMotion),
-              ],
-            ),
-          ),
-          const SizedBox(height: WSize.gap3),
-          // Music and sounds (spec-12).
-          _SoundCard(
-            icon: Icons.music_note,
-            title: 'Music',
-            note: 'Soft tunes in your village, the Daily and the carnival.',
-            on: settings.musicOn,
-            volume: settings.musicVolume,
-            onOn: controller.setMusicOn,
-            onVolume: controller.setMusicVolume,
-          ),
-          const SizedBox(height: WSize.gap3),
-          _SoundCard(
-            icon: Icons.notifications_active,
-            title: 'Sounds',
-            note: 'Tiles, words, coins and buildings. Everything still works with sound off.',
-            on: settings.soundsOn,
-            volume: settings.soundsVolume,
-            onOn: controller.setSoundsOn,
-            onVolume: controller.setSoundsVolume,
-            onVolumeEnd: (_) => ref.read(soundProvider).play(Sfx.coin),
-          ),
-          const SizedBox(height: WSize.gap3),
-          ChunkyCard(
-            key: const ValueKey('settings-reminders'),
-            onTap: () =>
-                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RemindersScreen())),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Reminders', style: WText.heading.copyWith(fontSize: 22)),
-                      Text(
-                          (ref.watch(reminderProvider).on ?? false)
-                              ? 'On. Notes about the Daily puzzle and more.'
-                              : ref.watch(reminderProvider).gamesOn
-                                  ? 'On for family games only.'
-                                  : 'Off. Short notes when something is waiting.',
-                          style: WText.body.copyWith(color: WColors.muted)),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.chevron_right, color: WColors.ink),
-              ],
-            ),
-          ),
+          ]),
           const SizedBox(height: WSize.gap3),
           _Rows([
             _LinkRow(
               icon: Icons.menu_book_outlined,
               title: 'Word level',
               note: settings.wordLevel.info.name,
-              onTap: () =>
-                  Navigator.of(context).push(MaterialPageRoute<bool>(builder: (_) => const WordLevelScreen())),
+              onTap: () => open(const WordLevelScreen()),
             ),
             _LinkRow(
-              icon: Icons.bar_chart,
-              title: 'My stats',
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StatsScreen())),
+              key: const ValueKey('settings-reminders'),
+              icon: Icons.alarm,
+              title: 'Reminders',
+              note: (reminders.on ?? false)
+                  ? 'On'
+                  : reminders.gamesOn
+                      ? 'Games only'
+                      : 'Off',
+              onTap: () => open(const RemindersScreen()),
             ),
-            _LinkRow(
-              icon: Icons.group,
-              title: 'Players on this phone',
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FamilyScreen())),
-            ),
+            _LinkRow(icon: Icons.group, title: 'Players on this phone', onTap: () => open(const FamilyScreen())),
+            const FamilyOnlineRow(),
           ]),
           const SizedBox(height: WSize.gap3),
-          const FamilyOnlineRow(),
-          const SizedBox(height: WSize.gap3),
           _Rows([
-            _LinkRow(icon: Icons.help_outline, title: 'How to play', onTap: () => showHowToPlay(context)),
-            // Mr. W's tips on Home (spec-11).
-            Row(children: [
-              const Icon(Icons.tips_and_updates_outlined, color: WColors.ink, size: 26),
-              const SizedBox(width: WSize.gap3),
-              Expanded(child: Text('Show tips', style: WText.heading.copyWith(fontSize: 20))),
-              Switch(value: settings.showTips, onChanged: controller.setShowTips),
-            ]),
+            _LinkRow(icon: Icons.bar_chart, title: 'My stats', onTap: () => open(const StatsScreen())),
             _LinkRow(
-              key: const ValueKey('settings-tips-again'),
-              icon: Icons.replay_rounded,
-              title: 'Show tips again',
-              onTap: () async {
-                await ref.read(firstTipsProvider.notifier).reset();
-                await ref.read(hiddenTipsProvider.notifier).showAll();
-                if (!settings.showTips) await controller.setShowTips(true);
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text("Mr. W's tips will show again, one at a time.")));
-              },
+              key: const ValueKey('settings-help'),
+              icon: Icons.help_outline,
+              title: 'Help',
+              onTap: () => open(const HelpScreen()),
             ),
+          ]),
+        ],
+      ),
+    );
+  }
+}
+
+/// How to play, the story, the tour, feedback and the small print.
+class HelpScreen extends ConsumerWidget {
+  const HelpScreen({super.key});
+
+  // Every tip again, and the look round Home, from the start.
+  Future<void> _tour(BuildContext context, WidgetRef ref) async {
+    final settings = ref.read(settingsProvider.notifier);
+    await ref.read(firstTipsProvider.notifier).reset();
+    await ref.read(hiddenTipsProvider.notifier).showAll();
+    await settings.setShowTips(true);
+    await settings.replayWelcome();
+    if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(settingsProvider);
+    final controller = ref.read(settingsProvider.notifier);
+    return WordlerScaffold(
+      title: 'Help',
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(WSize.screenPadding, WSize.gap2, WSize.screenPadding, WSize.screenPadding),
+        children: [
+          _Rows([
+            _LinkRow(icon: Icons.lightbulb_outline, title: 'How to play', onTap: () => showHowToPlay(context)),
             _LinkRow(
               key: const ValueKey('settings-watch-story'),
               icon: Icons.play_circle_outline,
@@ -226,17 +158,39 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             _LinkRow(
               key: const ValueKey('settings-replay-welcome'),
               icon: Icons.waving_hand_outlined,
-              title: 'Look around again',
-              onTap: () {
-                ref.read(settingsProvider.notifier).replayWelcome();
-                Navigator.of(context).pop();
-              },
+              title: 'Show me around again',
+              onTap: () => _tour(context, ref),
             ),
             _LinkRow(
               key: const ValueKey('settings-feedback'),
               icon: Icons.rate_review_outlined,
               title: 'Send feedback',
               onTap: () => showFeedbackSheet(context, ref),
+            ),
+          ]),
+          const SizedBox(height: WSize.gap3),
+          _Rows([
+            // Mr. W's tips (spec-11).
+            _SwitchRow(
+              icon: Icons.tips_and_updates_outlined,
+              title: "Mr. W's tips",
+              value: settings.showTips,
+              onChanged: controller.setShowTips,
+            ),
+            // Sprint 1: the Words board's grid.
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                const _RowTitle(icon: Icons.grid_on, title: 'Lines on the board'),
+                const SizedBox(height: WSize.gap2),
+                _ThreeWayToggle(
+                  key: const ValueKey('settings-grid'),
+                  labels: [for (final g in BoardGridStyle.values) g.label],
+                  selected: settings.boardGrid.index,
+                  semanticPrefix: 'Lines on the board',
+                  onSelected: (i) => controller.setBoardGrid(BoardGridStyle.values[i]),
+                ),
+              ]),
             ),
           ]),
           const SizedBox(height: WSize.gap3),
@@ -263,6 +217,36 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
     );
   }
+}
+
+/// A row's picture and name; the names can take a second line in big text.
+class _RowTitle extends StatelessWidget {
+  const _RowTitle({required this.icon, required this.title});
+  final IconData icon;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Icon(icon, color: WColors.ink, size: 26),
+        const SizedBox(width: WSize.gap3),
+        Expanded(child: Text(title, style: WText.heading.copyWith(fontSize: 20))),
+      ]);
+}
+
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow({required this.icon, required this.title, required this.value, required this.onChanged});
+  final IconData icon;
+  final String title;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+        child: Row(children: [
+          Expanded(child: _RowTitle(icon: icon, title: title)),
+          Switch(value: value, onChanged: onChanged),
+        ]),
+      );
 }
 
 /// Several short rows in one card, a line between them.
@@ -300,8 +284,19 @@ class _LinkRow extends StatelessWidget {
             child: Row(children: [
               Icon(icon, color: WColors.ink, size: 26),
               const SizedBox(width: WSize.gap3),
-              Expanded(child: Text(title, style: WText.heading.copyWith(fontSize: 20))),
-              if (note != null) Text(note!, style: WText.body.copyWith(color: WColors.muted)),
+              // In big text the note goes under the name.
+              Expanded(
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: WSize.gap2,
+                  children: [
+                    Text(title, style: WText.heading.copyWith(fontSize: 20)),
+                    if (note != null) Text(note!, style: WText.body.copyWith(color: WColors.muted)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 4),
               const Icon(Icons.chevron_right, color: WColors.ink),
             ]),
           ),
@@ -309,12 +304,11 @@ class _LinkRow extends StatelessWidget {
       );
 }
 
-/// Music or Sounds: a switch, and a volume slider while it's on.
-class _SoundCard extends StatelessWidget {
-  const _SoundCard({
+/// Music or Sounds on one line: a switch, and how loud while it's on.
+class _SoundRow extends StatelessWidget {
+  const _SoundRow({
     required this.icon,
     required this.title,
-    required this.note,
     required this.on,
     required this.volume,
     required this.onOn,
@@ -324,7 +318,6 @@ class _SoundCard extends StatelessWidget {
 
   final IconData icon;
   final String title;
-  final String note;
   final bool on;
   final double volume;
   final ValueChanged<bool> onOn;
@@ -332,39 +325,27 @@ class _SoundCard extends StatelessWidget {
   final ValueChanged<double>? onVolumeEnd;
 
   @override
-  Widget build(BuildContext context) {
-    return ChunkyCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(icon, color: WColors.ink, size: 28),
-              const SizedBox(width: WSize.gap3),
-              Expanded(child: Text(title, style: WText.heading.copyWith(fontSize: 22))),
-              Switch(value: on, onChanged: onOn),
-            ],
-          ),
-          if (on)
-            Row(
-              children: [
-                const Icon(Icons.volume_down, color: WColors.muted),
-                Expanded(
-                  child: Slider(
-                    value: volume,
-                    onChanged: onVolume,
-                    onChangeEnd: onVolumeEnd,
-                    semanticFormatterCallback: (v) => '$title volume ${(v * 100).round()} percent',
-                  ),
-                ),
-                const Icon(Icons.volume_up, color: WColors.muted),
-              ],
-            ),
-          Text(note, style: WText.body.copyWith(color: WColors.muted)),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Row(children: [
+        Icon(icon, color: WColors.ink, size: 26),
+        const SizedBox(width: WSize.gap3),
+        // The two sliders start under each other.
+        SizedBox(
+          width: MediaQuery.textScalerOf(context).scale(68),
+          child: Text(title, maxLines: 1, softWrap: false, style: WText.heading.copyWith(fontSize: 20)),
+        ),
+        Expanded(
+          child: on
+              ? Slider(
+                  value: volume,
+                  inactiveColor: WColors.boardBed,
+                  onChanged: onVolume,
+                  onChangeEnd: onVolumeEnd,
+                  semanticFormatterCallback: (v) => '$title volume ${(v * 100).round()} percent',
+                )
+              : const SizedBox.shrink(),
+        ),
+        Semantics(label: title, child: Switch(value: on, onChanged: onOn)),
+      ]);
 }
 
 /// A soil track with three choices; the selected one is sun-filled.
