@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../fair/carnival.dart';
 import '../ui/tokens.dart';
+import '../village/decorations.dart' show Placed;
 import 'globe_art.dart';
 import 'globe_painter.dart';
 import 'planet.dart';
@@ -64,7 +65,14 @@ class GlobeView extends StatefulWidget {
     this.needs = const [],
     this.gifts = const [],
     this.helper,
+    this.placing,
+    this.onGroundTap,
   });
+
+  /// The decoration you are finding a place for, and where the ground was
+  /// tapped (column and row): while it is set nothing else can be tapped.
+  final Placed? placing;
+  final ValueChanged<Offset>? onGroundTap;
 
   /// Presents and keepsakes standing by buildings of your own village.
   final List<TownGift> gifts;
@@ -631,6 +639,11 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
   }
 
   void _tapTown(Offset at, Size size, GlobeProjection proj) {
+    if (widget.onGroundTap case final tapped?) {
+      final spot = proj.boardUnder(at);
+      if (spot != null) tapped(spot);
+      return;
+    }
     for (final v in widget.villages) {
       if (v.slot != widget.focusSlot) continue;
       final hit = townHit(at, size, proj, v, _lives[v.slot]?.$3);
@@ -837,6 +850,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
                     still: widget.reduceMotion,
                     highlight: widget.highlight,
                     drop: widget.drop,
+                    placing: widget.placing,
                     finds: [
                       for (final m in widget.marks)
                         if (m.find != null &&

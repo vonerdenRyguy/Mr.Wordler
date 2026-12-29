@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/game/letter_tile.dart';
@@ -12,24 +14,20 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('the swap pack', () {
-    test('five swaps for 20 coins, held up to ten, used one at a time', () async {
-      SharedPreferences.setMockInitialValues({});
+    test('Swap packs are not sold any more, but bought ones still work', () async {
+      SharedPreferences.setMockInitialValues({
+        'shopData': jsonEncode({
+          'held': {kSwapPack: 2}
+        }),
+      });
       final c = ProviderContainer();
       addTearDown(c.dispose);
-      LetterTile.faceTint = null;
       final shop = c.read(shopProvider.notifier);
       await shop.ready;
-      final wallet = c.read(portfolioProvider.notifier);
-      await wallet.ready;
-      wallet.addCurrency(100);
-      final pack = shopItemById(kSwapPack)!;
-      expect(shop.buy(pack, wallet), isNull);
-      expect(shop.buy(pack, wallet), isNull);
-      expect(c.read(shopProvider).heldOf(kSwapPack), 10);
-      expect(shop.buy(pack, wallet), ShopRefusal.holdingMax);
-      expect(c.read(portfolioProvider).currency, 60);
+      expect(shopItemById(kSwapPack), isNull);
+      expect(c.read(shopProvider).heldOf(kSwapPack), 2);
       expect(shop.useSwap(), isTrue);
-      expect(c.read(shopProvider).heldOf(kSwapPack), 9);
+      expect(c.read(shopProvider).heldOf(kSwapPack), 1);
     });
   });
 

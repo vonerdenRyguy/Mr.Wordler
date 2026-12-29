@@ -38,7 +38,7 @@ def person(spec, bg='#bfe3f0', letter='R'):
     kind, eye, wave = f[10] if len(f) > 10 else 'b', EYES[int(f[11]) if len(f) > 11 else 0], len(f) > 12
     skin, hc, cc, tc = SKIN[int(skin)], HAIR[int(hc)], CLOTH[int(cc)], CLOTH[int(tc)]
     out = np.zeros((AT['h'], AT['w'], 3)) + rgb(bg)
-    u = '_u' if hat not in ('none', 'crown', 'party', 'flowers', 'bow', 'headphones') else ''
+    u = '_u' if hat not in ('none', 'crown', 'party', 'flowers', 'bow', 'headphones', 'bunny', 'cat', 'unicorn', 'space') else ''
     show = hair != 'bald' and hat != 'scarf'
     if show:
         layer(out, f'hair_{hair}{u}_back', hc); layer(out, f'hair_{hair}{u}_backp')

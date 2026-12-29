@@ -9,6 +9,9 @@ import '../people/person_look.dart';
 import '../people/person_view.dart';
 import '../players/players.dart';
 import '../settings/settings_controller.dart';
+import 'shop_screen.dart';
+import '../shop/shop_controller.dart';
+import '../shop/shop_items.dart' show WearSpot;
 import '../sound/sound_service.dart';
 import '../ui/chunky_button.dart';
 import '../ui/tokens.dart';
@@ -18,8 +21,7 @@ import '../ui/wordler_scaffold.dart';
 // on the family's mountain and in every round picture. Everything shows on you
 // straight away, and leaving keeps it. Pops with the finished PersonLook.
 //
-// Every part is free for now. When Mr. W's Shop sells some, a part's name
-// (kHats and the others) is what it is sold by.
+// These parts are free. What you bought in Mr. W's Shop comes first.
 
 enum _Tab {
   people('People', Icons.people_alt),
@@ -297,6 +299,45 @@ class _PersonMakerState extends ConsumerState<PersonMaker> with TickerProviderSt
     );
   }
 
+  bool get _mine => widget.player.id == ref.watch(playersProvider).current.id;
+
+  // Everything else there is to wear: your look is kept first, so the shop
+  // shows you as you are now.
+  Future<void> _toShop(WearSpot spot) async {
+    playSfx(context, Sfx.tap);
+    final id = widget.player.id;
+    await ref.read(playersProvider.notifier).update(id, look: _look.code);
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ShopScreen(open: spot)));
+    if (!mounted) return;
+    final now = ref.read(playersProvider).current.person;
+    if (now != _look) {
+      setState(() {
+        _before.add(_look);
+        _look = now;
+      });
+    }
+  }
+
+  Widget _more(WearSpot spot) => ChunkyButton(
+        key: const ValueKey('person-shop'),
+        label: "More in Mr. W's Shop",
+        icon: Icons.storefront_rounded,
+        kind: ChunkyKind.secondary,
+        expand: true,
+        onPressed: () => _toShop(spot),
+      );
+
+  // What you own from the shop: all of it on your own character, and on
+  // another player's what they have on.
+  Map<String, String> _bought(WearSpot spot, Map<String, String> of, String now) {
+    final mine = _mine ? ref.watch(shopProvider).worn(spot) : const <String>{};
+    return {
+      for (final MapEntry(:key, :value) in of.entries)
+        if (mine.contains(key) || key == now) key: value,
+    };
+  }
+
   // What is picked most comes first; everything is there for everyone.
   bool get _girl => _look.kind == PersonKind.girl;
 
@@ -335,7 +376,12 @@ class _PersonMakerState extends ConsumerState<PersonMaker> with TickerProviderSt
           const _Heading('Color'),
           _colors(kClothShades, l.clothesColor, (i) => l.copyWith(clothesColor: i)),
           const _Heading('Clothes'),
-          _grid(_girl ? {for (final k in const ['dress', 'skirt']) k: kClothes[k]!, ...kClothes} : kClothes, l.clothes,
+          _grid({
+            ..._bought(WearSpot.clothes, kShopClothes, l.clothes),
+            if (_girl)
+              for (final k in const ['dress', 'skirt']) k: kClothes[k]!,
+            ...kClothes,
+          }, l.clothes,
               (v) => l.copyWith(clothes: v),
               crop: PersonCrop.body),
         ],
@@ -345,10 +391,22 @@ class _PersonMakerState extends ConsumerState<PersonMaker> with TickerProviderSt
             _colors(kClothShades, l.hatColor, (i) => l.copyWith(hatColor: i)),
           ],
           const _Heading('Hats'),
-          _grid(kHats, l.hat, (v) => l.copyWith(hat: v)),
+          _grid({'none': kHats['none']!, ..._bought(WearSpot.hat, kShopHats, l.hat), ...kHats}, l.hat,
+              (v) => l.copyWith(hat: v)),
         ],
-      _Tab.glasses => [const _Heading('Glasses'), _grid(kGlasses, l.glasses, (v) => l.copyWith(glasses: v))],
+      _Tab.glasses => [
+          const _Heading('Glasses'),
+          _grid({'none': kGlasses['none']!, ..._bought(WearSpot.glasses, kShopGlasses, l.glasses), ...kGlasses}, l.glasses,
+              (v) => l.copyWith(glasses: v)),
+        ],
     };
+    final spot = switch (_tab) {
+      _Tab.clothes => WearSpot.clothes,
+      _Tab.hat => WearSpot.hat,
+      _Tab.glasses => WearSpot.glasses,
+      _ => null,
+    };
+    if (spot != null && _mine && !widget.firstTime) parts.add(_more(spot));
     return ListView(
       key: ValueKey(_tab),
       padding: const EdgeInsets.fromLTRB(WSize.screenPadding, 12, WSize.screenPadding, 12),
@@ -528,9 +586,9 @@ class _PersonMakerState extends ConsumerState<PersonMaker> with TickerProviderSt
   String _saidLook() => [
         'Your character',
         kHairStyles[_look.hair],
-        kClothes[_look.clothes],
-        if (_look.hat != 'none') kHats[_look.hat],
-        if (_look.glasses != 'none') '${kGlasses[_look.glasses]} glasses',
+        kClothes[_look.clothes] ?? kShopClothes[_look.clothes],
+        if (_look.hat != 'none') kHats[_look.hat] ?? kShopHats[_look.hat],
+        if (_look.glasses != 'none') '${kGlasses[_look.glasses] ?? kShopGlasses[_look.glasses]} glasses',
       ].join(', ');
 }
 

@@ -12,7 +12,7 @@ import 'shop_items.dart';
 class ShopData {
   const ShopData({this.held = const {}, this.owned = const {}, this.tile = kClassicTile});
 
-  /// Stock held, by item id (streak freezes).
+  /// Stock and decorations bought, by item id (streak freezes, benches).
   final Map<String, int> held;
 
   /// Unlocks bought, by item id.
@@ -22,6 +22,12 @@ class ShopData {
   final String tile;
 
   int heldOf(String id) => held[id] ?? 0;
+
+  /// The clothes, hats or glasses bought, by their part's name.
+  Set<String> worn(WearSpot spot) => {
+        for (final i in kShopItems)
+          if (i.spot == spot && owned.contains(i.id)) i.part,
+      };
 
   ShopData copyWith({Map<String, int>? held, Set<String>? owned, String? tile}) =>
       ShopData(held: held ?? this.held, owned: owned ?? this.owned, tile: tile ?? this.tile);
@@ -57,11 +63,12 @@ class ShopController extends SavedController<ShopData> {
 
   /// Tries to buy [item], paying from [portfolio]. Null when it worked, else why not.
   ShopRefusal? buy(ShopItem item, PortfolioController portfolio) {
-    if (item.kind == ShopKind.unlock && state.owned.contains(item.id)) return ShopRefusal.alreadyOwned;
-    if (item.kind == ShopKind.stock && state.heldOf(item.id) + item.grant > item.maxHeld) return ShopRefusal.holdingMax;
+    final once = item.kind == ShopKind.unlock || item.kind == ShopKind.wear;
+    if (once && state.owned.contains(item.id)) return ShopRefusal.alreadyOwned;
+    if (!once && state.heldOf(item.id) + item.grant > item.maxHeld) return ShopRefusal.holdingMax;
     if (!portfolio.spendCurrency(item.cost)) return ShopRefusal.cantAfford;
-    if (item.kind == ShopKind.unlock) {
-      change(state.copyWith(owned: {...state.owned, item.id}, tile: item.id));
+    if (once) {
+      change(state.copyWith(owned: {...state.owned, item.id}, tile: item.kind == ShopKind.unlock ? item.id : null));
     } else {
       change(state.copyWith(held: {...state.held, item.id: state.heldOf(item.id) + item.grant}));
     }

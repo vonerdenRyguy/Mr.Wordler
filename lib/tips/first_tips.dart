@@ -106,7 +106,7 @@ extension FirstTipText on FirstTip {
             icon: Icons.auto_stories_rounded),
         FirstTip.shop => const FirstTipInfo(
             title: "Mr. W's Shop",
-            text: 'Spend your coins on streak freezes, tile colors and Swap packs. Tap something to buy it.',
+            text: 'Spend your coins on clothes, hats and things for your village. Tap something to try it out first.',
             icon: Icons.storefront_rounded),
         FirstTip.family => const FirstTipInfo(
             title: 'Your family',

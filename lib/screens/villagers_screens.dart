@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'story_scene.dart';
 import 'villager_figure.dart';
 import '../explore/island_map.dart';
 import '../daily/daily_seed.dart' show dailyDateKey, dayNumber;
@@ -95,7 +96,7 @@ Future<void> showPacking(BuildContext context, String id, String word, {int ahea
       title: 'They are packing a bag',
       message: 'Your word $word set them free. '
           '${ahead == 0 ? 'They will move in tomorrow, so come back and say hello!' : 'One friend moves in each day, and they are next in line!'}',
-      picture: VillagerFace(id: id, name: '', size: 92, wave: 0.2),
+      picture: StoryScene(StoryPlay.packing, Villager(id: id, name: '', cell: 0)),
       buttonLabel: ahead == 0 ? 'See you tomorrow!' : 'See you soon!',
     );
 
@@ -105,9 +106,10 @@ Future<void> showNewHeart(BuildContext context, Villager v) => showRewardMoment(
       ribbon: 'A new heart!',
       title: '${v.name}: ${v.friendName}',
       message: '"${heartTale(v)}"\n\n${nextHeartLine(v)}',
+      pictureHeight: 206,
       picture: Column(mainAxisSize: MainAxisSize.min, children: [
-        VillagerFace(id: v.id, name: v.name, size: 84, wave: 0.2),
-        const SizedBox(height: 6),
+        StoryScene(StoryPlay.heart, v),
+        const SizedBox(height: 8),
         Hearts(filled: v.hearts, size: 26),
       ]),
       buttonLabel: 'Aww!',
@@ -124,12 +126,9 @@ String nextHeartLine(Villager v) => v.bestFriend
 
 /// Two of them in one picture, a heart between.
 class _Together extends StatelessWidget {
-  const _Together(this.a, this.b, {this.kid});
+  const _Together(this.a, this.b);
 
   final Villager a, b;
-
-  /// Their child, in front.
-  final String? kid;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -138,10 +137,7 @@ class _Together extends StatelessWidget {
         child: Stack(alignment: Alignment.bottomCenter, children: [
           Positioned(left: 22, bottom: 0, child: VillagerFace(id: a.id, name: a.name, size: 92, happy: a.bestFriend)),
           Positioned(right: 22, bottom: 0, child: VillagerFace(id: b.id, name: b.name, size: 92, happy: b.bestFriend)),
-          if (kid case final id?)
-            VillagerFace(id: id, name: '', size: 84, wave: 0.2)
-          else
-            const Positioned(top: 8, child: Icon(Icons.favorite, color: Color(0xFFE2557A), size: 32)),
+          const Positioned(top: 8, child: Icon(Icons.favorite, color: Color(0xFFE2557A), size: 32)),
         ]),
       );
 }
@@ -184,10 +180,10 @@ Future<bool> showStoryStart(BuildContext context, Villager a, Villager b, TownSt
     title: story.kid ? '${a.name} and ${b.name}' : '${a.name} likes ${b.name}',
     message: story.kid
         ? 'The empty ${home ?? 'house'} would be just right for a little one. Shall they get it ready?\n\n'
-            'It takes ${story.need} days. It goes on each day you help ${a.name} or ${b.name}.'
+            'It takes ${story.need} days of helping ${a.name} or ${b.name}. Tap them to see what they need.'
         : 'Shall ${a.name} ask ${b.name} on a date?\n\n'
-            'They have one each day you help either of them. After ${story.need} dates they move in together!',
-    picture: _Together(a, b),
+            'Help one of them and they have a date that day. Tap them to see what they need. After ${story.need} dates they move in together!',
+    picture: StoryScene(story.kid ? StoryPlay.idea : StoryPlay.secret, a, b: b),
     buttonLabel: story.kid ? "Yes, let's!" : 'Yes, ask!',
     secondLabel: 'Not yet',
     onSecond: () => yes = false,
@@ -201,9 +197,10 @@ Future<void> showStoryStep(BuildContext context, Villager a, Villager b, TownSto
       ribbon: story.kid ? 'Getting ready' : 'A date!',
       title: '${a.name} and ${b.name}',
       message: 'They ${story.did}.\n\n${storyNext(a, b, story, today: true)}',
+      pictureHeight: 206,
       picture: Column(mainAxisSize: MainAxisSize.min, children: [
-        _Together(a, b),
-        const SizedBox(height: 8),
+        StoryScene(StoryPlay.of(story), a, b: b),
+        const SizedBox(height: 10),
         StorySteps(story),
       ]),
       buttonLabel: 'Lovely!',
@@ -226,7 +223,7 @@ Future<void> showMovedInTogether(BuildContext context, Villager a, Villager b, {
       title: '${a.name} and ${b.name}',
       message: '${a.name} and ${b.name} like it here, and each other.\nThey live together now'
           '${home == null ? '' : ', in $home'}!',
-      picture: _Together(a, b),
+      picture: StoryScene(StoryPlay.together, a, b: b),
       buttonLabel: 'Hooray!',
     );
 
@@ -239,7 +236,7 @@ Future<String> showLittleOne(BuildContext context, Villager a, Villager b, Villa
     title: 'The family grows',
     message: '${a.name} and ${b.name} laughed so loud the Hush heard it, and a little one came running out of the fog.\n'
         'They picked the empty $home to play in.',
-    picture: _Together(a, b, kid: kid.id),
+    picture: StoryScene(StoryPlay.little, a, b: b, kid: kid),
     buttonLabel: 'Meet them',
   );
   if (!context.mounted) return nameChoices.first;

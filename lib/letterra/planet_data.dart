@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../village/decorations.dart';
 import '../explore/fog.dart';
 import '../players/players.dart';
 import 'globe_painter.dart';
@@ -21,7 +22,11 @@ class PlanetVillage {
     this.yours = true,
     this.tile,
     this.shrines = const [],
+    this.decor = const [],
   });
+
+  /// What its player put on the grass (decorations.dart).
+  final List<Placed> decor;
 
   /// The shrines found, each on its square.
   final List<ShrineSpot> shrines;
@@ -101,6 +106,7 @@ class PlanetData {
         mine: identical(v, mine) && mine.yours,
         tile: v.tile,
         shrines: v.shrines,
+        decor: v.decor,
       ));
     }
     return PlanetData._(villages, players, mine.slot, slices, finds, others);
@@ -140,6 +146,10 @@ class PlanetData {
         shrines: [
           for (final s in v.shrines)
             if (move(s.cell) case final i?) (pic: s.pic, cell: i),
+        ],
+        decor: [
+          for (final d in v.decor)
+            if (move(d.cell) case final i?) (what: d.what, cell: i),
         ],
         slot: to,
         letters: {

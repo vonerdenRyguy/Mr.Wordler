@@ -475,9 +475,15 @@ void main() {
     expect(find.text('Spell 21 words of 4+ letters'), findsOneWidget);
     await tester.tap(find.text('Build 4 buildings'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Waiting for '), findsOneWidget);
-    await shot(tester, 'goal_vote');
-    await tester.tap(find.text('Done'));
+    // On Monday the others still get to pick; after that the first pick decides.
+    if (DateTime.now().weekday == DateTime.monday) {
+      expect(find.textContaining('Waiting for '), findsOneWidget);
+      await shot(tester, 'goal_vote');
+      await tester.tap(find.text('Done'));
+    } else {
+      expect(find.text('Go and help'), findsOneWidget);
+      await tester.pageBack();
+    }
     await tester.pumpAndSettle();
     // The others vote on their phones: it's decided.
     await tester.runAsync(() async {

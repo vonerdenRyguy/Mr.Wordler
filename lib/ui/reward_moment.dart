@@ -26,6 +26,7 @@ Future<void> showRewardMoment(
   String? message,
   int coins = 0,
   Widget? picture,
+  double pictureHeight = 170,
   String? ribbon,
   String buttonLabel = 'Collect',
   Sfx sound = Sfx.reward,
@@ -48,6 +49,7 @@ Future<void> showRewardMoment(
         message: message,
         coins: coins,
         picture: picture,
+        pictureHeight: pictureHeight,
         ribbon: ribbon,
         buttonLabel: buttonLabel,
         sound: sound,
@@ -69,6 +71,7 @@ class RewardMoment extends ConsumerStatefulWidget {
     this.message,
     this.coins = 0,
     this.picture,
+    this.pictureHeight = 170,
     this.ribbon,
     this.buttonLabel = 'Collect',
     this.sound = Sfx.reward,
@@ -89,6 +92,7 @@ class RewardMoment extends ConsumerStatefulWidget {
   final String? message;
   final int coins;
   final Widget? picture;
+  final double pictureHeight;
   final String? ribbon;
   final String buttonLabel;
   final Sfx sound;
@@ -322,7 +326,7 @@ class _RewardMomentState extends ConsumerState<RewardMoment> with TickerProvider
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (picture != null) ...[
-                  SizedBox(height: 170, child: _DropIn(controller: _intro, reduce: reduce, child: picture)),
+                  SizedBox(height: widget.pictureHeight, child: _DropIn(controller: _intro, reduce: reduce, child: picture)),
                   const SizedBox(height: WSize.gap3),
                 ],
                 Text(widget.title, textAlign: TextAlign.center, style: WText.heading),

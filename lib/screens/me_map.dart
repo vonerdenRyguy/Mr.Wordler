@@ -379,11 +379,13 @@ class _MeMapState extends ConsumerState<MeMap> with TickerProviderStateMixin {
 
   Widget _map() => LayoutBuilder(builder: (context, box) {
         final size = box.biggest;
-        final wide = math.min(math.min(size.width * .84, 460.0), size.height * .82);
+        final wide = math.min(math.min(size.width * 1.02, 600.0), size.height * 1.08);
         final high = wide * kIslandAspect;
-        // The front island's middle, and how far up the back of the ring is.
-        final front = Offset(size.width / 2, size.height - high * .40);
-        final back = math.max(0.0, front.dy - wide * .16), round = size.width * .42;
+        // The front island's middle, and how much higher those beside it are, so
+        // they show over its shoulders.
+        final front = Offset(size.width / 2, size.height - high * .42);
+        final lift = math.max(0.0, front.dy - wide * .2), round = math.min(size.width * .5, wide * .95);
+        final beside = (1 - math.cos(2 * math.pi / _count)) / 2;
         final islands = [for (var i = 0; i < _count; i++) RepaintBoundary(child: _picture(i))];
         return Stack(clipBehavior: Clip.none, fit: StackFit.expand, children: [
           AnimatedBuilder(
@@ -401,7 +403,7 @@ class _MeMapState extends ConsumerState<MeMap> with TickerProviderStateMixin {
                   () {
                     final d = away(i), angle = d * 2 * math.pi / _count, depth = (1 - math.cos(angle)) / 2;
                     final scale = _sizeAt(d.abs()), near = (1 - d.abs() * 1.7).clamp(0.0, 1.0);
-                    final at = front + Offset(math.sin(angle) * round, -back * math.pow(depth, .44));
+                    final at = front + Offset(math.sin(angle) * round, -lift * math.min(1.1, math.pow(depth / beside, .44)));
                     return Positioned(
                       key: ValueKey('area-$i'),
                       left: at.dx - wide / 2,
@@ -432,7 +434,7 @@ class _MeMapState extends ConsumerState<MeMap> with TickerProviderStateMixin {
       });
 
   // How big an island is, [away] areas from the front.
-  static const _sizes = [1.0, .44, .3];
+  static const _sizes = [1.0, .36, .25];
   static double _sizeAt(double away) {
     final i = math.min(away.floor(), _sizes.length - 2);
     return ui.lerpDouble(_sizes[i], _sizes[i + 1], away - i)!;

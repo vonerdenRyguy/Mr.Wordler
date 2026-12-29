@@ -1,3 +1,4 @@
+import 'decorations.dart';
 import '../explore/island_map.dart';
 import '../game/board_letters.dart';
 import '../game/word_runs.dart' show HeldRun, WordRun;
@@ -252,7 +253,11 @@ class VillageSaveData {
     this.turn = 0,
     this.homesPaid,
     this.builtChests = 0,
+    this.decor = const [],
   });
+
+  /// What you put on the grass from Mr. W's Shop (decorations.dart).
+  final List<Placed> decor;
 
   VillageSaveData copyWith({
     int? saveVersion,
@@ -274,6 +279,7 @@ class VillageSaveData {
     List<HeldRun>? held,
     bool? starStart,
     int? turn,
+    List<Placed>? decor,
   }) =>
       VillageSaveData(
         boardCells: boardCells ?? this.boardCells,
@@ -318,6 +324,7 @@ class VillageSaveData {
         turn: turn ?? this.turn,
         homesPaid: homesPaid,
         builtChests: builtChests,
+        decor: decor ?? this.decor,
       );
 
   Map<String, dynamic> toJson() => {
@@ -362,6 +369,7 @@ class VillageSaveData {
         if (starStart) 'starStart': true,
         if (starDone) 'starDone': true,
         if (bandsReached != null) 'bandsReached': bandsReached!.toList(),
+        if (decor.isNotEmpty) 'decor': decorToJson(decor),
         // spec-22 E
         if (keptBuildings.isNotEmpty)
           'keptBuildings': [
@@ -449,6 +457,7 @@ class VillageSaveData {
         turn: json['turn'] as int? ?? 0,
         homesPaid: (json['homesPaid'] as List?)?.cast<int>(),
         builtChests: json['builtChests'] as int? ?? 0,
+        decor: decorFromJson(json['decor']),
       );
 
   static List<WordRun> _runs(Object? raw) => [

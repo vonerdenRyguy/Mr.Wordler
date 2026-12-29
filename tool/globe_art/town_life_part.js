@@ -136,7 +136,9 @@ function folk(){ // as town_preview_part.js's person(), with its parts told apar
  const shades=new T.Group();for(const q of[-1,1])add(shades,ball(.06),mat('#2d3a4a',{roughness:.15}),q*.082,.175,.195,m=>{m.scale.set(1,.85,.4)});add(shades,box(.08,.014,.014),mat('#2d3a4a'),0,.185,.222);shades.visible=false;head.add(shades);
  g.scale.setScalar(1.25*.75);S.add(g);return{g,body,legs,arms,hands,head,tops,shades}}
 
+/*DECOR*/
 try{
+ if(DECO){await decorShots();await morePoses();await fetch('/done',{method:'POST',body:JSON.stringify(out)});throw 'only the decorations'}
  if(RAFT){await raftShot();await fetch('/done',{method:'POST',body:JSON.stringify(out)});throw 'only the raft'}
  if(FINDS){await findShots();await fetch('/done',{method:'POST',body:JSON.stringify(out)});throw 'only the finds'}
  if(LANDS){for(const[n,f,sh]of LAND){gp.visible=!!sh;const o=f();S.add(o);await shot('land_'+n,3.6,n=='lantern'?4.8:3.2,n=='port'?1.6:.8);S.remove(o)}await fetch('/done',{method:'POST',body:JSON.stringify(out)});throw 'only the land'}

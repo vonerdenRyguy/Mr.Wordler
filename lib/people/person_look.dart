@@ -84,8 +84,19 @@ const kHats = {
 };
 const kGlasses = {'none': 'No glasses', 'round': 'Round', 'square': 'Square', 'sun': 'Sunglasses', 'star': 'Stars'};
 
+/// What Mr. W's Shop sells (shop_items.dart), by the same kind of names.
+const kShopClothes = {
+  'pajamas': 'Pajamas', 'bee': 'Bee costume', 'ballet': 'Ballet dress', 'dino': 'Dinosaur suit', 'hero': 'Superhero', //
+  'knight': "Knight's armor", 'space': 'Space suit', 'royal': 'Royal robe',
+};
+const kShopHats = {
+  'cat': 'Cat ears', 'bunny': 'Bunny ears', 'chef': "Chef's hat", 'frog': 'Frog hat', 'mushroom': 'Mushroom hat', //
+  'pirate': 'Pirate hat', 'unicorn': 'Unicorn horn', 'space': 'Space helmet',
+};
+const kShopGlasses = {'heart': 'Hearts', 'swim': 'Swim goggles'};
+
 /// Hats that sit in the hair: all of it shows.
-const kOpenHats = {'none', 'crown', 'party', 'flowers', 'bow', 'headphones'};
+const kOpenHats = {'none', 'crown', 'party', 'flowers', 'bow', 'headphones', 'bunny', 'cat', 'unicorn', 'space'};
 
 /// Boys and men, or girls and women. It draws a girl's eyelashes and puts what
 /// is picked most first; every hair, face and outfit is there for everyone.
@@ -197,11 +208,11 @@ class PersonLook {
       hairColor: n(2, kHairShades),
       face: s(3, kFaces),
       beard: s(4, kBeards),
-      clothes: s(5, kClothes),
+      clothes: s(5, const {...kClothes, ...kShopClothes}),
       clothesColor: n(6, kClothShades),
-      hat: s(7, kHats),
+      hat: s(7, const {...kHats, ...kShopHats}),
       hatColor: n(8, kClothShades),
-      glasses: s(9, kGlasses),
+      glasses: s(9, const {...kGlasses, ...kShopGlasses}),
       // (Looks from before 2026-12-27 have neither.)
       kind: f.length > 10 && f[10] == 'g' ? PersonKind.girl : PersonKind.boy,
       eyes: f.length > 11 ? n(11, kEyeShades) : 0,

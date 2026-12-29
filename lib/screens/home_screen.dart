@@ -572,6 +572,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       fog: v.fog,
       footbridges: ref.read(fairProvider).bridgesBuilt,
       shrines: _saved == null ? const [] : shrineSpots(IslandMap.letterra(seed: _saved!.mapSeed, slot: v.slot), _saved!.shrines),
+      decor: _saved?.decor ?? const [],
     );
     _planet.value = PlanetData.of(_mine!, _shownOthers(), _find, _roadSlots());
     if (!_othersRead) {
@@ -610,6 +611,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         fog: saved.cleared == null ? null : FogMap.fromBase64(saved.cleared!),
         footbridges: await footbridgesOf(p),
         shrines: shrineSpots(IslandMap.letterra(seed: saved.mapSeed, slot: saved.planetSlot ?? 0), saved.shrines),
+        decor: saved.decor,
         tile: await tileOf(p),
       ));
     }
@@ -1194,7 +1196,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                         player: players.isFamily ? players.current : null,
                         me: players.current,
                         onSwitch: () => ref.read(playerPickedProvider.notifier).state = false,
-                        onSettings: () => _open(SettingsScreen(onDress: _dressMe)),
+                        onSettings: () => _open(const SettingsScreen()),
                       ),
                     ),
                   ),

@@ -13,6 +13,7 @@ import 'package:namer_app/letterra/tiny_town.dart';
 import 'package:namer_app/letterra/town_layer.dart';
 import 'package:namer_app/letterra/town_life.dart';
 import 'package:namer_app/letterra/waves.dart';
+import 'package:namer_app/village/decorations.dart';
 import 'package:namer_app/village/magic_word.dart';
 
 import '../test/widget_test.dart' show loadAppFonts;
@@ -35,16 +36,16 @@ const _village = [
 const _small = ['  WELL ', '   A   ', 'CAT    ', ' N     ', 'HUT    '];
 final _words = {for (final w in kMagicWords) w.word};
 
-GlobeVillage _lay(int slot, int row, int col, List<String> rows) {
+GlobeVillage _lay(int slot, int row, int col, List<String> rows, [List<Placed> decor = const []]) {
   final letters = <int, String>{
     for (var r = 0; r < rows.length; r++)
       for (var c = 0; c < rows[r].length; c++)
         if (rows[r][c] != ' ') (row + r) * kPlanetBoard + col + c: rows[r][c],
   };
-  return _village2(slot, letters);
+  return _village2(slot, letters, decor);
 }
 
-GlobeVillage _village2(int slot, Map<int, String> letters) {
+GlobeVillage _village2(int slot, Map<int, String> letters, [List<Placed> decor = const []]) {
   final runs = <({String word, List<int> cells})>[];
   for (final step in [1, kPlanetBoard]) {
     for (final c in letters.keys) {
@@ -54,7 +55,7 @@ GlobeVillage _village2(int slot, Map<int, String> letters) {
       if (_words.contains(word)) runs.add((word: word, cells: cells));
     }
   }
-  return GlobeVillage(slot: slot, name: 'Brocc', letters: letters, buildingRuns: runs, buildings: [for (final r in runs) r.word]);
+  return GlobeVillage(slot: slot, name: 'Brocc', letters: letters, buildingRuns: runs, buildings: [for (final r in runs) r.word], decor: decor);
 }
 
 void main() {
@@ -134,6 +135,32 @@ void main() {
           await shot('port$i', v, kTownZoom * z, at: town.anchor + town.front * (kShoreEdge - (town.anchor - const Offset(250.5, 250.5)).distance), after: 4.5);
         }
         await shot('sea3', v, kStreetZoom * 0.8, at: town.middle + town.front * 8 + town.right * 12, after: 3);
+        return;
+      }
+      if (Platform.environment['ONLY'] == 'decor') {
+        // Every decoration by a road, a villager using it, and a decorated town.
+        for (final what in Platform.environment['WHAT']?.split(',') ?? kDecorKinds.keys) {
+          final bare = _lay(0, 440, 245, const ['CATALOGUES']);
+          final cell = TinyTown.of(bare).roomNear(what, TinyTown.spot(443 * kPlanetBoard + 250))!;
+          final v = _lay(0, 440, 245, const ['CATALOGUES'], [(what: what, cell: cell)]);
+          await film('decor-$what', v, (l, w) => w.going >= 10000 && w.bubble != null,
+              every: 1.1, frames: 4, zoom: kTownZoom * 0.75, at: TinyTown.spot(cell));
+        }
+        var town = _lay(0, 440, 240, _village);
+        final put = <Placed>[];
+        for (final (what, r, c) in const [
+          ('carousel', 452, 256), ('fountain', 445, 255), ('pond', 440, 247), ('bench', 447, 243), ('lamp', 444, 249),
+          ('flowers', 449, 252), ('flowers', 443, 242), ('bandstand', 452, 236), ('mailbox', 446, 246), ('picnic', 455, 247),
+          ('seesaw', 438, 254), ('snowman', 440, 262), ('topiary', 450, 262),
+        ]) {
+          final cell = TinyTown.of(town).roomNear(what, Offset(c + .5, r + .5));
+          if (cell == null) continue;
+          put.add((what: what, cell: cell));
+          town = _lay(0, 440, 240, _village, [...put]);
+        }
+        for (final (i, z) in const [0.62, 0.4, 0.28].indexed) {
+          await shot('decorated$i', town, kTownZoom * z, people: 9, after: 26, shift: 1);
+        }
         return;
       }
       if (Platform.environment['ONLY'] == 'cards') {

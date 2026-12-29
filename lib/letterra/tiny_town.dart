@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../village/block_homes.dart';
+import '../village/decorations.dart';
 import 'globe_painter.dart';
 import 'life_sheet.dart';
 import 'planet.dart';
@@ -62,12 +63,76 @@ class TinyTown {
   /// Trees, lamps and shells: only to look at.
   final List<({String pic, Offset at, double size})> decor;
 
+  /// What you put on the grass yourself, each by its place in
+  /// [GlobeVillage.decor]. One whose ground has been built over isn't here: it
+  /// is back in its box.
+  final placed = <({String what, Offset at, int index})>[];
+
+  /// Whether [what] can stand on square [cell]: on open grass near the words,
+  /// clear of roads, houses and the others in [placed].
+  bool hasRoom(String what, int cell, {int? except}) {
+    final kind = kDecorKinds[what]!, at = spot(cell);
+    double side(Offset d) => (d.dx * right.dx + d.dy * right.dy).abs();
+    double down(Offset d) => d.dx * front.dx + d.dy * front.dy;
+    const lantern = Offset(kLanternCol + 0.5, kLanternRow + 0.5);
+    final off = (at - lantern).distance;
+    if (off > kShoreEdge - 1.6 - kind.deep) return false;
+    for (final r in [at, at - front * kind.deep, at + front * kind.deep, at - right * kind.wide, at + right * kind.wide]) {
+      if (bandAt(r.dy.floor(), r.dx.floor()) case Band.ribbonRiver || Band.deep) return false;
+    }
+    var near = double.infinity;
+    for (final c in cells) {
+      final d = spot(c) - at;
+      near = math.min(near, d.distance);
+      if (side(d) < kind.wide + 0.45 && down(d).abs() < kind.deep + 0.45) return false;
+    }
+    if (near > kDecorReach) return false;
+    for (final t in things) {
+      final d = at - t.far, g = t.ground;
+      final s = d.dx * right.dx + d.dy * right.dy, f = down(d);
+      if (s > g.left - kind.wide && s < g.right + kind.wide && f > g.back - kind.deep && f < g.front + kind.deep + 0.2) return false;
+    }
+    for (final o in placed) {
+      if (o.index == except) continue;
+      final k = kDecorKinds[o.what]!, d = o.at - at;
+      if (side(d) < kind.wide + k.wide + 0.1 && down(d).abs() < kind.deep + k.deep + 0.1) return false;
+    }
+    return decor.every((d) => !const {'beach', 'camp'}.contains(d.pic) || (d.at - at).distance > kind.wide + 1);
+  }
+
+  /// The free square for [what] nearest to [p]; null when there is none about.
+  int? roomNear(String what, Offset p, {int? except, bool Function(int cell)? ok}) {
+    const reach = 9;
+    final c0 = p.dx.floor(), r0 = p.dy.floor();
+    final all = [
+      for (var r = r0 - reach; r <= r0 + reach; r++)
+        for (var c = c0 - reach; c <= c0 + reach; c++)
+          if (r >= 0 && c >= 0 && r < kPlanetBoard && c < kPlanetBoard) r * kPlanetBoard + c,
+    ]..sort((a, b) => (spot(a) - p).distance.compareTo((spot(b) - p).distance));
+    for (final cell in all) {
+      if ((ok == null || ok(cell)) && hasRoom(what, cell, except: except)) return cell;
+    }
+    return null;
+  }
+
+  // Puts out what still has room, and takes away the trees in their way.
+  void _decorate(List<Placed> all) {
+    for (final (i, d) in all.indexed) {
+      if (hasRoom(d.what, d.cell)) placed.add((what: d.what, at: spot(d.cell), index: i));
+    }
+    decor.removeWhere((tree) => placed.any((p) {
+          final k = kDecorKinds[p.what]!, q = tree.at - p.at;
+          final s = (q.dx * right.dx + q.dy * right.dy).abs(), f = q.dx * front.dx + q.dy * front.dy;
+          return s < k.wide + 1 && f > -k.deep - 0.8 && f < k.deep + 3.4;
+        }));
+  }
+
   /// The most it is ever spread out.
   final double _most;
 
   static final _made = Expando<TinyTown>();
 
-  static TinyTown of(GlobeVillage v) => _made[v] ??= _make(v);
+  static TinyTown of(GlobeVillage v) => _made[v] ??= _make(v).._decorate(v.decor);
 
   /// Pixels a square from which everything is at its true size.
   static const double _exact = 24;
@@ -446,6 +511,14 @@ class TinyTown {
 
   /// Squares no tree of the planet may stand on, however far off you are.
   Iterable<int> get keepClear sync* {
+    for (final p in placed) {
+      final k = kDecorKinds[p.what]!, r = (k.wide + 1).ceil();
+      for (var f = -r; f <= r + 2; f++) {
+        for (var s = -r; s <= r; s++) {
+          yield _cellAt(p.at + front * f.toDouble() + right * s.toDouble());
+        }
+      }
+    }
     for (final k in {1.0, math.sqrt(_most), _most}) {
       for (final c in cells) {
         final p = place(spot(c), k), r = k.ceil() + 1;
@@ -458,6 +531,10 @@ class TinyTown {
     }
   }
 }
+
+/// How far from the nearest letter a decoration may stand: it belongs to the
+/// village.
+const double kDecorReach = 9;
 
 /// One picture of a house, [at] squares from its middle.
 typedef TownPart = ({String pic, Offset at, double size});

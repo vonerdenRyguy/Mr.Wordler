@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../ui/tokens.dart';
+import '../village/decorations.dart';
+import 'decor_sheet.dart';
 import 'find_scene.dart';
 import 'globe_art.dart';
 import 'globe_painter.dart';
@@ -240,6 +242,16 @@ void _moving(_Thing thing, List<_Quad> over, List<(Offset, double, double)> spec
   if (kLifeSheet.containsKey('${t.pic}_rail')) thing.quads.add(_Quad('${t.pic}_rail', foot, k));
 }
 
+// A decoration at [foot], a unit [px] big: its picture, and over it the part
+// that moves.
+List<_Quad> _decor(String what, Offset foot, double px, double time, {double lean = 0}) {
+  final kind = kDecorKinds[what]!, n = kind.frames < 2 ? 0 : (time * kind.speed).floor() % kind.frames;
+  return [
+    _Quad('d_$what', foot, px / kLifeUnit, lean: lean),
+    if (n > 0) _Quad('d_${what}_$n', foot, px / kLifeUnit, lean: lean),
+  ];
+}
+
 /// Draws [villages]' towns: houses, trees, and their people when [lives] has
 /// any. Everything goes to the screen in one go, however big the town is.
 void paintTowns(
@@ -252,6 +264,7 @@ void paintTowns(
   double time = 0,
   Set<int> highlight = const {},
   ({List<int> cells, double t})? drop,
+  Placed? placing,
 }) {
   final out = <_Thing>[], over = <_Quad>[], smoke = <(Offset, double, double)>[];
   final says = <({Offset at, String text, double t, double stays})>[];
@@ -339,6 +352,33 @@ void paintTowns(
           if (d.pic == 'camp')
             _Quad('fire${(time * 9).floor() % 4}', s.at.translate(0, -px * 0.02), px * 0.42 / 150, wide: 1 + 0.06 * math.sin(time * 11)),
         ]));
+    }
+    for (final d in town.placed) {
+      // (Seen from space only the big ones, among the buildings.)
+      if (f > 0.5 && kDecorKinds[d.what]!.wide < 1.1) continue;
+      final s = standSpot(proj, size, town.place(d.at, k));
+      if (s == null) continue;
+      // Low ones lie flat: whoever is on them is in front.
+      final low = const {'picnic', 'pond', 'flowers'}.contains(d.what);
+      out.add(_Thing(s.z + (low ? kDecorKinds[d.what]!.deep * k * kShoreCellRad : 0))
+        ..quads.addAll(_decor(d.what, s.at, math.max(s.cell * k * _unit, 3.0), time, lean: s.lean)));
+    }
+    if (placing != null && v.mine) {
+      // The one you are finding a place for: on a bright ring, bobbing a little.
+      final kind = kDecorKinds[placing.what]!, s = standSpot(proj, size, town.place(TinyTown.spot(placing.cell), k));
+      if (s != null) {
+        final beat = 0.5 + 0.5 * math.sin(time * 4), px = s.cell * k;
+        final ring = Rect.fromCenter(
+            center: s.at, width: px * (kind.wide * 2 + 0.9 + 0.15 * beat), height: px * (kind.deep * 2 + 0.9 + 0.15 * beat) * 0.62);
+        canvas.drawOval(ring, Paint()..color = WColors.sun.withOpacity(0.55));
+        canvas.drawOval(
+            ring,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 3
+              ..color = WColors.white);
+        over.addAll(_decor(placing.what, s.at.translate(0, -px * 0.08 * beat), px * _unit, time, lean: s.lean));
+      }
     }
     if (f > 0 && town.things.isEmpty && town.cells.isNotEmpty) {
       // Words but no building yet: a little camp waits where one will stand.
@@ -442,10 +482,10 @@ void _person(_Thing thing, List<_Quad> over, TownWalker w, Offset foot, double p
   if (!lies && w.perch == null) thing.quads.add(_Quad('shadow', foot, px * 0.62 / 96 * w.seen));
   final at = foot.translate(0, -w.hop * px);
   void put(String pic, Offset p, [Color tint = const Color(0xFFFFFFFF), double scale = 1]) {
-    if (kLifeSheet.containsKey(pic)) thing.quads.add(_Quad(pic, p, k * scale * (pic.startsWith('h_') ? head : 1), tint: tint.withOpacity(w.seen).value, mirror: m, lean: lean + (pic.startsWith('h_') ? nod : 0)));
+    if (_onSheet(pic)) thing.quads.add(_Quad(pic, p, k * scale * (pic.startsWith('h_') ? head : 1), tint: tint.withOpacity(w.seen).value, mirror: m, lean: lean + (pic.startsWith('h_') ? nod : 0)));
   }
 
-  final (hx, hy, gx, gy) = kLifeJoints[w.pose]!;
+  final (hx, hy, gx, gy) = kLifeJoints[w.pose] ?? kMoreJoints[w.pose]!;
   Offset joint(double x, double y) {
     final q = Offset(m ? -x : x, -y) * px;
     return at + Offset(q.dx * math.cos(lean) - q.dy * math.sin(lean), q.dx * math.sin(lean) + q.dy * math.cos(lean));
@@ -477,6 +517,38 @@ void paintTownPerson(Canvas canvas, ui.Image sheet, TownWalker w, Offset foot, d
   final thing = _Thing(0), over = <_Quad>[];
   _person(thing, over, w, foot, px, time);
   _draw(canvas, sheet, [...thing.quads, ...over]);
+}
+
+/// Draws [thing] in front of a picture whose sky ends at [horizon], inside
+/// [box]. The long soft shadow in its picture may lie on the grass, but not on
+/// the sky: up there only what is solid is drawn.
+void paintUnderSky(Canvas canvas, Rect box, double horizon, void Function() thing) {
+  final sky = Rect.fromLTRB(box.left, box.top, box.right, horizon);
+  canvas
+    ..save()
+    ..clipRect(Rect.fromLTRB(box.left, horizon, box.right, box.bottom));
+  thing();
+  canvas
+    ..restore()
+    ..save()
+    ..clipRect(sky)
+    ..saveLayer(sky, _solidOnly);
+  thing();
+  canvas
+    ..restore()
+    ..restore();
+}
+
+final _solidOnly = Paint()
+  ..colorFilter = const ColorFilter.matrix([1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 3.4, -612]);
+
+/// Draws one of the town's pictures by itself, standing at [foot]: a tree, a
+/// house, a decoration. A unit is [px] big, as for the people.
+void paintTownThing(Canvas canvas, String pic, Offset foot, double px,
+    {Color tint = const Color(0xFFFFFFFF), bool mirror = false, double lean = 0}) {
+  final sheet = GlobeArt.loaded?.life;
+  if (sheet == null || !_onSheet(pic)) return;
+  _draw(canvas, sheet, [_Quad(pic, foot, px / kLifeUnit, tint: tint.value, mirror: mirror, lean: lean)]);
 }
 
 /// Draws [find] standing at [foot], a unit [px] big. Whoever is stuck waves both
@@ -592,12 +664,33 @@ class _FindGlowPainter extends CustomPainter {
   bool shouldRepaint(_FindGlowPainter old) => old.px != px || !identical(old.find, find);
 }
 
-void _draw(Canvas canvas, ui.Image sheet, List<_Quad> quads) {
-  if (quads.isEmpty) return;
+bool _onSheet(String pic) => kLifeSheet.containsKey(pic) || kDecorSheet.containsKey(pic);
+
+// Draws [quads] in their order, all that follow each other from one sheet in
+// one go. [life] is the town's own sheet; the rest is on the decorations'.
+void _draw(Canvas canvas, ui.Image life, List<_Quad> quads) {
+  final decor = GlobeArt.loaded?.decor;
+  for (var from = 0; from < quads.length;) {
+    final own = kLifeSheet.containsKey(quads[from].pic);
+    var to = from + 1;
+    while (to < quads.length && kLifeSheet.containsKey(quads[to].pic) == own) {
+      to++;
+    }
+    if (own) {
+      _drawFrom(canvas, life, kLifeSheet, quads.sublist(from, to));
+    } else if (decor != null) {
+      _drawFrom(canvas, decor, kDecorSheet, quads.sublist(from, to));
+    }
+    from = to;
+  }
+}
+
+void _drawFrom(Canvas canvas, ui.Image sheet, Map<String, (double, double, double, double, double, double)> spots,
+    List<_Quad> quads) {
   final n = quads.length;
   final pos = Float32List(n * 12), tex = Float32List(n * 12), colors = Int32List(n * 6);
   for (final (i, q) in quads.indexed) {
-    final (l, t, w, h, ax, ay) = kLifeSheet[q.pic]!;
+    final (l, t, w, h, ax, ay) = spots[q.pic]!;
     final c = math.cos(q.lean) * q.scale, s = math.sin(q.lean) * q.scale;
     void corner(int at, double u, double v) {
       final x = (q.mirror ? ax - u : u - ax) * q.wide, y = v - ay;
@@ -622,6 +715,52 @@ void _draw(Canvas canvas, ui.Image sheet, List<_Quad> quads) {
       ..shader = ui.ImageShader(sheet, TileMode.clamp, TileMode.clamp, Matrix4.identity().storage,
           filterQuality: FilterQuality.medium),
   );
+}
+
+/// A decoration's picture, for the shop and its card. Shows nothing until the
+/// art is loaded (and in tests, a plain flower icon).
+class DecorPicture extends StatelessWidget {
+  const DecorPicture(this.what, {super.key, this.trueSize = false, this.horizon});
+  final String what;
+
+  /// Small things stay smaller than big ones, instead of filling the space.
+  final bool trueSize;
+
+  /// Where the sky behind it ends, as a part of its height (null: no sky).
+  final double? horizon;
+
+  @override
+  Widget build(BuildContext context) => GlobeArt.loaded == null
+      ? const Center(child: Icon(Icons.local_florist_rounded, size: 40, color: WColors.grass))
+      : CustomPaint(painter: _DecorPainter(what, trueSize, horizon), size: Size.infinite);
+}
+
+class _DecorPainter extends CustomPainter {
+  _DecorPainter(this.what, this.trueSize, this.horizon);
+  final String what;
+  final bool trueSize;
+  final double? horizon;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final art = GlobeArt.loaded;
+    if (art == null) return;
+    // Its shadow falls to the right: the piece itself is what is centred.
+    final (_, _, w, h, ax, ay) = kDecorSheet['d_$what']!;
+    final wide = math.min(ax * 2, w), tallest = kDecorSheet['d_carousel']!.$4;
+    var k = math.min(size.width / wide, size.height / h);
+    if (trueSize) k = math.min(k, size.height / tallest * 1.7);
+    final foot = Offset(size.width / 2, size.height - (size.height - h * k) / 2 - (h - ay) * k);
+    void piece() => _draw(canvas, art.life, [_Quad('d_$what', foot, k)]);
+    final sky = horizon;
+    // Its shadow may reach past its own box.
+    sky == null
+        ? piece()
+        : paintUnderSky(canvas, (Offset.zero & size).inflate(size.width), size.height * sky, piece);
+  }
+
+  @override
+  bool shouldRepaint(_DecorPainter old) => old.what != what || old.horizon != horizon;
 }
 
 /// A building's picture for cards and the Journal, just as it stands in the
@@ -702,6 +841,18 @@ StreetHit? townHit(Offset p, Size size, GlobeProjection proj, GlobeVillage v, To
     }
   }
   if (who != null) return StreetVillager(who);
+  // A decoration right under the finger, the nearest to you first.
+  ({int index, double z})? piece;
+  for (final d in town.placed) {
+    final s = standSpot(proj, size, town.place(d.at, k));
+    if (s == null || piece != null && s.z > piece.z) continue;
+    final kind = kDecorKinds[d.what]!, wide = math.max(22.0, s.cell * k * kind.wide), scale = s.cell * k * _unit / kLifeUnit;
+    final top = kDecorSheet['d_${d.what}']!.$6 * scale;
+    final rect = Rect.fromLTRB(
+        s.at.dx - wide, s.at.dy - math.max(30.0, top), s.at.dx + wide, s.at.dy + math.max(8.0, s.cell * k * kind.deep * 0.6));
+    if (rect.contains(p)) piece = (index: d.index, z: s.z);
+  }
+  if (piece != null) return StreetDecor(piece.index);
   TinyThing? house;
   var bestOff = kTapReach, houseZ = double.infinity;
   for (final t in town.things) {
@@ -751,7 +902,11 @@ class TownLayer extends StatefulWidget {
     this.highlight = const {},
     this.drop,
     this.finds = const [],
+    this.placing,
   });
+
+  /// The decoration you are finding a place for.
+  final Placed? placing;
 
   final GlobeProjection proj;
 
@@ -830,7 +985,7 @@ class _TownPainter extends CustomPainter {
       paintFind(canvas, of.sheet, m.find!, s.at, s.cell * _unit * m.find!.size, time.value, seen: m.seen ? 1 : 0.88);
     }
     paintTowns(canvas, size, of.proj, of.sheet, of.villages,
-        lives: of.lives, time: time.value, highlight: of.highlight, drop: of.drop);
+        lives: of.lives, time: time.value, highlight: of.highlight, drop: of.drop, placing: of.placing);
   }
 
   @override

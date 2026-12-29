@@ -39,6 +39,7 @@ import '../settings/settings_controller.dart' show settingsProvider;
 import '../game/spell_along.dart';
 import '../game/board_turn.dart';
 import '../game/letter_tile.dart' show LetterTile;
+import '../village/decorations.dart';
 import '../village/drop_reasons.dart';
 import '../game/grid_board_widget.dart';
 import '../game/grid_config.dart';
@@ -53,6 +54,7 @@ import '../online/family_online_controller.dart';
 import '../online/family_planet.dart';
 import '../online/family_online_models.dart';
 import '../online/family_villages.dart';
+import 'decor_cards.dart';
 import 'planet_moments.dart';
 import '../letterra/light_words.dart';
 import 'lantern_screens.dart';
@@ -61,6 +63,7 @@ import 'family_online_screens.dart' show FamilyOnlineScreen;
 import 'family_screens.dart' show FamilyScreen, VisitVillageScreen;
 import 'helping_screens.dart' show showGiftsArrived;
 import '../fair/fair_controller.dart' show fairWaitingProvider;
+import '../fair/carnival.dart' show WaitingDot;
 import '../fair/fair_screen.dart' show FairScreen;
 import '../fair/turn_news.dart' show takeTurnNews;
 import '../reminders/reminder_controller.dart' show reminderQuestionProvider;
@@ -105,6 +108,7 @@ import 'villagers_screens.dart';
 
 import '../tips/first_tips.dart';
 import '../ui/chunky_button.dart';
+import '../ui/chunky_card.dart';
 import '../ui/letter_bag.dart';
 import '../ui/home_nav.dart';
 import '../shop/shop_controller.dart';
@@ -127,6 +131,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../ui/loading_screen.dart';
 
+part 'village/decorate.dart';
 part 'village/family.dart';
 part 'village/letters.dart';
 part 'village/people.dart';
@@ -167,7 +172,11 @@ class InfiniteEstateScreen extends StatelessWidget {
     this.focusCell,
     this.startOnPlanet = false,
     this.planet,
+    this.placeDecor,
   });
+
+  /// Open on the planet to find a place for this decoration (the shop).
+  final String? placeDecor;
 
   /// Open on the planet (a tap on Home's) instead of on Words.
   final bool startOnPlanet;
@@ -223,6 +232,7 @@ class InfiniteEstateScreen extends StatelessWidget {
         focusCell: focusCell,
         startOnPlanet: startOnPlanet,
         planet: planet,
+        placeDecor: placeDecor,
       ),
     );
   }
@@ -250,8 +260,9 @@ int scoreForWords(List<String> words) {
 }
 
 class _InfiniteEstateBody extends ConsumerStatefulWidget {
-  const _InfiniteEstateBody({this.openVillagers = false, this.focusCell, this.startOnPlanet = false, this.planet});
+  const _InfiniteEstateBody({this.openVillagers = false, this.focusCell, this.startOnPlanet = false, this.planet, this.placeDecor});
 
+  final String? placeDecor;
   final bool startOnPlanet;
   final ValueListenable<PlanetData?>? planet;
 
@@ -450,6 +461,14 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   // Gold chests opened for things built, and how many things that is so far.
   int _builtChests = 0;
 
+  // What you put on the grass, and the piece you are finding a place for
+  // ([moving]: its place in [_decor], when it stood somewhere already).
+  List<Placed> _decor = const [];
+  ({String what, int cell, int? moving})? _placing;
+
+  // The last tap was no place for it.
+  bool _placeMissed = false;
+
   int get _built => builtSoFar(_discoveredWords, _homesPaid ?? const []);
 
   Map<String, SpriteMeta> _spriteMeta = const {};
@@ -567,6 +586,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     _islandMap = IslandMap.letterra(seed: _mapSeed, slot: _slot);
     _loadSavedVillage().then((_) {
       // The whole planet for the first time: the carnival is shown.
+      if (widget.placeDecor case final what?) return _placeFromShop(what);
       if (widget.startOnPlanet) return _nextFirstTip();
     });
     VillageArt.loadMeta().then((meta) {
@@ -1019,7 +1039,9 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
         onPopInvokedWithResult: (gone, _) {
           if (gone) return;
           // The phone's Back closes an open bag first.
-          if (_bagOpen && _viewMode == _ViewMode.words) {
+          if (_placing != null) {
+            _stopPlacing();
+          } else if (_bagOpen && _viewMode == _ViewMode.words) {
             setState(() => _bagOpen = false);
           } else {
             _leaveVillage();

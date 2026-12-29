@@ -42,7 +42,7 @@ extension _Planet on _InfiniteEstateBodyState {
         family ? online.lands : widget.planet?.value?.others ?? const <PlanetVillage>[];
     final key = [
       board, _structures, _looseCells, _seenFog, _foundSpecials, _shrines, _book, others, online.family, online.roads, //
-      online.planet, _lanternSeen,
+      online.planet, _lanternSeen, _decor, _placing?.moving,
     ];
     var same = _planetData != null && key.length == _planetKey.length;
     for (var i = 0; same && i < key.length; i++) {
@@ -67,6 +67,7 @@ extension _Planet on _InfiniteEstateBodyState {
         loose: _looseCells,
         footbridges: ref.read(fairProvider).bridgesBuilt,
         shrines: shrineSpots(_islandMap, _shrines),
+        decor: _placing?.moving == null ? _decor : ([..._decor]..removeAt(_placing!.moving!)),
       ),
       family ? familyVillagesOf(online) : others as List<PlanetVillage>,
       thingsToFind(
@@ -92,6 +93,8 @@ extension _Planet on _InfiniteEstateBodyState {
         _openHomeCard(home);
       case StreetLetter(:final cell):
         _openWordCard(cell);
+      case StreetDecor(:final index):
+        if (index < _decor.length) _openDecorCard(index);
       case StreetShrine(:final pic):
         _openShrine(ShrineKind.values.firstWhere((k) => k.pic == pic));
     }
@@ -189,16 +192,18 @@ extension _Planet on _InfiniteEstateBodyState {
                 // the minus opened the Journey.
                 zoomButtonsBottomFor: (_) =>
                     low + (_restoring ? 84 : math.max(162 + 62 * text, helper ? 110 + 110 * text : 0.0)),
-                glowCells: _planetBusy ? const [] : _glowCellsFor(data),
+                glowCells: _planetBusy || _placing != null ? const [] : _glowCellsFor(data),
                 onGlowTap: (cell) => _showFind(data, cell),
                 onVillageTap: (slot) => _dive(data, slot),
                 onEmptyHarborTap: _restoring ? null : (_) => _roomForFamily(),
                 carnival: (waiting: games, onTap: _openCarnival),
                 onStreetTap: _restoring ? (_) {} : _onStreetTap,
+                placing: _placing == null ? null : (what: _placing!.what, cell: _placing!.cell),
+                onGroundTap: _placing == null ? null : _tryPlace,
                 helper: _helper,
                 news: _restoring ? null : townNews,
                 needs: [
-                  if (!_planetBusy)
+                  if (!_planetBusy && _placing == null)
                     for (final a in _openAsks())
                       (
                         run: a.run,
@@ -210,7 +215,7 @@ extension _Planet on _InfiniteEstateBodyState {
                         onTap: () => _openAsk(a.word),
                       ),
                 ],
-                gifts: _restoring || _planetBusy ? const [] : _townGifts(reduce),
+                gifts: _restoring || _planetBusy || _placing != null ? const [] : _townGifts(reduce),
                 folk: _restoring ? const {} : {..._familyFolk, data.mySlot: _folk()},
                 overlay: (proj, cell) => [
                   if (!_planetBusy) _planetControls(data, proj, cell, helper, games),
@@ -224,6 +229,7 @@ extension _Planet on _InfiniteEstateBodyState {
   }
 
   Widget _planetControls(PlanetData data, GlobeProjection proj, int cell, bool helper, int games) {
+    if (_placing != null) return _placingControls();
     final near = proj.zoom >= kBuildZoom;
     return Positioned.fill(
       child: SafeArea(
@@ -268,15 +274,27 @@ extension _Planet on _InfiniteEstateBodyState {
               else if (helper)
                 _firstBuildingHelper(cell)
               else if (!_restoring && !_onOthersGround(cell))
-                ChunkyButton(
-                  key: const ValueKey('planet-build'),
-                  label: 'Build',
-                  icon: Icons.grid_view_rounded,
-                  kind: ChunkyKind.mode,
-                  modeColor: WColors.sun,
-                  size: ChunkySize.big,
-                  expand: true,
-                  onPressed: () => _openWordsAt(cell),
+                MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.15,
+                  child: Row(children: [
+                    Expanded(
+                      flex: 5,
+                      child: ChunkyButton(
+                        key: const ValueKey('planet-build'),
+                        label: 'Build',
+                        icon: Icons.grid_view_rounded,
+                        kind: ChunkyKind.mode,
+                        modeColor: WColors.sun,
+                        size: ChunkySize.big,
+                        expand: true,
+                        onPressed: () => _openWordsAt(cell),
+                      ),
+                    ),
+                    if (_boxed().isNotEmpty) ...[
+                      const SizedBox(width: WSize.gap2),
+                      Expanded(flex: 6, child: _boxButton()),
+                    ],
+                  ]),
                 ),
             ],
           ),

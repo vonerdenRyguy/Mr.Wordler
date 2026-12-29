@@ -52,6 +52,7 @@ extension _Saving on _InfiniteEstateBodyState {
       _keptBuildings = migrated.keptBuildings;
       _homesPaid = migrated.homesPaid;
       _builtChests = migrated.builtChests;
+      _decor = migrated.decor;
       _regionsDone = migrated.regionsDone;
       _claimedRoads = migrated.claimedRoads;
       _wallSeen = migrated.wallSeen;
@@ -269,6 +270,7 @@ extension _Saving on _InfiniteEstateBodyState {
       keptBuildings: _keptBuildings,
       homesPaid: _homesPaid,
       builtChests: _builtChests,
+      decor: _decor,
       regionsDone: _regionsDone,
       planetSlot: _slot,
       turn: _turn,

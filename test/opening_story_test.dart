@@ -173,13 +173,13 @@ void main() {
     expect(find.text('Lore Book'), findsOneWidget);
   });
 
-  testWidgets('Settings plays it again and comes back to Settings', (tester) async {
+  testWidgets('Settings > Help plays it again and comes back', (tester) async {
     SharedPreferences.setMockInitialValues({});
     phone(tester);
     await tester.pumpWidget(ProviderScope(
       child: ChangeNotifierProvider(
         create: (_) => ThemeNotifier(),
-        child: MaterialApp(theme: buildWordlerTheme(), home: const SettingsScreen()),
+        child: MaterialApp(theme: buildWordlerTheme(), home: const HelpScreen()),
       ),
     ));
     await run(tester, 0.5);
