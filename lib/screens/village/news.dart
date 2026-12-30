@@ -37,6 +37,11 @@ extension _News on _InfiniteEstateBodyState {
   /// Looks once, as you arrive: is there enough to tell?
   void _lookForNews() {
     if (!mounted || _restoring || _teller != null) return;
+    // Two of them with something big to say go first. A question you answered
+    // "not yet" yesterday waits when there is other news.
+    final tale = _storyNow();
+    final asked = _book.notes.askedOn == dailyDateKey(addCalendarDays(DateTime.now(), -1));
+    if (tale != null && !(tale.canWait && asked)) return _update(() => _teller = tale);
     final news = villageNews(
       book: _book,
       now: DateTime.now(),
@@ -44,7 +49,8 @@ extension _News on _InfiniteEstateBodyState {
       words: [..._everWords],
       busy: {for (final a in _openAsks()) if (a.who case final who?) who.id},
     );
-    if (news != null) _update(() => _teller = news);
+    final next = news ?? tale;
+    if (next != null) _update(() => _teller = next);
   }
 
   Future<void> _playNews([Offset? from]) async {
@@ -52,11 +58,16 @@ extension _News on _InfiniteEstateBodyState {
     if (news == null || _planetBusy || _newsPlaying) return;
     _newsPlaying = true;
     playSfx(context, Sfx.whoosh);
-    final gift = await _inTurn(() => showVillageNews(context, news, from: from));
-    _newsPlaying = false;
-    if (!mounted) return;
-    _update(() => _teller = null);
-    _setBook(news.seen(_book, gift));
+    try {
+      if (news is StoryTale) return await _playTale(news, from);
+      if (news is! VillageNews) return;
+      final gift = await _inTurn(() => showMovie(context, MovieShow.news(news), from: from));
+      if (!mounted) return;
+      _update(() => _teller = null);
+      _setBook(news.seen(_book, gift == null ? null : newsGiftById(gift)));
+    } finally {
+      _newsPlaying = false;
+    }
   }
 
   // Where whoever has news waits for you on the planet: by the newest thing,
@@ -64,7 +75,7 @@ extension _News on _InfiniteEstateBodyState {
   TownTeller? _tellerNow() {
     final news = _teller;
     if (news == null || _planetBusy || _placing != null || _restoring) return null;
-    var run = news.thing?.run, home = news.thing?.home;
+    var run = news.run, home = news.home;
     if (run == null && home == null) {
       if (_structures.isNotEmpty) {
         run = 0;

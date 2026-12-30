@@ -136,7 +136,36 @@ extension VillagerFamilies on VillagerBook {
 
   /// Everyone's home (see [whoLivesWhere]).
   Map<String, BlockHome> homesIn(List<BlockHome> homes) =>
-      whoLivesWhere(homes, [for (final v in villagers) (id: v.id, cell: v.cell)], partners: partners);
+      whoLivesWhere(homes, [for (final v in villagers) (id: v.id, cell: v.cell)],
+          partners: partners,
+          chosen: {for (final v in villagers) if (v.house != null) v.id: v.house!},
+          waiting: switch (notes.want) {
+            final want? => (
+                people: [want.a, want.b, for (final k in kidsOf(want.a)) k.id],
+                kind: want.kind,
+                had: want.had,
+              ),
+            _ => null,
+          });
+
+  /// Squares of houses that others chose, outside [family]: no spot for a new house
+  /// is marked over their home.
+  Set<int> chosenByOthers(Set<String> family, Map<String, BlockHome> livesIn) => {
+        for (final v in villagers)
+          if (v.house != null && !family.contains(v.id)) ...?livesIn[v.id]?.cells,
+      };
+
+  /// [a] and [b] choose [home] for the two of them.
+  VillagerBook settleIn(String a, String b, BlockHome home) => VillagerBook(
+      [for (final v in villagers) v.id == a || v.id == b ? v.copyWith(house: home.cell) : v], notes);
+
+  /// Whether [home] is big enough for [a], [b] and their children, and with
+  /// [kid] for one more, beside everyone else who lives there.
+  bool fits(BlockHome home, String a, String b, Map<String, BlockHome> livesIn, {bool kid = false}) {
+    final own = {a, b, for (final k in kidsOf(a)) k.id};
+    final others = livesIn.entries.where((e) => e.value == home && !own.contains(e.key)).length;
+    return home.kind.room - others >= own.length + (kid ? 1 : 0);
+  }
 
   /// "Lives with Moss · parent of Dot", or for a child "Child of Pip and Moss".
   String? familyLine(String id) {

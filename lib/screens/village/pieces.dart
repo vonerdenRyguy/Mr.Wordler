@@ -154,6 +154,10 @@ class _RackTray extends StatelessWidget {
 
   static const _maxWidth = 520.0;
 
+  /// How high the tray stands, for a note that must not cover your letters.
+  static double heightOn(BuildContext context) =>
+      (math.min(MediaQuery.sizeOf(context).width, _maxWidth) - 12) / 5 * 2 + 14 + MediaQuery.paddingOf(context).bottom;
+
   @override
   Widget build(BuildContext context) => Container(
         key: const ValueKey('rack-tray'),

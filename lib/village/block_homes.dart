@@ -195,13 +195,16 @@ int newHomeCoins(List<int> before, List<BlockHome> homes) {
   return coins;
 }
 
-/// Who lives where. Villagers pick in the order they moved in, whoever lives
-/// together ([partners]) as one: the nearest empty home, and only when none is
-/// left one with room. Then the children: an empty home near their parents for a
+/// Who lives where. Whoever [chosen] a house (one of its squares) lives there
+/// while it stands, with their children for as long as there is room. The family
+/// [waiting] for a bigger house gets the first new one. The others pick in the
+/// order they moved in, whoever lives together ([partners]) as one: the nearest
+/// empty home, and only when none is left one with room. Then the children: an empty home near their parents for a
 /// playhouse, or a bed at their parents'. Someone without a home isn't in the
 /// map.
 Map<String, BlockHome> whoLivesWhere(List<BlockHome> homes, Iterable<({String id, int cell})> villagers,
-    {Map<String, String> partners = const {}}) {
+    {Map<String, String> partners = const {}, Map<String, int> chosen = const {},
+    ({List<String> people, HomeKind kind, List<int> had})? waiting}) {
   final room = {for (final h in homes) h: h.kind.room};
   final out = <String, BlockHome>{};
   BlockHome? nearest(double row, double col, bool Function(BlockHome) ok) {
@@ -225,6 +228,34 @@ Map<String, BlockHome> whoLivesWhere(List<BlockHome> homes, Iterable<({String id
   }
 
   final all = villagers.toList(), here = {for (final v in all) v.id};
+  void toChosen(bool Function(String id) who) {
+    for (final v in all) {
+      final square = chosen[v.id];
+      if (square == null || isKid(v.id) || out.containsKey(v.id) || !who(v.id)) continue;
+      final home = homes.where((h) => h.contains(square) && room[h]! > 0).firstOrNull;
+      if (home != null) moveIn(v.id, home);
+    }
+    for (final v in all) {
+      if (out.containsKey(v.id) || !who(v.id)) continue;
+      if (parentsOf(v.id) case (final a, _) when chosen.containsKey(a)) {
+        if (out[a] case final home? when room[home]! > 0) moveIn(v.id, home);
+      }
+    }
+  }
+
+  if (waiting != null) {
+    final family = waiting.people.where(here.contains).toList();
+    toChosen((id) => !family.contains(id));
+    final ready = homes
+        .where((h) => h.kind.index >= waiting.kind.index && !waiting.had.contains(h.cell) && room[h]! >= waiting.kind.room)
+        .firstOrNull;
+    if (ready != null) {
+      for (final id in family) {
+        moveIn(id, ready);
+      }
+    }
+  }
+  toChosen((_) => true);
   for (final v in all) {
     if (out.containsKey(v.id) || isKid(v.id)) continue;
     final other = switch (partners[v.id]) { final p? when here.contains(p) && !out.containsKey(p) => p, _ => null };
@@ -237,6 +268,7 @@ Map<String, BlockHome> whoLivesWhere(List<BlockHome> homes, Iterable<({String id
     if (other != null) moveIn(other, home);
   }
   for (final v in all) {
+    if (out.containsKey(v.id)) continue;
     if (parentsOf(v.id) case (final a, final b)) {
       final parents = out[a] ?? out[b];
       if (parents == null) continue;

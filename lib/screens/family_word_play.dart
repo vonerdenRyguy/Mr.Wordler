@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../dictionary/word_speaker.dart';
 import '../game/letter_tile.dart';
 import '../online/family_online_models.dart' show kWordGuessesPerDay;
+import '../people/person_moves.dart';
 import '../people/person_view.dart';
 import '../players/family_word.dart';
 import '../players/players.dart';
@@ -70,6 +71,9 @@ class FamilyWordPage extends ConsumerStatefulWidget {
   @override
   ConsumerState<FamilyWordPage> createState() => _FamilyWordPageState();
 }
+
+// Found it! Everyone celebrates in their own way.
+const _parties = [PersonMove.cheer, PersonMove.dance, PersonMove.clap, PersonMove.wave];
 
 class _FamilyWordPageState extends ConsumerState<FamilyWordPage>
     with SingleTickerProviderStateMixin, AmbientLoop<FamilyWordPage> {
@@ -247,7 +251,7 @@ class _FamilyWordPageState extends ConsumerState<FamilyWordPage>
                         letter: p.player.initial,
                         height: tall,
                         clock: loop,
-                        wave: solved,
+                        doing: solved ? _parties[i % _parties.length] : null,
                         phase: i * .23,
                         small: true,
                       ),

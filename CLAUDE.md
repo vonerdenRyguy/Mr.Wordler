@@ -1329,7 +1329,7 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   finished (`fairLeftoversProvider`). Today's extra alternates between the two;
   any fair game played wins it. Hidden games' tests call `openAllFairGames()`.
 
-- **spec-45 villagers tell you, steps 1-2** (branch `villager-news`, 2026-12-29, not merged; spec
+- **spec-45 villagers tell you, steps 1-2** (branch `villager-news`, merged to master 2026-12-30, not pushed; spec
   `specs\spec-45-villagers-tell-you.md`).
   - **Girl or boy:** every villager is one (`Villager.girl`; `withBoysAndGirls` fills it in for old saves and
     keeps the couples that already are). Only a boy and a girl go on dates (`nextCouple`). Naming says
@@ -1346,7 +1346,21 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     button. Hosts that can go there implement `VillagerHelp`. The list of everyone is Me > Villagers.
   - Pictures: `tool/news_shots_test.dart`, `tool/album_shots_test.dart`,
     `SHOTS=1 flutter test test/garden_play_test.dart`.
-  - Not built: dates, move-ins and babies as movies, "Where should we go?", bigger-house requests.
+- **spec-45 steps 3-4 and character moves** (branch `avatar-moves`, merged to master 2026-12-30, not pushed).
+  - **Moves:** `lib/people/person_moves.dart` (9 moves; wave from the elbow, bent arms in `person_view.dart`).
+  - **Stories as movies you steer:** the old pop-ups for dates, moving in, getting ready and a little one are gone.
+    `lib/villagers/story_movies.dart` (pure): `storyTale(...)` says which one waits (`TaleKind`), `movie()` its
+    pages and two choices, `seen()` what the choice does; `stepMovie` is one date or day of getting ready ("Where
+    to?": a scene or one of your buildings). Words in `story_lines.dart` (a line for every building in
+    `kPlaceLines`; keep each under 12 words). `MovieScreen` (`screens/village_news.dart`) plays news and stories
+    alike; wiring in `screens/village/stories.dart`. Leaving early or "Not yet" never costs anything.
+    The move-in and the little one come the day after the last step.
+  - **"We need a bigger house!"** (`HouseWant` in `town_story.dart`, saved in the village's notes): a couple with no
+    house for two, or a family with no room for a child, asks once. `housePlot` (`lib/village/house_plot.dart`) marks
+    yellow squares next to your letters where real words are sure to fit; any other new house that is big enough
+    counts. The couple gets it before anyone without a home (`whoLivesWhere(waiting:)`). `Villager.house` is the house
+    someone chose; older families without one live where they did.
+  - Pictures: `tool/story_shots_test.dart`; `tool/house_plot_try_test.dart` tries the spot finder on two real villages.
 
 ## Product direction (set by Ryan, 2026-11-14)
 

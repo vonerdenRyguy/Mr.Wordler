@@ -266,7 +266,7 @@ class TownLife {
     final w = walkers.single, beat = _posed * 7;
     switch (_pose) {
       case 'wave':
-        w.pose = 'wave_f${(1.5 + 1.5 * math.sin(beat)).round()}';
+        w.pose = 'wave_f${(2 + math.sin(beat * 1.6)).round()}';
       case 'cheer':
         w.pose = math.sin(beat) > 0 ? 'cheer_f3' : 'cheer_f2';
         w.hop = 0.12 * math.sin(beat).abs();
@@ -701,7 +701,9 @@ class TownLife {
         w.pose = low == 0 ? 'idle_q' : 'bend_q$low';
         if (s.hold case final hold? when w._t > s.seconds * 0.6) w.held = hold.isEmpty ? null : hold;
       case 'wave':
-        w.pose = 'wave_f${const [0, 1, 2, 3, 3, 2, 1, 0][(w._t * 14).floor() % 8]}';
+        // The arm comes up, swings high up beside the head, and goes down again.
+        final soon = math.min(w._t, s.seconds - w._t) < .1;
+        w.pose = soon ? 'wave_f0' : 'wave_f${const [1, 2, 3, 3, 2, 1][(w._t * 11).floor() % 6]}';
       case 'cheer':
         w.pose = stage == 0 ? 'idle_f' : 'cheer_f$stage';
       case 'ear':

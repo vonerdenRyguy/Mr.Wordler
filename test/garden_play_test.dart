@@ -21,6 +21,7 @@ import 'package:namer_app/villagers/garden_job.dart';
 import 'package:namer_app/dictionary/word_list.dart';
 import 'package:namer_app/villagers/catch_up.dart';
 import 'package:namer_app/villagers/town_story.dart';
+import 'package:namer_app/screens/homes_screens.dart' show HousePlotMark;
 import 'package:namer_app/screens/villagers_screens.dart';
 import 'package:namer_app/villagers/village_book.dart';
 import 'package:provider/provider.dart';
@@ -65,7 +66,7 @@ void main() {
   }
 
   Future<void> open(WidgetTester tester,
-      {String level = 'explorer', int hearts = 1, int part = 0, Map<String, Object>? garden, double text = 1, bool people = true, bool news = false,
+      {String level = 'explorer', int hearts = 1, int part = 0, Map<String, Object>? garden, double text = 1, bool people = true, bool news = false, bool couple = false,
       List<(String, int, int, bool)> village = _village, List<String> also = const []}) async {
     final board = List<String?>.filled(_n * _n, null), used = <int>{};
     for (final (w, r, c, down) in village) {
@@ -99,8 +100,8 @@ void main() {
         turn: harborTurn(0),
         discoveredWords: identical(village, _village) ? const {'GARDEN'} : words,
         regionsDone: const {0, 1, 2, 3, 4, 5, 6, 7},
-        villagers: VillagerBook([if (people) Villager(id: 'v3', name: 'Pip', cell: used.first, hearts: hearts, part: part),
-          for (final (i, n) in also.indexed) Villager(id: 'v${4 + i}', name: n, cell: used.last),
+        villagers: VillagerBook([if (people) Villager(id: 'v3', name: 'Pip', cell: used.first, hearts: hearts, part: part, partner: couple ? 'v4' : null),
+          for (final (i, n) in also.indexed) Villager(id: 'v${4 + i}', name: n, cell: used.last, hearts: couple ? hearts : 0, partner: couple ? 'v3' : null),
         ], news ? const TownNotes() : const TownNotes(news: NewsMemory(on: '2999-01-01'))),
         cleared: FogMap.empty().clearAround(used.toList(), radius: 6).toBase64(),
       ).toJson()),
@@ -185,6 +186,38 @@ void main() {
     expect(notes.arePals('v3', 'v4'), isTrue);
     expect(notes.news!.pick!.gift, 'flowers');
     expect(notes.news!.things, containsPair('GARDEN', 1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a couple asks for a bigger house, and Build shows where it fits', (tester) async {
+    await open(tester, news: true, couple: true, hearts: 3, also: const ['Nova'], village: const [
+      ('ANT', 10, 12, false), ('ALB', 10, 12, true), ('BRIM', 12, 12, false), ('RAN', 12, 13, true), ('SIN', 14, 11, false), //
+    ]);
+    await tester.tap(find.byKey(const ValueKey('home-build')));
+    await wait(tester);
+    await tap(tester, find.byKey(const ValueKey('news-pill')));
+    await wait(tester);
+    await tap(tester, find.byKey(const ValueKey('news-next')));
+    await tap(tester, find.byKey(const ValueKey('news-next')));
+    await shot(tester, 'house-ask');
+    await tap(tester, find.byKey(const ValueKey('news-gift-build')));
+    await wait(tester, 20);
+    expect(find.byKey(const ValueKey('news-next')), findsNothing);
+    final host = tester.state(find.byWidgetPredicate((w) => '${w.runtimeType}' == '_InfiniteEstateBody')) as VillagerHost;
+    final want = host.villagerBook.value.notes.want!;
+    expect((want.kid, want.plot!.kind), (true, want.kind));
+    expect(find.byType(HousePlotMark), findsWidgets);
+    expect(find.textContaining('Fill the yellow squares'), findsOneWidget);
+    await shot(tester, 'house-plot');
+    // Their card has the way back there.
+    host.openVillagerCard('v4');
+    await wait(tester);
+    expect(find.text("Let's build!"), findsOneWidget);
+    expect(find.text('We dream of a bigger house! Fill the yellow squares.'), findsOneWidget);
+    await shot(tester, 'house-card');
+    await tap(tester, find.byKey(const ValueKey('villager-go')));
+    await wait(tester);
+    expect(find.byType(HousePlotMark), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 

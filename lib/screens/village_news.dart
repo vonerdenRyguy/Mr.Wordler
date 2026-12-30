@@ -8,28 +8,110 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../dictionary/word_speaker.dart';
 import '../game/letter_tile.dart';
 import '../letterra/globe_art.dart';
+import '../letterra/planet.dart' show Band;
 import '../settings/settings_controller.dart';
 import '../sound/sound_service.dart';
 import '../ui/tokens.dart';
+import '../village/block_homes.dart';
 import '../villagers/catch_up.dart';
+import '../villagers/story_movies.dart';
+import '../villagers/town_story.dart' show TownStory;
 import '../villagers/village_book.dart';
 import '../villagers/villager_look.dart' show Hearts;
+import 'homes_screens.dart' show BlockTiles, HomePicture, kSampleHomes;
 import 'news_painter.dart';
 import 'say_bubble.dart';
+import 'story_scene.dart';
 import 'villager_figure.dart';
+import 'villagers_screens.dart' show StorySteps;
 
 // The little movie a villager tells the news with (spec-45): a few pictures
 // with one short line each, tap to go on, and a choice at the end. Everything
 // is said by someone in the picture, and a speaker button reads it aloud.
 
-/// Plays [news], opening like an eye at [from] (where on the screen the
-/// villager stands). The present chosen, or null if you left before choosing.
-Future<NewsGift?> showVillageNews(BuildContext context, VillageNews news, {Offset? from}) {
+/// One picture of a movie, as the screen shows it.
+class MovieFrame {
+  const MovieFrame(this.by, this.text, this.cast, {this.word, this.steps, this.sample, this.ask = false, this.wait = 0});
+
+  final Villager by;
+  final String text;
+  final NewsCast cast;
+
+  /// Under the bubble: a word you spelled, how far a story is, or how big a
+  /// house they mean.
+  final String? word;
+  final TownStory? steps;
+  final HomeKind? sample;
+
+  /// The choice belongs to this one.
+  final bool ask;
+
+  /// Milliseconds before they speak.
+  final int wait;
+}
+
+/// One of the two to choose: [id] comes back, [picture] is over its [label].
+class MovieChoice {
+  const MovieChoice(this.id, this.label, this.picture, this.after);
+  final String id, label;
+  final Widget picture;
+
+  /// What came of it.
+  final List<MovieFrame> Function() after;
+}
+
+/// A whole movie, ready to play.
+class MovieShow {
+  const MovieShow({required this.frames, this.two, required this.bye});
+
+  final List<MovieFrame> frames;
+  final (MovieChoice, MovieChoice)? two;
+
+  /// Under the last picture.
+  final String bye;
+
+  factory MovieShow.news(VillageNews news) {
+    MovieChoice gift(NewsGift g) => MovieChoice(
+          g.id,
+          g.label,
+          CustomPaint(size: Size.infinite, painter: NewsThingPainter(g.pic)),
+          // They say thank you once it is in their hands.
+          () => [MovieFrame(news.to ?? news.teller, news.thanksFor(g), NewsCast.of(news, news.pages.last, g), wait: g.play ? 0 : 1100)],
+        );
+    return MovieShow(
+      frames: [
+        for (final p in news.pages)
+          MovieFrame(news.teller, p.text, NewsCast.of(news, p, null), word: p.word, ask: p.shot == NewsShot.ask),
+      ],
+      two: (gift(news.two.$1), gift(news.two.$2)),
+      bye: 'Bye, ${news.teller.name}!',
+    );
+  }
+
+  /// [rowsOf]: the letters a home is made of.
+  factory MovieShow.story(StoryMovie movie, List<String> Function(BlockHome home) rowsOf) {
+    MovieFrame frame(StoryPage p, {bool ask = false}) =>
+        MovieFrame(p.by, p.text, NewsCast.story(movie, p, rowsOf), steps: p.steps, sample: p.sample, ask: ask);
+    MovieChoice choice(StoryChoice c) => MovieChoice(
+        c.id, c.label, _StoryPicture(c, movie.a, movie.b, rowsOf), () => [for (final p in movie.after!(c)) frame(p)]);
+    final two = movie.two, last = movie.pages.length - 1;
+    return MovieShow(
+      frames: [for (final (i, p) in movie.pages.indexed) frame(p, ask: two != null && i == last)],
+      two: two == null ? null : (choice(two.$1), choice(two.$2)),
+      bye: 'Bye, ${movie.a.name} and ${movie.b.name}!',
+    );
+  }
+}
+
+/// Plays [show], opening like an eye at [from] (where on the screen the
+/// villager stands). What was chosen, or null if you left before choosing (or
+/// there was nothing to choose).
+Future<String?> showMovie(BuildContext context, MovieShow show, {Offset? from}) {
   final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-  return Navigator.of(context).push<NewsGift>(PageRouteBuilder<NewsGift>(
+  return Navigator.of(context).push<String>(PageRouteBuilder<String>(
     transitionDuration: Duration(milliseconds: still ? 0 : 620),
     reverseTransitionDuration: Duration(milliseconds: still ? 0 : 420),
-    pageBuilder: (_, __, ___) => VillageNewsScreen(news: news),
+    pageBuilder: (_, __, ___) => MovieScreen(show: show),
     transitionsBuilder: (_, a, __, child) => a.isCompleted
         ? child
         : ClipPath(clipper: _Iris(CurvedAnimation(parent: a, curve: Curves.easeInOutCubic), from), child: child),
@@ -55,46 +137,47 @@ class _Iris extends CustomClipper<Path> {
   bool shouldReclip(_Iris old) => old.open != open || old.from != from;
 }
 
-class VillageNewsScreen extends ConsumerStatefulWidget {
-  const VillageNewsScreen({super.key, required this.news});
+class MovieScreen extends ConsumerStatefulWidget {
+  const MovieScreen({super.key, required this.show});
 
-  final VillageNews news;
+  final MovieShow show;
 
   /// Tests stand still, except those that take pictures of it moving.
   @visibleForTesting
   static bool moveInTests = false;
 
   @override
-  ConsumerState<VillageNewsScreen> createState() => _VillageNewsScreenState();
+  ConsumerState<MovieScreen> createState() => _MovieScreenState();
 }
 
-class _VillageNewsScreenState extends ConsumerState<VillageNewsScreen> with SingleTickerProviderStateMixin {
+class _MovieScreenState extends ConsumerState<MovieScreen> with SingleTickerProviderStateMixin {
   // The time in this picture, in seconds up to a minute (then round again).
   late final _clock = AnimationController(vsync: this, duration: const Duration(seconds: 60));
   bool _still = false;
 
   int _at = 0;
 
-  /// What was chosen: the last picture shows how it went.
-  NewsGift? _chosen;
+  /// All pictures so far: what came of your choice joins at the end.
+  late final _frames = [...widget.show.frames];
+  String? _chosen;
 
   /// Read to them once, and the rest is read too.
   bool _aloud = false;
   late final WordSpeaker _speaker = ref.read(wordSpeakerProvider);
 
-  VillageNews get _news => widget.news;
-  int get _count => _news.pages.length + 1;
-  bool get _asking => _chosen == null && _news.pages[_at].shot == NewsShot.ask;
+  MovieFrame get _frame => _frames[_at];
+  bool get _asking => _chosen == null && _frame.ask;
+  bool get _last => _at == _frames.length - 1 && !_asking;
 
-  String get _text => _chosen == null ? _news.pages[_at].text : _news.thanksFor(_chosen!);
-  Villager get _by => _chosen == null ? _news.teller : (_news.to ?? _news.teller);
+  // (One more is to come after a choice.)
+  int get _count => _frames.length + (_chosen == null && widget.show.two != null ? 1 : 0);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _still = ref.read(settingsProvider).reduceMotion ||
         (MediaQuery.maybeDisableAnimationsOf(context) ?? false) ||
-        (Platform.environment.containsKey('FLUTTER_TEST') && !VillageNewsScreen.moveInTests);
+        (Platform.environment.containsKey('FLUTTER_TEST') && !MovieScreen.moveInTests);
     if (!_clock.isAnimating) _start();
   }
 
@@ -113,43 +196,50 @@ class _VillageNewsScreenState extends ConsumerState<VillageNewsScreen> with Sing
         ..value = 0
         ..repeat();
     }
-    if (_aloud) _speaker.speak(_text);
+    if (_aloud) _speaker.speak(_frame.text);
   }
 
   void _next() {
     if (_asking) return;
-    if (_chosen != null) return Navigator.of(context).pop(_chosen);
+    if (_last) return Navigator.of(context).pop(_chosen);
     HapticFeedback.selectionClick();
     setState(() => _at++);
-    playSfx(context, _news.pages[_at].shot == NewsShot.thing ? Sfx.building : Sfx.tap);
+    playSfx(context, _frame.cast.thing != null || _frame.cast.house != null ? Sfx.building : Sfx.tap);
     _start();
   }
 
-  void _choose(NewsGift gift) {
+  void _choose(MovieChoice choice) {
     HapticFeedback.lightImpact();
     playSfx(context, Sfx.word);
-    setState(() => _chosen = gift);
+    final after = choice.after();
+    if (after.isEmpty) return Navigator.of(context).pop(choice.id);
+    setState(() {
+      _chosen = choice.id;
+      _frames.addAll(after);
+      _at++;
+    });
     _start();
   }
 
   void _readAloud() {
     _aloud = true;
-    _speaker.speak(_text);
+    _speaker.speak(_frame.text);
   }
 
   @override
   Widget build(BuildContext context) {
-    final page = _news.pages[_at], size = MediaQuery.sizeOf(context), pad = MediaQuery.paddingOf(context);
+    final frame = _frame, two = widget.show.two, size = MediaQuery.sizeOf(context), pad = MediaQuery.paddingOf(context);
     final text = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, size.height < 720 ? 1.25 : 1.4);
-    final cast = NewsCast.of(_news, page, _chosen);
+    // (On a small phone the card with the house would cover their faces.)
+    final cast = frame.sample != null && size.height < 720 ? frame.cast.empty : frame.cast;
     // Two big pictures to pick from, and what the people stand above.
     final pickHigh = (size.height * .21).clamp(132.0, 176.0) + 12 * (text - 1);
     final low = pad.bottom + (_asking ? pickHigh + 34 : cast.item != null ? 104 : 76);
-    final word = _chosen == null ? page.word : null;
+    final word = frame.word, below = word != null || frame.steps != null || frame.sample != null;
     // The bubble comes down towards their heads where there is room.
-    final heads = size.height - low - NewsPainter.unitFor(size) * 1.15;
-    final down = cast.thing != null ? 0.0 : math.max(0.0, heads - pad.top - 64 - (word == null ? 190 : 260) * text) * .55;
-    return PopScope<NewsGift>(
+    final heads = size.height - low - (cast.scene != null ? NewsPainter.sceneHigh(size) * .93 : NewsPainter.unitFor(size) * 1.15);
+    final down = cast.thing != null || cast.house != null ? 0.0 : math.max(0.0, heads - pad.top - 64 - (below ? 260 : 190) * text) * .55;
+    return PopScope<String>(
       canPop: _chosen == null,
       // (The phone's own Back on the last picture keeps what was chosen.)
       onPopInvokedWithResult: (gone, _) {
@@ -181,22 +271,23 @@ class _VillageNewsScreenState extends ConsumerState<VillageNewsScreen> with Sing
                     _bar(),
                     SizedBox(height: 10 + down),
                     _Pop(
-                      key: ValueKey('$_at-${_chosen?.id}'),
+                      key: ValueKey(_at),
                       still: _still,
-                      // They say thank you once it is in their hands.
-                      wait: _chosen != null && !_chosen!.play ? 1100 : 0,
+                      wait: frame.wait,
                       from: Alignment(cast.speakerX * 2 - 1, 1),
-                      child: SayBubble(by: _by, text: _text, tail: cast.speakerX, onSpeak: _readAloud),
+                      child: SayBubble(by: frame.by, text: frame.text, tail: cast.speakerX, onSpeak: _readAloud),
                     ),
                     if (word != null) ...[const SizedBox(height: 4), _WordTiles(word, clock: _clock)],
+                    if (frame.steps case final steps?) ...[const SizedBox(height: 8), _Steps(steps)],
+                    if (frame.sample case final kind?) ...[const SizedBox(height: 8), _HouseSize(kind)],
                     const Spacer(),
                     if (_asking)
                       SizedBox(
                         height: pickHigh,
                         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          Expanded(child: _GiftButton(_news.two.$1, onTap: () => _choose(_news.two.$1))),
+                          Expanded(child: _ChoiceButton(two!.$1, onTap: () => _choose(two.$1))),
                           const SizedBox(width: 14),
-                          Expanded(child: _GiftButton(_news.two.$2, onTap: () => _choose(_news.two.$2))),
+                          Expanded(child: _ChoiceButton(two.$2, onTap: () => _choose(two.$2))),
                         ]),
                       )
                     else
@@ -220,7 +311,7 @@ class _VillageNewsScreenState extends ConsumerState<VillageNewsScreen> with Sing
               height: 10,
               margin: const EdgeInsets.only(right: 6),
               decoration: BoxDecoration(
-                color: i <= (_chosen == null ? _at : _count) ? WColors.sun : WColors.white.withOpacity(.8),
+                color: i <= _at ? WColors.sun : WColors.white.withOpacity(.8),
                 borderRadius: BorderRadius.circular(5),
                 border: Border.all(color: WColors.ink, width: 1.5),
               ),
@@ -233,7 +324,18 @@ class _VillageNewsScreenState extends ConsumerState<VillageNewsScreen> with Sing
             key: const ValueKey('news-close'),
             radius: 26,
             onTap: () => Navigator.of(context).pop(_chosen),
-            child: const SizedBox(width: 44, height: 44, child: Icon(Icons.close_rounded, size: 30, color: WColors.ink)),
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Center(
+                child: Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(color: WColors.white.withOpacity(.85), shape: BoxShape.circle),
+                  child: const Icon(Icons.close_rounded, size: 28, color: WColors.ink),
+                ),
+              ),
+            ),
           ),
         ),
       ]);
@@ -249,9 +351,12 @@ class _VillageNewsScreenState extends ConsumerState<VillageNewsScreen> with Sing
               border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(_chosen == null ? Icons.touch_app_rounded : Icons.favorite, size: 24, color: _chosen == null ? WColors.ink : Hearts.pink),
+              Icon(_last ? Icons.favorite : Icons.touch_app_rounded, size: 24, color: _last ? Hearts.pink : WColors.ink),
               const SizedBox(width: 8),
-              Text(_chosen == null ? 'Tap to go on' : 'Bye, ${_news.teller.name}!', style: WText.button.copyWith(color: WColors.ink)),
+              Flexible(
+                child: Text(_last ? widget.show.bye : 'Tap to go on',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: WText.button.copyWith(color: WColors.ink)),
+              ),
             ]),
           ),
         ),
@@ -261,7 +366,8 @@ class _VillageNewsScreenState extends ConsumerState<VillageNewsScreen> with Sing
   Widget _faces(NewsCast cast) => Align(
         alignment: const Alignment(0, .5),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          for (final a in cast.actors) VillagerFace(id: a.who.id, name: a.who.name, size: 150, happy: a.who.bestFriend),
+          for (final who in [for (final a in cast.actors) a.who, if (cast.scene case final s?) ...[s.a, s.b, if (s.kid != null) s.kid!]])
+            Flexible(child: FittedBox(child: VillagerFace(id: who.id, name: who.name, size: 150, happy: who.bestFriend))),
         ]),
       );
 }
@@ -323,25 +429,25 @@ class _WordTiles extends StatelessWidget {
 }
 
 // One of the two: a picture and its word, as big as it goes.
-class _GiftButton extends StatefulWidget {
-  const _GiftButton(this.gift, {required this.onTap});
-  final NewsGift gift;
+class _ChoiceButton extends StatefulWidget {
+  const _ChoiceButton(this.choice, {required this.onTap});
+  final MovieChoice choice;
   final VoidCallback onTap;
 
   @override
-  State<_GiftButton> createState() => _GiftButtonState();
+  State<_ChoiceButton> createState() => _ChoiceButtonState();
 }
 
-class _GiftButtonState extends State<_GiftButton> {
+class _ChoiceButtonState extends State<_ChoiceButton> {
   bool _down = false;
 
   @override
   Widget build(BuildContext context) => Semantics(
         button: true,
-        label: widget.gift.label,
+        label: widget.choice.label,
         excludeSemantics: true,
         child: GestureDetector(
-          key: ValueKey('news-gift-${widget.gift.id}'),
+          key: ValueKey('news-gift-${widget.choice.id}'),
           onTapDown: (_) => setState(() => _down = true),
           onTapCancel: () => setState(() => _down = false),
           onTapUp: (_) => setState(() => _down = false),
@@ -361,16 +467,86 @@ class _GiftButtonState extends State<_GiftButton> {
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(12, 12, 12, 2),
-                    child: CustomPaint(size: Size.infinite, painter: NewsThingPainter(widget.gift.pic)),
+                    child: widget.choice.picture,
                   ),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
-                  child: FittedBox(child: Text(widget.gift.label, style: WText.heading.copyWith(fontSize: 24))),
+                  child: FittedBox(child: Text(widget.choice.label, style: WText.heading.copyWith(fontSize: 24))),
                 ),
               ]),
             ),
           ),
+        ),
+      );
+}
+
+// What a choice of a story looks like.
+class _StoryPicture extends StatelessWidget {
+  const _StoryPicture(this.choice, this.a, this.b, this.rowsOf);
+  final StoryChoice choice;
+  final Villager a, b;
+  final List<String> Function(BlockHome home) rowsOf;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget icon(IconData icon, Color color) => FittedBox(child: Icon(icon, color: color));
+    if (choice.build) return icon(Icons.construction_rounded, WColors.coral);
+    if (choice.later) return icon(Icons.schedule_rounded, WColors.muted);
+    if (GlobeArt.loaded?.life == null) return icon(Icons.favorite, Hearts.pink);
+    if (choice.home case final home?) return HomePicture(kind: home.kind, band: home.band, rows: rowsOf(home));
+    if (choice.place case final place?) return CustomPaint(size: Size.infinite, painter: NewsThingPainter(place.pic, building: true));
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: CustomPaint(
+        size: Size.infinite,
+        painter: StoryScenePainter(choice.play!, const AlwaysStoppedAnimation(StoryScenePainter.stillAt / 60), a: a, b: b),
+      ),
+    );
+  }
+}
+
+// How far they are: a row of hearts (or little houses).
+class _Steps extends StatelessWidget {
+  const _Steps(this.story);
+  final TownStory story;
+
+  @override
+  Widget build(BuildContext context) => _Card(child: StorySteps(story, size: story.need > 7 ? 24 : 32));
+}
+
+// "This big": the block of letters that makes such a house, and the house.
+class _HouseSize extends StatelessWidget {
+  const _HouseSize(this.kind);
+  final HomeKind kind;
+
+  @override
+  Widget build(BuildContext context) => _Card(
+        child: SizedBox(
+          height: 104,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Flexible(child: BlockTiles(rows: kSampleHomes[kind]!, tile: 44)),
+            const Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Icon(Icons.arrow_forward_rounded, size: 32, color: WColors.ink)),
+            SizedBox(width: 116, child: HomePicture(kind: kind, band: Band.meadow)),
+          ]),
+        ),
+      );
+}
+
+class _Card extends StatelessWidget {
+  const _Card({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: WColors.card,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
+          ),
+          child: child,
         ),
       );
 }

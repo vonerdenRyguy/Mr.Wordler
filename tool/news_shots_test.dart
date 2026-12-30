@@ -73,8 +73,8 @@ void main() {
   ]) {
     testWidgets(name, (tester) async {
       SharedPreferences.setMockInitialValues({});
-      VillageNewsScreen.moveInTests = true;
-      addTearDown(() => VillageNewsScreen.moveInTests = false);
+      MovieScreen.moveInTests = true;
+      addTearDown(() => MovieScreen.moveInTests = false);
       tester.view.physicalSize = size * 2;
       tester.view.devicePixelRatio = 2;
       tester.platformDispatcher.textScaleFactorTestValue = text;
@@ -84,7 +84,7 @@ void main() {
       await tester.pumpWidget(RepaintBoundary(
         key: key,
         child: ProviderScope(
-          child: MaterialApp(debugShowCheckedModeBanner: false, theme: buildWordlerTheme(), home: VillageNewsScreen(news: movie)),
+          child: MaterialApp(debugShowCheckedModeBanner: false, theme: buildWordlerTheme(), home: MovieScreen(show: MovieShow.news(movie))),
         ),
       ));
       Future<void> go(double seconds) async {

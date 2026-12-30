@@ -275,44 +275,6 @@ extension _Family on _InfiniteEstateBodyState {
 
   bool get _hasWell => _hasStructure('WELL');
 
-  // The story going on in the village (town_story.dart): what those two did
-  // since you last heard, and at its end they move in together or their little
-  // one comes. With none going on, someone may ask you to start one: once a day,
-  // as you arrive, never in the middle of building.
-  Future<void> _tellStory() async {
-    if (_restoring || !mounted) return;
-    final now = DateTime.now(), story = _book.story;
-    if (story == null) return _offerStory(now);
-    final a = _book.byId(story.a), b = _book.byId(story.b);
-    if (!story.untold || a == null || b == null) return;
-    // Kept as told first, so nothing is ever shown twice.
-    _setBook(_book.told());
-    if (!story.done) return _inTurn(() => showStoryStep(context, a, b, story));
-    if (!story.kid) {
-      _setBook(_book.pair(a.id, b.id, now));
-      return _inTurn(() => showMovedInTogether(context, a, b, home: _homeNameOf(a.id)));
-    }
-    final id = _book.nextKidId(a.id, b.id), names = nameChoicesFor(id, girl: bornGirl(id), taken: _book.names);
-    _setBook(_book.addKid(id, names.first, now));
-    final name = await _inTurn(() => showLittleOne(context, a, b, _book.byId(id)!,
-        home: _homeNameOf(id) ?? 'house', nameChoices: names));
-    if (mounted && name != null) _setBook(_book.rename(id, name));
-  }
-
-  Future<void> _offerStory(DateTime now) async {
-    if (_storyAsked || _homes.isEmpty) return;
-    _storyAsked = true;
-    final empty = emptyHomes(_homes, _livesIn);
-    final next = _book.askedToday(now) ? null : _book.nextStory(now, emptyHouse: empty.isNotEmpty);
-    if (next == null) return;
-    _setBook(_book.asked(now));
-    final yes = await _inTurn(() => showStoryStart(context, _book.byId(next.a)!, _book.byId(next.b)!, next,
-        home: empty.isEmpty ? null : homeName(empty.first, _wordRuns)));
-    if (mounted && yes == true) _setBook(_book.begin(next));
-  }
-
-  String? _homeNameOf(String id) => switch (_livesIn[id]) { final home? => homeName(home, _wordRuns), null => null };
-
   Future<void> _bringHomeFromOthersLand() async {
     if (!mounted || _restoring || _bringingHome) return;
     final data = _livePlanet();

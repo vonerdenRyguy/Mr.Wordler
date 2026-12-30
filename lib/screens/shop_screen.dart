@@ -11,6 +11,7 @@ import '../letterra/globe_art.dart';
 import '../letterra/town_layer.dart' show DecorPicture;
 import '../online/family_online_controller.dart';
 import '../people/person_look.dart';
+import '../people/person_moves.dart';
 import '../people/person_view.dart';
 import '../players/players.dart';
 import '../portfolio/portfolio_controller.dart';
@@ -83,6 +84,7 @@ class _ShopState extends ConsumerState<_Shop> with TickerProviderStateMixin {
   List<Placed> _standing = const [];
 
   late final _clock = AnimationController(vsync: this, duration: Duration(seconds: kPersonClock.round()));
+  late final _moves = MoveCues(_clock);
   late final _hop = AnimationController(vsync: this, duration: const Duration(milliseconds: 380), value: 1);
   late final _party = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500), value: 1);
 
@@ -148,7 +150,10 @@ class _ShopState extends ConsumerState<_Shop> with TickerProviderStateMixin {
     playSfx(context, Sfx.tap);
     HapticFeedback.selectionClick();
     _fresh.value = 1;
-    setState(() => _picked = item);
+    setState(() {
+      _picked = item;
+      _moves.dressed();
+    });
     if (!_still) _hop.forward(from: 0);
   }
 
@@ -165,6 +170,7 @@ class _ShopState extends ConsumerState<_Shop> with TickerProviderStateMixin {
     _fresh.forward(from: 0);
     if (item.kind == ShopKind.wear) _wear(_with(_me.person, item));
     if (_still) return;
+    setState(() => _moves.start(PersonMove.cheer));
     _hop.forward(from: 0);
     _party.forward(from: 0);
   }
@@ -240,7 +246,15 @@ class _ShopState extends ConsumerState<_Shop> with TickerProviderStateMixin {
               Semantics(
                 label: item == null ? 'You' : 'You with ${item.name}',
                 image: true,
-                child: PersonFigure(look: wearing, letter: _me.initial, height: tall, clock: _clock),
+                child: GestureDetector(
+                  key: const ValueKey('shop-you'),
+                  onTap: () {
+                    playSfx(context, Sfx.tap);
+                    setState(_moves.tapped);
+                  },
+                  child:
+                      PersonFigure(look: wearing, letter: _me.initial, height: tall, clock: _clock, cue: _moves.now),
+                ),
               ),
               lift: tall * .07,
             ),

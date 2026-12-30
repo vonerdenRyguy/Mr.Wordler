@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'homes_screens.dart' show BlockTiles, kSampleHomes;
 import 'say_bubble.dart';
 import 'story_scene.dart';
 import 'villager_figure.dart';
@@ -171,83 +172,6 @@ class StorySteps extends StatelessWidget {
             ),
         ]),
       );
-}
-
-/// Someone asks you to help a story along. True: yes.
-Future<bool> showStoryStart(BuildContext context, Villager a, Villager b, TownStory story, {String? home}) async {
-  var yes = true;
-  await showRewardMoment(
-    context,
-    ribbon: story.kid ? 'A big idea!' : 'Psst! A secret',
-    title: story.kid ? '${a.name} and ${b.name}' : '${a.name} likes ${b.name}',
-    message: story.kid
-        ? 'The empty ${home ?? 'house'} would be just right for a little one. Shall they get it ready?\n\n'
-            'It takes ${story.need} days of helping ${a.name} or ${b.name}. Tap them to see what they need.'
-        : 'Shall ${a.name} ask ${b.name} on a date?\n\n'
-            'Help one of them and they have a date that day. Tap them to see what they need. After ${story.need} dates they move in together!',
-    picture: StoryScene(story.kid ? StoryPlay.idea : StoryPlay.secret, a, b: b),
-    buttonLabel: story.kid ? "Yes, let's!" : 'Yes, ask!',
-    secondLabel: 'Not yet',
-    onSecond: () => yes = false,
-  );
-  return yes;
-}
-
-/// Today's step of the story.
-Future<void> showStoryStep(BuildContext context, Villager a, Villager b, TownStory story) => showRewardMoment(
-      context,
-      ribbon: story.kid ? 'Getting ready' : 'A date!',
-      title: '${a.name} and ${b.name}',
-      message: 'They ${story.did}.\n\n${storyNext(a, b, story, today: true)}',
-      pictureHeight: 206,
-      picture: Column(mainAxisSize: MainAxisSize.min, children: [
-        StoryScene(StoryPlay.of(story), a, b: b),
-        const SizedBox(height: 10),
-        StorySteps(story),
-      ]),
-      buttonLabel: 'Lovely!',
-    );
-
-/// What to do for the next step. [today]: today's is done.
-String storyNext(Villager a, Villager b, TownStory story, {required bool today}) {
-  final left = story.need - story.steps;
-  final end = story.kid ? 'a little one comes' : 'they move in together';
-  return [
-    if (today) 'Help ${a.name} or ${b.name} again tomorrow.' else 'Help ${a.name} or ${b.name} today.',
-    left == 1 ? 'Just one more, and $end!' : '$left more, and $end.',
-  ].join(' ');
-}
-
-/// Two friends moved in together ([home] is where, if they have one).
-Future<void> showMovedInTogether(BuildContext context, Villager a, Villager b, {String? home}) => showRewardMoment(
-      context,
-      ribbon: 'Good news!',
-      title: '${a.name} and ${b.name}',
-      message: '${a.name} and ${b.name} like it here, and each other.\nThey live together now'
-          '${home == null ? '' : ', in $home'}!',
-      picture: StoryScene(StoryPlay.together, a, b: b),
-      buttonLabel: 'Hooray!',
-    );
-
-/// A child of [a] and [b] came home. Returns the name chosen.
-Future<String> showLittleOne(BuildContext context, Villager a, Villager b, Villager kid,
-    {required String home, required List<String> nameChoices}) async {
-  await showRewardMoment(
-    context,
-    ribbon: 'A little one!',
-    title: 'The family grows',
-    message: '${a.name} and ${b.name} laughed so loud the Hush heard it, and a little one came running out of the fog.\n'
-        'They picked the empty $home to play in.',
-    picture: StoryScene(StoryPlay.little, a, b: b, kid: kid),
-    buttonLabel: 'Meet ${kid.him}',
-  );
-  if (!context.mounted) return nameChoices.first;
-  final name = await showDialog<String>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => NameVillagerDialog(villager: kid, choices: nameChoices),
-  );
-  return name ?? nameChoices.first;
 }
 
 /// Pick one of the ready names or type any name (kids can type anything).
@@ -439,6 +363,41 @@ Future<void> showWishGranted(BuildContext context, WishGranted g) {
 
 // ── The story going on ───────────────────────────────────────────────────────
 
+// What to do for the next step. [today]: today's is done.
+String _storyHelp(Villager a, Villager b, TownStory story, {required bool today}) {
+  if (story.ripe) return 'They have something to tell you. Look for the bubble ${today ? 'tomorrow' : 'in your village'}!';
+  final left = story.need - story.steps, end = story.kid ? 'a little one comes' : 'they move in together';
+  return '${today ? 'Help ${a.name} or ${b.name} again tomorrow.' : 'Help ${a.name} or ${b.name} today.'} '
+      '${left == 1 ? 'Just one more, and $end!' : '$left more, and $end.'}';
+}
+
+/// The house two of them asked for: how big, and the way there.
+class WantCard extends StatelessWidget {
+  const WantCard({super.key, required this.book, required this.want, this.onBuild});
+
+  final VillagerBook book;
+  final HouseWant want;
+  final VoidCallback? onBuild;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = book.byId(want.a), b = book.byId(want.b);
+    if (a == null || b == null) return const SizedBox.shrink();
+    return ChunkyCard(
+      key: const ValueKey('house-want'),
+      color: const Color(0xFFFFF3C9),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('${a.name} and ${b.name} need a ${want.kid ? 'bigger ' : ''}house',
+            textAlign: TextAlign.center, style: WText.heading.copyWith(fontSize: 20)),
+        const SizedBox(height: 8),
+        Center(child: BlockTiles(rows: kSampleHomes[want.kind]!, tile: 34)),
+        const SizedBox(height: 10),
+        if (onBuild != null) ChunkyButton(label: "Let's build!", expand: true, onPressed: onBuild!),
+      ]),
+    );
+  }
+}
+
 /// Who it is about, how far it is, and what to do next.
 class StoryCard extends StatelessWidget {
   const StoryCard({super.key, required this.book, required this.story, this.faces = false});
@@ -466,7 +425,7 @@ class StoryCard extends StatelessWidget {
         const SizedBox(height: 8),
         StorySteps(story),
         const SizedBox(height: 8),
-        Text(storyNext(a, b, story, today: story.on == dailyDateKey(DateTime.now())),
+        Text(_storyHelp(a, b, story, today: story.on == dailyDateKey(DateTime.now())),
             textAlign: TextAlign.center, style: WText.label),
       ]),
     );
@@ -482,15 +441,26 @@ abstract class VillagerHelp {
 
   /// To the letters, for the word [id] wishes for.
   void spellFor(String id);
+
+  /// To the spot for the house two of them asked for.
+  void buildHouse();
 }
 
 /// What [v] says when you tap them: what they want, or something they think.
 String villagerLine(Villager v, {String? ask, VillagerBook? book, String? thought}) {
   if (ask != null) return ask == 'GARDEN' ? 'Can you help me in the garden?' : 'Can you help me at the ${ask.toLowerCase()}?';
-  if (v.wish case final wish?) return 'Can you spell ${wish.describe()}?';
+  // (Whoever asked for a house says so before today's wish; the other one has
+  // theirs.)
+  final want = book?.notes.want;
+  if (v.wish case final wish? when want?.b != v.id) return 'Can you spell ${wish.describe()}?';
+  if (want != null && want.about(v.id)) {
+    final what = want.kid ? 'a bigger house' : 'a house for two';
+    return want.plot == null ? 'We dream of $what!' : 'We dream of $what! Fill the yellow squares.';
+  }
   if (book?.story case final story? when story.about(v.id)) {
     final other = book!.byId(story.a == v.id ? story.b : story.a);
-    if (other != null) return story.kid ? '${other.name} and I are getting a house ready!' : 'I like ${other.name}. Shh!';
+    if (other != null && story.kid) return '${other.name} and I are getting a house ready!';
+    if (other != null) return story.ripe ? 'I have a big question for ${other.name}!' : 'I like ${other.name}. Shh!';
   }
   return thought ?? 'Hi! It is so nice here.';
 }
@@ -523,6 +493,7 @@ class VillagerCard extends ConsumerWidget {
         };
         final line = villagerLine(v, ask: ask, book: book, thought: thought);
         final partner = book.byId(v.partner ?? '');
+        final build = ask == null && help != null && (book.notes.want?.b == v.id || (wish == null && (book.notes.want?.about(v.id) ?? false)));
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -586,6 +557,8 @@ class VillagerCard extends ConsumerWidget {
               key: const ValueKey('villager-go'),
               label: ask != null && help != null
                   ? "Let's go!"
+                  : build
+                      ? "Let's build!"
                   : wish != null || ask != null
                       ? "OK, I'll try!"
                       : 'Bye, ${v.name}!',
@@ -595,6 +568,8 @@ class VillagerCard extends ConsumerWidget {
                 Navigator.of(context).pop();
                 if (ask != null) {
                   help?.helpVillager(v.id);
+                } else if (build) {
+                  help.buildHouse();
                 } else if (wish != null) {
                   help?.spellFor(v.id);
                 }

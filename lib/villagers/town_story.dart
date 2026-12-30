@@ -1,4 +1,5 @@
 import '../daily/daily_seed.dart';
+import '../village/block_homes.dart' show BlockHome, HomeKind;
 import 'catch_up.dart' show NewsMemory;
 import 'families.dart';
 import 'village_book.dart';
@@ -15,26 +16,31 @@ const kDates = 5;
 /// Days of getting the house ready, for a couple's first child and the next.
 const kNestDays = [7, 10];
 
-/// What they do on each date, and then on each day of getting ready.
-const _dates = [
-  'had a picnic',
-  'danced till the lamps came on',
-  'counted the stars',
-  'shared one big umbrella',
-  'carved their names in a letter',
-];
-const _nest = [
-  'swept the empty house',
-  'painted the walls yellow',
-  'built a very small bed',
-  'hung a swing',
-  'sewed curtains with crabs on them',
-  'planted flowers by the door',
-  'practised bedtime songs',
-  'made a second very small bed',
-  'fixed the squeaky swing',
-  'baked far too many biscuits',
-];
+/// The little scenes villagers play (screens/story_scene.dart).
+enum StoryPlay {
+  // Dates.
+  picnic,
+  dance,
+  stars,
+  umbrella,
+  carve,
+  // Getting the house ready.
+  sweep,
+  paint,
+  bed,
+  swing,
+  curtains,
+  plant,
+  song,
+  bake,
+  // Around them.
+  secret,
+  idea,
+  together,
+  little,
+  heart,
+  packing,
+}
 
 class TownStory {
   const TownStory({required this.a, required this.b, required this.need, this.kid = false, this.steps = 0, this.told = 0, this.on});
@@ -55,8 +61,8 @@ class TownStory {
   bool get done => steps >= need;
   bool get untold => told < steps;
 
-  /// What the two did on the latest step.
-  String get did => (kid ? _nest : _dates)[(steps - 1).clamp(0, (kid ? _nest : _dates).length - 1)];
+  /// All steps are done and shown: next comes the big moment, another day.
+  bool get ripe => done && !untold;
 
   /// "2 of 5 dates".
   String get count => '$steps of $need ${kid ? 'days of getting ready' : 'dates'}';
@@ -87,6 +93,58 @@ class TownStory {
   }
 }
 
+/// The house [a] and [b] wait for: big enough for two, or with [kid] for one
+/// more. You were asked to build it.
+class HouseWant {
+  const HouseWant({required this.a, required this.b, required this.kind, this.kid = false, this.plot, this.had = const []});
+
+  final String a, b;
+  final bool kid;
+
+  /// The smallest home that is big enough.
+  final HomeKind kind;
+
+  /// A spot where it would fit, shown in Build; any other spot counts as well.
+  final BlockHome? plot;
+
+  /// The homes that were big enough already when they asked (their first
+  /// squares), and taken. The next one is theirs, before anyone else moves in.
+  final List<int> had;
+
+  bool about(String id) => id == a || id == b;
+
+  HouseWant at(BlockHome? plot, {List<int>? had}) =>
+      HouseWant(a: a, b: b, kind: kind, kid: kid, plot: plot, had: had ?? this.had);
+
+  Map<String, dynamic> toJson() => {
+        'a': a,
+        'b': b,
+        'kid': kid,
+        'kind': kind.name,
+        if (plot case final p?) 'plot': [p.cell, p.rows, p.cols],
+        'had': had,
+      };
+
+  static HouseWant? fromJson(Object? raw) {
+    if (raw case {'a': final String a, 'b': final String b, 'kid': final bool kid, 'kind': final String name}) {
+      final kind = HomeKind.values.where((k) => k.name == name).firstOrNull;
+      if (kind == null) return null;
+      return HouseWant(
+        a: a,
+        b: b,
+        kid: kid,
+        kind: kind,
+        plot: switch (raw['plot']) {
+          [final int cell, final int rows, final int cols] => BlockHome(cell: cell, rows: rows, cols: cols),
+          _ => null,
+        },
+        had: [...?(raw['had'] as List?)?.whereType<int>()],
+      );
+    }
+    return null;
+  }
+}
+
 /// Someone your word set free, who comes tomorrow with a packed bag.
 class Packing {
   const Packing({required this.id, required this.word, required this.on});
@@ -107,7 +165,7 @@ class Packing {
 /// What goes on in the village besides who lives there. Saved with the
 /// villagers.
 class TownNotes {
-  const TownNotes({this.story, this.askedOn, this.packing = const [], this.cameOn, this.pals = const {}, this.news});
+  const TownNotes({this.story, this.askedOn, this.packing = const [], this.cameOn, this.pals = const {}, this.news, this.want});
 
   final TownStory? story;
 
@@ -126,8 +184,11 @@ class TownNotes {
   /// What you have been told already.
   final NewsMemory? news;
 
+  /// The house you were asked for.
+  final HouseWant? want;
+
   bool get isEmpty =>
-      story == null && askedOn == null && packing.isEmpty && cameOn == null && pals.isEmpty && news == null;
+      story == null && askedOn == null && packing.isEmpty && cameOn == null && pals.isEmpty && news == null && want == null;
 
   static String _pair(String a, String b) => a.compareTo(b) < 0 ? '$a+$b' : '$b+$a';
   bool arePals(String a, String b) => pals.contains(_pair(a, b));
@@ -146,7 +207,7 @@ class TownNotes {
   }
 
   TownNotes copyWith(
-          {Object? story = _keep, String? askedOn, List<Packing>? packing, String? cameOn, Set<String>? pals, NewsMemory? news}) =>
+          {Object? story = _keep, String? askedOn, List<Packing>? packing, String? cameOn, Set<String>? pals, NewsMemory? news, Object? want = _keep}) =>
       TownNotes(
         story: identical(story, _keep) ? this.story : story as TownStory?,
         askedOn: askedOn ?? this.askedOn,
@@ -154,6 +215,7 @@ class TownNotes {
         cameOn: cameOn ?? this.cameOn,
         pals: pals ?? this.pals,
         news: news ?? this.news,
+        want: identical(want, _keep) ? this.want : want as HouseWant?,
       );
 
   static const _keep = Object();
@@ -165,6 +227,7 @@ class TownNotes {
         if (cameOn != null) 'cameOn': cameOn,
         if (pals.isNotEmpty) 'pals': pals.toList(),
         if (news != null) 'news': news!.toJson(),
+        if (want != null) 'want': want!.toJson(),
       };
 
   factory TownNotes.fromJson(Map<dynamic, dynamic> j) => TownNotes(
@@ -182,18 +245,19 @@ class TownNotes {
               if (p is String) p,
         },
         news: NewsMemory.fromJson(j['news']),
+        want: HouseWant.fromJson(j['want']),
       );
 }
 
 extension VillagerStories on VillagerBook {
   TownStory? get story => notes.story;
 
-  /// A story that could start now: two good friends, or a couple with an empty
-  /// house in the village. Null while one is going on.
-  TownStory? nextStory(DateTime now, {required bool emptyHouse}) {
+  /// A story that could start now: two good friends, or a couple with [room]
+  /// for a child. Null while one is going on.
+  TownStory? nextStory(DateTime now, {required bool room}) {
     if (story != null) return null;
     if (nextCouple(now) case (final a, final b)) return TownStory(a: a.id, b: b.id, need: kDates);
-    if (!emptyHouse) return null;
+    if (!room) return null;
     if (nextParents case (final a, final b)) {
       return TownStory(a: a.id, b: b.id, kid: true, need: kNestDays[kidsOf(a.id).length]);
     }
@@ -205,11 +269,13 @@ extension VillagerStories on VillagerBook {
   VillagerBook begin(TownStory story) => noting(notes.copyWith(story: story));
   VillagerBook asked(DateTime now) => noting(notes.copyWith(askedOn: dailyDateKey(now)));
 
-  /// You were told how the story goes; a finished one is over.
-  VillagerBook told() => switch (story) {
-        final s? => noting(notes.copyWith(story: s.done ? null : s.shown)),
-        null => this,
-      };
+  /// You were told how the story goes.
+  VillagerBook told() => switch (story) { final s? => noting(notes.copyWith(story: s.shown)), null => this };
+
+  /// The story is over: they live together, or the little one is here.
+  VillagerBook ended() => noting(notes.copyWith(story: null));
+
+  VillagerBook wanting(HouseWant? want) => noting(notes.copyWith(want: want));
 
   bool isPacking(String id) => notes.packing.any((p) => p.id == id);
 

@@ -254,10 +254,15 @@ void main() {
     expect(find.textContaining('Help them on 2 more days'), findsOneWidget);
     await tester.tap(find.text('Hooray!'));
     await tester.pumpAndSettle();
-    expect(find.text('A date!'), findsOneWidget);
-    expect(find.textContaining('They counted the stars.'), findsOneWidget);
-    expect(find.textContaining('Help Pip or Moss again tomorrow. 2 more, and they move in together.'), findsOneWidget);
-    await tester.tap(find.text('Lovely!'));
+    // Their date, and you choose where.
+    expect(find.byKey(const ValueKey('news-gift-umbrella')), findsNothing);
+    expect(find.byKey(const ValueKey('news-gift-stars')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('news-gift-stars')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('news-next')));
+    await tester.pumpAndSettle();
+    expect(find.text('That was lovely! 2 more dates, and we move in!'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('news-next')));
     await tester.pumpAndSettle();
 
     final host = tester.state(find.byWidgetPredicate((w) => '${w.runtimeType}' == '_InfiniteEstateBody')) as VillagerHost;

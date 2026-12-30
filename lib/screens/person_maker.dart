@@ -66,6 +66,9 @@ class _PersonMakerState extends ConsumerState<PersonMaker> with TickerProviderSt
 
   late final _clock = AnimationController(vsync: this, duration: Duration(seconds: kPersonClock.round()));
 
+  /// They show off what they put on, and do something at every tap.
+  late final _moves = MoveCues(_clock);
+
   /// A little hop when something changes.
   late final _hop = AnimationController(vsync: this, duration: const Duration(milliseconds: 380), value: 1);
 
@@ -93,6 +96,7 @@ class _PersonMakerState extends ConsumerState<PersonMaker> with TickerProviderSt
       if (_before.length > 40) _before.removeAt(0);
       _look = look;
       if (byHand) _made = true;
+      _moves.dressed();
     });
     if (!ref.read(settingsProvider).reduceMotion) _hop.forward(from: 0);
   }
@@ -179,7 +183,14 @@ class _PersonMakerState extends ConsumerState<PersonMaker> with TickerProviderSt
             child: Semantics(
               label: _saidLook(),
               image: true,
-              child: PersonFigure(look: _look, letter: _letter, height: tall, clock: _clock),
+              child: GestureDetector(
+                key: const ValueKey('person-you'),
+                onTap: () {
+                  playSfx(context, Sfx.tap);
+                  setState(_moves.tapped);
+                },
+                child: PersonFigure(look: _look, letter: _letter, height: tall, clock: _clock, cue: _moves.now),
+              ),
             ),
           ),
         ),

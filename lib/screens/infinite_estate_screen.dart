@@ -7,6 +7,7 @@ import 'villager_figure.dart';
 import '../components/letter_generator.dart';
 import '../components/valid_word_check.dart' show initSpellCheck;
 import '../daily/daily_seed.dart';
+import '../dictionary/word_list.dart' show loadWordList;
 import '../daily/word_of_the_day.dart';
 import '../daily/today_list.dart';
 import '../daily/word_of_the_day_controller.dart';
@@ -89,6 +90,8 @@ import '../villagers/word_jobs.dart';
 import 'word_job_card.dart';
 import '../villagers/families.dart';
 import '../villagers/town_story.dart';
+import '../villagers/story_movies.dart';
+import '../village/house_plot.dart';
 import '../villagers/village_book.dart';
 import '../villagers/villager_scenes.dart' show TownNews;
 import 'garden_job_screen.dart';
@@ -142,6 +145,7 @@ part 'village/pieces.dart';
 part 'village/planet.dart';
 part 'village/rewards.dart';
 part 'village/saving.dart';
+part 'village/stories.dart';
 part 'village/words_view.dart';
 
 enum _ViewMode { words, planet }
@@ -288,7 +292,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     with WidgetsBindingObserver, TickerProviderStateMixin
     implements VillagerHost, VillagerHomes, VillagerNews, VillagerHelp {
   /// Who has news for you, and what (village/news.dart).
-  VillageNews? _teller;
+  VillagerTale? _teller;
   bool _newsPlaying = false;
 
   @override
@@ -304,6 +308,9 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     }
     if (mounted) await _helpGarden();
   }
+
+  @override
+  void buildHouse() => _goBuildHouse();
 
   @override
   void spellFor(String id) {
@@ -694,9 +701,6 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
 
   bool _claiming = false;
 
-  // Someone may ask to start a story once a visit.
-  bool _storyAsked = false;
-
   // VillagerHost: what the card and the Your villagers page ask of the screen.
   @override
   ValueListenable<VillagerBook> get villagerBook => _bookNotifier;
@@ -899,6 +903,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       _houseVillagers();
       _handOutAsks();
       await _celebrateHomes(homesBefore);
+      _houseReady();
       if (!mounted) return;
       await _openBuiltChests();
       if (!mounted) return;
@@ -1219,13 +1224,7 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                               regionOf: _regionOfCell,
                               // spec-15: fog overlay and drop gate.
                               cellOverlay: _fogOverlay,
-                              canDropAt: (i) =>
-                                  _seenFog.canSee(i) &&
-                                  !_islandMap.isSeaIndex(i) &&
-                                  !_islandMap.isReservedIndex(i) &&
-                                  !_family.containsKey(i) &&
-                                  !_onOthersGround(i) &&
-                                  !(_underClouds(i) && _cloudsClosed),
+                              canDropAt: _mayBuildOn,
                               guests: guests,
                               onGuestTap: _openFamilyLetter,
                               cellMarker: (i) => _wordsMarker(i, standing, panes),

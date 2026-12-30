@@ -9,6 +9,7 @@ import 'package:namer_app/online/fake_family_backend.dart';
 import 'package:namer_app/online/family_online_models.dart';
 import 'package:namer_app/people/people_sheet.dart';
 import 'package:namer_app/people/person_look.dart';
+import 'package:namer_app/people/person_moves.dart';
 import 'package:namer_app/people/person_view.dart';
 import 'package:namer_app/players/players.dart';
 import 'package:namer_app/screens/person_maker.dart';
@@ -61,9 +62,12 @@ void main() {
     for (final b in kBeards.keys.skip(1)) {
       expect(kPersonParts.containsKey('beard_$b'), isTrue, reason: b);
     }
-    for (final c in kClothes.keys) {
-      for (final part in ['', '_l', '_r', '_w']) {
+    for (final c in {...kClothes, ...kShopClothes}.keys) {
+      for (final part in ['', '_l', '_r']) {
         expect(has('clothes_$c$part'), isTrue, reason: '$c$part');
+      }
+      for (final hand in ['open', 'shut']) {
+        expect(has('arm_${c}_$hand'), isTrue, reason: '$c arm, hand $hand');
       }
     }
     for (final h in kHats.keys.skip(1)) {
@@ -144,12 +148,35 @@ void main() {
     expect(PersonLook.surprise(math.Random(1)).code, matches(RegExp(r'^[0-9a-z,]{1,120}$')));
   });
 
-  test('drawing order: a raised arm in front, no arm twice, hair away under a scarf', () {
+  test('an arm that moves is not drawn hanging down too; hair is away under a scarf', () {
     const look = PersonLook(hat: 'scarf', hair: 'long');
-    final names = [for (final p in partsOf(look, wave: true)) p.name];
-    expect(names.last, endsWith('_w_tint'));
+    final names = [for (final p in partsOf(look, rightArm: false)) p.name];
     expect(names.where((n) => n.contains('_r_')), isEmpty);
+    expect(names.where((n) => n.contains('_l_')), isNotEmpty);
     expect(names.where((n) => n.startsWith('hair_')), isEmpty);
+  });
+
+  test('every move starts and ends standing still, and never jumps', () {
+    double gap(ArmPose? a, ArmPose? b) => math.max(((a ?? ArmPose.rest).hand - (b ?? ArmPose.rest).hand).distance,
+        ((a ?? ArmPose.rest).elbow - (b ?? ArmPose.rest).elbow).distance);
+    void smooth(PersonPose a, PersonPose b, String why) {
+      expect(gap(a.left, b.left), lessThan(.16), reason: '$why, left arm');
+      expect(gap(a.right, b.right), lessThan(.16), reason: '$why, right arm');
+      expect((a.head - b.head).abs(), lessThan(.04), reason: '$why, head');
+      expect((a.lean - b.lean).abs(), lessThan(.04), reason: '$why, lean');
+      expect((a.hop - b.hop).abs(), lessThan(.05), reason: '$why, hop');
+      expect((a.squash - b.squash).abs(), lessThan(.04), reason: '$why, squash');
+    }
+
+    for (final move in PersonMove.values) {
+      for (var s = -.1; s < move.seconds + .1; s += 1 / 60) {
+        smooth(poseOf(move, s), poseOf(move, s + 1 / 60), '${move.name} at ${s.toStringAsFixed(2)}');
+      }
+    }
+    // Standing around, over the moment the clock starts again.
+    for (var t = 0.0; t < 91; t += 1 / 60) {
+      smooth(idlePose(t % 90), idlePose((t + 1 / 60) % 90), 'idle at ${t.toStringAsFixed(2)}');
+    }
   });
 
   testWidgets('the maker: pick a hat, leave with Back, and it is kept', (tester) async {

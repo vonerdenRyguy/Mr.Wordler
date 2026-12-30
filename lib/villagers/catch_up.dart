@@ -175,11 +175,24 @@ class NewsPage {
   final NewsGift? gift;
 }
 
+/// Something [teller] has a speech bubble for: the news, or a story of two of
+/// them (story_movies.dart). They wait by building [run] or home [home].
+abstract class VillagerTale {
+  Villager get teller;
+  int? get run;
+  int? get home;
+}
+
 /// One little movie: a few pictures, the last of them a choice between [two].
-class VillageNews {
+class VillageNews implements VillagerTale {
   const VillageNews({required this.teller, required this.pages, required this.two, this.to, this.thing, required this.after});
 
+  @override
   final Villager teller;
+  @override
+  int? get run => thing?.run;
+  @override
+  int? get home => thing?.home;
   final List<NewsPage> pages;
   final (NewsGift, NewsGift) two;
 

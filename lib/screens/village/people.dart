@@ -105,6 +105,15 @@ extension _People on _InfiniteEstateBodyState {
     if (mounted) _update(() => _highlight = const {});
   }
 
+  // Whether you may put a letter on square [i].
+  bool _mayBuildOn(int i) =>
+      _seenFog.canSee(i) &&
+      !_islandMap.isSeaIndex(i) &&
+      !_islandMap.isReservedIndex(i) &&
+      !_family.containsKey(i) &&
+      !_onOthersGround(i) &&
+      !(_underClouds(i) && _cloudsClosed);
+
   // The block's edge in Words, the way the board is turned on this harbor.
   Widget? _homeEdge(int i) {
     for (final h in _homes) {
@@ -322,6 +331,7 @@ extension _People on _InfiniteEstateBodyState {
       if (_homeEdge(index) case final edge?) return edge;
     }
     if (portTile(_portNow(), index) case final tile?) return tile;
+    if (_plotMark(index) case final mark?) return mark;
     // An empty Lantern pane: tap it for the Lantern. The picture takes no
     // touches, so a letter can still be dropped there.
     if (panes[index] case final pane? when ref.read(gridGameControllerProvider).boardCells[index] == null) {
