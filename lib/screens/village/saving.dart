@@ -177,6 +177,7 @@ extension _Saving on _InfiniteEstateBodyState {
     await _takeGifts();
     await _takeFairHearts();
     if (widget.openVillagers && mounted) _openVillagersPage();
+    if (widget.helpFor case final id? when mounted) unawaited(_inTurn(() => helpVillager(id)));
   }
 
   void _showLooseNote() {

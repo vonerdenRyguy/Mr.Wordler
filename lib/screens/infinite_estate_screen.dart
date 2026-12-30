@@ -176,7 +176,11 @@ class InfiniteEstateScreen extends StatelessWidget {
     this.startOnPlanet = false,
     this.planet,
     this.placeDecor,
+    this.helpFor,
   });
+
+  /// Open with what this villager needs help with ("Let's go!" on their card).
+  final String? helpFor;
 
   /// Open on the planet to find a place for this decoration (the shop).
   final String? placeDecor;
@@ -236,6 +240,7 @@ class InfiniteEstateScreen extends StatelessWidget {
         startOnPlanet: startOnPlanet,
         planet: planet,
         placeDecor: placeDecor,
+        helpFor: helpFor,
       ),
     );
   }
@@ -263,7 +268,9 @@ int scoreForWords(List<String> words) {
 }
 
 class _InfiniteEstateBody extends ConsumerStatefulWidget {
-  const _InfiniteEstateBody({this.openVillagers = false, this.focusCell, this.startOnPlanet = false, this.planet, this.placeDecor});
+  const _InfiniteEstateBody({this.openVillagers = false, this.focusCell, this.startOnPlanet = false, this.planet, this.placeDecor, this.helpFor});
+
+  final String? helpFor;
 
   final String? placeDecor;
   final bool startOnPlanet;
@@ -285,12 +292,17 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   bool _newsPlaying = false;
 
   @override
-  void helpVillager(String id) {
+  Future<void> helpVillager(String id) async {
     final ask = _openAsks().where((a) => a.who?.id == id).firstOrNull;
     if (ask == null) return;
-    // The garden is watered on the planet, where you can see it.
-    if (ask.word == 'GARDEN' && _viewMode != _ViewMode.planet) _openPlanet();
-    _openAsk(ask.word);
+    if (ask.word != 'GARDEN') return _openAsk(ask.word);
+    // The garden is grown on the planet, where you can see it. (They have
+    // asked on their card already, so no second card.)
+    if (_viewMode != _ViewMode.planet) {
+      await _openPlanet();
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    if (mounted) await _helpGarden();
   }
 
   @override

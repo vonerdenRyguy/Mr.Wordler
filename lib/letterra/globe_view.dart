@@ -570,10 +570,11 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
     return out;
   }
 
-  /// Whether the bubble of [GlobeView.teller] can be seen as [proj] sees it.
+  /// Whether the bubble of [GlobeView.teller] can be seen as [proj] sees it,
+  /// clear of the zoom buttons on the right.
   bool seesTeller(GlobeProjection proj, TownTeller teller) {
     final top = _overThing(proj, proj.size, (t) => _isTellersThing(t, teller));
-    return top != null && Rect.fromLTWH(20, 150, proj.size.width - 40, proj.size.height - 260).contains(top);
+    return top != null && Rect.fromLTRB(30, 150, proj.size.width - 100, proj.size.height - 110).contains(top);
   }
 
   static bool _isTellersThing(TinyThing t, TownTeller who) =>

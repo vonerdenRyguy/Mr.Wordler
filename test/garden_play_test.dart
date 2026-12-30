@@ -184,6 +184,33 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets("a card's Let's go! leads straight to the job, from Me and from Words", (tester) async {
+    await open(tester);
+    // (Who needs what is handed out once the village has been read.)
+    for (var i = 0; i < 40 && tester.widget<GlobeView>(find.byType(GlobeView)).needs.isEmpty; i++) {
+      await wait(tester, 4);
+    }
+    await tap(tester, find.text('Me').last);
+    await tap(tester, find.byKey(const ValueKey('me-villagers')));
+    await tap(tester, find.byKey(const ValueKey('album-v3')));
+    expect(find.text('Can you help me in the garden?'), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('villager-go')));
+    await until(tester, find.textContaining('I planted '));
+    expect(find.textContaining('I planted '), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await open(tester);
+    await tester.tap(find.byKey(const ValueKey('home-build')));
+    await wait(tester);
+    await until(tester, find.byKey(const ValueKey('words-planet')));
+    await wait(tester);
+    (tester.state(find.byWidgetPredicate((w) => '${w.runtimeType}' == '_InfiniteEstateBody')) as VillagerHost).openVillagerCard('v3');
+    await tap(tester, find.byKey(const ValueKey('villager-go')));
+    await until(tester, find.textContaining('I planted '));
+    expect(find.textContaining('I planted '), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final text in const [1.0, 1.15, 1.6]) {
     testWidgets('a whole garden job at text size $text', (tester) async {
       await open(tester, text: text);

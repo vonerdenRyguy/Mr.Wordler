@@ -478,7 +478,7 @@ class StoryCard extends StatelessWidget {
 /// Hosts that can take you to what a villager asks for (the village screen).
 abstract class VillagerHelp {
   /// Opens what [id] needs help with.
-  void helpVillager(String id);
+  Future<void> helpVillager(String id);
 
   /// To the letters, for the word [id] wishes for.
   void spellFor(String id);
