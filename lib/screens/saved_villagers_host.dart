@@ -95,5 +95,12 @@ class SavedVillagersHost implements VillagerHost, VillagerHomes, VillagerNews, V
   void spellFor(String id) => findVillager(id);
 
   @override
+  void buildHouse() {
+    final want = _book.value.notes.want, plot = want?.plot;
+    if (plot != null) return onFind(plot.cells[plot.cells.length ~/ 2]);
+    if (want != null) findVillager(want.a);
+  }
+
+  @override
   void openVillagerCard(String id) => showVillagerCard(context, this, id);
 }

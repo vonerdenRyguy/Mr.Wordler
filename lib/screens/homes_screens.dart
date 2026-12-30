@@ -308,6 +308,29 @@ class _KindRow extends StatelessWidget {
       );
 }
 
+/// A square of the spot marked for a house villagers asked for.
+class HousePlotMark extends StatelessWidget {
+  const HousePlotMark({super.key});
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: Semantics(
+          label: 'Put a letter here for the new house',
+          child: Container(
+            margin: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              color: const Color(0xD9FFE27A),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: const Color(0xFFE08A1E), width: 3),
+            ),
+            child: const FittedBox(
+              child: Padding(padding: EdgeInsets.all(5), child: Icon(Icons.cottage_rounded, color: Color(0xFFC46F0C))),
+            ),
+          ),
+        ),
+      );
+}
+
 /// Drawn over a home's letters in Words: a warm edge round the block, and a
 /// little house on its corner.
 class HomeEdge extends StatelessWidget {

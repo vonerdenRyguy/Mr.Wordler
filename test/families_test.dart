@@ -24,11 +24,11 @@ void main() {
   VillagerBook family() => VillagerBook([who('v1', hearts: 2), who('v2', hearts: 1), who('v3')]).pair('v1', 'v2', day);
 
   test('only good friends think of a date, and someone else may ask another day', () {
-    expect(VillagerBook([who('v1', hearts: 2), who('v2', hearts: 3)]).nextStory(day, emptyHouse: true), isNull);
+    expect(VillagerBook([who('v1', hearts: 2), who('v2', hearts: 3)]).nextStory(day, room: true), isNull);
     final three = VillagerBook([who('v1', hearts: 3), who('v2', hearts: 4), who('v3', hearts: 5)]);
     final pairs = {
       for (var d = 0; d < 3; d++)
-        if (three.nextStory(day.add(Duration(days: d)), emptyHouse: false) case final s?) {s.a, s.b}.join(),
+        if (three.nextStory(day.add(Duration(days: d)), room: false) case final s?) {s.a, s.b}.join(),
     };
     // (v2 is a girl, the others are boys.)
     expect(pairs, {'v1v2', 'v2v3'});
@@ -50,21 +50,25 @@ void main() {
       expect(book.story!.done, isFalse);
       book = book.thank('v1', day.add(Duration(days: d))).book;
     }
-    expect(book.story!.done, isTrue);
-    expect(book.told().story, isNull);
+    expect((book.story!.done, book.story!.ripe), (true, false));
+    // The big question waits, and another day of helping adds nothing.
+    book = book.told();
+    expect(book.story!.ripe, isTrue);
+    expect(book.thank('v1', day.add(const Duration(days: 30))).book.story!.steps, kDates);
+    expect(book.ended().story, isNull);
   });
 
   test('a little one needs two good friends, an empty house and many days', () {
     final couple = VillagerBook([who('v1', hearts: 3), who('v2', hearts: 3)]).pair('v1', 'v2', day);
-    expect(couple.nextStory(day, emptyHouse: false), isNull);
-    final first = couple.nextStory(day, emptyHouse: true)!;
+    expect(couple.nextStory(day, room: false), isNull);
+    final first = couple.nextStory(day, room: true)!;
     expect((first.kid, first.need), (true, 7));
     var book = couple.addKid(couple.nextKidId('v1', 'v2'), 'Dot', day);
     expect(parentsOf(book.kids.single.id), ('v1', 'v2'));
-    expect(book.nextStory(day, emptyHouse: true)!.need, 10);
+    expect(book.nextStory(day, room: true)!.need, 10);
     book = book.addKid(book.nextKidId('v1', 'v2'), 'Bo', day);
     expect(book.kids.map((k) => k.name), ['Dot', 'Bo']);
-    expect(book.nextStory(day, emptyHouse: true), isNull);
+    expect(book.nextStory(day, room: true), isNull);
     expect(book.familyLine('v1'), 'Lives with V2 · parent of Dot and Bo');
     expect(book.familyLine(book.kids.first.id), 'Child of V1 and V2');
     // Saved and read again.
@@ -79,7 +83,7 @@ void main() {
     for (var d = 1; d <= 120; d++) {
       final now = day.add(Duration(days: d - 1));
       if (book.story == null) {
-        if (book.nextStory(now, emptyHouse: true) case final s?) book = book.begin(s);
+        if (book.nextStory(now, room: true) case final s?) book = book.begin(s);
       }
       for (final v in book.grownUps) {
         book = book.thank(v.id, now).book;
@@ -89,10 +93,10 @@ void main() {
       book = book.told();
       if (!s.done) continue;
       if (s.kid) {
-        book = book.addKid(book.nextKidId(s.a, s.b), 'K', now);
+        book = book.ended().addKid(book.nextKidId(s.a, s.b), 'K', now);
         when.add('child $d');
       } else {
-        book = book.pair(s.a, s.b, now);
+        book = book.ended().pair(s.a, s.b, now);
         when.add('couple $d');
       }
     }

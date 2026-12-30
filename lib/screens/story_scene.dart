@@ -8,7 +8,8 @@ import '../letterra/globe_art.dart';
 import '../letterra/town_layer.dart' show paintTownPerson, paintTownThing, paintUnderSky;
 import '../letterra/town_life.dart';
 import '../ui/tokens.dart';
-import '../villagers/town_story.dart';
+import '../villagers/town_story.dart' show StoryPlay;
+export '../villagers/town_story.dart' show StoryPlay;
 import '../villagers/village_book.dart';
 import 'villager_figure.dart' show VillagerFace;
 
@@ -16,41 +17,10 @@ import 'villager_figure.dart' show VillagerFace;
 // how they get a house ready, moving in, a new heart. The same people and
 // things as on the planet, a few steps each, round and round.
 
-enum StoryPlay {
-  // The five dates, in the order of the story.
-  picnic,
-  dance,
-  stars,
-  umbrella,
-  carve,
-  // Getting the house ready.
-  sweep,
-  paint,
-  bed,
-  swing,
-  curtains,
-  plant,
-  song,
-  bake,
-  // Around them.
-  secret,
-  idea,
-  together,
-  little,
-  heart,
-  packing;
-
-  /// What the two did on the latest step of [story].
-  static StoryPlay of(TownStory story) {
-    const dates = [picnic, dance, stars, umbrella, carve];
-    const nest = [sweep, paint, bed, swing, curtains, plant, song, bed, swing, bake];
-    final list = story.kid ? nest : dates;
-    return list[(story.steps - 1).clamp(0, list.length - 1)];
-  }
-
-  bool get _night => this == stars || this == song;
-  bool get _dusk => this == dance;
-  bool get _wet => this == umbrella;
+extension on StoryPlay {
+  bool get _night => this == StoryPlay.stars || this == StoryPlay.song;
+  bool get _dusk => this == StoryPlay.dance;
+  bool get _wet => this == StoryPlay.umbrella;
 }
 
 class StoryScene extends StatefulWidget {
@@ -133,6 +103,24 @@ class StoryScenePainter extends CustomPainter {
   late ui.Image _sheet;
   late double _w, _h, _u, _t;
 
+  // The sky from the top, and the three rows of hills from the back.
+  static (List<Color>, (Color, Color, Color)) _paints(StoryPlay play) => play._night
+      ? (const [Color(0xFF27305F), Color(0xFF6A6FB0)], (const Color(0xFF4A5F8C), const Color(0xFF3F6E62), const Color(0xFF356052)))
+      : play._dusk
+          ? (const [Color(0xFF7D6BB5), Color(0xFFF7B58A)], (const Color(0xFFA9B27E), const Color(0xFF87B262), const Color(0xFF74A356)))
+          : play._wet
+              ? (const [Color(0xFF8FA9BF), Color(0xFFC7D6DF)], (const Color(0xFFA3C09A), const Color(0xFF86B36F), const Color(0xFF74A562)))
+              : (const [Color(0xFF8FD3F4), Color(0xFFE6F6FC)], (WColors.hillFar, WColors.hillMid, WColors.hillNear));
+
+  /// Whether it is dark.
+  static bool isNight(StoryPlay play) => play._night;
+
+  /// The top of [play]'s sky and the grass in front, for going on around it.
+  static (Color, Color) coloursOf(StoryPlay play) {
+    final (sky, hills) = _paints(play);
+    return (sky.first, hills.$3);
+  }
+
   bool get _still => (_t - stillAt).abs() < .0001;
 
   static double _wave(double t, double seconds, [double from = 0]) => math.sin((t / seconds + from) * 2 * math.pi);
@@ -176,13 +164,7 @@ class StoryScenePainter extends CustomPainter {
 
   void _backdrop() {
     final all = Offset.zero & Size(_w, _h);
-    final sky = play._night
-        ? const [Color(0xFF27305F), Color(0xFF6A6FB0)]
-        : play._dusk
-            ? const [Color(0xFF7D6BB5), Color(0xFFF7B58A)]
-            : play._wet
-                ? const [Color(0xFF8FA9BF), Color(0xFFC7D6DF)]
-                : const [Color(0xFF8FD3F4), Color(0xFFE6F6FC)];
+    final (sky, (far, near, front)) = _paints(play);
     _c.drawRect(
         all,
         Paint()
@@ -211,13 +193,6 @@ class StoryScenePainter extends CustomPainter {
         }
       }
     }
-    final (far, near, front) = play._night
-        ? (const Color(0xFF4A5F8C), const Color(0xFF3F6E62), const Color(0xFF356052))
-        : play._dusk
-            ? (const Color(0xFFA9B27E), const Color(0xFF87B262), const Color(0xFF74A356))
-            : play._wet
-                ? (const Color(0xFFA3C09A), const Color(0xFF86B36F), const Color(0xFF74A562))
-                : (WColors.hillFar, WColors.hillMid, WColors.hillNear);
     void hill(double x, double top, double wide, Color color) => _c.drawOval(
         Rect.fromLTWH(_w * x - _w * wide / 2, _h * top, _w * wide, _h * 1.4), Paint()..color = color);
     hill(.12, .5, .9, far);
@@ -231,7 +206,7 @@ class StoryScenePainter extends CustomPainter {
 
   // A tree or a house behind them, whose shadow stays off the sky.
   void _tall(String pic, double x, double y, double size, {Color tint = Colors.white}) => paintUnderSky(
-      _c, Rect.fromLTWH(0, 0, _w, _h), _h * .76, () => _thing(pic, x, y, size, tint: tint));
+      _c, Rect.fromLTWH(-_w * .2, 0, _w * 1.4, _h * 1.6), _h * .76, () => _thing(pic, x, y, size, tint: tint));
 
   void _person(Villager v, double x, double y, String pose, {bool mirror = false, double hop = 0, String? held, bool shadow = true}) {
     final w = TownWalker.standing(TownFolk(id: v.id, name: v.name, best: v.bestFriend), pose: pose, hop: hop)

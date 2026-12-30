@@ -51,7 +51,6 @@ void main() {
   final names = ['Pip', 'Captain Zed', 'Mabel', 'Otto', 'Juniper'];
   final a = vs[3].id, b = vs[4].id;
   final story = TownStory(a: a, b: b, need: kDates, steps: 2, told: 2, on: '2020-01-01');
-  final nest = TownStory(a: a, b: b, kid: true, need: 7, steps: 4, told: 4, on: '2020-01-01');
   var book = VillagerBook([
     for (var i = 0; i < 5; i++)
       Villager(
@@ -68,10 +67,6 @@ void main() {
     ('naming', const Size(411, 891), 1.15, (c) => showDialog<String>(context: c, builder: (_) => NameVillagerDialog(villager: book.byId(vs[2].id)!, choices: const ['Mabel', 'Rosie', 'Nova', 'Ivy']))),
     ('packing', const Size(411, 891), 1.15, (c) => showPacking(c, vs[6].id, 'CAT')),
     ('heart', const Size(411, 891), 1.15, (c) => showNewHeart(c, zed)),
-    ('ask', const Size(411, 891), 1.15, (c) => showStoryStart(c, zed, ju, story)),
-    ('date', const Size(411, 891), 1.15, (c) => showStoryStep(c, zed, ju, story)),
-    ('ask-kid', const Size(411, 891), 1.15, (c) => showStoryStart(c, zed, ju, nest, home: 'cottage')),
-    ('nest', const Size(360, 640), 1.7, (c) => showStoryStep(c, zed, ju, nest)),
   ]) {
     testWidgets(name, (tester) async {
       SharedPreferences.setMockInitialValues({'reduceMotion': true});

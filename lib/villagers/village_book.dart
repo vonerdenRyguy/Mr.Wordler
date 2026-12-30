@@ -38,6 +38,7 @@ class Villager {
     this.partner,
     this.since,
     this.look,
+    this.house,
     bool? girl,
   }) : _girl = girl;
 
@@ -72,6 +73,9 @@ class Villager {
 
   /// The look they were given (`VillagerLook.key`); null: as they came.
   final String? look;
+
+  /// A square of the house they chose to live in (null: the nearest one).
+  final int? house;
 
   // Null: as they were born (villager_look.dart).
   final bool? _girl;
@@ -110,6 +114,7 @@ class Villager {
     String? partner,
     String? since,
     String? look,
+    Object? house = _keep,
     bool? girl,
   }) =>
       Villager(
@@ -127,11 +132,12 @@ class Villager {
         partner: partner ?? this.partner,
         since: since ?? this.since,
         look: look ?? this.look,
+        house: identical(house, _keep) ? this.house : house as int?,
         girl: girl ?? _girl,
       );
 
   /// The same villager with a new home cell (spec-18's move to Letterra).
-  Villager moved(int newCell) => copyWith(cell: newCell);
+  Villager moved(int newCell, {int? house}) => copyWith(cell: newCell, house: house);
 
   static const _keep = Object();
 
@@ -150,6 +156,7 @@ class Villager {
         if (partner != null) 'partner': partner,
         if (since != null) 'since': since,
         if (look != null) 'look': look,
+        if (house != null) 'house': house,
         if (_girl != null) 'girl': _girl,
       };
 
@@ -171,6 +178,7 @@ class Villager {
         partner: raw['partner'] as String?,
         since: raw['since'] as String?,
         look: raw['look'] as String?,
+        house: raw['house'] as int?,
         girl: raw['girl'] as bool?,
       );
     } catch (_) {

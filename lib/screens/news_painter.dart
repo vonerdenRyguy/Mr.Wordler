@@ -3,12 +3,16 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../letterra/globe_art.dart';
+import '../letterra/home_house.dart' show HomeHousePainter;
 import '../letterra/planet.dart' show Band;
 import '../letterra/town_layer.dart';
 import '../letterra/town_life.dart';
 import '../ui/tokens.dart';
 import '../villagers/catch_up.dart';
+import '../village/block_homes.dart' show BlockHome;
+import '../villagers/story_movies.dart';
 import '../villagers/village_book.dart';
+import 'story_scene.dart';
 
 // What the villagers' little movies look like (village_news.dart): the same
 // people and buildings as on the planet, in the country the news comes from.
@@ -29,7 +33,7 @@ class NewsActor {
 
 /// Who and what is in a picture, and who speaks.
 class NewsCast {
-  const NewsCast({required this.band, required this.actors, required this.speakerX, this.thing, this.item, this.party = false, this.love = false, this.notes = false});
+  const NewsCast({required this.band, required this.actors, required this.speakerX, this.thing, this.item, this.party = false, this.love = false, this.notes = false, this.scene, this.house});
 
   final Band band;
   final List<NewsActor> actors;
@@ -41,6 +45,40 @@ class NewsCast {
 
   /// Confetti; hearts; music.
   final bool party, love, notes;
+
+  /// The same with nobody in it, where a card needs their place.
+  NewsCast get empty => NewsCast(band: band, actors: const [], speakerX: speakerX, thing: thing, house: house);
+
+  /// A whole little scene of two of them (and their child) instead.
+  final ({StoryPlay play, Villager a, Villager b, Villager? kid})? scene;
+
+  /// The home they stand before: its rows of letters.
+  final List<String>? house;
+
+  /// A picture of a story: [rowsOf] gives the letters of a home.
+  factory NewsCast.story(StoryMovie movie, StoryPage page, List<String> Function(BlockHome home) rowsOf) {
+    final a = movie.a, b = movie.b, first = page.by.id == a.id;
+    if (page.play case final play?) {
+      return NewsCast(
+        band: movie.band,
+        actors: const [],
+        speakerX: first ? .3 : .7,
+        scene: (play: play, a: a, b: b, kid: movie.kid),
+      );
+    }
+    final behind = page.place != null || page.home != null, glad = page.party || page.place != null;
+    NewsAct act(bool speaks) => glad ? (speaks ? NewsAct.cheer : NewsAct.dance) : (speaks ? NewsAct.talk : NewsAct.listen);
+    final side = behind ? .15 : .28;
+    return NewsCast(
+      band: page.place?.band ?? page.home?.band ?? movie.band,
+      actors: [NewsActor(a, side, act(first)), NewsActor(b, 1 - side, act(!first), mirror: true)],
+      speakerX: first ? side : 1 - side,
+      thing: page.place,
+      house: page.home == null ? null : rowsOf(page.home!),
+      party: page.party,
+      love: glad,
+    );
+  }
 
   factory NewsCast.of(VillageNews news, NewsPage page, NewsGift? chosen) {
     final me = news.teller, band = page.thing?.band ?? news.thing?.band ?? Band.meadow;
@@ -139,6 +177,10 @@ class NewsPainter extends CustomPainter {
   /// The moment shown when nothing may move, in seconds.
   static const stillAt = 3.0;
 
+  /// How much wider than the screen a scene is drawn, and how high it gets.
+  static const sceneWide = 1.12;
+  static double sceneHigh(Size size) => math.min(size.width * sceneWide * .72, size.height * .5);
+
   /// How tall somebody is on a screen of [size].
   static double unitFor(Size size) => math.min(size.width * .53, size.height * .25);
 
@@ -168,8 +210,13 @@ class NewsPainter extends CustomPainter {
       ..translate(_w / 2, _g)
       ..scale(near)
       ..translate(-_w / 2, -_g);
+    if (cast.scene case final s?) {
+      _scene(s);
+      return canvas.restore();
+    }
     _backdrop(country);
     if (cast.thing case final thing?) _building(thing);
+    if (cast.house case final rows?) _house(rows);
     if (cast.item case final item?) paintTownThing(_c, item, Offset(_w * .5, _g + _u * .02), _u * 1.05);
     // Whoever speaks stands in front.
     for (final a in [...cast.actors]..sort((a, b) => (a.x == cast.speakerX ? 1 : 0) - (b.x == cast.speakerX ? 1 : 0))) {
@@ -179,6 +226,45 @@ class NewsPainter extends CustomPainter {
     if (cast.love && _t > 1.3) _hearts();
     if (cast.party) _confetti();
     canvas.restore();
+  }
+
+  // The scene as wide as the screen, its sky going on above it and its grass
+  // below.
+  void _scene(({StoryPlay play, Villager a, Villager b, Villager? kid}) s) {
+    // A little closer than on a card: its edges fall off the screen.
+    final wide = _w * sceneWide, high = sceneHigh(Size(_w, _h)), top = _g - high * .93;
+    final (sky, grass) = StoryScenePainter.coloursOf(s.play);
+    _c
+      ..drawRect(Rect.fromLTRB(-20, -20, _w + 20, top + 1), Paint()..color = sky)
+      ..drawRect(Rect.fromLTRB(-20, top + high * .9, _w + 20, _h + 20), Paint()..color = grass)
+      ..save()
+      ..translate((_w - wide) / 2, top);
+    if (StoryScenePainter.isNight(s.play)) {
+      final r = math.Random(8);
+      for (var i = 0; i < 40; i++) {
+        final star = Offset(r.nextDouble() * wide, -r.nextDouble() * top), beat = 2 + r.nextDouble() * 3;
+        _c.drawCircle(star, .9 + r.nextDouble() * 1.4, Paint()..color = Colors.white.withOpacity(.5 + .35 * _wave(beat, r.nextDouble())));
+      }
+    }
+    StoryScenePainter(s.play, still ? const AlwaysStoppedAnimation(StoryScenePainter.stillAt / 60) : clock, a: s.a, b: s.b, kid: s.kid)
+        .paint(_c, Size(wide, high));
+    _c.restore();
+  }
+
+  // Their house, popping up out of the ground like a building.
+  void _house(List<String> rows) {
+    final grow = still ? 1.0 : Curves.easeOutBack.transform(_part(.15, .65));
+    if (grow <= 0) return;
+    final box = Size(_w * .8, math.min(_u * 1.35, _w * .68)), foot = Offset(_w * .5, _g - _u * .16);
+    _c
+      ..save()
+      ..translate(foot.dx, foot.dy)
+      ..scale(2 - grow.clamp(0.0, 1.0), grow)
+      ..translate(-box.width / 2, -box.height);
+    _c.drawOval(Rect.fromCenter(center: Offset(box.width / 2, box.height), width: box.width * .72, height: _u * .16),
+        Paint()..color = const Color(0x33000000));
+    HomeHousePainter(rows: rows, band: cast.band).paint(_c, box);
+    _c.restore();
   }
 
   void _backdrop(_Country c) {
@@ -290,7 +376,8 @@ class NewsPainter extends CustomPainter {
     final box = townThingBox(thing.pic);
     if (box == null) return null;
     final px = math.min(_w * .72 / box.width, math.min(_g * .42, _u * 1.9) / -box.top);
-    return (Offset(_w * .66 - box.center.dx * px * .55, _g - _u * .2), px, box);
+    final x = cast.actors.length > 1 ? .5 : .66;
+    return (Offset(_w * x - box.center.dx * px * .55, _g - _u * .2), px, box);
   }
 
   // Light from behind it, turning slowly and fading out up in the sky.
@@ -349,6 +436,8 @@ class NewsPainter extends CustomPainter {
   }
 
   void _actor(NewsActor a) {
+    // Before a house or a building of theirs they are smaller, so it shows.
+    final u = _u * (cast.actors.length > 1 && (cast.house != null || cast.thing != null) ? .8 : 1);
     final speaking = a.x == cast.speakerX;
     var x = a.x, hop = 0.0, pose = 'idle_f', mirror = a.mirror;
     String? held;
@@ -409,7 +498,7 @@ class NewsPainter extends CustomPainter {
       ..held = held;
     // On the rug they cast no shadow of their own.
     if (a.act == NewsAct.sit) w.perch = (thing: 0, x: 0, y: 0, z: 0);
-    paintTownPerson(_c, GlobeArt.loaded!.life, w, Offset(_w * x, _g + (a.act == NewsAct.sit ? _u * .06 : 0)), _u, _t);
+    paintTownPerson(_c, GlobeArt.loaded!.life, w, Offset(_w * x, _g + (a.act == NewsAct.sit ? _u * .06 : 0)), u, _t);
   }
 
   void _heart(Offset at, double r, double opacity) {
@@ -486,15 +575,24 @@ bool hasNewsPicture(String pic) => townThingBox(pic) != null;
 
 /// One of the town's pictures, as big as fits.
 class NewsThingPainter extends CustomPainter {
-  const NewsThingPainter(this.pic);
+  const NewsThingPainter(this.pic, {this.building = false});
   final String pic;
+
+  /// With what moves on it: the mill's wheel.
+  final bool building;
 
   @override
   void paint(Canvas canvas, Size size) {
     final box = townThingBox(pic);
     if (box == null) return;
-    final px = math.min(size.width / box.width, size.height / box.height);
-    paintTownThing(canvas, pic, size.center(Offset.zero) - box.center * px, px);
+    var px = math.min(size.width / box.width, size.height / box.height);
+    var foot = size.center(Offset.zero) - box.center * px;
+    // (The kite and the balloon fly high above their ground.)
+    if (building && (pic == 'kite' || pic == 'balloon')) {
+      px *= .46;
+      foot = Offset(size.width * (pic == 'kite' ? .4 : .5), size.height - box.bottom * px);
+    }
+    building ? paintTownBuilding(canvas, pic, foot, px, 0) : paintTownThing(canvas, pic, foot, px);
   }
 
   @override

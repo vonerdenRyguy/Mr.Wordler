@@ -19,7 +19,7 @@ import '../villagers/word_asks.dart';
 import '../ui/ambient_loop.dart';
 import 'homes_screens.dart';
 import 'villager_figure.dart';
-import 'villagers_screens.dart' show StoryCard, VillagerHomes, VillagerHost;
+import 'villagers_screens.dart' show StoryCard, VillagerHomes, VillagerHost, VillagerHelp, WantCard;
 
 // Your villagers (spec-35, on shelves since 2026-12-24): everyone you have met
 // stands on a wooden shelf with their name and hearts. Whoever wants something
@@ -110,6 +110,20 @@ class _VillagerAlbumPageState extends ConsumerState<VillagerAlbumPage> with Sing
               if (book.story case final story?) ...[
                 const SizedBox(height: WSize.gap3),
                 StoryCard(book: book, story: story, faces: true),
+              ],
+              if (book.notes.want case final want?) ...[
+                const SizedBox(height: WSize.gap3),
+                WantCard(
+                  book: book,
+                  want: want,
+                  onBuild: switch (host) {
+                    final VillagerHelp help => () {
+                        Navigator.of(context).pop();
+                        help.buildHouse();
+                      },
+                    _ => null,
+                  },
+                ),
               ],
               for (var i = 0; i < places.length; i += 3) _Shelf(places.skip(i).take(3).toList()),
               if (host case final VillagerHomes homes) ...[
