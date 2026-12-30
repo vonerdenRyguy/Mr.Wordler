@@ -249,12 +249,17 @@ const cuffs=(c,y,r=.225)=>[-1,1].map(q=>clay(both(leg(q,.6,.2,r+.012),(x,yy,z)=>
 const socks=(c='#fff4de')=>[-1,1].map(q=>clay(leg(q,.42,.26,.155),P(c),B.body,.022));
 const legsS=()=>[-1,1].map(q=>clay(leg(q,.66,.28,.165,.15),SKIN,B.body,.024));
 const top=(lo=.62,g=.045)=>both(grow(torsoF,g),(x,y,z)=>lo-y,.05),neckline=(r,y,c,t=.06)=>mesh(new T.TorusGeometry(r,t,16,48),c,m=>{m.rotation.x=PI/2-.12;m.position.set(0,y,.01);m.scale.set(1,.88,1.1)});
-// An arm hangs from the shoulder, or is up in a wave.
-const SH=[.4,1.3,0],armP=(q,up)=>up?[[q*.36,1.22,.1],[q*.86,1.24,.34],[q*1.3,1.66,.42]]:[[q*.36,1.28,0],[q*.62,1.03,.02],[q*.72,.72,.12]];
-function arm(q,up,{sleeve=1,m=CLOTH,cuff,r=.155,puff=0,glove}={}){const[a,b,c]=armP(q,up),out=[],full=(r0,r1)=>lock([a,b,c],r0,r1,1.04,8),at=t=>new T.CatmullRomCurve3([V(...a),V(...b),V(...c)]).getPoint(t),dir=t=>at(min(1,t+.02)).sub(at(t-.02)).normalize(),hm=glove?P(glove):SKIN;
- const h=at(1.0).addScaledVector(dir(.98),.06),d=dir(.98),bx=B.arm;
- const th=up?[h.x-q*.13,h.y+.05,h.z+.05]:[h.x-q*.06,h.y+.03,h.z+.15];
- const hand=up?join(.045,ell(h.x,h.y+.02,h.z,.14,.15,.085),cap([h.x,h.y,h.z],th,.06,.055),...[-1,0,1].map(i=>cap([h.x+i*.07,h.y+.08,h.z],[h.x+i*.105+q*.03,h.y+.21-.02*abs(i),h.z],.052,.047))):join(.05,ball(h.x,h.y,h.z,.145),cap([h.x,h.y,h.z],th,.06,.055));
+// An arm hangs from the shoulder.
+const SH=[.4,1.3,0],armP=q=>[[q*.36,1.28,0],[q*.62,1.03,.02],[q*.72,.72,.12]];
+// [straight]: held out to the side, for the app to bend into any move it likes
+// (person_moves.dart). Its hand is 'open' or 'shut'.
+const OUT=[[0,1.5,0],[.38,1.5,0],[.76,1.5,0]];
+function arm(q,{sleeve=1,m=CLOTH,cuff,r=.155,puff=0,glove}={},straight){const[a,b,c]=straight?OUT:armP(q),out=[],full=(r0,r1)=>lock([a,b,c],r0,r1,1.04,8),at=t=>new T.CatmullRomCurve3([V(...a),V(...b),V(...c)]).getPoint(t),dir=t=>at(min(1,t+.02)).sub(at(t-.02)).normalize(),hm=glove?P(glove):SKIN;
+ const h=at(1.0).addScaledVector(dir(.98),.06),d=dir(.98),bx=straight?[-.3,1.12,-.36,1.32,1.95,.4]:B.arm;
+ const th=[h.x-q*.06,h.y+.03,h.z+.15];
+ const hand=straight=='open'?join(.05,ell(h.x+.03,h.y,h.z,.165,.155,.1),cap([h.x-.02,h.y+.06,h.z+.03],[h.x+.07,h.y+.225,h.z+.05],.062,.056),...[-1,0,1].map(i=>cap([h.x+.08,h.y+i*.085,h.z],[h.x+.265-.03*abs(i)-(i<0?.015:0),h.y+i*.125,h.z],.06,.055)))
+  :straight?join(.05,ball(h.x+.01,h.y,h.z,.15),cap([h.x,h.y+.03,h.z+.06],[h.x+.09,h.y+.06,h.z+.13],.06,.055))
+  :join(.05,ball(h.x,h.y,h.z,.145),cap([h.x,h.y,h.z],th,.06,.055));
  out.push(clay(sleeve<.95?join(.05,hand,full(r*.86,.1)):hand,hm,bx,.02));
  if(sleeve>0){const e=at(sleeve),n=dir(min(.98,sleeve)),f=full(r+.03+puff,r-.005+puff*.6);out.push(clay(both(f,(x,y,z)=>(x-e.x)*n.x+(y-e.y)*n.y+(z-e.z)*n.z+.02,.04),m,bx,.022));
   if(cuff){const k=mesh(new T.TorusGeometry(r-.012+puff*.5,.045,14,36),cuff);k.position.copy(e).addScaledVector(n,-.03);k.quaternion.setFromUnitVectors(V(0,0,1),n);out.push(k)}}
@@ -345,6 +350,10 @@ try{
  for(const[n,f]of Object.entries(HATS)){if(!want('hat_'+n))continue;const m=f(),h=OPEN.has(n)&&n!='bow'?[...H1,clay(n=='headphones'?crown(.1,{a:0}):grow(hd,.13),SKIN,B.head,.03)]:H1;for(const t of['tint','plain'])await shot(`hat_${n}_${t}`,m,t,n=='party'?H1:h)}
  for(const[n,f]of Object.entries(GLASSES)){if(!want('glasses_'+n))continue;await shot('glasses_'+n,f(),'plain',H1)}
  for(const[n,f]of Object.entries(CLOTHES)){if(!want('clothes_'+n))continue;const c=f();for(const t of['tint','skin','plain'])await shot(`clothes_${n}_${t}`,c.torso,t);
-  for(const[k,q,u]of[['l',-1,0],['r',1,0],['w',1,1]]){const a=arm(q,u,c.arm);for(const t of['tint','skin','plain'])await shot(`clothes_${n}_${k}_${t}`,a,t)}}
- await fetch('/done',{method:'POST',body:JSON.stringify({names,w:W,h:H,at:{shoulder:spot(SH[0],SH[1],0),foot:spot(0,0,0),head:spot(0,HY,0),headTop:spot(0,HY+.95,0),tile:spot(0,1.0,chest(1.0,.14)),tileX:spot(.21,1.0,chest(1.0,.14)),tileY:spot(0,1.21,chest(1.21,.14)),capTile:spot(0,HY+.76,1.02)}})})
+  for(const[k,q]of[['l',-1],['r',1]]){const a=arm(q,c.arm);for(const t of['tint','skin','plain'])await shot(`clothes_${n}_${k}_${t}`,a,t)}}
+ // The arms that move, seen straight from the front.
+ root.rotation.y=0;const armAt=spot(0,1.5,0),handAt=spot(.76,1.5,0);
+ for(const[n,f]of Object.entries(CLOTHES)){if(!want('arm_'+n))continue;const c=f();for(const k of['open','shut']){const a=arm(1,c.arm,k);for(const t of['tint','skin','plain'])await shot(`arm_${n}_${k}_${t}`,a,t)}}
+ root.rotation.y=YAW;
+ await fetch('/done',{method:'POST',body:JSON.stringify({names,w:W,h:H,at:{arm:armAt,hand:handAt,shoulder:spot(SH[0],SH[1],0),foot:spot(0,0,0),head:spot(0,HY,0),headTop:spot(0,HY+.95,0),tile:spot(0,1.0,chest(1.0,.14)),tileX:spot(.21,1.0,chest(1.0,.14)),tileY:spot(0,1.21,chest(1.21,.14)),capTile:spot(0,HY+.76,1.02)}})})
 }catch(e){await log(e&&e.stack||e);await fetch('/done',{method:'POST',body:'{}'})}
