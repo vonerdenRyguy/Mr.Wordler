@@ -67,6 +67,9 @@ void main() {
     expect(showFamilyCode('BEAR4821'), 'BEAR 4821');
     expect(const OnlineAccount(uid: 'u', method: SignInMethod.email, email: 'nana@example.com').maskedEmail,
         'n•••@example.com');
+    // Apple's stand-in for a hidden email tells nobody anything.
+    expect(const OnlineAccount(uid: 'u', method: SignInMethod.apple, email: 'x@privaterelay.appleid.com').maskedEmail,
+        isNull);
   });
 
   test('a child asks with the code, sees only grown-up names, and gets in on a yes', () async {
@@ -175,6 +178,29 @@ void main() {
       await controller.ready;
       expect(container.read(familyOnlineProvider).stage, OnlineStage.unavailable);
       await controller.markPlayed(_now); // no throw
+    });
+
+    test('signs in with Apple, finds the family again, and backing out changes nothing', () async {
+      final container = make();
+      addTearDown(container.dispose);
+      final controller = container.read(familyOnlineProvider.notifier);
+      await controller.ready;
+      Future<bool> signIn() => controller.signInWithApple(birthYear: 1958, group: AgeGroup.adult);
+
+      final sheet = backends.values.single;
+      sheet.appleEmail = null;
+      expect(await signIn(), isFalse);
+      expect(container.read(familyOnlineProvider).stage, OnlineStage.signedOut);
+
+      sheet.appleEmail = 'x1y2@privaterelay.appleid.com';
+      expect(await signIn(), isTrue);
+      expect(container.read(familyOnlineProvider).account!.method, SignInMethod.apple);
+      await controller.createFamily(name: 'The Rivera family', me: _nana);
+      await _settle();
+      await controller.signOut();
+      expect(await signIn(), isTrue);
+      await _settle();
+      expect(container.read(familyOnlineProvider).family!.name, 'The Rivera family');
     });
 
     test('signs in, starts a family, and remembers it after a restart', () async {
@@ -343,7 +369,7 @@ void main() {
           child: MaterialApp(theme: buildWordlerTheme(), home: home),
         );
 
-    testWidgets('an iPhone offers no emailed link, which could not open the app', (tester) async {
+    testWidgets('an iPhone offers Apple and Google, and no emailed link, which could not open the app', (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(app(FakeFamilyServer(), SignInScreen(now: _now)));
@@ -354,6 +380,7 @@ void main() {
         await tester.tap(find.text(value).last);
         await tester.pumpAndSettle();
       }
+      expect(find.text('Continue with Apple'), findsOneWidget);
       expect(find.text('Continue with Google'), findsOneWidget);
       expect(find.text('Email me a sign-in link'), findsNothing);
       expect(find.byType(TextField), findsNothing);
@@ -385,6 +412,7 @@ void main() {
       expect(find.text('Continue with Google'), findsOneWidget);
       expect(find.byType(TextField), findsOneWidget);
       expect(find.text('Email me a sign-in link'), findsOneWidget);
+      expect(find.text('Continue with Apple'), findsNothing);
     });
 
     testWidgets('before signing in: what is shared, and that there is no chat', (tester) async {

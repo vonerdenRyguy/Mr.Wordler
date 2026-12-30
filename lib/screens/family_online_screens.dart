@@ -49,6 +49,13 @@ Future<bool> _tryOnline(BuildContext context, Future<void> Function() action) as
       );
     }
     return false;
+  } on OtherSignInNeeded {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('You already have an account with that email. Use Continue with Google.')),
+      );
+    }
+    return false;
   } catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -281,7 +288,8 @@ const _months = [
 ];
 
 /// Asks the birth month and year first, then signs in the way that fits:
-/// Google or an emailed link for 13 and over, no email at all under 13.
+/// Google or an emailed link (on iPhones Apple or Google) for 13 and over, no
+/// email at all under 13.
 /// Pops true once signed in.
 class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({super.key, this.now});
@@ -359,6 +367,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       if (before == null && after != null && mounted) Navigator.of(context).pop(true);
     });
     final controller = ref.read(familyOnlineProvider.notifier);
+    final onIPhone = Theme.of(context).platform == TargetPlatform.iOS;
     final group = _group;
     final year = _year;
     final email = _email.text.trim();
@@ -423,6 +432,18 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   }),
             ),
           ] else if (group != null && year != null) ...[
+            if (onIPhone) ...[
+              ChunkyButton(
+                label: 'Continue with Apple',
+                icon: Icons.apple,
+                kind: ChunkyKind.secondary,
+                expand: true,
+                onPressed: _busy
+                    ? null
+                    : () => _run(() => controller.signInWithApple(birthYear: year, group: group)),
+              ),
+              const SizedBox(height: WSize.gap3),
+            ],
             ChunkyButton(
               label: 'Continue with Google',
               icon: Icons.account_circle,
@@ -434,7 +455,14 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
             ),
             // Emailed links can't open the iPhone app yet: that needs Apple's link
             // file on our website.
-            if (Theme.of(context).platform != TargetPlatform.iOS) ...[
+            if (onIPhone) ...[
+              const SizedBox(height: WSize.gap3),
+              const Text(
+                'Been here before? Use the same button as last time. '
+                'Your email is never shown to the family.',
+                style: WText.label,
+              ),
+            ] else ...[
               const SizedBox(height: WSize.gap4),
               const Row(
                 children: [
@@ -985,6 +1013,7 @@ class _AccountViewState extends ConsumerState<AccountView> {
     }
     final signedInWith = switch (account.method) {
       SignInMethod.google => 'with Google',
+      SignInMethod.apple => 'with Apple',
       SignInMethod.email => 'with an email link',
       SignInMethod.child => 'with a grown-up\'s yes',
     };

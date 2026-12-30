@@ -1463,6 +1463,14 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     return true;
   }
 
+  /// The same with Apple, on iPhones.
+  Future<bool> signInWithApple({required int birthYear, required AgeGroup group}) async {
+    final account = await _backend!.signInWithApple();
+    if (account == null) return false;
+    await _signedIn(account, birthYear, group);
+    return true;
+  }
+
   Future<void> sendEmailLink(String email, {required int birthYear, required AgeGroup group}) async {
     await _backend!.sendEmailLink(email);
     _pendingEmail = email;

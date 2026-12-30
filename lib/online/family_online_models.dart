@@ -62,7 +62,12 @@ AgeGroup? ageGroupFromName(String? name) {
   return null;
 }
 
-enum SignInMethod { google, email, child }
+enum SignInMethod { google, apple, email, child }
+
+/// The email already has an account, made with the other sign-in button.
+class OtherSignInNeeded implements Exception {
+  const OtherSignInNeeded();
+}
 
 class OnlineAccount {
   const OnlineAccount({required this.uid, required this.method, this.email});
@@ -71,10 +76,11 @@ class OnlineAccount {
   final SignInMethod method;
   final String? email;
 
-  /// "n•••@example.com": enough to recognise, not enough to read out.
+  /// "n•••@example.com": enough to recognise, not enough to read out. Null for
+  /// the made-up address Apple gives someone who hides theirs.
   String? get maskedEmail {
     final e = email;
-    if (e == null || !e.contains('@')) return null;
+    if (e == null || !e.contains('@') || e.endsWith('@privaterelay.appleid.com')) return null;
     final at = e.indexOf('@');
     return '${e.substring(0, 1)}•••${e.substring(at)}';
   }
@@ -454,6 +460,9 @@ abstract class FamilyBackend {
 
   /// Null when the person backed out of the Google sheet.
   Future<OnlineAccount?> signInWithGoogle();
+
+  /// iPhones only. Null when the person backed out of Apple's sheet.
+  Future<OnlineAccount?> signInWithApple();
 
   Future<void> sendEmailLink(String email);
   bool isEmailLink(String link);

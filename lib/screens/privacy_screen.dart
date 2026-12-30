@@ -17,7 +17,7 @@ const List<(String, String)> kPrivacyLines = [
     'We keep a first name or nickname, your birth year (never the day or '
         'month), the words and buildings you add to the shared planet, and '
         'the gifts, cheers and game moves you send. Grown-ups sign in with '
-        'Google or an emailed link. Children under 13 sign in without an '
+        'Google, Apple or an emailed link. Children under 13 sign in without an '
         'email, and a grown-up in the family must say yes before they join.',
   ),
   (

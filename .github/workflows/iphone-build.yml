@@ -118,6 +118,17 @@ jobs:
           path: out/MrWordler-unsigned.ipa
           retention-days: 30
 
+      # The archive is unsigned, so it doesn't yet say that the game uses Sign in
+      # with Apple; the real signing below reads that from here. Done on every
+      # build, so a mistake shows before there is anything to send.
+      - name: Mark what the app is allowed to use
+        run: |
+          APP="$ARCHIVE/Products/Applications/Runner.app"
+          find "$APP/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -print0 | xargs -0 -n1 codesign --force --sign -
+          codesign --force --sign - --entitlements ios/Runner/Runner.entitlements "$APP"
+          codesign --verify --deep --strict "$APP"
+          codesign -d --entitlements - --xml "$APP" 2>/dev/null | grep -q com.apple.developer.applesignin
+
       # Apple keeps the signing certificate itself ("cloud signing"), so the
       # one App Store Connect key is all this needs. The key must have the
       # Admin role.
