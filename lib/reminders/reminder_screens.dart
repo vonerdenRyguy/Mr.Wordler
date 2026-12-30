@@ -230,8 +230,10 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
               Switch(key: const ValueKey('reminders-on'), value: on, onChanged: _setOn),
             ]),
           ),
-          // Only a family on different phones has anyone to hear from.
-          if (ref.watch(familyOnlineProvider.select((s) => s.family != null))) ...[
+          // Only a family on different phones has anyone to hear from. iPhones can't
+          // look at the games while the app is closed, so they get no switch.
+          if (Theme.of(context).platform != TargetPlatform.iOS &&
+              ref.watch(familyOnlineProvider.select((s) => s.family != null))) ...[
             const SizedBox(height: WSize.gap2),
             ChunkyCard(
               child: Row(children: [

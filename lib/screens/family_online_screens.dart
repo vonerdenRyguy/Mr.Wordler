@@ -432,49 +432,53 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   ? null
                   : () => _run(() => controller.signInWithGoogle(birthYear: year, group: group)),
             ),
-            const SizedBox(height: WSize.gap4),
-            const Row(
-              children: [
-                Expanded(child: Divider(color: WColors.boardBed, thickness: 3)),
-                Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Text('or', style: WText.label)),
-                Expanded(child: Divider(color: WColors.boardBed, thickness: 3)),
-              ],
-            ),
-            const SizedBox(height: WSize.gap3),
-            const Text('EMAIL', style: WText.label),
-            const SizedBox(height: 4),
-            TextField(
-              controller: _email,
-              keyboardType: TextInputType.emailAddress,
-              autocorrect: false,
-              style: WText.bodyBold,
-              onChanged: (_) => setState(() {}),
-              decoration: wordlerTextBox(hint: 'you@example.com'),
-            ),
-            const SizedBox(height: WSize.gap3),
-            ChunkyButton(
-              label: 'Email me a sign-in link',
-              kind: ChunkyKind.secondary,
-              expand: true,
-              onPressed: _busy || !emailOk
-                  ? null
-                  : () => _tryOnline(context, () => controller.sendEmailLink(email, birthYear: year, group: group)),
-            ),
-            const SizedBox(height: WSize.gap2),
-            if (online.emailSentTo != null)
-              ChunkyCard(
-                color: WColors.leafTint,
-                child: Text(
-                  'Sent! Open the email to ${online.emailSentTo} on this phone and tap the link.',
-                  style: WText.bodyBold,
-                ),
-              )
-            else
-              const Text(
-                "No password to remember: tap the link in the email and you're in. "
-                'Your email is never shown to the family.',
-                style: WText.label,
+            // Emailed links can't open the iPhone app yet: that needs Apple's link
+            // file on our website.
+            if (Theme.of(context).platform != TargetPlatform.iOS) ...[
+              const SizedBox(height: WSize.gap4),
+              const Row(
+                children: [
+                  Expanded(child: Divider(color: WColors.boardBed, thickness: 3)),
+                  Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Text('or', style: WText.label)),
+                  Expanded(child: Divider(color: WColors.boardBed, thickness: 3)),
+                ],
               ),
+              const SizedBox(height: WSize.gap3),
+              const Text('EMAIL', style: WText.label),
+              const SizedBox(height: 4),
+              TextField(
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                autocorrect: false,
+                style: WText.bodyBold,
+                onChanged: (_) => setState(() {}),
+                decoration: wordlerTextBox(hint: 'you@example.com'),
+              ),
+              const SizedBox(height: WSize.gap3),
+              ChunkyButton(
+                label: 'Email me a sign-in link',
+                kind: ChunkyKind.secondary,
+                expand: true,
+                onPressed: _busy || !emailOk
+                    ? null
+                    : () => _tryOnline(context, () => controller.sendEmailLink(email, birthYear: year, group: group)),
+              ),
+              const SizedBox(height: WSize.gap2),
+              if (online.emailSentTo != null)
+                ChunkyCard(
+                  color: WColors.leafTint,
+                  child: Text(
+                    'Sent! Open the email to ${online.emailSentTo} on this phone and tap the link.',
+                    style: WText.bodyBold,
+                  ),
+                )
+              else
+                const Text(
+                  "No password to remember: tap the link in the email and you're in. "
+                  'Your email is never shown to the family.',
+                  style: WText.label,
+                ),
+            ],
           ],
           if (_busy) ...[
             const SizedBox(height: WSize.gap4),

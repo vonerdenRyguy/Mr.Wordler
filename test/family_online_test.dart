@@ -343,6 +343,22 @@ void main() {
           child: MaterialApp(theme: buildWordlerTheme(), home: home),
         );
 
+    testWidgets('an iPhone offers no emailed link, which could not open the app', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(app(FakeFamilyServer(), SignInScreen(now: _now)));
+      await tester.pumpAndSettle();
+      for (final (hint, value) in [('Month', 'March'), ('Year', '2012')]) {
+        await tester.tap(find.text(hint).last, warnIfMissed: false);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(value).last);
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Continue with Google'), findsOneWidget);
+      expect(find.text('Email me a sign-in link'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
     testWidgets('sign in asks the age first; under 13 never sees an email box', (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
