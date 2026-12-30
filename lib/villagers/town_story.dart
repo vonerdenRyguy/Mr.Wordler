@@ -1,4 +1,5 @@
 import '../daily/daily_seed.dart';
+import 'catch_up.dart' show NewsMemory;
 import 'families.dart';
 import 'village_book.dart';
 
@@ -106,7 +107,7 @@ class Packing {
 /// What goes on in the village besides who lives there. Saved with the
 /// villagers.
 class TownNotes {
-  const TownNotes({this.story, this.askedOn, this.packing = const [], this.cameOn});
+  const TownNotes({this.story, this.askedOn, this.packing = const [], this.cameOn, this.pals = const {}, this.news});
 
   final TownStory? story;
 
@@ -119,13 +120,40 @@ class TownNotes {
   /// The day the last new villager came: one a day at most.
   final String? cameOn;
 
-  bool get isEmpty => story == null && askedOn == null && packing.isEmpty && cameOn == null;
+  /// Who you made friends of each other: "v1+v3", in order (catch_up.dart).
+  final Set<String> pals;
 
-  TownNotes copyWith({Object? story = _keep, String? askedOn, List<Packing>? packing, String? cameOn}) => TownNotes(
+  /// What you have been told already.
+  final NewsMemory? news;
+
+  bool get isEmpty =>
+      story == null && askedOn == null && packing.isEmpty && cameOn == null && pals.isEmpty && news == null;
+
+  static String _pair(String a, String b) => a.compareTo(b) < 0 ? '$a+$b' : '$b+$a';
+  bool arePals(String a, String b) => pals.contains(_pair(a, b));
+  Set<String> withPals(String a, String b) => {...pals, _pair(a, b)};
+
+  /// Who [id] is out and about with: the friend of your latest choice.
+  String? palOf(String id) {
+    final pick = news?.pick;
+    return pick == null || pick.to == null
+        ? null
+        : pick.by == id
+            ? pick.to
+            : pick.to == id
+                ? pick.by
+                : null;
+  }
+
+  TownNotes copyWith(
+          {Object? story = _keep, String? askedOn, List<Packing>? packing, String? cameOn, Set<String>? pals, NewsMemory? news}) =>
+      TownNotes(
         story: identical(story, _keep) ? this.story : story as TownStory?,
         askedOn: askedOn ?? this.askedOn,
         packing: packing ?? this.packing,
         cameOn: cameOn ?? this.cameOn,
+        pals: pals ?? this.pals,
+        news: news ?? this.news,
       );
 
   static const _keep = Object();
@@ -135,6 +163,8 @@ class TownNotes {
         if (askedOn != null) 'askedOn': askedOn,
         if (packing.isNotEmpty) 'packing': [for (final p in packing) p.toJson()],
         if (cameOn != null) 'cameOn': cameOn,
+        if (pals.isNotEmpty) 'pals': pals.toList(),
+        if (news != null) 'news': news!.toJson(),
       };
 
   factory TownNotes.fromJson(Map<dynamic, dynamic> j) => TownNotes(
@@ -146,6 +176,12 @@ class TownNotes {
               if (Packing.fromJson(p) case final found?) found,
         ],
         cameOn: j['cameOn'] as String?,
+        pals: {
+          if (j['pals'] case final List<dynamic> all)
+            for (final p in all)
+              if (p is String) p,
+        },
+        news: NewsMemory.fromJson(j['news']),
       );
 }
 

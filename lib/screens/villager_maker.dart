@@ -67,7 +67,7 @@ class _VillagerMakerState extends ConsumerState<VillagerMaker> with SingleTicker
       hairColor: one(kVillagerHairColors),
       outfit: one(kVillagerOutfits),
       pants: one(kVillagerPants),
-    ));
+    ).asGirl(widget.villager.girl));
   }
 
   void _keep() {

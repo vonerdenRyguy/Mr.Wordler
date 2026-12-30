@@ -100,7 +100,9 @@ import '../letterra/town_layer.dart' show BuildingPicture, paintFind, paintTownP
 import 'island_sheet.dart';
 import 'shrine_card.dart';
 import 'journey_screen.dart';
+import 'village_news.dart';
 import 'villager_album.dart';
+import '../villagers/catch_up.dart';
 import '../villagers/villager_names.dart';
 import '../villagers/wish.dart';
 import '../settings/word_level.dart' show WordLevel;
@@ -134,6 +136,7 @@ import '../ui/loading_screen.dart';
 part 'village/decorate.dart';
 part 'village/family.dart';
 part 'village/letters.dart';
+part 'village/news.dart';
 part 'village/people.dart';
 part 'village/pieces.dart';
 part 'village/planet.dart';
@@ -173,7 +176,11 @@ class InfiniteEstateScreen extends StatelessWidget {
     this.startOnPlanet = false,
     this.planet,
     this.placeDecor,
+    this.helpFor,
   });
+
+  /// Open with what this villager needs help with ("Let's go!" on their card).
+  final String? helpFor;
 
   /// Open on the planet to find a place for this decoration (the shop).
   final String? placeDecor;
@@ -233,6 +240,7 @@ class InfiniteEstateScreen extends StatelessWidget {
         startOnPlanet: startOnPlanet,
         planet: planet,
         placeDecor: placeDecor,
+        helpFor: helpFor,
       ),
     );
   }
@@ -260,7 +268,9 @@ int scoreForWords(List<String> words) {
 }
 
 class _InfiniteEstateBody extends ConsumerStatefulWidget {
-  const _InfiniteEstateBody({this.openVillagers = false, this.focusCell, this.startOnPlanet = false, this.planet, this.placeDecor});
+  const _InfiniteEstateBody({this.openVillagers = false, this.focusCell, this.startOnPlanet = false, this.planet, this.placeDecor, this.helpFor});
+
+  final String? helpFor;
 
   final String? placeDecor;
   final bool startOnPlanet;
@@ -276,7 +286,30 @@ class _InfiniteEstateBody extends ConsumerStatefulWidget {
 
 class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     with WidgetsBindingObserver, TickerProviderStateMixin
-    implements VillagerHost, VillagerHomes, VillagerNews {
+    implements VillagerHost, VillagerHomes, VillagerNews, VillagerHelp {
+  /// Who has news for you, and what (village/news.dart).
+  VillageNews? _teller;
+  bool _newsPlaying = false;
+
+  @override
+  Future<void> helpVillager(String id) async {
+    final ask = _openAsks().where((a) => a.who?.id == id).firstOrNull;
+    if (ask == null) return;
+    if (ask.word != 'GARDEN') return _openAsk(ask.word);
+    // The garden is grown on the planet, where you can see it. (They have
+    // asked on their card already, so no second card.)
+    if (_viewMode != _ViewMode.planet) {
+      await _openPlanet();
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    if (mounted) await _helpGarden();
+  }
+
+  @override
+  void spellFor(String id) {
+    if (_viewMode == _ViewMode.planet) _openWordsAt(_book.byId(id)?.cell ?? _harborIndex);
+  }
+
   int _score = 0;
 
   // Score value already paid out as currency/XP -- End Session only
@@ -675,7 +708,10 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   IslandMap get islandMap => _islandMap;
 
   @override
-  void renameVillager(String id, String name) => _setBook(_book.rename(id, name));
+  void renameVillager(String id, String name, {bool? girl}) {
+    final book = _book.rename(id, name);
+    _setBook(girl == null ? book : book.turn(id, girl: girl));
+  }
 
   @override
   void dressVillager(String id, String look) => _setBook(_book.dress(id, look));
@@ -1213,6 +1249,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                                 ),
                               ),
                             ),
+                          if (_teller != null && !_starActive && _nextStep == null)
+                            Positioned(top: 8, left: 12, right: 12, child: _newsPill()),
                           // spec-19: whose letters are in view.
                           Positioned(
                             right: 8,

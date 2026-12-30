@@ -1,6 +1,9 @@
 import '../daily/daily_seed.dart';
 import '../village/block_homes.dart';
+import 'town_story.dart';
 import 'village_book.dart';
+import 'villager_look.dart';
+import 'villager_names.dart';
 
 // Villager families (Ryan, 2026-12-27). Two good friends move in together, and
 // later their laughter calls a little one home out of the Hush, who takes an
@@ -35,6 +38,39 @@ bool isParentAndKid(String a, String b) {
   return of(a, b) || of(b, a);
 }
 
+/// [book], everyone in it a boy or a girl (Ryan, 2026-12-29; villages from
+/// before then have neither). They keep their look: their name says what they
+/// are, else their hair. Two who live together or go on dates are one of each.
+VillagerBook withBoysAndGirls(VillagerBook book, int harbor) {
+  if (book.villagers.every((v) => v.known)) return book;
+  final girl = <String, bool>{};
+  final looks = {for (final v in book.villagers) v.id: v.look ?? VillagerLook.before(v.id, harbor: harbor).key};
+  bool guess(Villager v) =>
+      girlByName(v.name) ??
+      switch (VillagerLook.parse(looks[v.id])?.hair) {
+        VillagerHair.long || VillagerHair.bun || VillagerHair.pigtails || VillagerHair.bow => true,
+        VillagerHair.strawHat || VillagerHair.beanie || null => bornGirl(v.id, harbor: harbor),
+        _ => false,
+      };
+  for (final v in book.villagers) {
+    if (girl.containsKey(v.id)) continue;
+    final story = book.story;
+    final other = book.byId(v.partner ?? (story != null && !story.kid && story.about(v.id) ? (story.a == v.id ? story.b : story.a) : ''));
+    if (v.known) {
+      girl[v.id] = v.girl;
+    } else if (other == null) {
+      girl[v.id] = guess(v);
+    } else {
+      // Whoever has a telling name decides for both.
+      girl[v.id] = other.known
+          ? !other.girl
+          : girlByName(v.name) ?? switch (girlByName(other.name)) { final o? => !o, null => guess(v) };
+      girl[other.id] = other.known ? other.girl : !girl[v.id]!;
+    }
+  }
+  return VillagerBook([for (final v in book.villagers) v.copyWith(girl: girl[v.id], look: looks[v.id])], book.notes);
+}
+
 extension VillagerFamilies on VillagerBook {
   List<Villager> get grownUps => [for (final v in villagers) if (!isKid(v.id)) v];
   List<Villager> get kids => [for (final v in villagers) if (isKid(v.id)) v];
@@ -50,13 +86,22 @@ extension VillagerFamilies on VillagerBook {
           if (v.partner case final p? when isMet(p)) v.id: p,
       };
 
-  /// Two good friends who still live apart. Another day, another two: if you
-  /// said "not yet" to these, someone else may ask.
+  /// A boy and a girl, both good friends of yours, who still live apart: two
+  /// you made friends of each other come first ([TownNotes.pals]). Another day,
+  /// another two: if you said "not yet" to these, someone else may ask.
   (Villager, Villager)? nextCouple(DateTime now) {
     final alone = [for (final v in grownUps) if (v.partner == null && v.hearts >= kPairHearts) v];
-    if (alone.length < 2) return null;
-    final first = dayNumber(now) % alone.length;
-    return (alone[first], alone[(first + 1) % alone.length]);
+    final all = [
+      for (final a in alone)
+        for (final b in alone)
+          if (!a.girl && b.girl) (a, b),
+    ];
+    final close = [for (final p in all) if (notes.arePals(p.$1.id, p.$2.id)) p];
+    final of = close.isEmpty ? all : close;
+    if (of.isEmpty) return null;
+    final day = dayNumber(now);
+    final (a, b) = of[day % of.length];
+    return day.isEven ? (a, b) : (b, a);
   }
 
   /// The couple with room for a child: the one with the fewest.

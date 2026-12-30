@@ -861,6 +861,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         Navigator.of(context).popUntil((r) => r.isFirst);
         _open(InfiniteEstateScreen(focusCell: cell, planet: _planet));
       },
+      onHelp: (id) {
+        Navigator.of(context).popUntil((r) => r.isFirst);
+        // The garden is on the planet; every other job opens anywhere.
+        final garden = ref.read(openAsksProvider)[id] == 'GARDEN';
+        _open(InfiniteEstateScreen(startOnPlanet: garden, helpFor: id, planet: _planet));
+      },
     );
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => VillagerAlbumPage(host: host)));
   }

@@ -292,7 +292,7 @@ extension _Family on _InfiniteEstateBodyState {
       _setBook(_book.pair(a.id, b.id, now));
       return _inTurn(() => showMovedInTogether(context, a, b, home: _homeNameOf(a.id)));
     }
-    final id = _book.nextKidId(a.id, b.id), names = nameChoicesFor(id, taken: _book.names);
+    final id = _book.nextKidId(a.id, b.id), names = nameChoicesFor(id, girl: bornGirl(id), taken: _book.names);
     _setBook(_book.addKid(id, names.first, now));
     final name = await _inTurn(() => showLittleOne(context, a, b, _book.byId(id)!,
         home: _homeNameOf(id) ?? 'house', nameChoices: names));

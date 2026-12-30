@@ -1329,6 +1329,25 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   finished (`fairLeftoversProvider`). Today's extra alternates between the two;
   any fair game played wins it. Hidden games' tests call `openAllFairGames()`.
 
+- **spec-45 villagers tell you, steps 1-2** (branch `villager-news`, 2026-12-29, not merged; spec
+  `specs\spec-45-villagers-tell-you.md`).
+  - **Girl or boy:** every villager is one (`Villager.girl`; `withBoysAndGirls` fills it in for old saves and
+    keeps the couples that already are). Only a boy and a girl go on dates (`nextCouple`). Naming says
+    "It's a girl! What's her name?"; the card's pencil can change it until they date (`canTurn`). New hair:
+    pigtails and a bow.
+  - **The news movie:** `villageNews()` in `lib/villagers/catch_up.dart` (pure; lines in `catch_up_lines.dart`)
+    decides once, on arrival, whether there is enough to tell: at most one a day, never two about the same
+    thing. A villager tells about a new building or home, a neighbour or a word, then one choice (what to
+    bring, or what to play), which makes the two pals (`TownNotes.pals`). Closing early costs nothing.
+    Screen `lib/screens/village_news.dart`, painter `news_painter.dart`, hook-up `village/news.dart`.
+    Whoever has news waits at the newest building with a bubble (`GlobeView.teller`); a "has news!" button
+    shows in Words, and on the planet only while the bubble is out of sight.
+  - **The tidy card** (`VillagerCard`): face (and partner), hearts, one line (`villagerLine`) and one big
+    button. Hosts that can go there implement `VillagerHelp`. The list of everyone is Me > Villagers.
+  - Pictures: `tool/news_shots_test.dart`, `tool/album_shots_test.dart`,
+    `SHOTS=1 flutter test test/garden_play_test.dart`.
+  - Not built: dates, move-ins and babies as movies, "Where should we go?", bigger-house requests.
+
 ## Product direction (set by Ryan, 2026-11-14)
 
 Mr. Wordler is becoming a **cooperative word game for families**, aimed

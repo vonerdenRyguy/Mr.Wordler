@@ -17,7 +17,7 @@ import 'tiny_town.dart';
 @immutable
 class TownFolk {
   const TownFolk(
-      {required this.id, required this.name, this.harbor, this.best = false, this.home, this.wish, this.hearts = 0, this.partner, this.look});
+      {required this.id, required this.name, this.harbor, this.best = false, this.home, this.wish, this.hearts = 0, this.partner, this.pal, this.look});
   final String id, name;
 
   /// What they wish for, as it reads after "wishes for", and their hearts: for
@@ -27,6 +27,9 @@ class TownFolk {
 
   /// Who they live with (families.dart).
   final String? partner;
+
+  /// Whom they visited last (catch_up.dart): these two seek each other out.
+  final String? pal;
 
   /// The look they were given, so a town is drawn anew when it changes.
   final String? look;
@@ -46,11 +49,12 @@ class TownFolk {
       other.wish == wish &&
       other.hearts == hearts &&
       other.partner == partner &&
+      other.pal == pal &&
       other.look == look &&
       other.home?.cell == home?.cell;
 
   @override
-  int get hashCode => Object.hash(id, name, harbor, best, home?.cell, wish, hearts, partner, look);
+  int get hashCode => Object.hash(id, name, harbor, best, home?.cell, wish, hearts, partner, pal, look);
 }
 
 /// A door of one of the town's houses: [side] 0 is the front door, -1 and 1 the
@@ -618,7 +622,7 @@ class TownLife {
         final d = (a.at - b.at).distance;
         if (d > 3 || d < 0.7 || _waits.containsKey(a.folk.id) || _waits.containsKey(b.folk.id)) continue;
         final tie = tieOf(a.folk.id, b.folk.id, partners: a.folk.partner == b.folk.id);
-        pairs.add((_talkRnd.nextDouble() + (tie == Tie.friends ? 0 : 0.7), a, b, tie));
+        pairs.add((_talkRnd.nextDouble() + (tie != Tie.friends ? 0.7 : a.folk.pal == b.folk.id ? 0.5 : 0), a, b, tie));
       }
     }
     pairs.sort((x, y) => y.$1.compareTo(x.$1));
@@ -763,7 +767,7 @@ class TownLife {
       for (final o in walkers) {
         if (identical(o, w) || o._where != i) continue;
         // But whoever they live with is good company.
-        k *= isParentAndKid(o.folk.id, w.folk.id) || o.folk.id == w.folk.partner ? 4 : 0.35;
+        k *= isParentAndKid(o.folk.id, w.folk.id) || o.folk.id == w.folk.partner || o.folk.id == w.folk.pal ? 4 : 0.35;
       }
       return k;
     }

@@ -63,6 +63,7 @@ class GlobeView extends StatefulWidget {
     this.zoomButtonsBottomFor,
     this.onEmptyHarborTap,
     this.needs = const [],
+    this.teller,
     this.gifts = const [],
     this.helper,
     this.placing,
@@ -79,6 +80,9 @@ class GlobeView extends StatefulWidget {
 
   /// The buildings of your own village where someone needs you.
   final List<TownNeed> needs;
+
+  /// Whoever has news for you (screens/village_news.dart).
+  final TownTeller? teller;
 
   /// Only this villager is about in your village, by the building they need a
   /// hand at.
@@ -166,6 +170,10 @@ class GlobeView extends StatefulWidget {
 /// among its building words): a ! over it, a button when [onTap] is there.
 /// Villager [who] stands by it, waiting.
 typedef TownNeed = ({int run, String label, String? who, VoidCallback? onTap});
+
+/// Villager [who] has news: they wait by building [run] or the home whose
+/// first square is [home], and [bubble] stands over it.
+typedef TownTeller = ({int? run, int? home, String who, String label, Widget bubble, VoidCallback onTap});
 
 /// Something small standing by a building of your own village ([run], as in
 /// [TownNeed]): a present to open, or a keepsake. [spot] 0 is just right of
@@ -531,6 +539,28 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
   List<Widget> _needBadges(GlobeProjection proj, Size size) {
     final out = <Widget>[], at = <Offset>[];
     if (_landMarks == 0) return out;
+    if (widget.teller case final teller?) {
+      if (_overThing(proj, size, (t) => _isTellersThing(t, teller)) case final top?) {
+        final rect = Rect.fromCenter(center: top.translate(0, -38), width: 76, height: 76);
+        at.add(rect.center);
+        out.add(Positioned.fromRect(
+          rect: rect,
+          child: Opacity(
+            opacity: _landMarks,
+            child: Semantics(
+              button: true,
+              label: teller.label,
+              child: GestureDetector(
+                key: const ValueKey('globe-teller'),
+                behavior: HitTestBehavior.opaque,
+                onTap: teller.onTap,
+                child: ExcludeSemantics(child: teller.bubble),
+              ),
+            ),
+          ),
+        ));
+      }
+    }
     for (final (n, need) in widget.needs.indexed) {
       final badge = _needBadge(proj, size, need, n);
       if (badge == null || at.any((p) => (p - badge.rect.center).distance < 44)) continue;
@@ -538,6 +568,30 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
       out.add(Positioned.fromRect(rect: badge.rect, child: Opacity(opacity: _landMarks, child: badge.child)));
     }
     return out;
+  }
+
+  /// Whether the bubble of [GlobeView.teller] can be seen as [proj] sees it,
+  /// clear of the zoom buttons on the right.
+  bool seesTeller(GlobeProjection proj, TownTeller teller) {
+    final top = _overThing(proj, proj.size, (t) => _isTellersThing(t, teller));
+    return top != null && Rect.fromLTRB(30, 150, proj.size.width - 100, proj.size.height - 110).contains(top);
+  }
+
+  static bool _isTellersThing(TinyThing t, TownTeller who) =>
+      who.run != null ? t.run == who.run : who.home != null && t.block?.cell == who.home;
+
+  // Just above that one of your village's things, on the screen.
+  Offset? _overThing(GlobeProjection proj, Size size, bool Function(TinyThing) which) {
+    for (final v in widget.villages) {
+      if (v.slot != widget.focusSlot) continue;
+      final town = TinyTown.of(v), i = town.things.indexWhere(which);
+      if (i < 0) return null;
+      final k = town.spread(proj), s = standSpot(proj, size, town.place(town.standing(i, proj), k));
+      if (s == null) return null;
+      final tall = s.cell * k * town.things[i].size * (1 + (TinyTown.farBig - 1) * town.far(proj));
+      return s.at.translate(0, -tall * 1.1);
+    }
+    return null;
   }
 
   /// Each of [GlobeView.gifts] on the ground beside its building, once you
@@ -575,13 +629,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
   }
 
   ({Rect rect, Widget child})? _needBadge(GlobeProjection proj, Size size, TownNeed need, int n) {
-    for (final v in widget.villages) {
-      if (v.slot != widget.focusSlot) continue;
-      final town = TinyTown.of(v), i = town.things.indexWhere((t) => t.run == need.run);
-      if (i < 0) return null;
-      final k = town.spread(proj), s = standSpot(proj, size, town.place(town.standing(i, proj), k));
-      if (s == null) return null;
-      final tall = s.cell * k * town.things[i].size * (1 + (TinyTown.farBig - 1) * town.far(proj));
+    if (_overThing(proj, size, (t) => t.run == need.run) case final top?) {
       final badge = Container(
         alignment: Alignment.center,
         decoration: BoxDecoration(
@@ -593,7 +641,7 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
         child: Text('!', textScaler: TextScaler.noScaling, style: WText.number.copyWith(fontSize: 26)),
       );
       return (
-        rect: Rect.fromCenter(center: s.at.translate(0, -tall * 1.1 - 26), width: 48, height: 48),
+        rect: Rect.fromCenter(center: top.translate(0, -26), width: 48, height: 48),
         child: need.onTap == null
             ? IgnorePointer(child: ExcludeSemantics(child: Padding(padding: const EdgeInsets.all(4), child: badge)))
             : Semantics(
@@ -626,6 +674,8 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
       for (final n in widget.needs)
         if (n.who case final who?)
           if (things.indexWhere((t) => t.run == n.run) case final i when i >= 0) who: i,
+      if (widget.teller case final teller?)
+        if (things.indexWhere((t) => _isTellersThing(t, teller)) case final i when i >= 0) teller.who: i,
     };
   }
 

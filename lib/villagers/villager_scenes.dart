@@ -25,6 +25,12 @@ import 'villager_talk.dart' show Trait, traitOf;
 //   {oh}           what the one speaking says to that, by their nature
 // A line with a hole that can't be filled is never said.
 
+/// Of the things that move (topic_words.dart), those you can ride in.
+const kRideWords = {
+  'car', 'bus', 'van', 'jet', 'cab', 'sub', 'bike', 'boat', 'ship', 'sled', 'cart', 'tram', 'taxi', 'raft', //
+  'train', 'truck', 'plane', 'wagon', 'canoe', 'ferry', 'kayak', 'scooter', 'rocket', 'tractor', 'helicopter',
+};
+
 /// What a town has to talk about.
 class TownNews {
   TownNews({Iterable<String> spelled = const [], this.me}) {
@@ -39,14 +45,9 @@ class TownNews {
       'plant': of('plants', const {'WEED', 'BARK', 'STEM', 'ROOT', 'MEADOW', 'FOREST', 'BRANCH', 'GRASS', 'BLOOM', 'SEED', 'MOSS', 'BAMBOO', 'IVY'}),
       'color': of('colors'),
       'thing': of('home', const {'BATH', 'STAIRS', 'BASEMENT', 'ATTIC', 'KITCHEN', 'BEDROOM', 'PORCH', 'WALL', 'FLOOR', 'ROOF', 'GARDEN'}),
-      'ride': [for (final w in of('move')) if (_rides.contains(w)) w],
+      'ride': [for (final w in of('move')) if (kRideWords.contains(w)) w],
     };
   }
-
-  static const _rides = {
-    'car', 'bus', 'van', 'jet', 'cab', 'sub', 'bike', 'boat', 'ship', 'sled', 'cart', 'tram', 'taxi', 'raft', //
-    'train', 'truck', 'plane', 'wagon', 'canoe', 'ferry', 'kayak', 'scooter', 'rocket', 'tractor', 'helicopter',
-  };
 
   /// The player's name, if they have given one.
   final String? me;

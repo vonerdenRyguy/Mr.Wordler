@@ -16,12 +16,13 @@ import '../villagers/villager_look.dart' show ownVillagerHarbor, setVillagerLook
 /// Lets the Villager Album open straight from Home, without opening the
 /// village first: the villagers are read from the saved village and a rename
 /// is written back to it.
-class SavedVillagersHost implements VillagerHost, VillagerHomes, VillagerNews {
+class SavedVillagersHost implements VillagerHost, VillagerHomes, VillagerNews, VillagerHelp {
   SavedVillagersHost({
     required VillageSaveData save,
     required this.level,
     required this.context,
     required this.onFind,
+    required this.onHelp,
   })  : _save = (() {
           ownVillagerHarbor = save.planetSlot ?? 0;
           setVillagerLooks(save.villagers.looks);
@@ -39,6 +40,9 @@ class SavedVillagersHost implements VillagerHost, VillagerHomes, VillagerNews {
 
   /// Opens the village centred on a board cell (the cell as the village shows it).
   final void Function(int cell) onFind;
+
+  /// Opens the village with what a villager needs help with.
+  final void Function(String id) onHelp;
   final IslandMap _map;
   final ValueNotifier<VillagerBook> _book;
   final Map<String, int> _cells;
@@ -70,7 +74,10 @@ class SavedVillagersHost implements VillagerHost, VillagerHomes, VillagerNews {
   }
 
   @override
-  void renameVillager(String id, String name) => _set(_book.value.rename(id, name));
+  void renameVillager(String id, String name, {bool? girl}) {
+    final book = _book.value.rename(id, name);
+    _set(girl == null ? book : book.turn(id, girl: girl));
+  }
 
   @override
   void dressVillager(String id, String look) => _set(_book.value.dress(id, look));
@@ -80,6 +87,12 @@ class SavedVillagersHost implements VillagerHost, VillagerHomes, VillagerNews {
     final cell = _cells[id] ?? _book.value.byId(id)?.cell;
     if (cell != null) onFind(cell);
   }
+
+  @override
+  Future<void> helpVillager(String id) async => onHelp(id);
+
+  @override
+  void spellFor(String id) => findVillager(id);
 
   @override
   void openVillagerCard(String id) => showVillagerCard(context, this, id);

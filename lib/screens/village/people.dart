@@ -152,7 +152,7 @@ extension _People on _InfiniteEstateBodyState {
 
   // [tile]'s villager moves in and gets a name. False: the page has closed.
   Future<bool> _welcome(SpecialTile tile, String word, List<WordRun> runs) async {
-    final names = nameChoicesFor(tile.id, taken: _book.names);
+    final names = nameChoicesFor(tile.id, girl: bornGirl(tile.id), taken: _book.names);
     final villager = Villager(
       id: tile.id,
       name: names.first,
@@ -231,8 +231,9 @@ extension _People on _InfiniteEstateBodyState {
     await _tellStory();
   }
 
-  // A villager tapped in the village: their card also leads to the others.
-  void _meetVillager(String id) => showVillagerCard(context, this, id, onSeeOthers: _openVillagersPage);
+  // A villager tapped in the village: their news first, else their card.
+  void _meetVillager(String id) =>
+      _teller?.teller.id == id ? unawaited(_playNews()) : unawaited(showVillagerCard(context, this, id));
 
   // Outlines through the fog for everything not found yet, and villagers not
   // met yet.
@@ -254,6 +255,7 @@ extension _People on _InfiniteEstateBodyState {
               wish: v.wish?.describe(),
               hearts: v.hearts,
               partner: v.partner,
+              pal: _book.notes.palOf(v.id),
               look: v.look),
       ];
 
@@ -364,7 +366,22 @@ extension _People on _InfiniteEstateBodyState {
         child: Semantics(
           button: true,
           label: '${v.name}, ${isKid(id) ? 'a child. Tap to say hello.' : 'villager. Tap for their wish.'}',
-          child: _sceneOn
+          child: _teller?.teller.id == id
+              ? Stack(clipBehavior: Clip.none, fit: StackFit.expand, children: [
+                  if (_sceneOn)
+                    CustomPaint(painter: _StandingVillager(v.id, v.bestFriend))
+                  else
+                    FittedBox(child: Padding(padding: const EdgeInsets.all(4), child: VillagerFace(id: v.id, name: v.name, size: 44))),
+                  const Align(
+                    alignment: Alignment.topRight,
+                    child: FractionallySizedBox(
+                      widthFactor: .5,
+                      heightFactor: .5,
+                      child: FittedBox(child: Icon(Icons.sms_rounded, color: WColors.coral, shadows: [Shadow(color: WColors.ink, blurRadius: 2)])),
+                    ),
+                  ),
+                ])
+              : _sceneOn
               ? CustomPaint(painter: _StandingVillager(v.id, v.bestFriend))
               : FittedBox(child: Padding(padding: const EdgeInsets.all(4), child: VillagerFace(id: v.id, name: v.name, size: 44, happy: v.bestFriend))),
         ),

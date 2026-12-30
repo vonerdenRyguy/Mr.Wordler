@@ -30,7 +30,8 @@ void main() {
       for (var d = 0; d < 3; d++)
         if (three.nextStory(day.add(Duration(days: d)), emptyHouse: false) case final s?) {s.a, s.b}.join(),
     };
-    expect(pairs, hasLength(3));
+    // (v2 is a girl, the others are boys.)
+    expect(pairs, {'v1v2', 'v2v3'});
     expect(three.asked(day).askedToday(day), isTrue);
     expect(three.asked(day).askedToday(day.add(const Duration(days: 1))), isFalse);
   });

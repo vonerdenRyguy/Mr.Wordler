@@ -521,8 +521,19 @@ void paintTownPerson(Canvas canvas, ui.Image sheet, TownWalker w, Offset foot, d
 
 /// Draws [thing] in front of a picture whose sky ends at [horizon], inside
 /// [box]. The long soft shadow in its picture may lie on the grass, but not on
-/// the sky: up there only what is solid is drawn.
-void paintUnderSky(Canvas canvas, Rect box, double horizon, void Function() thing) {
+/// the sky: up there only what is solid is drawn. [ground] is the shape of the
+/// grass, when that isn't flat.
+void paintUnderSky(Canvas canvas, Rect box, double horizon, void Function() thing, {Path? ground}) {
+  if (ground != null) {
+    canvas.saveLayer(box, _solidOnly);
+    thing();
+    canvas
+      ..restore()
+      ..save()
+      ..clipPath(ground);
+    thing();
+    return canvas.restore();
+  }
   final sky = Rect.fromLTRB(box.left, box.top, box.right, horizon);
   canvas
     ..save()
@@ -550,6 +561,29 @@ void paintTownThing(Canvas canvas, String pic, Offset foot, double px,
   if (sheet == null || !_onSheet(pic)) return;
   _draw(canvas, sheet, [_Quad(pic, foot, px / kLifeUnit, tint: tint.value, mirror: mirror, lean: lean)]);
 }
+
+/// Draws the building or home [pic] by itself, standing at [foot], with what
+/// moves on it: the mill's wheel, the beaver, the snow over an igloo.
+void paintTownBuilding(Canvas canvas, String pic, Offset foot, double px, double time) {
+  final sheet = GlobeArt.loaded?.life;
+  if (sheet == null || !_onSheet(pic)) return;
+  final thing = _Thing(0), over = <_Quad>[], specks = <(Offset, double, double)>[];
+  thing.quads.add(_Quad(pic, foot, px / kLifeUnit));
+  _moving(thing, over, specks, TinyThing.alone(pic), 0, null, foot, px, time, (_) => null);
+  _draw(canvas, sheet, thing.quads);
+  for (final (at, r, o) in specks) {
+    canvas.drawCircle(at, r, Paint()..color = Color.fromRGBO(255, 255, 255, o));
+  }
+  _draw(canvas, sheet, over);
+}
+
+/// How far the picture [pic] reaches from where it stands, in units of its own
+/// size: to the left, up, right and down. Null when there is no such picture.
+Rect? townThingBox(String pic) => switch (kLifeSheet[pic] ?? kDecorSheet[pic]) {
+      (_, _, final w, final h, final ax, final ay) =>
+        Rect.fromLTRB(-ax / kLifeUnit, -ay / kLifeUnit, (w - ax) / kLifeUnit, (h - ay) / kLifeUnit),
+      null => null,
+    };
 
 /// Draws [find] standing at [foot], a unit [px] big. Whoever is stuck waves both
 /// arms and wriggles as [time] goes by, with a "!" over their head. [seen] is
