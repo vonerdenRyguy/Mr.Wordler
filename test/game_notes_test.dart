@@ -53,6 +53,9 @@ void main() {
     expect(news(const GamesNow(bottles: [bottle]), claimed: [bottleClaimKey('b1')]), isEmpty);
     const ana = SlideStep(word: 'FOOL', by: 'ana', at: 0), ben = SlideStep(word: 'FOOD', by: 'ben', at: 0);
     expect(news(GamesNow(slides: [slide(const [ben])])), isEmpty, reason: 'not on it yet');
+    const ask = JoinRequest(
+        uid: 'max', name: 'Max', colorIndex: 2, level: WordLevel.explorer, birthYear: 2000, group: AgeGroup.adult);
+    expect(news(const GamesNow(asks: [ask])).single.title, 'Max wants to join your family!');
     expect(news(GamesNow(slides: [slide(const [ana])])), isEmpty, reason: 'your own step');
     expect(news(GamesNow(slides: [slide(const [ana, ben])])).single.title, 'Ben slid down to FOOD!');
   });

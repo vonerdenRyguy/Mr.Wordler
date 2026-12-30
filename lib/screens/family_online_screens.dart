@@ -56,6 +56,17 @@ Future<bool> _tryOnline(BuildContext context, Future<void> Function() action) as
       );
     }
     return false;
+  } on GoogleSignInBroken {
+    if (context.mounted) {
+      final onIPhone = Theme.of(context).platform == TargetPlatform.iOS;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("Google didn't let you in. "
+              '${onIPhone ? 'Try Continue with Apple.' : 'Type your email below instead: we send you a link to tap.'}'),
+        ),
+      );
+    }
+    return false;
   } catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -674,7 +685,8 @@ class SendCodeButton extends StatelessWidget {
       onPressed: () async {
         await Clipboard.setData(ClipboardData(
           text: 'Join ${family.name} on Mr. Wordler! Open Settings > Family online, '
-              'tap Join with a code, and type ${showFamilyCode(family.code)}.',
+              'tap Join with a code, and type ${showFamilyCode(family.code)}. '
+              'Then tell me, so I can say yes.',
         ));
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -716,13 +728,15 @@ class _JoinFamilyScreenState extends ConsumerState<JoinFamilyScreen> {
       _notFound = false;
     });
     FamilyPreview? found;
-    await _tryOnline(context, () async => found = await ref.read(familyOnlineProvider.notifier).findFamily(code));
+    final reached =
+        await _tryOnline(context, () async => found = await ref.read(familyOnlineProvider.notifier).findFamily(code));
     if (!mounted) return;
     setState(() {
       _busy = false;
       _found = found;
       _foundCode = found == null ? null : code;
-      _notFound = found == null;
+      // No internet is not a wrong code.
+      _notFound = reached && found == null;
     });
   }
 

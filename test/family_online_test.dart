@@ -415,6 +415,58 @@ void main() {
       expect(find.text('Continue with Apple'), findsNothing);
     });
 
+    testWidgets('when Google says no, the app points at the email box, not the internet', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final server = FakeFamilyServer();
+      await tester.pumpWidget(
+          app(server, SignInScreen(now: _now), backend: FakeFamilyBackend(server)..googleBroken = true));
+      await tester.pumpAndSettle();
+      for (final (hint, value) in [('Month', 'March'), ('Year', '2000')]) {
+        await tester.tap(find.text(hint).last, warnIfMissed: false);
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(find.text(value), 200, scrollable: find.byType(Scrollable).last);
+        await tester.tap(find.text(value).last);
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('Continue with Google'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.textContaining('Type your email below instead'), findsOneWidget);
+      expect(find.textContaining('Check the internet'), findsNothing);
+    });
+
+    testWidgets('joining: no internet is not a wrong code; the right code finds the family and asks', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final server = FakeFamilyServer();
+      final (nana, family) = await _nanaStarts(server);
+      final sam = FakeFamilyBackend(server)..googleEmail = 'sam@example.com';
+      await sam.signInWithGoogle();
+      await tester.pumpWidget(app(server, const JoinFamilyScreen(), backend: sam));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), showFamilyCode(family.code).toLowerCase());
+      await tester.pump();
+
+      server.offline = true;
+      await tester.tap(find.text('Find the family'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.textContaining('No family has that code'), findsNothing);
+      expect(find.textContaining('Check the internet'), findsOneWidget);
+
+      server.offline = false;
+      await tester.tap(find.text('Find the family'));
+      await tester.pumpAndSettle();
+      expect(find.text('The Rivera family'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ask to join'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect((await tester.runAsync(() => _latest(nana, family.id)))!.requests, hasLength(1));
+    });
+
     testWidgets('before signing in: what is shared, and that there is no chat', (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 2000));
       addTearDown(() => tester.binding.setSurfaceSize(null));

@@ -6,7 +6,7 @@ import '../fair/fair_controller.dart' show bottleClaimKey;
 import '../fair/helter_skelter.dart' show Slide;
 import '../fair/turn_news.dart';
 import '../online/bridges_online.dart';
-import '../online/family_online_models.dart' show FamilyNote;
+import '../online/family_online_models.dart' show FamilyNote, JoinRequest;
 import '../online/posts_online.dart';
 import '../online/tugs_online.dart';
 import '../online/family_online_controller.dart' show FamilyOnlineController;
@@ -26,6 +26,7 @@ class GamesNow {
     this.posts = const [],
     this.bottles = const [],
     this.slides = const [],
+    this.asks = const [],
   });
 
   final List<OnlineTug> tugs;
@@ -33,12 +34,15 @@ class GamesNow {
   final List<OnlinePost> posts;
   final List<FamilyNote> bottles;
   final List<Slide> slides;
+
+  /// People asking to join the family; only a grown-up's phone has any.
+  final List<JoinRequest> asks;
 }
 
 /// One piece of news. [key] is told once; a newer one about the same [game]
 /// takes the older one's place on the phone.
 class GameNote {
-  const GameNote({required this.key, required this.game, required this.title, required this.body, required this.who, this.scene = false});
+  const GameNote({required this.key, required this.game, required this.title, required this.body, required this.who, this.scene = false, this.where = 'It waits for you in Games.'});
 
   final String key;
   final String game;
@@ -50,6 +54,9 @@ class GameNote {
 
   /// Home has a scene for it.
   final bool scene;
+
+  /// Where to find it, for the strip shown while the app is open.
+  final String where;
 
   /// Its number on the phone, clear of the reminders' (0 to 69, and 999).
   int get id => 1000 + game.codeUnits.fold(7, (h, c) => (h * 31 + c) % 100000);
@@ -67,6 +74,16 @@ List<GameNote> gameNotes({
   required Player? Function(String uid) member,
 }) =>
     [
+      // They can do nothing until a grown-up says yes, so it is news.
+      for (final a in now.asks)
+        GameNote(
+          key: 'join:${a.uid}',
+          game: 'join:${a.uid}',
+          who: Player(id: a.uid, name: a.name, colorIndex: a.colorIndex),
+          title: '${a.name} wants to join your family!',
+          body: 'Open the Family tab to say yes or not now.',
+          where: 'Open the Family tab to say yes.',
+        ),
       for (final b in now.bottles)
         if (b.to == uid && !claimed.contains(bottleClaimKey(b.id)))
           if (member(b.from) case final who?)

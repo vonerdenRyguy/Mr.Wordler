@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../fair/bottle_words.dart' show BottleResult;
@@ -116,7 +117,14 @@ class FirebaseFamilyBackend implements FamilyBackend {
     final google = GoogleSignIn(scopes: const ['email']);
     // Always show the account chooser, so each player picks their own.
     await google.signOut();
-    final picked = await google.signIn();
+    final GoogleSignInAccount? picked;
+    try {
+      picked = await google.signIn();
+    } on PlatformException catch (e) {
+      if (e.code == GoogleSignIn.kNetworkError) rethrow;
+      debugPrint('Google sign-in: $e');
+      throw const GoogleSignInBroken();
+    }
     if (picked == null) return null;
     final tokens = await picked.authentication;
     await google.signOut();
@@ -284,18 +292,29 @@ class FirebaseFamilyBackend implements FamilyBackend {
   @override
   Stream<RequestStatus> watchRequest(String familyId) async* {
     final uid = _uid;
-    await for (final snap in _request(familyId, uid).snapshots()) {
-      if (snap.exists) {
+    await for (final snap in _request(familyId, uid).snapshots(includeMetadataChanges: true)) {
+      // Without internet the phone only knows what it kept, which may not be
+      // the request: that is no answer.
+      if (snap.exists || snap.metadata.isFromCache) {
         yield RequestStatus.waiting;
         continue;
       }
       // The request is gone: either a grown-up said yes (and we can now
       // read our member page) or they said not now.
-      try {
-        final member = await _member(familyId, uid).get();
-        yield member.exists ? RequestStatus.accepted : RequestStatus.declined;
-      } on FirebaseException {
-        yield RequestStatus.declined;
+      for (var tries = 1;; tries++) {
+        try {
+          final member = await _member(familyId, uid).get(const GetOptions(source: Source.server));
+          yield member.exists ? RequestStatus.accepted : RequestStatus.declined;
+          break;
+        } on FirebaseException catch (e) {
+          // Only a member may read the page, so being refused means "not now".
+          // Anything else is the internet: ask again.
+          if (e.code == 'permission-denied') {
+            yield RequestStatus.declined;
+            break;
+          }
+          await Future<void>.delayed(Duration(seconds: min(30, 2 * tries)));
+        }
       }
     }
   }
@@ -937,7 +956,13 @@ class FirebaseFamilyBackend implements FamilyBackend {
       get(_notes(fid).where('kind', isEqualTo: 'bottle')),
       get(_slides(fid)),
     ).wait;
+    // Only grown-ups may read who asks to join; anyone else has none.
+    var asks = const <JoinRequest>[];
+    try {
+      asks = [for (final d in (await get(_family(fid).collection('requests'))).docs) _toRequest(d)];
+    } on FirebaseException catch (_) {}
     return GamesNow(
+      asks: asks,
       tugs: [for (final d in tugs.docs) if (_toTug(d) case final t?) t],
       bridges: [for (final d in bridges.docs) if (_toBridge(d) case final b?) b],
       posts: [for (final d in posts.docs) if (_toPost(d) case final p?) p],
