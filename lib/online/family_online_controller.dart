@@ -1424,9 +1424,13 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
         case RequestStatus.waiting:
           break;
         case RequestStatus.accepted:
-          await _backend!.saveProfile(familyId: family.familyId);
           _watchFamily(family.familyId);
           await _save();
+          try {
+            await _backend!.saveProfile(familyId: family.familyId);
+          } catch (_) {
+            // Offline: this phone knows its family all the same.
+          }
         case RequestStatus.declined:
           _requestSub?.cancel();
           _requestSub = null;

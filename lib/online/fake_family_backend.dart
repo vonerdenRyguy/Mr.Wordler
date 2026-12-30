@@ -117,9 +117,13 @@ class FakeFamilyBackend implements FamilyBackend {
 
   bool _isAdult(_FakeFamily f) => f.members[_uid]?.adult ?? false;
 
+  /// Set to have Google turn everyone down, internet or not.
+  bool googleBroken = false;
+
   @override
   Future<OnlineAccount?> signInWithGoogle() async {
     server._check();
+    if (googleBroken) throw const GoogleSignInBroken();
     final email = googleEmail;
     if (email == null) return null;
     final uid = server._uidByEmail.putIfAbsent(email, () => server.newId('u'));

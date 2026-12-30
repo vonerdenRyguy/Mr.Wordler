@@ -69,6 +69,12 @@ class OtherSignInNeeded implements Exception {
   const OtherSignInNeeded();
 }
 
+/// Google itself turned the sign-in down, with the internet working: the app's
+/// key isn't the one saved in Firebase, or the phone has no Google services.
+class GoogleSignInBroken implements Exception {
+  const GoogleSignInBroken();
+}
+
 class OnlineAccount {
   const OnlineAccount({required this.uid, required this.method, this.email});
 

@@ -154,6 +154,7 @@ class _GameNotesWatchState extends ConsumerState<GameNotesWatch> {
         posts: online.posts,
         bottles: online.bottles,
         slides: online.slides,
+        asks: family.requests,
       ),
       claimed: ref.read(fairProvider).claimed,
       member: (id) => family.member(id) == null ? null : familyPlayer(online, id),
@@ -271,7 +272,7 @@ class _GameBannerState extends State<_GameBanner> with SingleTickerProviderState
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(widget.note.title, style: WText.bodyBold),
-                  Text('It waits for you in Games.', style: WText.label),
+                  Text(widget.note.where, style: WText.label),
                 ]),
               ),
             ]),

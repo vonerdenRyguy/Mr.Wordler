@@ -1035,7 +1035,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       _requestsSeen = requests;
     }
     if (requests < _requestsSeen) _requestsSeen = requests;
-    final unseen = newNotes.difference(_tabSeen).length + requests - _requestsSeen;
+    // Someone waiting to be let in counts until a grown-up has answered.
+    final asking = onlineFamily?.requests.length ?? 0;
+    final unseen = newNotes.difference(_tabSeen).length + requests - _requestsSeen + asking;
     final facts = TipFacts(
       buildings: _village?.buildings,
       waitingFromFamily: unseen,
