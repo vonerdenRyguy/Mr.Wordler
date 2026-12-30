@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../fair/bottle_words.dart' show BottleResult;
@@ -80,6 +81,8 @@ class FirebaseFamilyBackend implements FamilyBackend {
   DocumentReference<Map<String, dynamic>> _code(String code) => _db.collection('codes').doc(code);
   DocumentReference<Map<String, dynamic>> _profile(String uid) => _db.collection('users').doc(uid);
 
+  static bool _byApple(User u) => u.providerData.any((p) => p.providerId == 'apple.com');
+
   OnlineAccount? _toAccount(User? u) {
     if (u == null) return null;
     final SignInMethod method;
@@ -87,6 +90,8 @@ class FirebaseFamilyBackend implements FamilyBackend {
       method = SignInMethod.child;
     } else if (u.providerData.any((p) => p.providerId == 'google.com')) {
       method = SignInMethod.google;
+    } else if (_byApple(u)) {
+      method = SignInMethod.apple;
     } else {
       method = SignInMethod.email;
     }
@@ -124,6 +129,38 @@ class FirebaseFamilyBackend implements FamilyBackend {
     if (credential == null) return null;
     final result = await _auth.signInWithCredential(credential);
     return _toAccount(result.user);
+  }
+
+  /// Apple's own sheet, which Firebase opens itself. Null when the person
+  /// backed out. Asks for the email (Apple lets them hide it) and no name.
+  Future<UserCredential?> _appleSheet() async {
+    try {
+      return await _auth.signInWithProvider(AppleAuthProvider().addScope('email'));
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'canceled') return null;
+      if (e.code == 'account-exists-with-different-credential') throw const OtherSignInNeeded();
+      rethrow;
+    }
+  }
+
+  @override
+  Future<OnlineAccount?> signInWithApple() async => _toAccount((await _appleSheet())?.user);
+
+  /// Signs [user] in with Apple once more before the account goes: Apple wants
+  /// its own side ended too, and that takes a code only the sheet gives.
+  ///
+  /// Not reauthenticateWithProvider: in firebase_auth 5.4 that one always
+  /// checks the phone's first player, and stays stuck after "Cancel".
+  Future<String?> _appleAgain(User user) async {
+    final again = await _appleSheet();
+    if (again == null) throw const RecentSignInNeeded();
+    if (again.user?.uid != user.uid) {
+      // Another Apple account: undo it, and delete nothing of the first one.
+      if (again.additionalUserInfo?.isNewUser ?? false) await again.user?.delete();
+      await _auth.signOut();
+      throw const RecentSignInNeeded();
+    }
+    return again.additionalUserInfo?.authorizationCode;
   }
 
   ActionCodeSettings get _linkSettings => ActionCodeSettings(
@@ -1066,8 +1103,13 @@ class FirebaseFamilyBackend implements FamilyBackend {
 
   @override
   Future<void> deleteAccount(String? familyId) async {
-    final user = _auth.currentUser;
+    var user = _auth.currentUser;
     if (user == null) return;
+    String? appleCode;
+    if (_byApple(user)) {
+      appleCode = await _appleAgain(user);
+      user = _auth.currentUser!;
+    }
     // Firebase only deletes an account that signed in a few minutes ago.
     // Check that first, so a cancelled Google sheet can't leave the family
     // closed and the profile gone with the account still there.
@@ -1092,6 +1134,15 @@ class FirebaseFamilyBackend implements FamilyBackend {
       }
     }
     await _profile(user.uid).delete();
+    if (appleCode != null) {
+      try {
+        await _auth.revokeTokenWithAuthorizationCode(appleCode);
+      } catch (e) {
+        // Needs Apple's key in the Firebase console (docs/IPHONE.md). The
+        // account here is deleted either way.
+        debugPrint('Apple sign-in not ended: $e');
+      }
+    }
     try {
       await user.delete();
     } on FirebaseAuthException catch (e) {

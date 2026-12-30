@@ -96,6 +96,8 @@ class FakeFamilyBackend implements FamilyBackend {
 
   /// What the Google sheet hands back next (null: the person backs out).
   String? googleEmail = 'grownup@example.com';
+  /// What Apple's sheet hands back next (null: the person backs out).
+  String? appleEmail = 'x1y2@privaterelay.appleid.com';
   String? lastEmailLinkSentTo;
 
   @override
@@ -122,6 +124,15 @@ class FakeFamilyBackend implements FamilyBackend {
     if (email == null) return null;
     final uid = server._uidByEmail.putIfAbsent(email, () => server.newId('u'));
     return _account = OnlineAccount(uid: uid, method: SignInMethod.google, email: email);
+  }
+
+  @override
+  Future<OnlineAccount?> signInWithApple() async {
+    server._check();
+    final email = appleEmail;
+    if (email == null) return null;
+    final uid = server._uidByEmail.putIfAbsent(email, () => server.newId('u'));
+    return _account = OnlineAccount(uid: uid, method: SignInMethod.apple, email: email);
   }
 
   @override
