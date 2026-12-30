@@ -18,6 +18,7 @@ import 'package:namer_app/portfolio/portfolio_controller.dart';
 import 'package:namer_app/util/theme_notifier.dart';
 import 'package:namer_app/village/village_save.dart';
 import 'package:namer_app/villagers/garden_job.dart';
+import 'package:namer_app/dictionary/word_list.dart';
 import 'package:namer_app/villagers/catch_up.dart';
 import 'package:namer_app/villagers/town_story.dart';
 import 'package:namer_app/screens/villagers_screens.dart';
@@ -39,6 +40,8 @@ const _village = [
 
 void main() {
   setUpAll(loadAppFonts);
+  // (Loaded once and shared: begun inside one test, the next would wait forever.)
+  setUpAll(loadWordList);
   final shots = Platform.environment['SHOTS'] == '1';
 
   Future<void> wait(WidgetTester tester, [int times = 10]) async {
@@ -125,6 +128,7 @@ void main() {
 
   Future<void> toPlanetFromWords(WidgetTester tester) async {
     await until(tester, find.byKey(const ValueKey('words-planet')));
+    await wait(tester, 4); // (the page has slid in)
     await tester.tap(find.byKey(const ValueKey('words-planet')));
     await wait(tester);
   }

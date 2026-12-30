@@ -177,7 +177,18 @@ extension _Saving on _InfiniteEstateBodyState {
     await _takeGifts();
     await _takeFairHearts();
     if (widget.openVillagers && mounted) _openVillagersPage();
-    if (widget.helpFor case final id? when mounted) unawaited(_inTurn(() => helpVillager(id)));
+    if (widget.helpFor case final id? when mounted) unawaited(_inTurn(() => _helpOnArrival(id)));
+  }
+
+  // "Let's go!" from outside the village: once the planet has flown here and
+  // everyone's requests are read (at once, mostly).
+  Future<void> _helpOnArrival(String id) async {
+    bool ready() => !_planetBusy && !_computingStructures && _openAsks().any((a) => a.who?.id == id);
+    for (var i = 0; i < 60 && !ready(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      if (!mounted) return;
+    }
+    await helpVillager(id);
   }
 
   void _showLooseNote() {
