@@ -14,7 +14,7 @@ Only the account's owner can do these steps, after Apple says yes to the sign-up
 ### 1. Tell Apple about the game
 
 1. Go to developer.apple.com/account and open **Identifiers**. Press **+**, pick **App IDs**, then **App**.
-2. Description: `Mr Wordler`. Bundle ID: **Explicit**, `com.wordler.mrwordler`. Tick nothing else. Press **Register**.
+2. Description: `Mr Wordler`. Bundle ID: **Explicit**, `com.wordler.mrwordler`. In the list, tick only **Sign In with Apple**. Press **Register**.
 3. Go to appstoreconnect.apple.com, open **Apps**, press **+** and **New App**: iOS, the name, English, that bundle ID, and any SKU (`mrwordler`).
 
 ### 2. Make the key GitHub signs with
@@ -37,6 +37,16 @@ On github.com, open the project, then **Settings > Secrets and variables > Actio
 
 `IOS_GOOGLE_SERVICE_INFO` (family online) is there already.
 
+### 4. Switch on "Continue with Apple"
+
+Without this the button is there but signing in fails.
+
+1. On developer.apple.com/account, open **Keys**, press **+**, name it `Sign in`, tick **Sign In with Apple**, press **Configure** and pick the game. Download that `.p8` file too (also only once) and note its Key ID.
+2. Open **Identifiers**, press **+**, pick **Services IDs**: description `Mr Wordler sign in`, identifier `com.wordler.mrwordler.signin`. Open it, tick **Sign In with Apple**, press **Configure**: the game as the primary App ID, the domain `mr-wordler.firebaseapp.com`, and the return URL `https://mr-wordler.firebaseapp.com/__/auth/handler`.
+3. In the Firebase console, open **Authentication > Sign-in method > Add new provider > Apple**. Switch it on and fill in the Services ID, the Team ID, this Key ID and all the text of this key.
+
+Signing in works with just the switch. The other boxes are for "Delete my account": Apple wants its own side ended too, and that needs the key.
+
 ## TestFlight: send a new version
 
 1. On github.com, open **Actions**, pick **iPhone build**, press **Run workflow**, tick **Send to TestFlight** and press the green button. It takes about 20 minutes.
@@ -47,8 +57,9 @@ On github.com, open the project, then **Settings > Secrets and variables > Actio
 
 ## Before friends can get it (Apple's review)
 
-- **Another way to sign in.** Apple's rule 4.8: a game with "Continue with Google" must also offer a sign-in that can hide your email, such as Sign in with Apple. Not built yet.
-- **A privacy page** that opens on the web (`firebase/hosting/privacy`, not put online yet).
+- **Sign in with Apple** (rule 4.8: a game with "Continue with Google" must also offer a sign-in that can hide your email). Built 2026-12-30, iPhones only, never tried on a real iPhone. Try it before the review: sign in, back out of the sheet, sign out and in again, and delete the account.
+- Someone who signs in with Apple can't yet sign in on an Android phone.
+- **A privacy page** that opens on the web (`firebase/hosting/privacy`, still a draft and not put online). It should also say the game can delete an account itself (Account page).
 
 ## The free way (7 days at a time)
 
