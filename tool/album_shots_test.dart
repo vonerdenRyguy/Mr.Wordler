@@ -13,6 +13,7 @@ import 'package:namer_app/screens/villager_album.dart';
 import 'package:namer_app/screens/villagers_screens.dart';
 import 'package:namer_app/settings/word_level.dart';
 import 'package:namer_app/ui/tokens.dart';
+import 'package:namer_app/villagers/families.dart';
 import 'package:namer_app/villagers/town_story.dart';
 import 'package:namer_app/villagers/village_book.dart';
 import 'package:namer_app/villagers/wish.dart';
@@ -61,6 +62,10 @@ void main() {
   for (final (name, size, text, show) in <(String, Size, double, void Function(BuildContext)?)>[
     ('page', const Size(411, 1100), 1.15, null),
     ('card', const Size(411, 891), 1.15, (c) => showVillagerCard(c, _Host(map, ValueNotifier(book)), a)),
+    ('card-kid', const Size(411, 891), 1.15, (c) => showVillagerCard(c, _Host(map, ValueNotifier(book.pair(a, b, DateTime(2026)))), a)),
+    ('card-small', const Size(360, 640), 1.7, (c) => showVillagerCard(c, _Host(map, ValueNotifier(book)), vs[2].id)),
+    ('rename', const Size(411, 891), 1.15, (c) => showRenameVillager(c, book.byId(vs[2].id)!, canTurn: true)),
+    ('naming', const Size(411, 891), 1.15, (c) => showDialog<String>(context: c, builder: (_) => NameVillagerDialog(villager: book.byId(vs[2].id)!, choices: const ['Mabel', 'Rosie', 'Nova', 'Ivy']))),
     ('packing', const Size(411, 891), 1.15, (c) => showPacking(c, vs[6].id, 'CAT')),
     ('heart', const Size(411, 891), 1.15, (c) => showNewHeart(c, zed)),
     ('ask', const Size(411, 891), 1.15, (c) => showStoryStart(c, zed, ju, story)),

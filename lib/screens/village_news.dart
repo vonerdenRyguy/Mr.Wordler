@@ -15,6 +15,7 @@ import '../villagers/catch_up.dart';
 import '../villagers/village_book.dart';
 import '../villagers/villager_look.dart' show Hearts;
 import 'news_painter.dart';
+import 'say_bubble.dart';
 import 'villager_figure.dart';
 
 // The little movie a villager tells the news with (spec-45): a few pictures
@@ -53,9 +54,6 @@ class _Iris extends CustomClipper<Path> {
   @override
   bool shouldReclip(_Iris old) => old.open != open || old.from != from;
 }
-
-/// What is said about [v]: pink for a girl, blue for a boy.
-Color sayColor(Villager v) => v.girl ? const Color(0xFFB0376A) : const Color(0xFF23669E);
 
 class VillageNewsScreen extends ConsumerStatefulWidget {
   const VillageNewsScreen({super.key, required this.news});
@@ -188,7 +186,7 @@ class _VillageNewsScreenState extends ConsumerState<VillageNewsScreen> with Sing
                       // They say thank you once it is in their hands.
                       wait: _chosen != null && !_chosen!.play ? 1100 : 0,
                       from: Alignment(cast.speakerX * 2 - 1, 1),
-                      child: _Bubble(by: _by, text: _text, tail: cast.speakerX, onSpeak: _readAloud),
+                      child: SayBubble(by: _by, text: _text, tail: cast.speakerX, onSpeak: _readAloud),
                     ),
                     if (word != null) ...[const SizedBox(height: 4), _WordTiles(word, clock: _clock)],
                     const Spacer(),
@@ -289,85 +287,6 @@ class _Pop extends StatelessWidget {
           ),
           child: child,
         );
-}
-
-class _Bubble extends StatelessWidget {
-  const _Bubble({required this.by, required this.text, required this.tail, required this.onSpeak});
-  final Villager by;
-  final String text;
-
-  /// Where it points, from 0 (left) to 1.
-  final double tail;
-  final VoidCallback onSpeak;
-
-  @override
-  Widget build(BuildContext context) => CustomPaint(
-        painter: _BubblePainter(tail),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 10, 6, 14 + _BubblePainter.tailHigh),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Semantics(
-                  liveRegion: true,
-                  label: '${by.name}: $text',
-                  excludeSemantics: true,
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(by.name, style: WText.label.copyWith(fontSize: 18, color: sayColor(by))),
-                    const SizedBox(height: 2),
-                    Text(text, key: const ValueKey('news-text'), style: WText.heading.copyWith(fontSize: 26, height: 1.18)),
-                  ]),
-                ),
-              ),
-            ),
-            Semantics(
-              button: true,
-              label: 'Read it to me',
-              child: InkResponse(
-                key: const ValueKey('news-speak'),
-                radius: 28,
-                onTap: onSpeak,
-                child: const SizedBox(width: 48, height: 48, child: Icon(Icons.volume_up_rounded, size: 30, color: WColors.ink)),
-              ),
-            ),
-          ]),
-        ),
-      );
-}
-
-class _BubblePainter extends CustomPainter {
-  const _BubblePainter(this.tail);
-  final double tail;
-  static const tailHigh = 20.0;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final box = Rect.fromLTWH(0, 0, size.width, size.height - tailHigh);
-    final x = (size.width * tail).clamp(44.0, size.width - 44);
-    final shape = Path.combine(
-      PathOperation.union,
-      Path()..addRRect(RRect.fromRectAndRadius(box, const Radius.circular(24))),
-      Path()
-        ..moveTo(x - 16, box.bottom - 2)
-        ..lineTo(x + (tail < .5 ? -4 : 4), size.height)
-        ..lineTo(x + 16, box.bottom - 2)
-        ..close(),
-    );
-    canvas
-      ..drawPath(shape.shift(const Offset(0, 4)), Paint()..color = const Color(0x333B2A1E))
-      ..drawPath(shape, Paint()..color = WColors.white)
-      ..drawPath(
-          shape,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 3
-            ..strokeJoin = StrokeJoin.round
-            ..color = WColors.ink);
-  }
-
-  @override
-  bool shouldRepaint(_BubblePainter old) => old.tail != tail;
 }
 
 // The word you spelled, its tiles dropping in one after the other.
@@ -517,3 +436,75 @@ class _NewsPillState extends State<NewsPill> with SingleTickerProviderStateMixin
       );
 }
 
+
+/// Over the building where [teller] waits with news: their own face in a
+/// speech bubble, bobbing gently.
+class TellerBubble extends StatefulWidget {
+  const TellerBubble({super.key, required this.teller, this.still = false});
+
+  final Villager teller;
+  final bool still;
+
+  @override
+  State<TellerBubble> createState() => _TellerBubbleState();
+}
+
+class _TellerBubbleState extends State<TellerBubble> with SingleTickerProviderStateMixin {
+  late final _bob = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.still && !Platform.environment.containsKey('FLUTTER_TEST')) _bob.repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _bob.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _bob,
+        builder: (_, child) => Transform.translate(offset: Offset(0, -5 * Curves.easeInOut.transform(_bob.value)), child: child),
+        child: CustomPaint(
+          painter: const _RoundBubble(),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(9, 7, 9, 17),
+            child: FittedBox(child: VillagerFace(id: widget.teller.id, name: widget.teller.name, size: 52, happy: widget.teller.bestFriend)),
+          ),
+        ),
+      );
+}
+
+class _RoundBubble extends CustomPainter {
+  const _RoundBubble();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = size.width / 2 - 3, mid = Offset(size.width / 2, r + 2);
+    final shape = Path.combine(
+      PathOperation.union,
+      Path()..addOval(Rect.fromCircle(center: mid, radius: r)),
+      Path()
+        ..moveTo(mid.dx - 10, mid.dy + r - 5)
+        ..lineTo(mid.dx, size.height)
+        ..lineTo(mid.dx + 10, mid.dy + r - 5)
+        ..close(),
+    );
+    canvas
+      ..drawPath(shape.shift(const Offset(0, 2)), Paint()..color = const Color(0x553B2A1E))
+      ..drawPath(shape, Paint()..color = WColors.white)
+      ..drawPath(
+          shape,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3
+            ..strokeJoin = StrokeJoin.round
+            ..color = WColors.ink);
+  }
+
+  @override
+  bool shouldRepaint(_RoundBubble oldDelegate) => false;
+}

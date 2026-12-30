@@ -18,6 +18,9 @@ import 'package:namer_app/portfolio/portfolio_controller.dart';
 import 'package:namer_app/util/theme_notifier.dart';
 import 'package:namer_app/village/village_save.dart';
 import 'package:namer_app/villagers/garden_job.dart';
+import 'package:namer_app/villagers/catch_up.dart';
+import 'package:namer_app/villagers/town_story.dart';
+import 'package:namer_app/screens/villagers_screens.dart';
 import 'package:namer_app/villagers/village_book.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -59,7 +62,7 @@ void main() {
   }
 
   Future<void> open(WidgetTester tester,
-      {String level = 'explorer', int hearts = 1, int part = 0, Map<String, Object>? garden, double text = 1, bool people = true,
+      {String level = 'explorer', int hearts = 1, int part = 0, Map<String, Object>? garden, double text = 1, bool people = true, bool news = false,
       List<(String, int, int, bool)> village = _village, List<String> also = const []}) async {
     final board = List<String?>.filled(_n * _n, null), used = <int>{};
     for (final (w, r, c, down) in village) {
@@ -95,7 +98,7 @@ void main() {
         regionsDone: const {0, 1, 2, 3, 4, 5, 6, 7},
         villagers: VillagerBook([if (people) Villager(id: 'v3', name: 'Pip', cell: used.first, hearts: hearts, part: part),
           for (final (i, n) in also.indexed) Villager(id: 'v${4 + i}', name: n, cell: used.last),
-        ]),
+        ], news ? const TownNotes() : const TownNotes(news: NewsMemory(on: '2999-01-01'))),
         cleared: FogMap.empty().clearAround(used.toList(), radius: 6).toBase64(),
       ).toJson()),
     });
@@ -120,12 +123,16 @@ void main() {
     }
   }
 
-  Future<void> toPlanet(WidgetTester tester) async {
-    await tester.tap(find.byKey(const ValueKey('home-build')));
-    await wait(tester);
+  Future<void> toPlanetFromWords(WidgetTester tester) async {
     await until(tester, find.byKey(const ValueKey('words-planet')));
     await tester.tap(find.byKey(const ValueKey('words-planet')));
     await wait(tester);
+  }
+
+  Future<void> toPlanet(WidgetTester tester) async {
+    await tester.tap(find.byKey(const ValueKey('home-build')));
+    await wait(tester);
+    await toPlanetFromWords(tester);
   }
 
   Future<void> tap(WidgetTester tester, Finder f) async {
@@ -142,6 +149,40 @@ void main() {
     await tap(tester, piece(p));
     await tap(tester, find.text('Plant it'));
   }
+
+  testWidgets('news waits as a bubble by the newest building, and plays once', (tester) async {
+    await open(tester, news: true, also: const ['Nova']);
+    await tester.tap(find.byKey(const ValueKey('home-build')));
+    await wait(tester);
+    // In Words: the pill.
+    await until(tester, find.byKey(const ValueKey('news-pill')));
+    await shot(tester, 'news-words');
+    await toPlanetFromWords(tester);
+    await until(tester, find.byKey(const ValueKey('globe-teller')));
+    await shot(tester, 'news-planet');
+    expect(find.byKey(const ValueKey('news-pill')), findsNothing, reason: 'the bubble says it already');
+    await tap(tester, find.byKey(const ValueKey('globe-teller')));
+    await wait(tester);
+    expect(find.text('When I have a bubble, tap me. I tell you the news!'), findsOneWidget);
+    await shot(tester, 'news-1');
+    await tap(tester, find.byKey(const ValueKey('news-next')));
+    await shot(tester, 'news-2');
+    await tap(tester, find.byKey(const ValueKey('news-next')));
+    // The choice: a tap beside it goes nowhere.
+    await tap(tester, find.byKey(const ValueKey('news-next')));
+    expect(find.byKey(const ValueKey('news-gift-flowers')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('news-gift-flowers')));
+    await tap(tester, find.byKey(const ValueKey('news-next')));
+    await wait(tester);
+    expect(find.byKey(const ValueKey('news-next')), findsNothing);
+    expect(find.byKey(const ValueKey('news-pill')), findsNothing);
+    final host = tester.state(find.byWidgetPredicate((w) => '${w.runtimeType}' == '_InfiniteEstateBody')) as VillagerHost;
+    final notes = host.villagerBook.value.notes;
+    expect(notes.arePals('v3', 'v4'), isTrue);
+    expect(notes.news!.pick!.gift, 'flowers');
+    expect(notes.news!.things, containsPair('GARDEN', 1));
+    expect(tester.takeException(), isNull);
+  });
 
   for (final text in const [1.0, 1.15, 1.6]) {
     testWidgets('a whole garden job at text size $text', (tester) async {

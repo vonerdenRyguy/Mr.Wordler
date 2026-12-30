@@ -85,6 +85,7 @@ extension _Planet on _InfiniteEstateBodyState {
     switch (hit) {
       case StreetVillager(:final id):
         // Whoever waits by a building is there for that.
+        if (_teller?.teller.id == id) return unawaited(_playNews());
         final ask = _openAsks().where((a) => a.who?.id == id).firstOrNull;
         ask == null ? _meetVillager(id) : _openAsk(ask.word);
       case StreetBuilding(:final run):
@@ -202,9 +203,12 @@ extension _Planet on _InfiniteEstateBodyState {
                 onGroundTap: _placing == null ? null : _tryPlace,
                 helper: _helper,
                 news: _restoring ? null : townNews,
+                teller: _tellerNow(),
                 needs: [
                   if (!_planetBusy && _placing == null)
                     for (final a in _openAsks())
+                      // (One thing at a time: first their news.)
+                      if (_teller == null || a.who?.id != _teller!.teller.id)
                       (
                         run: a.run,
                         who: a.who?.id,
@@ -256,6 +260,12 @@ extension _Planet on _InfiniteEstateBodyState {
                 ),
                 const SizedBox(width: WSize.tapTarget),
               ]),
+              // The way to the news, while their bubble is out of sight.
+              if (_tellerNow() case final teller?
+                  when proj.centerLat >= kCarnivalNear && !(_globe.currentState?.seesTeller(proj, teller) ?? true)) ...[
+                const SizedBox(height: WSize.gap2),
+                _newsPill(),
+              ],
               const Spacer(),
               if (!near && proj.centerLat < kCarnivalNear)
                 CarnivalBottom(

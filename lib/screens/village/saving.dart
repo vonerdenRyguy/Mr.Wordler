@@ -171,6 +171,7 @@ extension _Saving on _InfiniteEstateBodyState {
     await _refreshScore();
     // Left already, before the village finished loading.
     if (!mounted) return;
+    _lookForNews();
     // The family sees this player is playing (spec-19).
     unawaited(ref.read(familyOnlineProvider.notifier).markSeen());
     await _takeGifts();

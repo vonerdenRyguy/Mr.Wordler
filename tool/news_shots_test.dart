@@ -7,12 +7,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/letterra/globe_art.dart';
 import 'package:namer_app/letterra/planet.dart';
+import 'package:namer_app/letterra/town_layer.dart';
+import 'package:namer_app/letterra/town_life.dart';
 import 'package:namer_app/people/person_view.dart' show PeopleArt;
 import 'package:namer_app/screens/news_painter.dart';
 import 'package:namer_app/screens/village_news.dart';
 import 'package:namer_app/ui/tokens.dart';
 import 'package:namer_app/villagers/catch_up.dart';
 import 'package:namer_app/villagers/village_book.dart';
+import 'package:namer_app/villagers/villager_look.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test/widget_test.dart' show loadAppFonts;
@@ -108,9 +111,24 @@ void main() {
     });
   }
 
-  // Every hairstyle from all sides, to see the new ones.
-  testWidgets('things', (tester) async {
+  // The girls' hair from all sides.
+  testWidgets('hair', (tester) async {
     expect(townThingsMissing(), isEmpty);
+    await tester.runAsync(() async {
+      final rec = ui.PictureRecorder(), canvas = Canvas(rec);
+      canvas.drawColor(const Color(0xFF9BD46A), BlendMode.src);
+      const poses = ['idle_f', 'idle_q', 'idle_s', 'idle_b', 'walk_s3', 'wave_f1', 'cheer_f1', 'ear_f2', 'bend_q2', 'rest_f1', 'rest_b0', 'sit_s1', 'dance_f2', 'dance_f5', 'hold_q', 'pair_q1'];
+      for (final (row, hair) in const [VillagerHair.pigtails, VillagerHair.bow, VillagerHair.long].indexed) {
+        setVillagerLooks({'v1': VillagerLook.born('v1', harbor: 0).copyWith(hair: hair).key});
+        for (final (col, pose) in poses.indexed) {
+          paintTownPerson(canvas, GlobeArt.loaded!.life, TownWalker.standing(const TownFolk(id: 'v1', name: ''), pose: pose),
+              Offset(75 + col * 135, 170 + row * 180), 140, 0);
+        }
+      }
+      setVillagerLooks(const {});
+      final data = await (await rec.endRecording().toImage(2180, 560)).toByteData(format: ui.ImageByteFormat.png);
+      File('build/shots/news-hair.png').writeAsBytesSync(data!.buffer.asUint8List());
+    });
   });
 }
 

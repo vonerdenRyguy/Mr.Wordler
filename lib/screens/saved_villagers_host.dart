@@ -70,7 +70,10 @@ class SavedVillagersHost implements VillagerHost, VillagerHomes, VillagerNews {
   }
 
   @override
-  void renameVillager(String id, String name) => _set(_book.value.rename(id, name));
+  void renameVillager(String id, String name, {bool? girl}) {
+    final book = _book.value.rename(id, name);
+    _set(girl == null ? book : book.turn(id, girl: girl));
+  }
 
   @override
   void dressVillager(String id, String look) => _set(_book.value.dress(id, look));

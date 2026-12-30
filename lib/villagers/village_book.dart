@@ -253,6 +253,16 @@ class VillagerBook {
           villager.copyWith(girl: villager.girl, look: villager.look ?? VillagerLook.of(villager.id).key),
         ], notes);
 
+  /// [id] is a girl, or a boy, after all: hair to match. Not once they share
+  /// their life with somebody (families.dart: one of each).
+  VillagerBook turn(String id, {required bool girl}) {
+    final v = byId(id);
+    if (v == null || v.girl == girl || !canTurn(id)) return this;
+    return dress(id, VillagerLook.of(id).asGirl(girl).key, girl: girl);
+  }
+
+  bool canTurn(String id) => byId(id)?.partner == null && !(notes.story?.about(id) ?? false);
+
   VillagerBook rename(String id, String name) {
     final v = byId(id);
     return v == null ? this : _replace(v.copyWith(name: name));

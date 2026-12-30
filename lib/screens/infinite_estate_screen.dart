@@ -100,7 +100,9 @@ import '../letterra/town_layer.dart' show BuildingPicture, paintFind, paintTownP
 import 'island_sheet.dart';
 import 'shrine_card.dart';
 import 'journey_screen.dart';
+import 'village_news.dart';
 import 'villager_album.dart';
+import '../villagers/catch_up.dart';
 import '../villagers/villager_names.dart';
 import '../villagers/wish.dart';
 import '../settings/word_level.dart' show WordLevel;
@@ -134,6 +136,7 @@ import '../ui/loading_screen.dart';
 part 'village/decorate.dart';
 part 'village/family.dart';
 part 'village/letters.dart';
+part 'village/news.dart';
 part 'village/people.dart';
 part 'village/pieces.dart';
 part 'village/planet.dart';
@@ -276,7 +279,25 @@ class _InfiniteEstateBody extends ConsumerStatefulWidget {
 
 class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
     with WidgetsBindingObserver, TickerProviderStateMixin
-    implements VillagerHost, VillagerHomes, VillagerNews {
+    implements VillagerHost, VillagerHomes, VillagerNews, VillagerHelp {
+  /// Who has news for you, and what (village/news.dart).
+  VillageNews? _teller;
+  bool _newsPlaying = false;
+
+  @override
+  void helpVillager(String id) {
+    final ask = _openAsks().where((a) => a.who?.id == id).firstOrNull;
+    if (ask == null) return;
+    // The garden is watered on the planet, where you can see it.
+    if (ask.word == 'GARDEN' && _viewMode != _ViewMode.planet) _openPlanet();
+    _openAsk(ask.word);
+  }
+
+  @override
+  void spellFor(String id) {
+    if (_viewMode == _ViewMode.planet) _openWordsAt(_book.byId(id)?.cell ?? _harborIndex);
+  }
+
   int _score = 0;
 
   // Score value already paid out as currency/XP -- End Session only
@@ -675,7 +696,10 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
   IslandMap get islandMap => _islandMap;
 
   @override
-  void renameVillager(String id, String name) => _setBook(_book.rename(id, name));
+  void renameVillager(String id, String name, {bool? girl}) {
+    final book = _book.rename(id, name);
+    _setBook(girl == null ? book : book.turn(id, girl: girl));
+  }
 
   @override
   void dressVillager(String id, String look) => _setBook(_book.dress(id, look));
@@ -1213,6 +1237,8 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
                                 ),
                               ),
                             ),
+                          if (_teller != null && !_starActive && _nextStep == null)
+                            Positioned(top: 8, left: 12, right: 12, child: _newsPill()),
                           // spec-19: whose letters are in view.
                           Positioned(
                             right: 8,

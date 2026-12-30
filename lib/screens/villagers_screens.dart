@@ -2,8 +2,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'say_bubble.dart';
 import 'story_scene.dart';
 import 'villager_figure.dart';
+import '../dictionary/word_speaker.dart';
 import '../explore/island_map.dart';
 import '../daily/daily_seed.dart' show dailyDateKey, dayNumber;
 import '../settings/word_level.dart';
@@ -21,7 +23,6 @@ import '../villagers/village_book.dart';
 import '../villagers/villager_look.dart';
 import '../villagers/villager_names.dart';
 import '../villagers/villager_scenes.dart';
-import '../villagers/wish.dart';
 import '../villagers/word_asks.dart';
 
 // Everything the player sees about villagers (spec-16): the move-in moment
@@ -35,7 +36,8 @@ abstract class VillagerHost {
   WordLevel get wordLevel;
   IslandMap get islandMap;
 
-  void renameVillager(String id, String name);
+  /// [girl]: they are a girl, or a boy, after all (null: as they were).
+  void renameVillager(String id, String name, {bool? girl});
 
   /// [id] wears [look] (`VillagerLook.key`) from now on; it is paid for already.
   void dressVillager(String id, String look);
@@ -43,7 +45,7 @@ abstract class VillagerHost {
   /// Jumps the village to this villager; the caller closes its own page first.
   void findVillager(String id);
 
-  /// Opens a villager's card (from the page).
+  /// Opens a villager's card (from the page of all).
   void openVillagerCard(String id);
 }
 
@@ -75,9 +77,9 @@ Future<String> showMoveIn(
     context,
     ribbon: 'Someone moved in!',
     title: 'A new villager!',
-    message: 'Your word $word set them free. They\'ll walk along your words from now on.',
+    message: 'Your word $word set ${villager.him} free!',
     picture: MoveInPicture(id: villager.id, name: nameChoices.first, size: 96),
-    buttonLabel: 'Meet them',
+    buttonLabel: 'Meet ${villager.him}',
   );
   if (!context.mounted) return nameChoices.first;
   final name = await showDialog<String>(
@@ -237,7 +239,7 @@ Future<String> showLittleOne(BuildContext context, Villager a, Villager b, Villa
     message: '${a.name} and ${b.name} laughed so loud the Hush heard it, and a little one came running out of the fog.\n'
         'They picked the empty $home to play in.',
     picture: StoryScene(StoryPlay.little, a, b: b, kid: kid),
-    buttonLabel: 'Meet them',
+    buttonLabel: 'Meet ${kid.him}',
   );
   if (!context.mounted) return nameChoices.first;
   final name = await showDialog<String>(
@@ -250,11 +252,10 @@ Future<String> showLittleOne(BuildContext context, Villager a, Villager b, Villa
 
 /// Pick one of the ready names or type any name (kids can type anything).
 class NameVillagerDialog extends StatefulWidget {
-  const NameVillagerDialog({super.key, required this.villager, required this.choices, this.title = 'What\'s their name?'});
+  const NameVillagerDialog({super.key, required this.villager, required this.choices});
 
   final Villager villager;
   final List<String> choices;
-  final String title;
 
   @override
   State<NameVillagerDialog> createState() => _NameVillagerDialogState();
@@ -273,16 +274,14 @@ class _NameVillagerDialogState extends State<NameVillagerDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final wish = widget.villager.wish;
+    final v = widget.villager;
     return WordlerDialog(
-      title: widget.title,
+      title: "It's a ${v.girl ? 'girl' : 'boy'}! What's ${v.his} name?",
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Center(child: VillagerFace(id: widget.villager.id, name: _name, size: 72)),
+          Center(child: VillagerFace(id: v.id, name: _name, size: 96)),
           const SizedBox(height: WSize.gap3),
-          Text('Their name', style: WText.label),
-          const SizedBox(height: WSize.gap1),
           TextField(
             controller: _controller,
             maxLength: kMaxVillagerNameLength,
@@ -323,12 +322,6 @@ class _NameVillagerDialogState extends State<NameVillagerDialog> {
                 ),
             ],
           ),
-          if (wish != null) ...[
-            const SizedBox(height: WSize.gap3),
-            Text('$_name\'s first wish', style: WText.label),
-            const SizedBox(height: WSize.gap1),
-            Text('"${_capitalize(wish.describe())}." Spell it anywhere in your village. No hurry.', style: WText.bodyBold),
-          ],
         ],
       ),
       actions: [WordlerDialogAction('Welcome home, $_name!', () => Navigator.of(context).pop(_name))],
@@ -336,19 +329,15 @@ class _NameVillagerDialogState extends State<NameVillagerDialog> {
   }
 }
 
-String _capitalize(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
-
-/// A single text box to rename a villager.
-Future<String?> showRenameVillager(BuildContext context, Villager villager) {
-  return showDialog<String>(
-    context: context,
-    builder: (_) => _RenameDialog(villager: villager),
-  );
-}
+/// Another name for [villager], and with [canTurn] whether they are a boy or a
+/// girl ([girl] is null when that stays as it was).
+Future<({String name, bool? girl})?> showRenameVillager(BuildContext context, Villager villager, {bool canTurn = false}) =>
+    showDialog(context: context, builder: (_) => _RenameDialog(villager: villager, canTurn: canTurn));
 
 class _RenameDialog extends StatefulWidget {
-  const _RenameDialog({required this.villager});
+  const _RenameDialog({required this.villager, required this.canTurn});
   final Villager villager;
+  final bool canTurn;
 
   @override
   State<_RenameDialog> createState() => _RenameDialogState();
@@ -356,6 +345,7 @@ class _RenameDialog extends StatefulWidget {
 
 class _RenameDialogState extends State<_RenameDialog> {
   late final TextEditingController _controller = TextEditingController(text: widget.villager.name);
+  late bool _girl = widget.villager.girl;
 
   @override
   void dispose() {
@@ -365,26 +355,49 @@ class _RenameDialogState extends State<_RenameDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final v = widget.villager;
+    Widget pick(bool girl) => Expanded(
+          child: Semantics(
+            selected: _girl == girl,
+            child: ChunkyButton(
+              key: ValueKey(girl ? 'villager-girl' : 'villager-boy'),
+              label: girl ? 'Girl' : 'Boy',
+              expand: true,
+              kind: _girl == girl ? ChunkyKind.mode : ChunkyKind.secondary,
+              modeColor: WColors.sun,
+              onPressed: () => setState(() => _girl = girl),
+            ),
+          ),
+        );
     return WordlerDialog(
-      title: 'Rename ${widget.villager.name}',
-      body: TextField(
-        controller: _controller,
-        autofocus: true,
-        maxLength: kMaxVillagerNameLength,
-        textCapitalization: TextCapitalization.words,
-        style: WText.buttonBig,
-        decoration: InputDecoration(
-          counterText: '',
-          filled: true,
-          fillColor: WColors.white,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(WSize.radiusButton),
-            borderSide: const BorderSide(color: WColors.ink, width: WSize.outline),
+      title: 'Change the name',
+      body: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(
+          controller: _controller,
+          autofocus: true,
+          maxLength: kMaxVillagerNameLength,
+          textCapitalization: TextCapitalization.words,
+          style: WText.buttonBig,
+          decoration: InputDecoration(
+            counterText: '',
+            filled: true,
+            fillColor: WColors.white,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(WSize.radiusButton),
+              borderSide: const BorderSide(color: WColors.ink, width: WSize.outline),
+            ),
           ),
         ),
-      ),
+        if (widget.canTurn) ...[
+          const SizedBox(height: WSize.gap3),
+          Row(children: [pick(true), const SizedBox(width: WSize.gap2), pick(false)]),
+        ],
+      ]),
       actions: [
-        WordlerDialogAction('Save name', () => Navigator.of(context).pop(cleanVillagerName(_controller.text))),
+        WordlerDialogAction(
+            'Save',
+            () => Navigator.of(context)
+                .pop((name: cleanVillagerName(_controller.text) ?? v.name, girl: _girl == v.girl ? null : _girl))),
         WordlerDialogAction('Cancel', () => Navigator.of(context).pop(), kind: ChunkyKind.secondary),
       ],
     );
@@ -460,19 +473,38 @@ class StoryCard extends StatelessWidget {
   }
 }
 
-// ── The card (N164) ──────────────────────────────────────────────────────────
+// ── The card (N164, tidied for spec-45) ──────────────────────────────────────
 
-/// [onSeeOthers] opens the page of everyone; null when that page is already
-/// open underneath.
-Future<void> showVillagerCard(BuildContext context, VillagerHost host, String id, {VoidCallback? onSeeOthers}) =>
-    showVillageSheet<void>(context, VillagerCard(host: host, id: id, onSeeOthers: onSeeOthers));
+/// Hosts that can take you to what a villager asks for (the village screen).
+abstract class VillagerHelp {
+  /// Opens what [id] needs help with.
+  void helpVillager(String id);
 
+  /// To the letters, for the word [id] wishes for.
+  void spellFor(String id);
+}
+
+/// What [v] says when you tap them: what they want, or something they think.
+String villagerLine(Villager v, {String? ask, VillagerBook? book, String? thought}) {
+  if (ask != null) return ask == 'GARDEN' ? 'Can you help me in the garden?' : 'Can you help me at the ${ask.toLowerCase()}?';
+  if (v.wish case final wish?) return 'Can you spell ${wish.describe()}?';
+  if (book?.story case final story? when story.about(v.id)) {
+    final other = book!.byId(story.a == v.id ? story.b : story.a);
+    if (other != null) return story.kid ? '${other.name} and I are getting a house ready!' : 'I like ${other.name}. Shh!';
+  }
+  return thought ?? 'Hi! It is so nice here.';
+}
+
+Future<void> showVillagerCard(BuildContext context, VillagerHost host, String id) =>
+    showVillageSheet<void>(context, VillagerCard(host: host, id: id));
+
+/// Someone's card: who they are, one thing they say, and one big button that
+/// does it. Everything else about them is on the page of all villagers.
 class VillagerCard extends ConsumerWidget {
-  const VillagerCard({super.key, required this.host, required this.id, this.onSeeOthers});
+  const VillagerCard({super.key, required this.host, required this.id});
 
   final VillagerHost host;
   final String id;
-  final VoidCallback? onSeeOthers;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -482,150 +514,91 @@ class VillagerCard extends ConsumerWidget {
         final v = book.byId(id);
         if (v == null) return const SizedBox.shrink();
         // One request at a time: their wish waits until you have helped them.
-        final ask = ref.watch(openAsksProvider)[v.id];
-        final wish = ask == null ? v.wish : null;
-        final kid = isKid(v.id);
+        final ask = ref.watch(openAsksProvider)[v.id], wish = ask == null ? v.wish : null;
+        final help = switch (host) { final VillagerHelp h => h, _ => null };
         final thought = switch (host) {
           final VillagerNews h => thoughtOf(Speaker(id: v.id, name: v.name), dayNumber(DateTime.now()),
               news: h.townNews, others: [for (final o in book.villagers) if (o.id != v.id) Speaker(id: o.id, name: o.name)]),
           _ => null,
         };
+        final line = villagerLine(v, ask: ask, book: book, thought: thought);
+        final partner = book.byId(v.partner ?? '');
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              children: [
-                VillagerFace(id: v.id, name: v.name, size: 72, happy: v.bestFriend),
-                const SizedBox(width: WSize.gap3),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Semantics(
-                              header: true,
-                              child: Text(v.name, style: WText.title.copyWith(fontSize: 30), maxLines: 1, overflow: TextOverflow.ellipsis),
-                            ),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              ChunkyIconButton(
+                key: const ValueKey('villager-look'),
+                icon: Icons.checkroom,
+                tooltip: 'New clothes for ${v.name}',
+                onPressed: () => Navigator.of(context)
+                    .push(MaterialPageRoute<void>(builder: (_) => VillagerMaker(host: host, villager: v))),
+              ),
+              Expanded(
+                child: SizedBox(
+                  height: 132,
+                  child: FittedBox(
+                    child: partner == null
+                        ? VillagerFace(id: v.id, name: v.name, size: 132, happy: v.bestFriend)
+                        : Semantics(
+                            key: const ValueKey('villager-partner'),
+                            label: 'Lives with ${partner.name}',
+                            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                              VillagerFace(id: v.id, name: v.name, size: 132, happy: v.bestFriend),
+                              const Padding(
+                                padding: EdgeInsets.only(bottom: 34),
+                                child: Icon(Icons.favorite, color: Hearts.pink, size: 26),
+                              ),
+                              VillagerFace(id: partner.id, name: partner.name, size: 84, happy: partner.bestFriend),
+                            ]),
                           ),
-                          ChunkyButton(
-                            label: 'Rename',
-                            size: ChunkySize.small,
-                            kind: ChunkyKind.secondary,
-                            onPressed: () async {
-                              final name = await showRenameVillager(context, v);
-                              if (name != null) host.renameVillager(v.id, name);
-                            },
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      if (!kid) ...[
-                        Row(children: [
-                          Hearts(filled: v.hearts, part: v.filling),
-                          const SizedBox(width: 6),
-                          Flexible(child: Text(v.friendName, style: WText.label)),
-                        ]),
-                        const SizedBox(height: 2),
-                        Text(
-                          v.helpedToday(DateTime.now()) && !v.bestFriend
-                              ? 'You helped today. ${v.daysLeft} more ${v.daysLeft == 1 ? 'day' : 'days'} to the next heart.'
-                              : nextHeartLine(v),
-                          key: const ValueKey('villager-next-heart'),
-                          style: WText.label,
-                        ),
-                      ],
-                      if (book.familyLine(v.id) case final line?)
-                        Row(key: const ValueKey('villager-family'), children: [
-                          const Icon(Icons.favorite, size: 16, color: Color(0xFFE2557A)),
-                          const SizedBox(width: 6),
-                          Flexible(child: Text(line, style: WText.label)),
-                        ]),
-                      if (host case final VillagerHomes homes)
-                        if (homes.homeLine(v.id) case final line?)
-                          Row(key: const ValueKey('villager-home'), children: [
-                            const Icon(Icons.cottage_rounded, size: 18, color: Color(0xFFB86A0C)),
-                            const SizedBox(width: 4),
-                            Flexible(child: Text(line, style: WText.label)),
-                          ]),
-                    ],
                   ),
                 ),
-              ],
-            ),
-            if (thought != null) ...[
-              const SizedBox(height: WSize.gap3),
-              Text('"$thought"',
-                  key: const ValueKey('villager-thought'),
-                  textAlign: TextAlign.center,
-                  style: WText.bodyBold.copyWith(fontStyle: FontStyle.italic)),
-            ],
-            const SizedBox(height: WSize.gap3),
-            if (book.story case final story? when story.about(v.id)) ...[
-              StoryCard(book: book, story: story),
-              const SizedBox(height: WSize.gap3),
-            ],
-            if (!kid) ChunkyCard(
-              color: WColors.white,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                      ask != null
-                          ? '${v.name} needs a hand'
-                          : wish == null
-                              ? '${v.name} is happy!'
-                              : '${v.name} wishes for',
-                      style: WText.label),
-                  const SizedBox(height: 4),
-                  if (ask != null) ...[
-                    Text('Waiting at the $ask', key: const ValueKey('villager-ask'), style: WText.heading.copyWith(fontSize: 26)),
-                    const SizedBox(height: 4),
-                    const Text('Look for the ! on the planet.', style: WText.label),
-                  ] else if (wish != null) ...[
-                    Text(_capitalize(wish.describe()), style: WText.heading.copyWith(fontSize: 26)),
-                    const SizedBox(height: 4),
-                    Text(
-                      wish.kind == WishKind.place && wish.place == Wish.nearMe
-                          ? 'Spell it close to where ${v.name} moved in.'
-                          : 'Spell it anywhere in your village. It doesn\'t need to touch ${v.name}.',
-                      style: WText.label,
-                    ),
-                  ] else
-                    Text('A new wish comes tomorrow.', style: WText.heading.copyWith(fontSize: 22)),
-                ],
               ),
-            ),
-            if (!kid) const SizedBox(height: WSize.gap3),
-            ChunkyButton(
-              key: const ValueKey('villager-look'),
-              label: 'Change their look',
-              icon: Icons.checkroom,
-              kind: ChunkyKind.secondary,
-              expand: true,
-              onPressed: () => Navigator.of(context)
-                  .push(MaterialPageRoute<void>(builder: (_) => VillagerMaker(host: host, villager: v))),
-            ),
-            const SizedBox(height: WSize.gap2),
-            if (onSeeOthers case final see?) ...[
-              ChunkyButton(
-                label: 'See the others',
-                icon: Icons.people,
-                kind: ChunkyKind.secondary,
-                expand: true,
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  see();
+              ChunkyIconButton(
+                key: const ValueKey('villager-rename'),
+                icon: Icons.edit_rounded,
+                tooltip: 'Change the name',
+                onPressed: () async {
+                  final to = await showRenameVillager(context, v, canTurn: book.canTurn(v.id));
+                  if (to != null) host.renameVillager(v.id, to.name, girl: to.girl);
                 },
               ),
-              const SizedBox(height: WSize.gap2),
+            ]),
+            const SizedBox(height: 4),
+            Semantics(
+              header: true,
+              child: Text(v.name,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: WText.title.copyWith(fontSize: 34)),
+            ),
+            if (!isKid(v.id)) ...[
+              const SizedBox(height: 4),
+              Center(child: Hearts(filled: v.hearts, part: v.filling, size: 28)),
             ],
+            const SizedBox(height: 2),
+            SayBubble(by: v, text: line, up: true, showName: false, onSpeak: () => ref.read(wordSpeakerProvider).speak(line)),
+            const SizedBox(height: WSize.gap3),
             ChunkyButton(
-              label: wish == null ? 'OK' : 'OK, I\'ll try!',
+              key: const ValueKey('villager-go'),
+              label: ask != null && help != null
+                  ? "Let's go!"
+                  : wish != null || ask != null
+                      ? "OK, I'll try!"
+                      : 'Bye, ${v.name}!',
+              size: ChunkySize.big,
               expand: true,
-              onPressed: () => Navigator.of(context).pop(),
+              onPressed: () {
+                Navigator.of(context).pop();
+                if (ask != null) {
+                  help?.helpVillager(v.id);
+                } else if (wish != null) {
+                  help?.spellFor(v.id);
+                }
+              },
             ),
           ],
         );

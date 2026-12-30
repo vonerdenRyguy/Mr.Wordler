@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide ChangeNotifierProvider;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:namer_app/screens/villager_album.dart';
 import 'package:namer_app/screens/villagers_screens.dart';
 import 'package:namer_app/daily/word_of_the_day.dart';
 import 'package:namer_app/explore/island_map.dart';
@@ -76,12 +77,13 @@ void main() {
     final container = await openVillage(tester, _save(board), {'SIPS'});
 
     expect(find.text('Someone moved in!'), findsOneWidget);
-    expect(find.textContaining('Your word SIPS set them free'), findsOneWidget);
-    await tester.tap(find.text('Meet them'));
+    // (v0 on harbor 0 is a girl.)
+    expect(find.text('Your word SIPS set her free!'), findsOneWidget);
+    await tester.tap(find.text('Meet her'));
     await tester.pumpAndSettle();
 
     // The naming sheet: a ready name, 3 other picks, and a box for any name.
-    expect(find.text('What\'s their name?'), findsOneWidget);
+    expect(find.text("It's a girl! What's her name?"), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Captain Zed');
     await tester.pump();
@@ -89,7 +91,7 @@ void main() {
     await tester.tap(find.text('Welcome home, Captain Zed!'));
     await tester.pumpAndSettle();
 
-    expect(find.text('What\'s their name?'), findsNothing);
+    expect(find.textContaining('name?'), findsNothing);
     // The save holds the villager with a first wish.
     final prefs = await SharedPreferences.getInstance();
     final saved = jsonDecode(prefs.getString('infiniteEstateVillageSave')!) as Map<String, dynamic>;
@@ -100,6 +102,7 @@ void main() {
     expect(v['cell'], tile.cell);
     expect(v['movedInWord'], 'SIPS');
     expect(v['wish'], isNotNull);
+    expect(v['girl'], isTrue);
     expect(tester.takeException(), isNull);
     expect(container.read(portfolioProvider).currency, 0);
 
@@ -108,20 +111,23 @@ void main() {
     expect(standing, findsOneWidget);
     await tester.tap(standing);
     await tester.pumpAndSettle();
-    expect(find.text('Captain Zed wishes for'), findsOneWidget);
-    expect(find.text('Another idea'), findsNothing);
-    expect(find.text('Different wish'), findsNothing);
-    // The card leads to everyone else, and closes on the way.
-    await tester.tap(find.text('See the others'));
+    // One thing she says, and one button for it.
+    expect(find.textContaining('Can you spell '), findsOneWidget);
+    // The pencil: another name, or a boy after all.
+    await tester.tap(find.byKey(const ValueKey('villager-rename')));
     await tester.pumpAndSettle();
-    expect(find.text('Your villagers'), findsOneWidget);
-    expect(find.text('Captain Zed wishes for'), findsNothing);
-    // From that page the card has no way to the page it is on.
-    await tester.tap(find.text('Captain Zed'));
+    await tester.tap(find.byKey(const ValueKey('villager-boy')));
     await tester.pumpAndSettle();
-    expect(find.text('Captain Zed wishes for'), findsOneWidget);
-    expect(find.text('See the others'), findsNothing);
-    await tester.tap(find.textContaining('try!'));
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    final village = tester.state(find.byWidgetPredicate((w) => '${w.runtimeType}' == '_InfiniteEstateBody')) as VillagerHost;
+    expect(village.villagerBook.value.byId(tile.id)!.girl, isFalse);
+    expect(village.villagerBook.value.byId(tile.id)!.name, 'Captain Zed');
+    await tester.tap(find.text("OK, I'll try!"));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Can you spell '), findsNothing);
+    Navigator.of(tester.element(find.byKey(const ValueKey('words-planet')))).push(MaterialPageRoute<void>(
+        builder: (_) => VillagerAlbumPage(host: village)));
     await tester.pumpAndSettle();
 
     // The shelves (spec-35): everyone met, and a shape with a hint for every
@@ -177,11 +183,12 @@ void main() {
     expect(v.containsKey('wish'), isFalse);
     expect(v['nextWishOn'], isNotNull);
 
-    // The card says a new wish comes tomorrow.
+    // Nothing more to ask for today: they just say hello.
     final village = tester.state(find.byWidgetPredicate((w) => '${w.runtimeType}' == '_InfiniteEstateBody'));
     (village as VillagerHost).openVillagerCard(tile.id);
     await tester.pumpAndSettle();
-    expect(find.text('A new wish comes tomorrow.'), findsWidgets);
+    expect(find.textContaining('Can you'), findsNothing);
+    expect(find.text('Bye, Pip!'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -210,7 +217,7 @@ void main() {
     expect(find.text('You found someone!'), findsOneWidget);
     await tester.tap(find.text('See you tomorrow!'));
     await tester.pumpAndSettle();
-    expect(find.text('Meet them'), findsNothing);
+    expect(find.textContaining('Meet h'), findsNothing);
     final village = tester.state(find.byWidgetPredicate((w) => '${w.runtimeType}' == '_InfiniteEstateBody'));
     expect((village as VillagerHost).villagerBook.value.isPacking(tile.id), isTrue);
 
@@ -221,7 +228,7 @@ void main() {
     await openVillage(tester, _save(board, villagers: [for (final p in people) (p as Map).cast<String, Object>()]),
         {'SIPS', 'MOONS'});
     expect(find.text('Someone moved in!'), findsOneWidget);
-    expect(find.textContaining('Your word MOONS set them free'), findsOneWidget);
+    expect(find.text('Your word MOONS set him free!'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -256,9 +263,11 @@ void main() {
     final host = tester.state(find.byWidgetPredicate((w) => '${w.runtimeType}' == '_InfiniteEstateBody')) as VillagerHost;
     host.openVillagerCard(pip['id'] as String);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('town-story')), findsOneWidget);
-    expect(find.text('Pip and Moss are going on dates'), findsOneWidget);
-    expect(find.text('Good friend'), findsOneWidget);
+    expect(find.text('I like Moss. Shh!'), findsOneWidget);
+    // In love: a boy and a girl, and it stays that way.
+    final two = [for (final v in host.villagerBook.value.villagers) v.girl];
+    expect(two.toSet(), {true, false});
+    expect(host.villagerBook.value.canTurn(pip['id'] as String), isFalse);
     expect(tester.takeException(), isNull);
   });
 }

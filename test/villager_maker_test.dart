@@ -32,7 +32,7 @@ void main() {
     final look = VillagerLook.of('v1').copyWith(hair: VillagerHair.bun, outfit: const Color(0xFF123456));
     expect(VillagerLook.parse(look.key)!.key, look.key);
     expect(VillagerLook.parse('nonsense'), isNull);
-    var book = const VillagerBook([Villager(id: 'v1', name: 'Pip', cell: 5), Villager(id: 'v2', name: 'Bo', cell: 9)]);
+    var book = const VillagerBook([Villager(id: 'v1', name: 'Pip', cell: 5, girl: false), Villager(id: 'v2', name: 'Bo', cell: 9, girl: true)]);
     book = book.dress('v1', look.key);
     book = VillagerBook.fromJson(jsonDecode(jsonEncode(book.toJson())) as List);
     expect(book.looks, {'v1': look.key});

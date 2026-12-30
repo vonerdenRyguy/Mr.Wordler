@@ -205,6 +205,13 @@ class VillagerLook {
         pants: pants ?? this.pants,
       );
 
+  /// The same person as a [girl] or a boy: only the hair changes, and only
+  /// when it is the other's.
+  VillagerLook asGirl(bool girl) {
+    final own = girl ? _girlHair : _boyHair, other = girl ? _boyHair : _girlHair;
+    return other.contains(hair) ? copyWith(hair: own[_hash(key) % own.length]) : this;
+  }
+
   /// Reads a [key]; null when it isn't one.
   static VillagerLook? parse(String? key) {
     final f = key?.split('-') ?? const [];
