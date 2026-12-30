@@ -47,15 +47,15 @@ void main() {
 
   group('names', () {
     test('four distinct choices, stable per villager, different between villagers', () {
-      final a = nameChoicesFor('v0');
+      final a = nameChoicesFor('v0', girl: true);
       expect(a.toSet().length, 4);
-      expect(nameChoicesFor('v0'), a);
-      expect(nameChoicesFor('v1'), isNot(a));
+      expect(nameChoicesFor('v0', girl: true), a);
+      expect(nameChoicesFor('v1', girl: true), isNot(a));
     });
 
     test('names already taken are skipped', () {
-      final a = nameChoicesFor('v3');
-      final b = nameChoicesFor('v3', taken: {a.first});
+      final a = nameChoicesFor('v3', girl: true);
+      final b = nameChoicesFor('v3', girl: true, taken: {a.first});
       expect(b, isNot(contains(a.first)));
     });
 

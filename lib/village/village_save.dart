@@ -420,7 +420,7 @@ class VillageSaveData {
                 .toSet() ??
             const {},
         levelTreats: (json['levelTreats'] as List?)?.map((e) => e as int).toSet() ?? const {},
-        villagers: VillagerBook.fromJson(json['villagers']),
+        villagers: VillagerBook.fromJson(json['villagers'], harbor: (json['planet'] as Map?)?['slot'] as int? ?? 0),
         tidiedLoose: json['tidiedLoose'] as bool? ?? false,
         looseNote: json['looseNote'] as int? ?? 0,
         bag: (json['bag'] as List?)?.cast<String>() ?? const [],

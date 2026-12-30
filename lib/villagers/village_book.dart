@@ -1,8 +1,9 @@
 import '../daily/daily_seed.dart';
 import '../explore/island_map.dart';
 import '../game/word_runs.dart';
-import 'families.dart' show isKid;
+import 'families.dart' show isKid, withBoysAndGirls;
 import 'town_story.dart';
+import 'villager_look.dart';
 import 'wish.dart';
 
 // The villagers who have moved in (spec-16), saved in the village save.
@@ -37,7 +38,8 @@ class Villager {
     this.partner,
     this.since,
     this.look,
-  });
+    bool? girl,
+  }) : _girl = girl;
 
   /// The island map's special tile id (`v0`..`v19`).
   final String id;
@@ -71,6 +73,18 @@ class Villager {
   /// The look they were given (`VillagerLook.key`); null: as they came.
   final String? look;
 
+  // Null: as they were born (villager_look.dart).
+  final bool? _girl;
+  bool get girl => _girl ?? bornGirl(id);
+
+  /// Whether it is settled which.
+  bool get known => _girl != null;
+
+  /// For talking about them.
+  String get he => girl ? 'she' : 'he';
+  String get him => girl ? 'her' : 'him';
+  String get his => girl ? 'her' : 'his';
+
   bool get bestFriend => hearts >= kMaxHearts;
 
   String get friendName => kFriendNames[hearts.clamp(0, kMaxHearts)];
@@ -96,6 +110,7 @@ class Villager {
     String? partner,
     String? since,
     String? look,
+    bool? girl,
   }) =>
       Villager(
         id: id,
@@ -112,6 +127,7 @@ class Villager {
         partner: partner ?? this.partner,
         since: since ?? this.since,
         look: look ?? this.look,
+        girl: girl ?? _girl,
       );
 
   /// The same villager with a new home cell (spec-18's move to Letterra).
@@ -134,6 +150,7 @@ class Villager {
         if (partner != null) 'partner': partner,
         if (since != null) 'since': since,
         if (look != null) 'look': look,
+        if (_girl != null) 'girl': _girl,
       };
 
   static Villager? fromJson(Object? raw) {
@@ -154,6 +171,7 @@ class Villager {
         partner: raw['partner'] as String?,
         since: raw['since'] as String?,
         look: raw['look'] as String?,
+        girl: raw['girl'] as bool?,
       );
     } catch (_) {
       return null;
@@ -226,16 +244,23 @@ class VillagerBook {
       VillagerBook([for (final o in villagers) o.id == v.id ? v : o], notes);
 
   /// [villager] moves in (once; a second call for the same id changes nothing).
-  VillagerBook moveIn(Villager villager) => isMet(villager.id) ? this : VillagerBook([...villagers, villager], notes);
+  /// From now on they stay who they are and how they look, wherever your
+  /// village goes.
+  VillagerBook moveIn(Villager villager) => isMet(villager.id)
+      ? this
+      : VillagerBook([
+          ...villagers,
+          villager.copyWith(girl: villager.girl, look: villager.look ?? VillagerLook.of(villager.id).key),
+        ], notes);
 
   VillagerBook rename(String id, String name) {
     final v = byId(id);
     return v == null ? this : _replace(v.copyWith(name: name));
   }
 
-  VillagerBook dress(String id, String look) {
+  VillagerBook dress(String id, String look, {bool? girl}) {
     final v = byId(id);
-    return v == null ? this : _replace(v.copyWith(look: look));
+    return v == null ? this : _replace(v.copyWith(look: look, girl: girl));
   }
 
   /// The looks given so far, by id.
@@ -311,14 +336,15 @@ class VillagerBook {
   // The notes go in as one more entry, which an older version of the app skips.
   List<dynamic> toJson() => [for (final v in villagers) v.toJson(), if (!notes.isEmpty) {'notes': notes.toJson()}];
 
-  static VillagerBook fromJson(Object? raw) {
+  /// [harbor] is where the village stands.
+  static VillagerBook fromJson(Object? raw, {int harbor = 0}) {
     if (raw is! List) return const VillagerBook();
-    return VillagerBook([
+    return withBoysAndGirls(VillagerBook([
       for (final e in raw)
         if (Villager.fromJson(e) case final v?) v,
     ], [
       for (final e in raw)
         if (e case {'notes': final Map<dynamic, dynamic> n}) TownNotes.fromJson(n),
-    ].firstOrNull ?? const TownNotes());
+    ].firstOrNull ?? const TownNotes()), harbor);
   }
 }

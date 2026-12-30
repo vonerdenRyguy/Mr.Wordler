@@ -113,7 +113,7 @@ function look(root,layer){root.traverse(m=>{if(!m.isMesh)return;m.userData.m??=m
  // (What hides things goes first, or hair behind a head is drawn over its face.)
  m.renderOrder=m.material===hole?-1:0})}
 const TM={skin:mat(TAG.skin,{roughness:.7}),outfit:mat(TAG.outfit),pants:mat(TAG.pants),hair:mat(TAG.hair),scarf:mat(TAG.scarf)};
-const HAIR=['short','tuft','long','bun','cap','strawHat','beanie'];
+const HAIR=['short','tuft','long','bun','cap','strawHat','beanie','pigtails','bow'];
 function folk(){ // as town_preview_part.js's person(), with its parts told apart
  const g=new T.Group(),body=new T.Group(),K=TM.skin,O=TM.outfit,P=TM.pants,H2=TM.hair,eye=mat('#2d211b',{roughness:.3});g.add(body);
  const limb=(par,x,y,z,r,len,m,tip)=>{const a=new T.Group();a.position.set(x,y,z);add(a,new T.CapsuleGeometry(r,len,6,12),m,0,-len/2,0);tip(a,-len-r*.3);par.add(a);return a};
@@ -130,6 +130,11 @@ function folk(){ // as town_preview_part.js's person(), with its parts told apar
   if(st=='tuft')for(const[x,y,r]of[[0,.42,.075],[.04,.48,.055],[.08,.52,.035]])add(t,ball(r),H2,x,y,.02);
   if(st=='long'){for(const q of[-1,1])add(t,new T.CapsuleGeometry(.075,.2,6,12),H2,q*.2,.06,-.04);add(t,new T.CapsuleGeometry(.17,.14,8,16),H2,0,.05,-.1)}
   if(st=='bun'){add(t,ball(.11),H2,0,.45,-.05);add(t,new T.TorusGeometry(.07,.02,8,18),mat('#ff6f9d'),0,.385,-.04,m=>{m.rotation.x=1.5})}
+  // Two tails that swing out from pink bands.
+  if(st=='pigtails')for(const q of[-1,1]){add(t,ball(.055),mat('#ff6f9d'),q*.232,.245,-.03);const a=new T.Group();a.position.set(q*.262,.235,-.035);a.rotation.z=q*.42;t.add(a);add(a,ball(.082),H2,q*.012,-.045,0);add(a,new T.CapsuleGeometry(.078,.09,6,14),H2,q*.018,-.125,0);add(a,ball(.05),H2,q*.008,-.225,0);add(a,ball(.028),H2,-q*.004,-.275,0)}
+  // Chin-length, with a big bow the colour of their clothes.
+  if(st=='bow'){for(const q of[-1,1])add(t,new T.CapsuleGeometry(.07,.1,6,12),H2,q*.195,.12,-.035);add(t,new T.CapsuleGeometry(.175,.05,8,16),H2,0,.12,-.085);
+   const b=new T.Group();b.position.set(.1,.415,.05);b.rotation.set(-.35,.1,-.3);b.scale.setScalar(1.12);t.add(b);for(const q of[-1,1]){add(b,new T.SphereGeometry(.085,18,14),O,q*.088,.012,0,m=>{m.scale.set(1,.82,.5);m.rotation.z=q*.28});}add(b,ball(.042),O,0,.004,.022)}
   if(st=='cap'){add(t,new T.SphereGeometry(.246,24,14,0,TAU,0,1.45),O,0,.2,-.015,m=>{m.rotation.x=-.12});add(t,cyl(.15,.15,.03,24),O,0,.275,.17,m=>{m.rotation.x=-.25});add(t,ball(.03),O,0,.445,-.03)}
   if(st=='strawHat'){const h=new T.Group();h.position.set(0,.29,-.02);h.rotation.x=-.16;add(h,cyl(.36,.38,.03,28),mat('#efcf85'));add(h,new T.SphereGeometry(.235,24,14,0,TAU,0,1.6),mat('#f3d793'));add(h,cyl(.238,.243,.055,24),mat('#e2573f'),0,.035,0);t.add(h)}
   if(st=='beanie'){add(t,new T.SphereGeometry(.25,24,14,0,TAU,0,1.35),O,0,.2,-.015,m=>{m.rotation.x=-.2});add(t,new T.TorusGeometry(.235,.042,10,28),O,0,.235,.0,m=>{m.rotation.x=Math.PI/2-.2});add(t,ball(.075),mat('#ffffff'),0,.49,-.05)}}

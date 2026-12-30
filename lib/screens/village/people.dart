@@ -152,7 +152,7 @@ extension _People on _InfiniteEstateBodyState {
 
   // [tile]'s villager moves in and gets a name. False: the page has closed.
   Future<bool> _welcome(SpecialTile tile, String word, List<WordRun> runs) async {
-    final names = nameChoicesFor(tile.id, taken: _book.names);
+    final names = nameChoicesFor(tile.id, girl: bornGirl(tile.id), taken: _book.names);
     final villager = Villager(
       id: tile.id,
       name: names.first,

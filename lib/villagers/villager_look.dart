@@ -46,7 +46,19 @@ const _pants = <Color>[
 ];
 
 /// The hair or hat on top.
-enum VillagerHair { short, tuft, long, bun, cap, strawHat, beanie, bald }
+enum VillagerHair { short, tuft, long, bun, cap, strawHat, beanie, bald, pigtails, bow }
+
+/// How girls and boys come: hair no one mistakes. (You can give either of them
+/// anything you like.)
+const _girlHair = [VillagerHair.long, VillagerHair.pigtails, VillagerHair.bun, VillagerHair.bow];
+const _boyHair = [
+  VillagerHair.short,
+  VillagerHair.cap,
+  VillagerHair.tuft,
+  VillagerHair.strawHat,
+  VillagerHair.beanie,
+  VillagerHair.bald,
+];
 
 int _hash(String id, [int salt = 0]) {
   var h = salt * 7919;
@@ -95,7 +107,22 @@ const kVillagerHairNames = {
   VillagerHair.strawHat: 'Straw hat',
   VillagerHair.beanie: 'Woolly hat',
   VillagerHair.bald: 'No hair',
+  VillagerHair.pigtails: 'Pigtails',
+  VillagerHair.bow: 'Bow',
 };
+
+/// Whether villager [id] is a girl, before anyone is met: every other one, so
+/// boys and girls come about equally often on every harbor. A second child is
+/// the other of the first. Once met it is kept with them (`Villager.girl`).
+bool bornGirl(String id, {int? harbor}) {
+  final h = harbor ?? ownVillagerHarbor;
+  if (parentsOf(id) case (final a, final b)) {
+    final nth = int.tryParse(id.substring(1, id.indexOf('-'))) ?? 0;
+    return (_hash('$a-$b', 6) + nth).isEven;
+  }
+  final n = int.tryParse(id.replaceAll(RegExp(r'\D'), '')) ?? _hash(id, 6);
+  return (n + h).isEven;
+}
 
 /// What one villager looks like, worked out from their id.
 class VillagerLook {
@@ -124,15 +151,16 @@ class VillagerLook {
   /// How they looked before anyone gave them a new look.
   factory VillagerLook.born(String id, {int? harbor}) {
     if (parentsOf(id) case (final a, final b)) {
-      return _child(id, VillagerLook.born(a, harbor: harbor), VillagerLook.born(b, harbor: harbor));
+      return _child(id, VillagerLook.of(a, harbor: harbor), VillagerLook.of(b, harbor: harbor), girl: bornGirl(id));
     }
-    final h = harbor ?? ownVillagerHarbor;
+    final h = harbor ?? ownVillagerHarbor, girl = bornGirl(id, harbor: h);
+    final hair = girl ? _girlHair : _boyHair;
     int pick(int salt, int count) => _withHarbor(_hash(id, salt), h) % count;
-    // Hair style and outfit step round by the harbor (8 of each, 8 harbors),
-    // so the same id never wears the same style or outfit on two harbors.
+    // Hair style and outfit step round by the harbor (the same id is a girl on
+    // every other one), so it never wears the same style or outfit on two.
     int step(int salt, int count, int by) => (_hash(id, salt) + h * by) % count;
     return VillagerLook(
-      hair: VillagerHair.values[step(1, VillagerHair.values.length, 1)],
+      hair: hair[(_hash(id, 1) + h ~/ 2) % hair.length],
       hairColor: _hairs[pick(2, _hairs.length)],
       skin: _skins[pick(3, _skins.length)],
       outfit: _outfits[step(4, _outfits.length, 3)],
@@ -142,8 +170,9 @@ class VillagerLook {
 
   // A child: one parent's hair colour, the other's skin (or in between), and
   // clothes of their own.
-  static VillagerLook _child(String id, VillagerLook a, VillagerLook b) {
-    const hair = [VillagerHair.tuft, VillagerHair.short, VillagerHair.bun, VillagerHair.cap, VillagerHair.long, VillagerHair.beanie];
+  static VillagerLook _child(String id, VillagerLook a, VillagerLook b, {required bool girl}) {
+    const boys = [VillagerHair.tuft, VillagerHair.short, VillagerHair.cap, VillagerHair.beanie];
+    final hair = girl ? _girlHair : boys;
     final h = _hash(id, 1);
     var outfit = _outfits[_hash(id, 4) % _outfits.length];
     if (outfit == a.outfit || outfit == b.outfit) outfit = _outfits[(_hash(id, 4) + 3) % _outfits.length];
@@ -154,6 +183,18 @@ class VillagerLook {
       outfit: outfit,
       pants: _pants[_hash(id, 5) % _pants.length],
     );
+  }
+
+  /// How [id] looked before there were boys and girls (2026-12-30): whoever
+  /// lived in a village then keeps this look.
+  factory VillagerLook.before(String id, {required int harbor}) {
+    if (parentsOf(id) case (final a, final b)) {
+      const hair = [VillagerHair.tuft, VillagerHair.short, VillagerHair.bun, VillagerHair.cap, VillagerHair.long, VillagerHair.beanie];
+      return _child(id, VillagerLook.before(a, harbor: harbor), VillagerLook.before(b, harbor: harbor), girl: false)
+          .copyWith(hair: hair[_hash(id, 1) % hair.length]);
+    }
+    // The eight styles there were.
+    return VillagerLook.born(id, harbor: harbor).copyWith(hair: VillagerHair.values[(_hash(id, 1) + harbor) % 8]);
   }
 
   VillagerLook copyWith({VillagerHair? hair, Color? hairColor, Color? skin, Color? outfit, Color? pants}) => VillagerLook(
@@ -314,6 +355,16 @@ void _hairBack(Canvas canvas, Offset head, double r, VillagerLook look, Color Fu
     case VillagerHair.bun:
       canvas.drawCircle(head + Offset(0, -r - 2), 4.5, fill);
       canvas.drawCircle(head + Offset(0, -r - 2), 4.5, line);
+    case VillagerHair.pigtails:
+      for (final side in const [-1.0, 1.0]) {
+        final tail = Rect.fromCenter(center: head + Offset(side * (r + 3), 2), width: 7, height: 13);
+        canvas.drawOval(tail, fill);
+        canvas.drawOval(tail, line);
+      }
+    case VillagerHair.bow:
+      final bob = RRect.fromRectAndRadius(Rect.fromLTWH(head.dx - r - 1.5, head.dy - 3, r * 2 + 3, r + 3), const Radius.circular(6));
+      canvas.drawRRect(bob, fill);
+      canvas.drawRRect(bob, line);
     default:
       break;
   }
@@ -332,9 +383,17 @@ void _hairFront(Canvas canvas, Offset head, double r, VillagerLook look, Color F
     case VillagerHair.short:
     case VillagerHair.long:
     case VillagerHair.bun:
+    case VillagerHair.pigtails:
+    case VillagerHair.bow:
       final p = crown(r * 0.35);
       canvas.drawPath(p, hair);
       canvas.drawPath(p, line);
+      if (look.hair != VillagerHair.bow) break;
+      for (final side in const [-1.0, 1.0]) {
+        final loop = Rect.fromCenter(center: head + Offset(4 + side * 3.4, -r - 0.5), width: 6.4, height: 5);
+        canvas.drawOval(loop, cap);
+        canvas.drawOval(loop, line);
+      }
     case VillagerHair.tuft:
       final p = crown(r * 0.2);
       canvas.drawPath(p, hair);
