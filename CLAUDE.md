@@ -1346,7 +1346,7 @@ merged together on 2026-11-14 after Ryan checked them on the phone
     button. Hosts that can go there implement `VillagerHelp`. The list of everyone is Me > Villagers.
   - Pictures: `tool/news_shots_test.dart`, `tool/album_shots_test.dart`,
     `SHOTS=1 flutter test test/garden_play_test.dart`.
-- **spec-45 steps 3-4 and character moves** (branch `avatar-moves`, 2026-12-30, not merged).
+- **spec-45 steps 3-4 and character moves** (branch `avatar-moves`, merged to master 2026-12-30, not pushed).
   - **Moves:** `lib/people/person_moves.dart` (9 moves; wave from the elbow, bent arms in `person_view.dart`).
   - **Stories as movies you steer:** the old pop-ups for dates, moving in, getting ready and a little one are gone.
     `lib/villagers/story_movies.dart` (pure): `storyTale(...)` says which one waits (`TaleKind`), `movie()` its
