@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -21,14 +23,16 @@ class LoreBookScreen extends ConsumerWidget {
   final List<RegionStop> stops;
   final Set<String> found;
 
-  bool _open(int reach) => reach < stops.length && (stops[reach].state == StopState.here || stops[reach].state == StopState.done);
+  /// How far you have come, without a gap: the clouds can stand open for the
+  /// whole family long before you get there, and the story keeps its order.
+  int get _open => stops.takeWhile((s) => s.state == StopState.here || s.state == StopState.done).length;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => FirstTipOnOpen(tip: FirstTip.loreBook, child: _page(context, ref));
 
   Widget _page(BuildContext context, WidgetRef ref) {
     final seen = ref.watch(storyProgressProvider).seen;
-    final open = [for (var i = 0; i < kStoryChapters.length; i++) if (seen.contains(i) || _open(i)) i];
+    final open = [for (var i = 0; i < kStoryChapters.length; i++) if (seen.contains(i) || i < math.min(_open, kEndingChapter)) i];
     final locked = [for (var i = 0; i < kStoryChapters.length; i++) if (!open.contains(i)) i];
     return WordlerScaffold(
       title: 'Lore Book',

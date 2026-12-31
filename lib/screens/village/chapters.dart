@@ -7,9 +7,10 @@ extension _Chapters on _InfiniteEstateBodyState {
   /// The chapters you have come to. The Meadow is cleared from the start, so
   /// that one waits for a word of yours to stand there.
   Set<int> get _chaptersReached {
-    final further = (_bandsReached ?? const <int>{}).where((r) => r > 1).toSet();
-    final meadow = further.isNotEmpty || _myRuns.any((r) => r.positions.any((p) => _islandMap.bandAtIndex(p) == Band.meadow));
-    return {0, if (meadow) 1, ...further, if (_lanternSeen) kEndingChapter};
+    // (A family's words can carry you past a region: its story still counts.)
+    final furthest = (_bandsReached ?? const <int>{}).fold(0, math.max);
+    final meadow = furthest > 1 || _myRuns.any((r) => r.positions.any((p) => _islandMap.bandAtIndex(p) == Band.meadow));
+    return {0, if (meadow) 1, for (var r = 2; r <= furthest; r++) r, if (_lanternSeen) kEndingChapter};
   }
 
   /// The movie to play now, if any: never during your very first words.

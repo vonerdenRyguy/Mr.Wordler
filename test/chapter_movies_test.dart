@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/dictionary/word_speaker.dart';
+import 'package:namer_app/journey/journey.dart';
+import 'package:namer_app/village/magic_word.dart' show kBuildingBands;
 import 'package:namer_app/screens/lore_book_screen.dart';
 import 'package:namer_app/screens/village_news.dart';
 import 'package:namer_app/story/chapter_movies.dart';
@@ -124,6 +126,21 @@ void main() {
     expect(find.byKey(const ValueKey('lore-movie-1')), findsOneWidget);
     expect(find.byKey(const ValueKey('lore-movie-2')), findsNothing);
     expect(find.text('?'), findsOneWidget);
+    expect(find.text('Reach Whisper Woods to see what happens next.'), findsOneWidget);
+  });
+
+  testWidgets('clouds the family opened are no reason to tell you the ending', (tester) async {
+    phone(tester, const Size(411, 1600));
+    RegionStop stop(int i, StopState s) => RegionStop(
+        band: kBuildingBands[i], reach: i, state: s, buildings: const [], built: const {}, //
+        villagersFound: 0, villagersTotal: 0, findsFound: 0, findsTotal: 0, minLetters: 3);
+    await tester.pumpWidget(app(LoreBookScreen(found: const {}, stops: [
+      for (var i = 0; i < 7; i++) stop(i, i < 2 || i == 6 ? StopState.here : StopState.later),
+    ])));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('lore-movie-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('lore-movie-6')), findsNothing);
     expect(find.text('Reach Whisper Woods to see what happens next.'), findsOneWidget);
   });
 
