@@ -88,7 +88,9 @@ import 'villager_album.dart';
 import '../ui/xp_pop.dart';
 
 import '../shop/shop_items.dart' show kClassicTile;
+import '../story/chapter_movies.dart' show kEndingChapter;
 import '../story/opening_story.dart';
+import '../story/story_progress.dart';
 
 import '../villagers/villager_look.dart' show ownVillagerHarbor, setVillagerLooks;
 import '../tips/first_tips.dart';
@@ -347,6 +349,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     portfolio.addCurrency(kLanternCoins);
     // The badge on Me shows from now.
     await _loadVillage();
+    if (mounted && ref.read(chapterMoviesOnProvider)) await tellChapter(context, ref, kEndingChapter);
     if (mounted) await showLanternMoment(context);
   }
 
@@ -697,8 +700,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
 
   // The opening story is over: the word level comes next, then the welcome
   // (how to play), which is already waiting underneath.
-  Future<void> _storyDone() async {
-    await ref.read(settingsProvider.notifier).markStorySeen();
+  // Mr. W has just asked for help: whom he is looking for comes right after.
+  // (Whoever skips the story hears it in the village, another time.)
+  Future<void> _storyDone({bool skipped = false}) async {
+    final settings = ref.read(settingsProvider.notifier);
+    if (!skipped && ref.read(chapterMoviesOnProvider)) {
+      final movie = tellChapter(context, ref, 0);
+      // The story goes away underneath while the movie covers it.
+      await Future.any([movie, Future<void>.delayed(const Duration(seconds: 2))]);
+      await settings.markStorySeen();
+      await movie;
+    } else {
+      await settings.markStorySeen();
+    }
     await _pickFirstLevel();
   }
 
@@ -1260,7 +1274,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                 ),
               ),
             if (settings.loaded && !settings.storySeen && ref.watch(openingStoryOnProvider))
-              Positioned.fill(child: OpeningStory(onDone: _storyDone)),
+              Positioned.fill(child: OpeningStory(onDone: _storyDone, onSkip: () => _storyDone(skipped: true))),
           ],
         ),
       ),

@@ -163,6 +163,8 @@ extension _Rewards on _InfiniteEstateBodyState {
       ref.read(portfolioProvider.notifier).addCurrency(kRegionCoins * reached.length);
     }
     await _saveVillage();
+    if (await _chapterNow(arrived: celebrate) case final chapter?) await _tellChapter(chapter);
+    if (!mounted) return;
     if (celebrate) await _celebrateRegion(reached);
     if (!mounted) return;
     for (final shrine in newShrines) {

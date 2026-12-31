@@ -20,6 +20,8 @@ import 'package:namer_app/online/family_online_models.dart';
 import 'package:namer_app/online/family_planet.dart';
 import 'package:namer_app/portfolio/portfolio_controller.dart';
 import 'package:namer_app/screens/lantern_screens.dart';
+import 'package:namer_app/screens/village_news.dart' show MovieScreen;
+import 'package:namer_app/story/story_progress.dart';
 import 'package:namer_app/settings/word_level.dart';
 import 'package:namer_app/util/theme_notifier.dart';
 import 'package:namer_app/village/village_save.dart';
@@ -187,6 +189,37 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
   }
+
+  // The movie's pictures load in real time; without them it opens anyway.
+  Future<void> wait(WidgetTester tester) async {
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+      await tester.pump(const Duration(seconds: 2));
+    }
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('chapter movies: one you missed as you come in, and the end before the Lantern', (tester) async {
+    final glow = _onPane('GLOW', 0);
+    await openVillage(tester, {...village(glow), 'chapterMovies': '{"seen":[1,6,7],"day":"2027-01-01"}'},
+        more: [chapterMoviesOnProvider.overrideWithValue(true)]);
+    await wait(tester);
+    expect(find.text('Chapter 1: Sunny Shore'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('news-close')));
+    await wait(tester);
+    // Nothing more for today, until the Lantern.
+    expect(find.byType(MovieScreen), findsNothing);
+    await drop(tester, glow.positions.last);
+    await wait(tester);
+    expect(find.text('The end'), findsOneWidget);
+    expect(find.text('The Lantern shines!'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('news-close')));
+    await wait(tester);
+    expect(find.text('The Lantern shines!'), findsOneWidget);
+    await tester.tap(find.text('Collect'));
+    await tester.pumpAndSettle();
+    expect((await SharedPreferences.getInstance()).getString('chapterMovies'), contains('[0,1,6,7,8]'));
+  });
 
   testWidgets('on your own: the pane opens the Lantern; GLOW on it gives 100 coins and the badge', (tester) async {
     final glow = _onPane('GLOW', 0);

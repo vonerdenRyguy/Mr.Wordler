@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../journey/journey.dart';
 import '../lore/lore_data.dart';
+import '../story/chapter_movies.dart';
 import '../story/opening_story.dart';
-import '../ui/chunky_button.dart';
+import '../story/story_progress.dart';
+import '../tips/first_tips.dart';
+import '../ui/chunky_card.dart';
 import '../ui/tokens.dart';
 import '../ui/wordler_scaffold.dart';
-import '../tips/first_tips.dart';
 
-/// The Lore Book (spec-36): the story so far. Each region shows its Keeper's
-/// line once you have been there, and its two riddle stones: the page when
-/// found, the riddle while you are looking, "?" before you arrive.
-class LoreBookScreen extends StatelessWidget {
+/// The Lore Book (spec-36, spec-49): the story so far, as movies to watch
+/// again. Under each one are the two riddle stones of its region: what they
+/// said once found, the riddle while you are looking. Only the next chapter
+/// you haven't reached shows, as a "?".
+class LoreBookScreen extends ConsumerWidget {
   const LoreBookScreen({super.key, required this.stops, required this.found});
 
   final List<RegionStop> stops;
@@ -20,90 +24,120 @@ class LoreBookScreen extends StatelessWidget {
   bool _open(int reach) => reach < stops.length && (stops[reach].state == StopState.here || stops[reach].state == StopState.done);
 
   @override
-  Widget build(BuildContext context) => FirstTipOnOpen(tip: FirstTip.loreBook, child: _page(context));
+  Widget build(BuildContext context, WidgetRef ref) => FirstTipOnOpen(tip: FirstTip.loreBook, child: _page(context, ref));
 
-  Widget _page(BuildContext context) {
+  Widget _page(BuildContext context, WidgetRef ref) {
+    final seen = ref.watch(storyProgressProvider).seen;
+    final open = [for (var i = 0; i < kStoryChapters.length; i++) if (seen.contains(i) || _open(i)) i];
+    final locked = [for (var i = 0; i < kStoryChapters.length; i++) if (!open.contains(i)) i];
     return WordlerScaffold(
       title: 'Lore Book',
       body: ListView(
         padding: const EdgeInsets.fromLTRB(WSize.gap3, WSize.gap2, WSize.gap3, 32),
         children: [
-          Text(kStoryIntro, style: WText.body),
-          const SizedBox(height: WSize.gap2),
-          ChunkyButton(
+          _Movie(
             key: const ValueKey('lore-replay-story'),
-            label: 'Watch the story',
-            icon: Icons.play_arrow_rounded,
-            kind: ChunkyKind.secondary,
-            expand: true,
-            onPressed: () => OpeningStory.open(context),
+            still: 0,
+            label: 'The beginning',
+            name: 'The day the words left',
+            onPlay: (_) => OpeningStory.open(context),
           ),
-          const SizedBox(height: WSize.gap3),
-          Container(
-            key: const ValueKey('lore-homes'),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: WColors.sunTint,
-              border: Border.all(color: WColors.ink, width: WSize.outline),
-              borderRadius: BorderRadius.circular(WSize.radiusCard),
-            ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('The villagers\' homes', style: WText.bodyBold),
-                SizedBox(height: 4),
-                Text(kHomesLore, style: WText.body),
+          for (final i in open)
+            _Movie(
+              key: ValueKey('lore-movie-$i'),
+              still: i + 1,
+              label: i == kEndingChapter ? 'The end' : 'Chapter ${i + 1}',
+              name: kStoryChapters[i].name,
+              isNew: !seen.contains(i),
+              onPlay: (from) => tellChapter(context, ref, i, from: from),
+              stones: [
+                for (final t in loreTabletsOf(i))
+                  if (found.contains(t.id))
+                    Text('${t.answer}: ${t.page}', key: ValueKey('lore-page-${t.id}'), style: WText.body)
+                  else
+                    Text('Riddle stone: ${t.riddle}', key: ValueKey('lore-riddle-${t.id}'), style: WText.label),
               ],
             ),
-          ),
-          const SizedBox(height: WSize.gap2),
-          for (var r = 0; r < kKeepers.length; r++) ...[
-            _RegionPage(reach: r, open: r == 7 ? false : _open(r), found: found),
-            const SizedBox(height: WSize.gap2),
-          ],
+          if (locked.isNotEmpty) _Locked(next: locked.first),
         ],
       ),
     );
   }
 }
 
-class _RegionPage extends StatelessWidget {
-  const _RegionPage({required this.reach, required this.open, required this.found});
-  final int reach;
-  final bool open;
-  final Set<String> found;
+class _Movie extends StatelessWidget {
+  const _Movie({super.key, required this.still, required this.label, required this.name, required this.onPlay, this.isNew = false, this.stones = const []});
+
+  final int still;
+  final String label, name;
+  final bool isNew;
+  final List<Widget> stones;
+
+  /// Told where the picture is, so the movie opens out of it.
+  final void Function(Offset? from) onPlay;
 
   @override
-  Widget build(BuildContext context) {
-    final keeper = kKeepers[reach];
-    return Container(
-      key: ValueKey('lore-region-$reach'),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: WColors.card,
-        border: Border.all(color: WColors.ink, width: WSize.outline),
-        borderRadius: BorderRadius.circular(WSize.radiusCard),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Chapter ${chapterOf(reach)} · ${keeper.region}', style: WText.label),
-          const SizedBox(height: 4),
-          if (open) ...[
-            Text('"${keeper.line}"', style: WText.bodyBold),
-            Text('- ${keeper.name}', style: WText.label),
-          ] else
-            const Text('?', style: WText.heading),
-          for (final t in loreTabletsOf(reach)) ...[
-            const SizedBox(height: 10),
-            if (found.contains(t.id))
-              Text('${t.answer}: ${t.page}', key: ValueKey('lore-page-${t.id}'), style: WText.body)
-            else
-              Text(open ? 'Riddle stone: ${t.riddle}' : 'A riddle stone waits here.',
-                  key: ValueKey('lore-riddle-${t.id}'), style: WText.label),
-          ],
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: WSize.gap2),
+        child: ChunkyCard(
+          padding: const EdgeInsets.all(10),
+          onTap: () {
+            final box = context.findRenderObject();
+            onPlay(box is RenderBox && box.hasSize ? box.localToGlobal(const Offset(70, 62)) : null);
+          },
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Stack(alignment: Alignment.center, children: [
+                  Image.asset('assets/story/still_$still.webp', width: 125, height: 100, fit: BoxFit.cover, cacheWidth: 375, excludeFromSemantics: true),
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(color: WColors.white.withOpacity(.92), shape: BoxShape.circle),
+                    child: const Icon(Icons.play_arrow_rounded, size: 32, color: WColors.ink),
+                  ),
+                ]),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(isNew ? '$label · New' : label, style: WText.label),
+                  Text(name, style: WText.heading.copyWith(fontSize: 21)),
+                ]),
+              ),
+            ]),
+            for (final s in stones) Padding(padding: const EdgeInsets.fromLTRB(4, 10, 4, 0), child: s),
+          ]),
+        ),
+      );
+}
+
+// What comes next is a surprise.
+class _Locked extends StatelessWidget {
+  const _Locked({required this.next});
+  final int next;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.all(10),
+        child: Row(children: [
+          Container(
+            width: 125,
+            height: 100,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: WColors.ink.withOpacity(.14), borderRadius: BorderRadius.circular(12)),
+            child: const Text('?', style: WText.title),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              next == kEndingChapter
+                  ? 'Light the Great Lantern to see how it ends.'
+                  : 'Reach ${kStoryChapters[next].place.replaceFirst('The ', 'the ')} to see what happens next.',
+              style: WText.body,
+            ),
+          ),
+        ]),
+      );
 }

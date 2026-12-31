@@ -61,6 +61,7 @@ extension _Family on _InfiniteEstateBodyState {
       await _saveVillage();
       if (!mounted) return;
       _update(() {});
+      if (ref.read(chapterMoviesOnProvider)) await _tellChapter(kEndingChapter);
       await _inTurn(() => showLanternMoment(context, word: word));
     } finally {
       _lighting = false;

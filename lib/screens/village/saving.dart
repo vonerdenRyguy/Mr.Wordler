@@ -171,7 +171,16 @@ extension _Saving on _InfiniteEstateBodyState {
     await _refreshScore();
     // Left already, before the village finished loading.
     if (!mounted) return;
-    _lookForNews();
+    // A chapter you haven't seen goes first; the village's own news can wait
+    // until next time. (Not when you came here for something else.)
+    final asked = widget.helpFor != null || widget.openVillagers || widget.focusCell != null || widget.placeDecor != null;
+    final chapter = asked ? null : await _chapterNow();
+    if (!mounted) return;
+    if (chapter != null) {
+      unawaited(_tellChapter(chapter));
+    } else {
+      _lookForNews();
+    }
     unawaited(_freshenPlot());
     // The family sees this player is playing (spec-19).
     unawaited(ref.read(familyOnlineProvider.notifier).markSeen());
