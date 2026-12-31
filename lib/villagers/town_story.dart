@@ -2,6 +2,7 @@ import '../daily/daily_seed.dart';
 import '../village/block_homes.dart' show BlockHome, HomeKind;
 import 'catch_up.dart' show NewsMemory;
 import 'families.dart';
+import 'planet_news.dart' show PlanetNewsMemory;
 import 'village_book.dart';
 
 // The one story going on in your village (Ryan, 2026-12-28: friendships and
@@ -165,7 +166,7 @@ class Packing {
 /// What goes on in the village besides who lives there. Saved with the
 /// villagers.
 class TownNotes {
-  const TownNotes({this.story, this.askedOn, this.packing = const [], this.cameOn, this.pals = const {}, this.news, this.want});
+  const TownNotes({this.story, this.askedOn, this.packing = const [], this.cameOn, this.pals = const {}, this.news, this.want, this.show});
 
   final TownStory? story;
 
@@ -187,8 +188,11 @@ class TownNotes {
   /// The house you were asked for.
   final HouseWant? want;
 
+  /// The last Planet News, and what came of it.
+  final PlanetNewsMemory? show;
+
   bool get isEmpty =>
-      story == null && askedOn == null && packing.isEmpty && cameOn == null && pals.isEmpty && news == null && want == null;
+      story == null && askedOn == null && packing.isEmpty && cameOn == null && pals.isEmpty && news == null && want == null && show == null;
 
   static String _pair(String a, String b) => a.compareTo(b) < 0 ? '$a+$b' : '$b+$a';
   bool arePals(String a, String b) => pals.contains(_pair(a, b));
@@ -207,7 +211,7 @@ class TownNotes {
   }
 
   TownNotes copyWith(
-          {Object? story = _keep, String? askedOn, List<Packing>? packing, String? cameOn, Set<String>? pals, NewsMemory? news, Object? want = _keep}) =>
+          {Object? story = _keep, String? askedOn, List<Packing>? packing, String? cameOn, Set<String>? pals, NewsMemory? news, Object? want = _keep, PlanetNewsMemory? show}) =>
       TownNotes(
         story: identical(story, _keep) ? this.story : story as TownStory?,
         askedOn: askedOn ?? this.askedOn,
@@ -216,6 +220,7 @@ class TownNotes {
         pals: pals ?? this.pals,
         news: news ?? this.news,
         want: identical(want, _keep) ? this.want : want as HouseWant?,
+        show: show ?? this.show,
       );
 
   static const _keep = Object();
@@ -228,6 +233,7 @@ class TownNotes {
         if (pals.isNotEmpty) 'pals': pals.toList(),
         if (news != null) 'news': news!.toJson(),
         if (want != null) 'want': want!.toJson(),
+        if (show != null) 'show': show!.toJson(),
       };
 
   factory TownNotes.fromJson(Map<dynamic, dynamic> j) => TownNotes(
@@ -246,6 +252,7 @@ class TownNotes {
         },
         news: NewsMemory.fromJson(j['news']),
         want: HouseWant.fromJson(j['want']),
+        show: PlanetNewsMemory.fromJson(j['show']),
       );
 }
 
