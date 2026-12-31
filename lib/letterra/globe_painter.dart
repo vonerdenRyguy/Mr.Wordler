@@ -792,14 +792,9 @@ class GlobePainter extends CustomPainter {
     ];
     _drawStands(canvas, look, sky);
     final zoomedIn = proj.cellPixels >= 5;
-    if (!zoomedIn) {
-      canvas.drawPath(
-        outline,
-        Paint()
-          ..color = const Color(0xB3FFFFFF)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.outer, 22),
-      );
-    }
+    // (A few rings of colour, not a blur: a blur this wide took most of a frame
+    // on the phone, every frame the planet turned.)
+    if (!zoomedIn) _paintRim(canvas, proj, const [(-2, 0x00), (0, 0x66), (6, 0x4A), (14, 0x2B), (26, 0x10), (44, 0)], const Color(0xFFFFFFFF));
     canvas.save();
     if (zoomedIn) {
       // Near the ground nothing on the planet lands outside its edge, so it
@@ -810,8 +805,8 @@ class GlobePainter extends CustomPainter {
       _paintMap(canvas, size, proj, look);
       if (!all) _paintHorizon(canvas, proj, Color.lerp(const Color(0xFFFFFFFF), const Color(0xFFFFE3B8), eve)!);
     } else {
-      canvas.clipPath(outline);
-      canvas.drawColor(const Color(0xFF2383CF), BlendMode.srcOver);
+      // (Nothing here either: the ground's corners all lie on the ball.)
+      canvas.drawPath(outline, Paint()..color = const Color(0xFF2383CF));
       _paintMap(canvas, size, proj, look);
     }
     _paintFootbridges(canvas, proj);
@@ -820,8 +815,8 @@ class GlobePainter extends CustomPainter {
     // The light on a ball; close in there is no round edge left to shade.
     final round = (1 - (zoom - 1.5) / 1.5).clamp(0.0, 1.0).toDouble();
     if (round > 0) {
-      canvas.drawRect(
-        box,
+      canvas.drawPath(
+        outline,
         Paint()
           ..shader = RadialGradient(
             center: const Alignment(-0.3, -0.4),
@@ -992,7 +987,12 @@ class GlobePainter extends CustomPainter {
   }
 
   /// A soft light along the hill tops, smoothing their edge.
-  void _paintHorizon(Canvas canvas, GlobeProjection proj, Color color) {
+  void _paintHorizon(Canvas canvas, GlobeProjection proj, Color color) =>
+      _paintRim(canvas, proj, const [(-2, 0), (0, 0x80), (18, 0)], color);
+
+  /// Light in [color] along the planet's edge: how strong (0 to 255) it is so
+  /// many pixels outside it, for each of [rings] from the inside out.
+  void _paintRim(Canvas canvas, GlobeProjection proj, List<(double, int)> rings, Color color) {
     final (:pts, :closed) = proj.horizon();
     if (pts.length < 3) return;
     var mid = Offset.zero;
@@ -1000,20 +1000,22 @@ class GlobePainter extends CustomPainter {
       mid += p;
     }
     mid = mid / pts.length.toDouble();
-    final on = color.withOpacity(0.5).value, off = color.withOpacity(0).value;
-    final n = pts.length, pos = Float32List(n * 6), colors = Int32List(n * 3), order = <int>[];
+    final n = pts.length, m = rings.length;
+    final pos = Float32List(n * m * 2), colors = Int32List(n * m), order = <int>[];
     for (var i = 0; i < n; i++) {
       final d = pts[closed ? (i + 1) % n : math.min(i + 1, n - 1)] - pts[closed ? (i - 1 + n) % n : math.max(i - 1, 0)];
       var out = d.distance == 0 ? const Offset(0, -1) : Offset(d.dy, -d.dx) / d.distance;
       if (closed && out.dx * (pts[i].dx - mid.dx) + out.dy * (pts[i].dy - mid.dy) < 0) out = -out;
-      for (final (j, far) in const [-2.0, 0.0, 18.0].indexed) {
-        pos[(i * 3 + j) * 2] = pts[i].dx + out.dx * far;
-        pos[(i * 3 + j) * 2 + 1] = pts[i].dy + out.dy * far;
-        colors[i * 3 + j] = j == 1 ? on : off;
+      for (final (j, (far, strong)) in rings.indexed) {
+        pos[(i * m + j) * 2] = pts[i].dx + out.dx * far;
+        pos[(i * m + j) * 2 + 1] = pts[i].dy + out.dy * far;
+        colors[i * m + j] = color.withAlpha(strong).value;
       }
       if (i == n - 1 && !closed) break;
-      final a = i * 3, b = (i + 1) % n * 3;
-      order.addAll([a, a + 1, b, a + 1, b, b + 1, a + 1, a + 2, b + 1, a + 2, b + 1, b + 2]);
+      final a = i * m, b = (i + 1) % n * m;
+      for (var j = 0; j < m - 1; j++) {
+        order.addAll([a + j, a + j + 1, b + j, a + j + 1, b + j, b + j + 1]);
+      }
     }
     canvas.drawVertices(ui.Vertices.raw(ui.VertexMode.triangles, pos, colors: colors, indices: Uint16List.fromList(order)),
         BlendMode.dst, Paint());

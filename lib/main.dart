@@ -25,6 +25,7 @@ import 'package:namer_app/ui/friendly_error.dart';
 import 'package:namer_app/ui/loading_screen.dart';
 import 'package:namer_app/ui/tokens.dart';
 import 'package:namer_app/updates/update_banner.dart';
+import 'package:namer_app/util/perf_log.dart';
 import 'package:namer_app/util/theme_notifier.dart';
 import 'package:provider/provider.dart' hide Consumer;
 
@@ -36,6 +37,7 @@ void main() async {
         ['Microsoft Fluent Emoji (3D)'], await rootBundle.loadString('assets/fair/pictures/LICENSE.txt'));
   });
   WidgetsFlutterBinding.ensureInitialized();
+  if (kPerfLog) startPerfLog();
   unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
   SystemChrome.setSystemUIOverlayStyle(wordlerOverlayStyle);
   // The game is drawn for a phone held upright; sideways, the board is a
