@@ -422,14 +422,14 @@ class TodaySheet extends StatelessWidget {
                     if (f.bonusDone)
                       const RowDone()
                     else
-                      const RowChip(text: '+$kWordOfDayCoins', icon: Icons.monetization_on),
+                      const RowChip.coins('+$kWordOfDayCoins'),
                   ]),
                 ),
               ),
             ),
           ),
         const SizedBox(height: 6),
-        const SectionHeading('EXTRA PRIZE', trailing: RowChip(text: '+$kTodayExtraCoins', icon: Icons.monetization_on)),
+        const SectionHeading('EXTRA PRIZE', trailing: RowChip.coins('+$kTodayExtraCoins')),
         rule,
         _TodayRow(
           key: const ValueKey('today-extra'),

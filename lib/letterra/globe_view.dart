@@ -711,8 +711,32 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
   // page behind (Home's Me | Play | Family) until you have zoomed in.
   bool get _canPan => widget.alwaysPan || widget.villages.length > 1 || _zoom > widget.initialZoom * 1.05;
 
+  /// The village nearest to the middle of the screen, if one shows: what the
+  /// plus button heads for from high up.
+  Offset? _villageInView() {
+    final proj = _projAt(_size), mid = _size.center(Offset.zero);
+    Offset? best;
+    var nearest = _size.shortestSide * 0.75;
+    for (final v in widget.villages) {
+      if (v.letters.isEmpty) continue;
+      final at = TinyTown.of(v).middle, s = standSpot(proj, _size, at);
+      if (s == null || (s.at - mid).distance >= nearest) continue;
+      nearest = (s.at - mid).distance;
+      best = at;
+    }
+    return best;
+  }
+
   void _zoomBy(double factor) {
     final zoom = (_zoom * factor).clamp(kGlobeMinZoom, _maxZoom).toDouble();
+    // From high up nobody wants a closer look at an empty meadow.
+    if (factor > 1 && widget.closeUp && _zoom < kBuildZoom && !_atCarnival) {
+      if (_villageInView() case final at?) {
+        final s = boardToSphere(at.dy, at.dx), part = zoom >= kBuildZoom ? 1.0 : 0.7;
+        _flyTo(lon: _lon + lonDelta(_lon, s.lon) * part, zoom: zoom, lat: _lat + (s.lat - _lat) * part);
+        return;
+      }
+    }
     // Close up, keep where you were looking; only the tilt follows the zoom.
     final lat = _atCarnival && zoom <= kCarnivalZoom
         ? _lat

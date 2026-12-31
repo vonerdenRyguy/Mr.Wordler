@@ -38,6 +38,14 @@ const kDecorKinds = <String, DecorKind>{
   'pond': DecorKind('duck pond', wide: 1.25, deep: 0.85, tall: 0.8, use: DecorUse.feed, frames: 8, speed: 5),
   'fountain': DecorKind('fountain', wide: 1.2, deep: 1.15, tall: 2.6, use: DecorUse.cheer, frames: 6, speed: 9),
   'bandstand': DecorKind('bandstand', wide: 1.3, deep: 1.35, tall: 2.9, use: DecorUse.dance),
+  'gnome': DecorKind('garden gnome', wide: 0.4, deep: 0.35, tall: 1.2, use: DecorUse.wave),
+  'pinwheel': DecorKind('pinwheel', wide: 0.45, deep: 0.3, tall: 2.0, use: DecorUse.look, frames: 6, speed: 11),
+  'beehive': DecorKind('beehive', wide: 0.7, deep: 0.5, tall: 1.5, use: DecorUse.look, frames: 8, speed: 9),
+  'campfire': DecorKind('campfire', wide: 1.0, deep: 0.6, tall: 1.2, use: DecorUse.sit, frames: 6, speed: 9),
+  'lemonade': DecorKind('lemonade stand', wide: 0.95, deep: 0.45, tall: 2.8, use: DecorUse.post),
+  'slide': DecorKind('slide', wide: 1.35, deep: 0.45, tall: 2.7, use: DecorUse.cheer),
+  'rainbow': DecorKind('rainbow', wide: 1.45, deep: 0.4, tall: 2.1, use: DecorUse.cheer),
+  'treehouse': DecorKind('treehouse', wide: 1.25, deep: 0.95, tall: 4.4, use: DecorUse.look),
   'carousel': DecorKind('carousel', wide: 1.42, deep: 1.42, tall: 3.2, use: DecorUse.cheer, frames: 12, speed: 9),
 };
 

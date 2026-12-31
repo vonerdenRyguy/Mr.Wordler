@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'gold_coin.dart';
 import 'tokens.dart';
 
 /// Where Home's coins sit: this far from the top of the safe area, and just
@@ -15,7 +16,7 @@ final ValueNotifier<int> coinPillCovered = ValueNotifier(0);
 /// Your coins: a gold coin and a number. The same pill on Home and in a
 /// reward moment.
 class CoinPill extends StatelessWidget {
-  const CoinPill({super.key, required this.number, this.coinKey, this.glow = false});
+  const CoinPill({super.key, required this.number, this.coinKey, this.glow = false, this.plus = false});
 
   final Widget number;
 
@@ -23,13 +24,16 @@ class CoinPill extends StatelessWidget {
   final Key? coinKey;
   final bool glow;
 
+  /// A green plus after the number: tap to get more.
+  final bool plus;
+
   @override
   Widget build(BuildContext context) {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       height: 50,
       margin: const EdgeInsets.only(bottom: WSize.lipSmall),
-      padding: const EdgeInsets.only(left: 6, right: 12),
+      padding: EdgeInsets.only(left: 6, right: plus ? 7 : 12),
       decoration: BoxDecoration(
         color: WColors.card,
         border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
@@ -42,20 +46,16 @@ class CoinPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            key: coinKey,
-            width: 28,
-            height: 28,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: WColors.sun,
-              shape: BoxShape.circle,
-              border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
-            ),
-            child: const Icon(Icons.monetization_on, size: 18, color: WColors.ink),
-          ),
+          GoldCoin(key: coinKey, size: 30),
           const SizedBox(width: 6),
           number,
+          if (plus) ...[
+            const SizedBox(width: 6),
+            const DecoratedBox(
+              decoration: BoxDecoration(color: WColors.grass, shape: BoxShape.circle),
+              child: Icon(Icons.add_rounded, size: 26, color: WColors.white),
+            ),
+          ],
         ],
       ),
     );

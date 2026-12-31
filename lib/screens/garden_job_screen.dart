@@ -10,6 +10,7 @@ import '../settings/settings_controller.dart';
 import '../settings/word_level.dart';
 import '../sound/sound_service.dart';
 import '../ui/chunky_button.dart';
+import '../ui/gold_coin.dart';
 import '../ui/tokens.dart';
 import '../villagers/garden_job.dart';
 import '../villagers/garden_words.dart';
@@ -477,7 +478,7 @@ class _GardenJobScreenState extends ConsumerState<GardenJobScreen> {
           Padding(
             padding: const EdgeInsets.only(top: WSize.gap1, bottom: WSize.gap3),
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              const Icon(Icons.monetization_on, color: WColors.sun, size: 28),
+              const GoldCoin(size: 30),
               Text(' +${reward.coins}', style: WText.buttonBig.copyWith(color: WColors.ink)),
               if (reward.heart) ...[
                 const SizedBox(width: WSize.gap4),

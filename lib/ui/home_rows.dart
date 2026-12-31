@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../sound/sound_service.dart';
+import 'gold_coin.dart';
 import 'tokens.dart';
 
 // The building blocks Me and Family share (2026-12-10, Ryan: the pages looked
@@ -157,11 +158,17 @@ class HomeRow extends StatelessWidget {
 
 /// A small rounded chip for a row's right side: a reward to earn, or Done.
 class RowChip extends StatelessWidget {
-  const RowChip({super.key, required this.text, this.color = WColors.sun, this.icon});
+  const RowChip({super.key, required this.text, this.color = WColors.sun, this.icon}) : coins = false;
+
+  /// Coins to earn: a gold coin before the number.
+  const RowChip.coins(this.text, {super.key, this.color = WColors.card})
+      : icon = null,
+        coins = true;
 
   final String text;
   final Color color;
   final IconData? icon;
+  final bool coins;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -172,6 +179,7 @@ class RowChip extends StatelessWidget {
           borderRadius: BorderRadius.circular(WSize.radiusChip),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (coins) ...[const GoldCoin(size: 18), const SizedBox(width: 4)],
           if (icon != null) ...[Icon(icon, size: 16, color: WColors.ink), const SizedBox(width: 3)],
           Text(text, maxLines: 1, style: WText.buttonSmall.copyWith(fontSize: 15, color: WColors.ink)),
         ]),

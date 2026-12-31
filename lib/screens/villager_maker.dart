@@ -9,7 +9,7 @@ import '../portfolio/portfolio_controller.dart';
 import '../settings/settings_controller.dart';
 import '../sound/sound_service.dart';
 import '../ui/chunky_button.dart';
-import '../ui/pill_chip.dart';
+import '../ui/coin_pill.dart';
 import '../ui/tokens.dart';
 import '../ui/wordler_scaffold.dart';
 import '../villagers/village_book.dart';
@@ -83,7 +83,11 @@ class _VillagerMakerState extends ConsumerState<VillagerMaker> with SingleTicker
     final short = kNewLookCoins - coins;
     return WordlerScaffold(
       title: '${v.name}\'s look',
-      actions: [PillChip(icon: Icons.monetization_on, value: '$coins', tooltip: 'Your coins')],
+      actions: [Semantics(
+          label: 'You have $coins coins',
+          excludeSemantics: true,
+          child: CoinPill(number: Text('$coins', textScaler: TextScaler.noScaling, style: WText.button)),
+        )],
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(flex: 7, child: _stage()),
         Expanded(

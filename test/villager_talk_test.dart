@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/letterra/tiny_town.dart';
 import 'package:namer_app/letterra/town_life.dart';
 import 'package:namer_app/villagers/villager_talk.dart';
+import 'package:namer_app/village/decorations.dart';
 
 import 'town_life_test.dart' show folk, town;
 
@@ -17,7 +18,8 @@ void main() {
   });
 
   test('lines fit the moment: the place first, their wish, the hour, a friend', () {
-    final at = talkLines(const TalkFacts(name: 'Pip', id: 'v1', place: 'shell', hour: 7, wish: 'a word about cats', friend: 'Bo'));
+    final at = talkLines(
+        const TalkFacts(name: 'Pip', id: 'v1', place: 'shell', hour: 7, wish: 'a word about cats', friend: 'Bo'));
     expect(at, contains('Shh... I can hear the sea!'));
     expect(at, contains('Good morning!'));
     expect(at, contains('I wish someone would spell a word about cats.'));
@@ -29,11 +31,57 @@ void main() {
     expect(talkLines(const TalkFacts(name: 'Pip', id: 'v1', place: 'garden')).any((l) => l.contains('{f}')), isFalse);
   });
 
+  test('they have something to say at every shop thing, and on special days', () {
+    expect(kDecorTalk.toSet(), kDecorKinds.keys.toSet());
+    final fire = talkLines(const TalkFacts(name: 'Pip', id: 'v1', place: 'campfire'));
+    expect(fire, contains('Warm toes. Best kind of toes.'));
+    expect(talkLines(TalkFacts(name: 'Pip', id: 'v1', day: DateTime(2027))), contains('Happy New Year!'));
+    expect(talkLines(TalkFacts(name: 'Pip', id: 'v1', day: DateTime(2027, 1, 2))), isNot(contains('Happy New Year!')));
+  });
+
   test('every line is short enough for a bubble', () {
-    for (final place in ['shell', 'well', 'farm', 'mill', 'tower', 'garden', 'hut', 'dock', 'swing', 'house']) {
+    const buildings = [
+      'shell',
+      'well',
+      'farm',
+      'barn',
+      'mill',
+      'windmill',
+      'tower',
+      'fort',
+      'castle',
+      'bridge',
+      'dock',
+      'boat',
+      'canoe',
+      'dam',
+      'statue',
+      'den',
+      'cave',
+      'mine',
+      'igloo',
+      'tunnel',
+      'cabin',
+      'house',
+      'lodge',
+      'swing',
+      'bell',
+      'kite',
+      'balloon',
+      'garden',
+      'hut'
+    ];
+    for (final place in [...buildings, ...kDecorTalk]) {
       for (var i = 0; i < 12; i++) {
         final lines = talkLines(TalkFacts(
-            name: 'Pip', id: 'v$i', place: place, hour: i * 2, wish: 'a word with a Q', friend: 'Bartholomew', best: i.isEven, visitor: i == 3));
+            name: 'Pip',
+            id: 'v$i',
+            place: place,
+            hour: i * 2,
+            wish: 'a word with a Q',
+            friend: 'Bartholomew',
+            best: i.isEven,
+            visitor: i == 3));
         for (final l in lines) {
           expect(l.length, lessThanOrEqualTo(60), reason: l);
         }

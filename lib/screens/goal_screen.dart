@@ -399,7 +399,8 @@ class _GoalIsland extends StatelessWidget {
               for (final (i, l) in 'WORDS'.split('').indexed)
                 Positioned(
                   left: _wide * .10 + i * _wide * .162,
-                  top: _high * (.36 - .06 * math.sin(math.pi * i / 4)),
+                  // (In the sky over the island, clear of its tree.)
+                  top: _high * (.055 - .045 * math.sin(math.pi * i / 4)),
                   child: SizedBox.square(
                     dimension: _wide * .15,
                     child: drift(
@@ -407,7 +408,7 @@ class _GoalIsland extends StatelessWidget {
                       3,
                       i < done(5)
                           ? LetterTile(letter: l, faceColor: WColors.sun)
-                          : Opacity(opacity: .55, child: LetterTile(letter: '?', faceColor: WColors.white)),
+                          : const _Missing(),
                     ),
                   ),
                 ),
@@ -416,6 +417,23 @@ class _GoalIsland extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A letter still to come: the place it will take, waiting.
+class _Missing extends StatelessWidget {
+  const _Missing();
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: WColors.white.withOpacity(.38),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: WColors.white, width: 3),
+        ),
+        child: Center(
+          child: Text('?', textScaler: TextScaler.noScaling, style: WText.heading.copyWith(fontSize: 26, color: WColors.white)),
+        ),
+      );
 }
 
 /// How far the family is: a fat bar that ends at the coins.

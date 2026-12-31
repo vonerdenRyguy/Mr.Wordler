@@ -481,6 +481,9 @@ class TownLife {
   /// The hour of the day, for good mornings and good nights.
   int Function() hourNow = () => DateTime.now().hour;
 
+  /// What day it is, for the lines of special days.
+  DateTime today = DateTime.now();
+
   // Quiet until the next line, and every line said this visit.
   double _quiet = 3.5;
   final _said = <String>{}, _scenes = <String>{};
@@ -571,6 +574,7 @@ class TownLife {
     _alone = 0;
     final w = ready[_talkRnd.nextInt(ready.length)];
     final t = _thing(w._where);
+    final piece = _pieces[w._where];
     final near = t != null && (w.at - _standAt(w, w._where)).distance < 2.2;
     final others = _others(w);
     final line = _talkRnd.nextBool() || isKid(w.folk.id)
@@ -581,8 +585,13 @@ class TownLife {
           TalkFacts(
             name: w.folk.name,
             id: w.folk.id,
-            place: near ? (t.block != null ? 'house' : t.pic) : null,
+            place: near
+                ? (t.block != null ? 'house' : t.pic)
+                : piece != null && (w.at - piece.at).distance < 2.2
+                    ? piece.what
+                    : null,
             hour: hourNow(),
+            day: today,
             wish: w.folk.wish,
             best: w.folk.best,
             visitor: w.folk.harbor != null,
@@ -1008,15 +1017,19 @@ class TownLife {
           ..add(_Step.act('cheer', 1.8, bubble: 'b_heart', hop: true));
       case DecorUse.look:
         out
-          ..add(_Step.act('idle_b', 1.8 + long, bubble: 'b_star'))
+          ..add(_Step.act('idle_b', 1.8 + long, bubble: what == 'beehive' ? 'b_flower' : 'b_star'))
           ..add(_Step.act('wave', 1.6));
       case DecorUse.wave:
         out
-          ..add(_Step.act('wave', 2.4, bubble: 'b_snow'))
+          ..add(_Step.act('wave', 2.4, bubble: what == 'snowman' ? 'b_snow' : 'b_heart'))
           ..add(_Step.act('dance', 2.2 + long));
       case DecorUse.sit:
-        final s = seat(const [-0.3, 0.3]);
-        s == null ? out.add(_Step.act('wave', 2)) : sitDown(s, 0.1, 0.12, 'rest', 8 + long * 6, bubble: 'b_sun');
+        // On the bench, or on a log each side of the fire.
+        final fire = what == 'campfire';
+        final s = seat(fire ? const [-0.69, 0.69] : const [-0.3, 0.3]);
+        s == null
+            ? out.add(_Step.act('wave', 2))
+            : sitDown(s, 0.1, fire ? 0.06 : 0.12, 'rest', 8 + long * 6, bubble: fire ? 'b_star' : 'b_sun');
       case DecorUse.picnic:
         final s = seat(const [-0.55, 0.5]);
         s == null ? out.add(_Step.act('wave', 2)) : sitDown(s, 0.25, -0.14, 'rest', 9 + long * 6, bubble: 'b_heart');
@@ -1032,7 +1045,7 @@ class TownLife {
       case DecorUse.cheer:
         out
           ..add(_Step.act('idle_b', 1.2 + long))
-          ..add(_Step.act('dance', 3 + long * 2, bubble: what == 'fountain' ? 'b_star' : 'b_music'))
+          ..add(_Step.act('dance', 3 + long * 2, bubble: what == 'carousel' ? 'b_music' : 'b_star'))
           ..add(_Step.act('cheer', 1.4, hop: true));
       case DecorUse.dance:
         out.add(_Step.act('dance', 6 + long * 4, bubble: 'b_music'));

@@ -9,6 +9,7 @@ in lib/letterra/life_sheet.dart. Needs Edge, Pillow and the internet (three.js).
     python tool/globe_art/make_town_life.py --finds   (only what waits to be found; the rest is kept)
     python tool/globe_art/make_town_life.py --land    (peaks, rocks, clouds and the harbor, for leafy_sprites.py)
     python tool/globe_art/make_town_life.py --decor   (what the shop sells for the village: assets/globe/decor.webp)
+    python tool/globe_art/make_town_life.py --decor --try d_gnome,d_campfire_0  (only a look at some of it)
     python tool/globe_art/make_town_life.py --raft    (the carnival raft, into assets/fair: raft, tower and tug)
 """
 import http.server, io, json, os, re, subprocess, sys, tempfile, threading, time
@@ -109,7 +110,7 @@ if RAFT:
         print(name, im.size)
         im.save(f'{ROOT}/assets/fair/{name}.webp', quality=90, method=6)
     sys.exit()
-if DECOR:  # rows, tallest first, on a sheet of their own
+if DECOR and not TRY:  # rows, tallest first, on a sheet of their own
     parts, still = [], {}
     for i in info:
         name, im = i['name'], pics[i['name']]
