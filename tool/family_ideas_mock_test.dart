@@ -83,8 +83,8 @@ void feather(Canvas c, Offset at, double turn) {
 
 void step(Canvas c, Offset at, double turn) {
   final p = Paint()
-    ..color = const Color(0xCCB9762E)
-    ..strokeWidth = 3
+    ..color = const Color(0xFF7A4A1E)
+    ..strokeWidth = 4
     ..strokeCap = StrokeCap.round;
   c
     ..save()
@@ -195,15 +195,15 @@ void main() {
           top: says(max, 'I hid the hen in your village. Find her!'),
           over: [
             Positioned.fill(child: pic((c, s) {
-              for (final (i, (x, y)) in const [(96.0, 640.0), (122.0, 618.0), (146.0, 592.0), (174.0, 572.0)].indexed) {
-                step(c, Offset(x, y), .9 - i * .06);
+              for (final (i, (x, y)) in const [(222.0, 640.0), (246.0, 612.0), (266.0, 580.0), (280.0, 546.0)].indexed) {
+                step(c, Offset(x, y), .7 - i * .15);
               }
               feather(c, const Offset(292, 512), .8);
               feather(c, const Offset(318, 474), -.5);
-              c.drawCircle(const Offset(196, 556), 24, Paint()..color = const Color(0x66FFFFFF));
-              c.drawCircle(const Offset(196, 556), 24, Paint()..color = Colors.white..style = PaintingStyle.stroke..strokeWidth = 4);
+              c.drawCircle(const Offset(196, 560), 24, Paint()..color = const Color(0x66FFFFFF));
+              c.drawCircle(const Offset(196, 560), 24, Paint()..color = Colors.white..style = PaintingStyle.stroke..strokeWidth = 4);
             })),
-            Positioned(left: 138, top: 586, child: pill('Warmer!', color: const Color(0xFFFFC36B), size: 21)),
+            Positioned(left: 78, top: 594, child: pill('Warmer!', color: const Color(0xFFFFC36B), size: 21)),
           ],
           bottom: card(Row(children: [
             pic((c, s) => paintNewsHen(c, Offset(s.width / 2, s.height - 2), s.height, .2), w: 54, h: 50),
@@ -217,7 +217,7 @@ void main() {
           over: [
             Positioned.fill(child: pic((c, s) {
               c.drawCircle(const Offset(282, 430), 92, Paint()..shader = ui.Gradient.radial(const Offset(282, 430), 92, const [Color(0xCCFFF3B0), Color(0x00FFF3B0)]));
-              paintNewsHen(c, const Offset(284, 486), 116, 1.1, busy: true);
+              paintNewsHen(c, const Offset(282, 482), 78, 1.1, busy: true);
               for (final (x, y, a) in const [(210.0, 392.0, .7), (344.0, 380.0, -.6), (232.0, 344.0, -.2), (324.0, 334.0, .4), (366.0, 446.0, 1.1)]) {
                 feather(c, Offset(x, y), a);
               }
@@ -234,7 +234,7 @@ void main() {
           top: says(max, "This is Max's village. Where will you hide her?"),
           over: [
             Positioned.fill(child: pic((c, s) {
-              for (final (x, y, on) in const [(118.0, 372.0, false), (286.0, 440.0, true), (108.0, 560.0, false), (322.0, 610.0, false)]) {
+              for (final (x, y, on) in const [(92.0, 372.0, false), (308.0, 446.0, true), (108.0, 560.0, false), (322.0, 610.0, false)]) {
                 c
                   ..drawCircle(Offset(x, y), 27, Paint()..color = on ? const Color(0xFFFFD45C) : const Color(0xAAFFFFFF))
                   ..drawCircle(Offset(x, y), 27, Paint()..color = WColors.ink..style = PaintingStyle.stroke..strokeWidth = 2.5);
