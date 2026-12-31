@@ -16,6 +16,7 @@ import '../people/person_view.dart';
 import '../players/players.dart';
 import '../portfolio/portfolio_controller.dart';
 import '../settings/settings_controller.dart';
+import '../shop/gold_store.dart';
 import '../shop/shop_controller.dart';
 import '../shop/shop_items.dart';
 import '../sound/sound_service.dart';
@@ -28,6 +29,7 @@ import '../ui/tokens.dart';
 import '../ui/wordler_scaffold.dart';
 import '../village/decorations.dart';
 import '../village/village_save.dart';
+import 'gold_screen.dart';
 import 'infinite_estate_screen.dart';
 import 'person_maker.dart' show MakerStage, StagePainter;
 
@@ -190,6 +192,11 @@ class _ShopState extends ConsumerState<_Shop> with TickerProviderStateMixin {
     _party.forward(from: 0);
   }
 
+  void _getCoins() {
+    playSfx(context, Sfx.tap);
+    openGoldScreen(context);
+  }
+
   Future<void> _putOut(ShopItem item) async {
     await Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => InfiniteEstateScreen(startOnPlanet: true, placeDecor: item.part)));
@@ -199,21 +206,27 @@ class _ShopState extends ConsumerState<_Shop> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final coins = ref.watch(portfolioProvider.select((p) => p.currency));
-    final shop = ref.watch(shopProvider);
+    final shop = ref.watch(shopProvider), canGet = ref.watch(goldOpenProvider);
     final look = ref.watch(playersProvider.select((p) => p.current.person));
     return WordlerScaffold(
       title: "Mr. W's Shop",
       actions: [
         Semantics(
-          label: 'You have $coins coins',
+          label: canGet ? 'You have $coins coins. Get more' : 'You have $coins coins',
+          button: canGet,
           excludeSemantics: true,
-          child: CoinPill(
-            number: TweenAnimationBuilder<double>(
-              tween: Tween<double>(end: coins.toDouble()),
-              duration: _still ? Duration.zero : const Duration(milliseconds: 700),
-              curve: Curves.easeOut,
-              builder: (_, v, __) => Text('${v.round()}',
-                  textScaler: TextScaler.noScaling, style: WText.button.copyWith(color: WColors.ink)),
+          child: GestureDetector(
+            key: const ValueKey('shop-coins'),
+            onTap: canGet ? _getCoins : null,
+            child: CoinPill(
+              plus: canGet,
+              number: TweenAnimationBuilder<double>(
+                tween: Tween<double>(end: coins.toDouble()),
+                duration: _still ? Duration.zero : const Duration(milliseconds: 700),
+                curve: Curves.easeOut,
+                builder: (_, v, __) => Text('${v.round()}',
+                    textScaler: TextScaler.noScaling, style: WText.button.copyWith(color: WColors.ink)),
+              ),
             ),
           ),
         ),
@@ -579,7 +592,19 @@ class _ShopState extends ConsumerState<_Shop> with TickerProviderStateMixin {
     }
     final short = item.cost - coins, held = shop.heldOf(item.id);
     if (held + item.grant > item.maxHeld) return _say('You have enough of these', icon: Icons.check_circle);
-    if (short > 0) return _say('$short more coins to go', more: 'Words, the Daily and games earn coins.');
+    if (short > 0) {
+      final say = _say('$short more coins to go', more: 'Words, the Daily and games earn coins.');
+      if (!ref.watch(goldOpenProvider)) return say;
+      return Row(children: [
+        Expanded(child: say),
+        const SizedBox(width: 10),
+        ChunkyButton(
+            key: const ValueKey('shop-get-coins'),
+            label: 'Get coins',
+            kind: ChunkyKind.secondary,
+            onPressed: _getCoins),
+      ]);
+    }
     return button(
       '${held > 0 ? 'Get another' : 'Get it'} for ${item.cost}',
       () => _buy(item),

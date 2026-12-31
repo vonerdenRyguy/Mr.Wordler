@@ -163,10 +163,33 @@ function dRainbow(){const g=new T.Group();['#f2525a','#ff9b3c','#ffd94a','#6cc95
  const puff=(x)=>{for(const[a,b,z,r]of[[0,.2,.05,.27],[-.24,.15,.08,.2],[.24,.15,.08,.2],[-.1,.12,.2,.17],[.13,.13,.2,.17],[-.38,.1,.04,.12],[.38,.1,.04,.12]])add(g,ball(r,4),mat('#ffffff',{roughness:.9,emissive:'#dcd8ff',emissiveIntensity:.16}),x+a,b,z)};puff(-1.01);puff(1.01);
  const star=(x,y,z,s,r)=>{const k=new T.Shape();for(let i=0;i<10;i++){const a=i/10*TAU+Math.PI/2,q=i%2?s*.48:s;k[i?'lineTo':'moveTo'](Math.cos(a)*q,Math.sin(a)*q)}k.closePath();add(g,new T.ExtrudeGeometry(k,{depth:.04,bevelEnabled:true,bevelSize:.025,bevelThickness:.025,bevelSegments:4}),mat('#ffd24a',{roughness:.35,emissive:'#ffb52e',emissiveIntensity:.35}),x,y,z,m=>{m.rotation.z=r})};
  star(-.98,.42,.32,.13,.2);star(1.04,.4,.32,.11,-.25);star(0,1.56,.06,.15,0);return g}
+// The gold packs of the shop's Get gold page (gold_screen.dart): a few coins, a
+// bag of them and a chest. Not for the grass: they only use this sheet.
+const goldM=(c='#ffc93c')=>mat(c,{roughness:.28,metalness:.35,emissive:'#ff9d1e',emissiveIntensity:.16});
+function coin(r=.2){const g=new T.Group(),t=r*.3;add(g,new T.CylinderGeometry(r,r,t,48),goldM(),0,0,0);
+ for(const q of[-1,1]){add(g,new T.TorusGeometry(r*.9,r*.09,12,48),goldM('#ffd85e'),0,q*t*.5,0,m=>{m.rotation.x=Math.PI/2});
+  const s=new T.Shape();for(let i=0;i<10;i++){const a=i/10*TAU+Math.PI/2,k=(i%2?.3:.6)*r;s[i?'lineTo':'moveTo'](Math.cos(a)*k,Math.sin(a)*k)}s.closePath();
+  add(g,new T.ExtrudeGeometry(s,{depth:r*.05,bevelEnabled:true,bevelSize:r*.03,bevelThickness:r*.03,bevelSegments:3}),goldM('#fff0a8'),0,q*t*.5,0,m=>{m.rotation.x=-q*Math.PI/2})}
+ return g}
+const lay=(g,x,y,z,rx=0,rz=0,r=.2)=>{const c=coin(r);c.position.set(x,y,z);c.rotation.set(rx,x*3,rz);g.add(c)};
+function dGold0(){const g=new T.Group();for(let i=0;i<4;i++)lay(g,-.3+.02*(i%2),.04+i*.066,-.05,0,0,.23);for(let i=0;i<2;i++)lay(g,.24-.02*i,.04+i*.066,-.12,0,0,.23);
+ lay(g,.0,.05,.28,.05,0,.23);lay(g,.5,.2,.12,1.15,-.35,.23);const o=new T.Group();g.position.x=-.11;o.add(g);return o}
+function dGold1(){const g=new T.Group(),c='#b9743a',cloth=mat(c,{roughness:.95,side:2});
+ add(g,sheetG(96,40,(u,v)=>{const a=u*TAU,y=v*1.12,b=Math.sin(Math.min(1,v/.62)*Math.PI*.5),r=(v<.62?.3+.32*Math.sin(Math.min(1,v/.3)*Math.PI/2)-.07*Math.max(0,v-.3)/.32:.55-.22*Math.sin((v-.62)/.2*Math.PI/2)*(v<.82?1:0)-(v>=.82?.22-.22*(v-.82)/.18:0)),w=1+.045*Math.sin(a*9)*(v>.45?1:v/.45);return[Math.sin(a)*r*w,y*(.92),Math.cos(a)*r*w*.86,sh(c,v>.8?.08:-.04+.1*Math.sin(a*9))]}),sheetM(),0,0,0,m=>{m.material=m.material.clone();m.material.side=2});
+ add(g,new T.TorusGeometry(.34,.04,12,48),mat('#ffd257',{roughness:.5}),0,.84,0,m=>{m.rotation.x=Math.PI/2;m.scale.y=.86});
+ sd=9;for(let i=0;i<13;i++){const a=i*2.4,k=Math.sqrt(i/13)*.36;lay(g,Math.sin(a)*k,1.02+.13*(1-k*2)+.02*(i%3),Math.cos(a)*k*.86,.5*Math.cos(a)+.2,-.6*Math.sin(a),.19)}
+ const s=coin(.21);s.position.set(0,.47,.5);s.rotation.x=Math.PI/2-.12;g.add(s);
+ lay(g,.62,.05,.3,.02,0,.21);lay(g,.68,.11,.26,.12,.1,.21);lay(g,-.62,.05,.34,0,0,.21);return g}
+function dGold2(){const g=new T.Group(),w=mat('#9a5c30'),d=mat('#7a4622'),b=goldM('#f2bd3a');add(g,rbox(1.7,.72,1.0,.05),w,0,0,0);for(const y of[.24,.48])add(g,box(1.71,.018,1.01),d,0,y,0);add(g,rbox(1.76,.1,1.06,.03),b,0,.66,0);
+ for(const x of[-.62,.62])add(g,rbox(.16,.72,1.05,.02),b,x,0,0);add(g,rbox(.3,.32,.1,.04),b,0,.42,.52);add(g,ball(.05),mat('#4a3420'),0,.6,.58);
+ // The lid stands open behind.
+ const l=new T.Group();l.position.set(0,.7,-.5);l.rotation.x=-.22;add(l,rbox(1.7,.86,.3,.12),w,0,0,-.1);add(l,rbox(1.42,.68,.04,.08),mat('#4e2a10'),0,.08,.055);for(const x of[-.62,.62])add(l,rbox(.16,.9,.34,.1),b,x,0,-.1);add(l,rbox(1.76,.09,.34,.04),b,0,.8,-.1);g.add(l);
+ sd=3;for(let i=0;i<60;i++){const a=i*2.4,k=Math.sqrt(i/60);lay(g,Math.sin(a)*k*.68,.74+.36*(1-k*k)+.05*rnd(),Math.cos(a)*k*.38,.7*(rnd()-.3),.8*(rnd()-.5),.19)}
+ lay(g,-1.0,.05,.5,0,0,.21);lay(g,-.94,.11,.46,.1,.1,.21);lay(g,1.02,.05,.44,0,0,.21);lay(g,.78,.05,.74,0,0,.21);lay(g,-.55,.2,.68,1.2,.3,.21);return g}
 // Name, model, size against a villager, and the picture's width, height and foot (in units), frames.
 const DECOR=[['flowers',dFlowers,.9,2.6,1.8,.6],['mailbox',dMailbox,.8,2.2,2,.5],['lamp',dLamp,.86,2.4,2.4,.5],['snowman',dSnowman,.72,2.2,2.2,.5],['bench',dBench,.86,2.6,1.7,.5],['picnic',dPicnic,.9,3,1.7,.8],['topiary',dTopiary,.86,2.2,2.4,.5],['seesaw',dSeesaw,.72,3,1.7,.6],
  ['pond',dPond,.84,3.4,1.9,.9,8],['fountain',dFountain,.84,3.6,3.2,1,6],['bandstand',dBandstand,.86,4.4,3.7,1.3],['carousel',dCarousel,.86,4.6,4,1.4,12],
- ['gnome',dGnome,.6,2,1.8,.5],['pinwheel',dPinwheel,.78,2.2,2.2,.5,6],['beehive',dBeehive,.8,2.4,2,.6,8],['campfire',dCampfire,.8,3.2,2,.8,6],['lemonade',dLemonade,.84,3.8,2.9,.6],['slide',dSlide,.86,4.4,2.7,.6],['treehouse',dTreehouse,.95,5.8,4.2,1.1],['rainbow',dRainbow,.9,4.6,2.4,.7]];
+ ['gnome',dGnome,.6,2,1.8,.5],['pinwheel',dPinwheel,.78,2.2,2.2,.5,6],['beehive',dBeehive,.8,2.4,2,.6,8],['campfire',dCampfire,.8,3.2,2,.8,6],['lemonade',dLemonade,.84,3.8,2.9,.6],['slide',dSlide,.86,4.4,2.7,.6],['treehouse',dTreehouse,.95,5.8,4.2,1.1],['rainbow',dRainbow,.9,4.6,2.4,.7],['gold0',dGold0,1.3,3,1.5,.7],['gold1',dGold1,1.05,3.4,2.2,.8],['gold2',dGold2,.9,5,2.7,.9]];
 async function decorShots(){gp.visible=true;for(const l of[lamp1,lamp2]){Object.assign(l.shadow.camera,{left:-6,right:6,top:7,bottom:-6});l.shadow.mapSize.set(1536,1536);l.shadow.camera.updateProjectionMatrix()}for(const[n,f,s,w,h,foot,fr]of DECOR)for(let i=0;i<(fr??1);i++){const o=enliven(f(i/(fr??1)));o.scale.multiplyScalar(s);S.add(o);await shot('d_'+n+(fr?'_'+i:''),w,h,foot);S.remove(o)}}
 // A few more poses for the villagers, packed on the same sheet: sitting on a
 // bench (and from behind, to look at the stars), dancing, and hand in hand.

@@ -13,6 +13,8 @@ import 'package:namer_app/letterra/planet.dart';
 import 'package:namer_app/people/person_view.dart';
 import 'package:namer_app/portfolio/portfolio_controller.dart';
 import 'package:namer_app/screens/shop_screen.dart';
+import 'package:namer_app/shop/gold_store.dart';
+import 'package:namer_app/ui/grown_up_gate.dart';
 import 'package:namer_app/ui/tokens.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -100,6 +102,54 @@ void main() {
           ..createSync(recursive: true)
           ..writeAsBytesSync(data!.buffer.asUint8List());
       });
+    });
+  }
+
+  // Get coins (gold_screen.dart): the grown-ups' question, and the page.
+  for (final (name, size, text) in const [('gold', Size(411, 891), 1.15), ('gold-little', Size(360, 640), 1.7)]) {
+    testWidgets('shop $name', (tester) async {
+      SharedPreferences.setMockInitialValues({'seenFirstTips': ['shop']});
+      tester.view.physicalSize = size * 2.5;
+      tester.view.devicePixelRatio = 2.5;
+      tester.platformDispatcher.textScaleFactorTestValue = text;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.runAsync(GlobeArt.load);
+      final key = GlobalKey();
+      await tester.pumpWidget(RepaintBoundary(
+        key: key,
+        child: ProviderScope(
+          overrides: [goldStoreProvider.overrideWithValue(PretendGoldStore())],
+          child: MaterialApp(debugShowCheckedModeBanner: false, theme: buildWordlerTheme(), home: const ShopScreen()),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      Future<void> save(String as) async {
+        expect(tester.takeException(), isNull);
+        await tester.runAsync(() async {
+          final image = await (key.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage(pixelRatio: 2);
+          final data = await image.toByteData(format: ui.ImageByteFormat.png);
+          File('build/shots/shop-$as.png').writeAsBytesSync(data!.buffer.asUint8List());
+        });
+      }
+
+      await tester.tap(find.byKey(const ValueKey('shop-clothes_dino')));
+      await tester.pumpAndSettle();
+      await save('$name-0');
+      await tester.tap(find.byKey(const ValueKey('shop-coins')));
+      await tester.pumpAndSettle();
+      await save('$name-1');
+      final gate = tester.state<GrownUpGateState>(find.byType(GrownUpGate));
+      for (final d in '${gate.a * gate.b}'.split('')) {
+        await tester.tap(find.byKey(ValueKey('gate-$d')));
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+      await save('$name-2');
+      await tester.tap(find.byKey(const ValueKey('gold-coins_500')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await save('$name-3');
     });
   }
 
