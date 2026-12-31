@@ -13,13 +13,11 @@ import '../dictionary/word_list.dart' show loadNotForKids, loadWordList;
 import '../online/bridges_online.dart' show nextGameNumber;
 import '../online/family_online_controller.dart';
 import '../online/family_online_models.dart' show OnlineMember;
-import '../online/posts_online.dart';
 import '../play/play_turn.dart' show kPlayCoins, playClaimKey;
 import '../play/round_game.dart' show roundClaimKey;
 import '../play/plays.dart' show playWaitingProvider;
 import '../play/rounds.dart' show roundTableProvider;
 import '../players/players.dart';
-import '../settings/settings_controller.dart';
 import '../settings/word_level.dart';
 import 'bottle_save.dart';
 import 'big_balloon.dart';
@@ -27,7 +25,6 @@ import 'bottle_words.dart';
 import 'duck_pond.dart';
 import 'fair_homes.dart';
 import 'helter_skelter.dart';
-import 'picture_post.dart';
 import 'tug_of_words.dart';
 import 'word_bridge.dart';
 import '../util/saved_state.dart';
@@ -37,7 +34,6 @@ part 'fair_balloons.dart';
 part 'fair_other_players.dart';
 part 'fair_phone_games.dart';
 part 'fair_ponds.dart';
-part 'fair_posts.dart';
 part 'fair_slides.dart';
 part 'fair_waiting.dart';
 part 'fair_words.dart';
@@ -86,14 +82,7 @@ class FairData {
     this.mrWBalloon,
     this.balloonSeen = const [],
     this.balloonHand,
-    this.mrWPosts = const [],
-    this.postStars = const {},
   });
-
-  /// Picture Post (spec-30): your posts with Mr. W (one each way at most) and
-  /// the running stars for each pair you've played, by pair id.
-  final List<Post> mrWPosts;
-  final Map<String, int> postStars;
 
   /// Big Balloon (spec-29): your own balloon with Mr. W, the lift-offs you
   /// have seen (last 30 ids) and today's dealt letters.
@@ -152,12 +141,8 @@ class FairData {
           List<String>? mrWSlidePairs,
           Balloon? mrWBalloon,
           List<String>? balloonSeen,
-          BalloonHandSave? balloonHand,
-          List<Post>? mrWPosts,
-          Map<String, int>? postStars}) =>
+          BalloonHandSave? balloonHand}) =>
       FairData(
-        mrWPosts: mrWPosts ?? this.mrWPosts,
-        postStars: postStars ?? this.postStars,
         mrWBalloon: mrWBalloon ?? this.mrWBalloon,
         balloonSeen: balloonSeen ?? this.balloonSeen,
         balloonHand: balloonHand ?? this.balloonHand,
@@ -199,8 +184,6 @@ class FairData {
         if (mrWBalloon != null) 'mrWBalloon': mrWBalloon!.toJson(),
         'balloonSeen': balloonSeen,
         if (balloonHand != null) 'balloonHand': balloonHand!.toJson(),
-        'mrWPosts': [for (final p in mrWPosts) p.toJson()],
-        'postStars': postStars,
       };
 
   factory FairData.fromJson(Map<String, dynamic> j) => FairData(
@@ -223,15 +206,6 @@ class FairData {
         mrWBalloon: j['mrWBalloon'] is Map ? _readBalloon(j['mrWBalloon']) : null,
         balloonSeen: [for (final c in (j['balloonSeen'] as List? ?? const [])) c as String],
         balloonHand: BalloonHandSave.fromJson(j['balloonHand']),
-        mrWPosts: [
-          for (final p in (j['mrWPosts'] as List? ?? const []))
-            if (_readPost(p) case final x?) x,
-        ],
-        postStars: {
-          if (j['postStars'] is Map)
-            for (final e in (j['postStars'] as Map).entries)
-              if (e.value is num) e.key as String: (e.value as num).toInt(),
-        },
         mrWPonds: [
           for (final e in (j['mrWPonds'] as List? ?? const []))
             if (ExtraPond.fromJson(e) case final x?) x,
@@ -243,14 +217,6 @@ class FairData {
             if (_readTug(g) case final t?) t,
         ],
       );
-}
-
-Post? _readPost(Object? json) {
-  try {
-    return Post.fromJson(Map<String, dynamic>.from(json as Map));
-  } catch (_) {
-    return null;
-  }
 }
 
 Balloon? _readBalloon(Object? json) {
@@ -541,29 +507,6 @@ class FairController extends SavedController<FairData> {
     await change(state.copyWith(balloonHand: hand));
   }
 
-  // --- Picture Post (spec-30) ---
-
-  /// Keeps your post with Mr. W (a new one, or after a step).
-  Future<void> saveMrWPost(Post post) async {
-    await ready;
-    await change(state.copyWith(mrWPosts: [...state.mrWPosts.where((p) => p.id != post.id), post]));
-  }
-
-  /// Pays finished post [id] once, like a fair game: 10 coins (5 with Mr. W),
-  /// inside the fair's 3 paid games a day. Adds its [stars] to the running
-  /// total for [pair] and lets a post with Mr. W go.
-  Future<int> claimPost(String id,
-          {required bool withMrW, required int stars, required String pair, required DateTime now}) =>
-      _payOnce(
-        postClaimKey(id),
-        now,
-        coins: _coinsWith(mrW: withMrW),
-        also: (s) => s.copyWith(
-          postStars: {...s.postStars, pair: (s.postStars[pair] ?? 0) + stars},
-          mrWPosts: [for (final p in s.mrWPosts) if (p.id != id) p],
-        ),
-      );
-
   Future<void> markBottleSent(DateTime now) => change(state.copyWith(bottleSentDay: utcDayKey(now)));
 
   /// Pays for finished game [id] once: the coins (0 once today's three are
@@ -583,9 +526,6 @@ class FairController extends SavedController<FairData> {
 
 /// Coins for today's pond, once a day, outside the fair's 3.
 const int kPondCoins = 10;
-
-/// How a finished post is remembered as paid.
-String postClaimKey(String id) => 'post:$id';
 
 /// How a finished slide is remembered as paid.
 String slideClaimKey(String id) => 'slide:$id';

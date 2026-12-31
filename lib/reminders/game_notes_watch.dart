@@ -151,7 +151,6 @@ class _GameNotesWatchState extends ConsumerState<GameNotesWatch> {
       now: GamesNow(
         tugs: online.tugs,
         bridges: online.bridges,
-        posts: online.posts,
         plays: online.plays,
         rounds: online.rounds,
         talk: online.talk,
@@ -210,7 +209,7 @@ class _GameNotesWatchState extends ConsumerState<GameNotesWatch> {
   Widget build(BuildContext context) {
     ref.listen(
         familyOnlineProvider
-            .select((s) => (s.account, s.family, s.tugs, s.bridges, s.posts, s.bottles, s.slides)),
+            .select((s) => (s.account, s.family, s.tugs, s.bridges, s.bottles, s.slides)),
         (_, __) => _soon());
     return widget.child;
   }

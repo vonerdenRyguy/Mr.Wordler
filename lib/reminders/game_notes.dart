@@ -7,7 +7,6 @@ import '../fair/helter_skelter.dart' show Slide;
 import '../fair/turn_news.dart';
 import '../online/bridges_online.dart';
 import '../online/family_online_models.dart' show FamilyNote, JoinRequest;
-import '../online/posts_online.dart';
 import '../online/tugs_online.dart';
 import '../online/family_online_controller.dart' show FamilyOnlineController;
 import '../play/play_turn.dart' show PlayTurn;
@@ -26,7 +25,6 @@ class GamesNow {
   const GamesNow({
     this.tugs = const [],
     this.bridges = const [],
-    this.posts = const [],
     this.plays = const [],
     this.rounds = const [],
     this.talk = const Talk(),
@@ -37,7 +35,6 @@ class GamesNow {
 
   final List<OnlineTug> tugs;
   final List<OnlineBridge> bridges;
-  final List<OnlinePost> posts;
   final List<PlayTurn> plays;
   final List<FamilyRound> rounds;
   final Talk talk;
@@ -128,7 +125,7 @@ List<GameNote> gameNotes({
               body: s.done ? 'Helter Skelter. Come and collect your stars.' : 'Helter Skelter. Your turn to change a letter.',
             ),
       for (final n in onlineTurnNews(
-          uid: uid, tugs: now.tugs, bridges: now.bridges, posts: now.posts, plays: now.plays, rounds: now.rounds, claimed: claimed, member: member))
+          uid: uid, tugs: now.tugs, bridges: now.bridges, plays: now.plays, rounds: now.rounds, claimed: claimed, member: member))
         GameNote(
           key: n.key,
           game: n.key.split(':').take(2).join(':'),

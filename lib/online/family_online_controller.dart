@@ -11,7 +11,6 @@ import '../fair/bottle_words.dart' show BottleResult, BottleSend, kBottlesWaitin
 import '../fair/duck_pond.dart' show pondDayNumber;
 import '../fair/big_balloon.dart' show Balloon;
 import '../fair/helter_skelter.dart' show Slide, SlideStep;
-import '../fair/picture_post.dart' show Post;
 import '../players/family_word.dart' show familyRevealOrder, kFamilyWordCoins, kFamilyWordEarlyCoins;
 import '../play/play_turn.dart';
 import '../play/round_game.dart';
@@ -69,7 +68,6 @@ class FamilyOnlineState {
     this.square,
     this.bridges = const [],
     this.tugs = const [],
-    this.posts = const [],
     this.plays = const [],
     this.rounds = const [],
     this.talk = const Talk(),
@@ -122,8 +120,6 @@ class FamilyOnlineState {
   /// Word Bridges this account is on (spec-21).
   final List<OnlineBridge> bridges;
 
-  /// Picture Posts this account is on (spec-30).
-  final List<OnlinePost> posts;
 
   /// Hide the hen and Draw it: the turns this account is one of the two of.
   final List<PlayTurn> plays;
@@ -233,7 +229,6 @@ class FamilyOnlineState {
     TownSquare? square,
     List<OnlineBridge>? bridges,
     List<OnlineTug>? tugs,
-    List<OnlinePost>? posts,
     List<PlayTurn>? plays,
     List<FamilyRound>? rounds,
     Talk? talk,
@@ -270,7 +265,6 @@ class FamilyOnlineState {
         square: clearFamily ? null : (square ?? this.square),
         bridges: clearFamily ? const [] : (bridges ?? this.bridges),
         tugs: clearFamily ? const [] : (tugs ?? this.tugs),
-        posts: clearFamily ? const [] : (posts ?? this.posts),
         plays: clearFamily ? const [] : (plays ?? this.plays),
         rounds: clearFamily ? const [] : (rounds ?? this.rounds),
         talk: clearFamily ? const Talk() : (talk ?? this.talk),
@@ -309,7 +303,6 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
   StreamSubscription<TownSquare>? _squareSub;
   StreamSubscription<List<OnlineBridge>>? _bridgesSub;
   StreamSubscription<List<OnlineTug>>? _tugsSub;
-  StreamSubscription<List<OnlinePost>>? _postsSub;
   StreamSubscription<List<PlayTurn>>? _playsSub;
   StreamSubscription<List<FamilyRound>>? _roundsSub;
   StreamSubscription<Talk>? _talkSub;
@@ -518,8 +511,6 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _bridgesSub = null;
     unawaited(_tugsSub?.cancel());
     _tugsSub = null;
-    unawaited(_postsSub?.cancel());
-    _postsSub = null;
     unawaited(_playsSub?.cancel());
     _playsSub = null;
     unawaited(_roundsSub?.cancel());
@@ -566,7 +557,6 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _watchSquare(fid);
     _watchBridges(fid);
     _watchTugs(fid);
-    _watchPosts(fid);
     _watchPlays(fid);
     _watchRounds(fid);
     _watchTalk(fid);
@@ -914,67 +904,6 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
       );
       if (b != null) _putBridge(b);
       return b;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  // ---- Picture Post (spec-30) ----
-
-  void _watchPosts(String familyId) {
-    unawaited(_postsSub?.cancel());
-    var tidied = false;
-    _postsSub = _backend!.watchPosts(familyId).listen((posts) {
-      if (!mounted || state.familyId != familyId) return;
-      state = state.copyWith(posts: posts);
-      if (tidied) return;
-      tidied = true;
-      // Finished posts go after a week.
-      final now = _clock().millisecondsSinceEpoch;
-      for (final p in posts) {
-        if (p.post.done && now - p.movedAt >= kPostKeep.inMilliseconds) {
-          unawaited(_backend!.deletePost(familyId, p.id).catchError((Object _) {}));
-        }
-      }
-    }, onError: (Object _) {});
-  }
-
-  OnlinePost? post(String id) => state.posts.where((p) => p.id == id).firstOrNull;
-
-  void _putPost(OnlinePost p) {
-    if (!mounted) return;
-    state = state.copyWith(posts: [...state.posts.where((x) => x.id != p.id), p]);
-  }
-
-  /// Sends a new post. Null when offline or refused.
-  Future<OnlinePost?> sendPost(Post post) async {
-    await _ready;
-    if (!_inFamily) return null;
-    try {
-      final p = await _backend!.createPost(state.familyId!, OnlinePost(post: post));
-      _putPost(p);
-      return p;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  /// Saves a step on post [after.id]: the speller's try, Hint or the right
-  /// word, or the sender's Mr. W. Null if it is no longer as [before] (someone
-  /// else changed it first) or offline.
-  Future<OnlinePost?> stepPost(Post before, Post after) async {
-    await _ready;
-    if (!_inFamily) return null;
-    try {
-      final p = await _backend!.changePost(
-        state.familyId!,
-        after.id,
-        (now) => now.post.tries == before.tries && now.post.hintUsed == before.hintUsed && !now.post.done
-            ? OnlinePost(post: after, movedAt: now.movedAt)
-            : null,
-      );
-      if (p != null) _putPost(p);
-      return p;
     } catch (_) {
       return null;
     }
@@ -2010,7 +1939,6 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _squareSub?.cancel();
     _bridgesSub?.cancel();
     _tugsSub?.cancel();
-    _postsSub?.cancel();
     _playsSub?.cancel();
     _roundsSub?.cancel();
     _talkSub?.cancel();

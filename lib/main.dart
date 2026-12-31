@@ -30,7 +30,7 @@ import 'package:namer_app/util/theme_notifier.dart';
 import 'package:provider/provider.dart' hide Consumer;
 
 void main() async {
-  // spec-30: the Picture Post pictures are Microsoft Fluent Emoji (MIT); its
+  // The pictures in assets/fair/pictures are Microsoft Fluent Emoji (MIT); its
   // notice is kept for the app's licences page.
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(

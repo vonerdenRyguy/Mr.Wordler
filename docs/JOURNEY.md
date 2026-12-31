@@ -78,7 +78,7 @@ The flat island became a **tiny round planet**. Each family member gets a harbor
 
 ## 7. The Letter Fair (late November to December 2026)
 
-Things to play *together*. **Word Bridge** (build a secret word turn by turn), **Tug of Words** (a timed race), **Bottle Words** (a daily word guess), **Duck Pond**, **Helter Skelter** (a word ladder), **Big Balloon** (a family word chain that lasts a week) and **Picture Post** (spell a word from picture clues). Each works with Mr. W, passing one phone around, or across phones online.
+Things to play *together*. **Word Bridge** (build a secret word turn by turn), **Tug of Words** (a timed race), **Bottle Words** (a daily word guess), **Duck Pond**, **Helter Skelter** (a word ladder) and **Big Balloon** (a family word chain that lasts a week). Each works with Mr. W, passing one phone around, or across phones online.
 
 <p>
 <img src="journey/13-fair-first.jpg" width="200" alt="The first Letter Fair: a list of game cards">

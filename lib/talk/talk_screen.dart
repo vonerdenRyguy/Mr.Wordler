@@ -358,7 +358,6 @@ class _TurnLine extends StatelessWidget {
                   TugNews _ => Image.asset(FairGame.tug.art, height: 84),
                   SlideNews _ => Image.asset(FairGame.slide.art, height: 84),
                   BridgeNews _ => Image.asset(FairGame.bridge.art, height: 84),
-                  PostNews _ => Image.asset(FairGame.post.art, height: 84),
                 },
               ),
             ),

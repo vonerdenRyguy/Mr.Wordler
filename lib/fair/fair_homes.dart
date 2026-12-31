@@ -27,8 +27,7 @@ enum FairGame {
   // POND isn't a building word yet (spec-44 D); the Well holds water till then.
   pond('WELL', 'Duck Pond'),
   slide('TOWER', 'Helter Skelter'),
-  balloon('BALLOON', 'Big Balloon'),
-  post('HOUSE', 'Picture Post');
+  balloon('BALLOON', 'Big Balloon');
 
   const FairGame(this.home, this.title);
 
@@ -47,7 +46,6 @@ enum FairGame {
         FairGame.pond => 'duck',
         FairGame.slide => 'ladder',
         FairGame.balloon => 'balloon',
-        FairGame.post => 'envelope',
       };
 
   /// The picture on its carnival card.
@@ -68,7 +66,6 @@ enum FairGame {
         FairGame.pond => 'Hint gives the meaning and a glowing duck at once.',
         FairGame.slide => 'Hint shows a closer word straight away.',
         FairGame.balloon => 'Hint lights the next letter straight away.',
-        FairGame.post => 'Hint also tells you what the word means.',
       };
 
   /// The line a game shows when its home is built.

@@ -964,10 +964,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     ref.watch(shopProvider);
     // Someone pulled while you look at Home.
     ref.listen(fairPhoneTugProvider, (_, __) => _playTug());
-    ref.listen(familyOnlineProvider.select((s) => (s.tugs, s.bridges, s.posts, s.slides)), (_, __) => _playTug());
+    ref.listen(familyOnlineProvider.select((s) => (s.tugs, s.bridges, s.slides)), (_, __) => _playTug());
     ref.listen(fairPhoneProvider, (_, __) => _playTug());
     ref.listen(fairPhoneSlideProvider, (_, __) => _playTug());
-    ref.listen(fairPhonePostProvider, (_, __) => _playTug());
     // A new day: the Daily, today's list and the word of the day start again.
     ref.watch(todayKeyProvider);
     ref.listen(todayKeyProvider, (_, __) => _loadVillage());

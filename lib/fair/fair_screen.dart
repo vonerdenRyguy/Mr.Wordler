@@ -31,8 +31,6 @@ import 'fair_island.dart';
 import 'fair_controller.dart';
 import 'fair_homes.dart';
 import 'balloon_screen.dart';
-import 'picture_post.dart';
-import 'post_screen.dart';
 import 'big_balloon.dart';
 import 'skelter_screen.dart';
 import 'tug_of_words.dart';
@@ -77,7 +75,6 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       }
       await ref.read(fairProvider.notifier).ready;
       if (mounted) await receiveOnlineBottles(ref);
-      if (mounted) unawaited(ensureMrWPosts(ref));
       if (mounted) {
         _closeSheet();
         await _collect();
@@ -444,86 +441,6 @@ class _FairScreenState extends ConsumerState<FairScreen> {
     );
   }
 
-  /// The Picture Post card: a post to spell, a result to see, one waiting for
-  /// someone else to spell, or Send a post.
-  _TentTile _postTent(FairData fair) {
-    final table = ref.watch(postTableProvider);
-    final claimed = fair.claimed.toSet();
-    Post? incoming, result, draft, outgoing;
-    for (final who in table.partners) {
-      incoming ??= table.incoming(who);
-      result ??= table.result(who, claimed);
-      draft ??= table.draft(who);
-      outgoing ??= table.outgoing(who);
-    }
-    final String line;
-    final String button;
-    var kind = ChunkyKind.primary;
-    VoidCallback? open;
-    if (incoming != null) {
-      line = '${table.nameOf(incoming.from)} sent you a post.';
-      button = 'Open it';
-      final id = incoming.id;
-      open = () => _open(PostScreen(postId: id));
-    } else if (result != null) {
-      final other = table.nameOf(result.from == table.me ? result.to : result.from);
-      line = result.spelled ? 'Your post with $other is spelled! See it.' : 'The post with $other opened. See it.';
-      button = 'See it';
-      final id = result.id;
-      open = () => _open(PostScreen(postId: id));
-    } else if (draft != null) {
-      line = 'Pick pictures for ${table.nameOf(draft.to)}.';
-      button = 'Pick pictures';
-      final id = draft.id;
-      open = () => _open(PostScreen(postId: id));
-    } else if (outgoing != null) {
-      line = 'Waiting for ${table.nameOf(outgoing.to)} to spell it.';
-      button = 'Look';
-      kind = ChunkyKind.secondary;
-      final id = outgoing.id;
-      open = () => _open(PostScreen(postId: id));
-    } else {
-      line = 'Send a picture clue to someone.';
-      button = 'Send a post';
-      final free = [
-        for (final who in table.partners)
-          if (table.draft(who) == null && table.outgoing(who) == null) who,
-      ];
-      if (free.length <= 1) {
-        final who = free.isEmpty ? kPostMrW : free.first;
-        open = () => _open(PostScreen(partnerId: who));
-      } else {
-        open = () async {
-          final choice = await _choose(
-            'Send a post to',
-            'post-start',
-            [
-              for (final who in free)
-                if (who != kPostMrW) Player(id: who, name: table.nameOf(who), colorIndex: 0)
-            ],
-            mrW: free.contains(kPostMrW),
-          );
-          if (choice == null || !mounted) return;
-          await _open(PostScreen(partnerId: choice.id.isEmpty ? kPostMrW : choice.id));
-        };
-      }
-    }
-    final stars = fair.postStars.values.fold<int>(0, (a, b) => a + b);
-    return _tent(
-      'Picture Post',
-      line,
-      full: false,
-      start: ChunkyButton(
-        key: const ValueKey('post-open'),
-        label: button,
-        kind: kind,
-        expand: true,
-        onPressed: open,
-      ),
-      foot: stars > 0 ? 'Stars together: $stars' : null,
-    );
-  }
-
   /// The Bottle Words card: Open it, or how today's went.
   _TentTile _bottleTent(FairData fair) {
     final today = fair.bottle?.day == utcDayKey(DateTime.now()) ? fair.bottle : null;
@@ -710,7 +627,6 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       'pond': _pondTent(fair),
       'skelter': _tent('Helter Skelter', slideLine, full: false),
       'balloon': _balloonTent(fair),
-      'post': _postTent(fair),
       'bottle': _bottleTent(fair),
     };
     _tents = tents;
@@ -723,14 +639,12 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       'pond': ref.watch(pondWaitingProvider),
       'skelter': ref.watch(slideWaitingProvider),
       'balloon': ref.watch(balloonWaitingProvider),
-      'post': ref.watch(postWaitingProvider),
       'bottle': ref.watch(bottleWaitingProvider),
     };
     const cardColors = {
       'bridge': WColors.skyTint,
       'tug': WColors.coralTint,
       'pond': WColors.sunTint,
-      'post': Color(0xFFE6D5F5),
       'skelter': WColors.lilacTint,
       'balloon': WColors.sunTint,
       'bottle': WColors.skyTint,
@@ -969,7 +883,6 @@ const _homeOf = <String, FairGame>{
   'pond': FairGame.pond,
   'skelter': FairGame.slide,
   'balloon': FairGame.balloon,
-  'post': FairGame.post,
   'bottle': FairGame.bottle,
 };
 
@@ -980,7 +893,6 @@ const _howTo = <String, List<String>>{
   'bridge': ['You share one secret word.', 'Take turns laying 1 to 3 letters.', 'Any real word that fits wins.'],
   'pond': ['Tap ducks to spell a word.', 'Keep three words.', 'A word only you found is gold.'],
   'balloon': ['Add one word a day.', 'It starts with the last letter.', 'Enough words and it lifts off.'],
-  'post': ['Send pictures as a clue.', 'Your friend spells the word.'],
   'bottle': ['Guess the secret word.', 'Green: right. Yellow: wrong place.'],
 };
 
@@ -988,7 +900,6 @@ const _prize = <String, String>{
   'bridge': '10 coins, or 5 with Mr. W',
   'pond': '10 coins, once a day',
   'balloon': '15 coins each at lift-off',
-  'post': 'Up to 3 stars',
   'bottle': '10 coins, once a day',
 };
 

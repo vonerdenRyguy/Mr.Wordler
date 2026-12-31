@@ -1,7 +1,7 @@
 part of 'fair_controller.dart';
 
 // Games between two players who share this phone: Word Bridge and Tug of
-// Words (Picture Post's are in fair_posts.dart).
+// Words.
 
 /// Open fair games (bridges and tugs together) one person may have at a time.
 const int kMaxOpenFairGames = 6;

@@ -877,14 +877,12 @@ merged together on 2026-11-14 after Ryan checked them on the phone
   The Daily stays on Me (moves with a planned "Today" card). Still wanted:
   streak flame, "Today" card, "My village" naming the next goal, Shuffle.
 
-- **spec-30 Picture Post** (merged to master 2026-12-07 on Ryan's OK; Pixel
-  installs only, no Samsung check). Spec: `specs\spec-30-picture-post.md`.
-  A Letter Fair game: one player gets a word, sends 1-2 pictures as the clue
-  (6 offered), the other taps letters to spell it. `lib/fair/picture_post.dart`
-  (pure rules), `post_screen.dart`; 183 Fluent-emoji pictures in
-  `assets/fair/pictures/` (MIT; keep the license in About before going
-  public). Modes: Mr. W, one phone (Pass to X), online
-  (`families/{fid}/posts/{id}`). The online rules are **published** (checked 2026-12-07: the live rules' SHA-256 equals `firebase/firestore.rules`, so every game's rules are live). `tool/family_server` checks them.
+- **spec-30 Picture Post: removed 2026-12-31** (Ryan: not much fun, Draw it
+  is better). Its code, word list, tests and 175 pictures are gone; old saves
+  just ignore its fields. `assets/fair/pictures/` keeps the 8 Fluent emoji the
+  Today card and game cards use (MIT; keep the license in About). The server
+  rules still have `families/{fid}/posts` because older app versions use it,
+  and closing a family still deletes any left there.
 - **spec-32 coins, XP and Mr. W's Shop** (merged 2026-12-07; spec
   `specs\spec-32-coins-xp-shop.md`). The "day" is now the phone's **local**
   calendar day (Daily, word of the day, family word, Fair daily limits; server

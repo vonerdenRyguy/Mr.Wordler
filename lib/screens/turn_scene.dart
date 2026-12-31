@@ -25,7 +25,7 @@ import '../ui/tokens.dart';
 
 // Someone took their turn in a game with you (Ryan, 2026-12-21; boards
 // GC1-GC5): Home's planet turns to the sea between your two villages and their
-// turn comes over from their pier (a rope they heave on, a postcard, planks
+// turn comes over from their pier (a rope they heave on, a drawing, planks
 // for your bridge), then a card asks: now, or later? Later sends it into the
 // Today bar and turns back Home. Nothing stays on the planet afterwards.
 
@@ -93,10 +93,10 @@ class _TurnSceneState extends State<TurnScene> with TickerProviderStateMixin {
     _ => const [],
   };
 
-  /// Something flies over: a postcard, or the word they made.
-  late final bool _flies = widget.news is PostNews || widget.news is SlideNews || widget.news is PlayNews || widget.news is RoundNews;
+  /// Something flies over: a drawing, a hen, or the word they made.
+  late final bool _flies = widget.news is SlideNews || widget.news is PlayNews || widget.news is RoundNews;
 
-  /// The card comes up after the last beat (the postcard has none).
+  /// The card comes up after the last beat (what flies over has none).
   late final int _cardAt = _flies ? 3300 : (_beats.isEmpty ? 3300 : _beats.last + 500);
   late final int _inMs = _cardAt + 500;
 
@@ -344,7 +344,7 @@ class _TurnSceneState extends State<TurnScene> with TickerProviderStateMixin {
               ),
             ),
           if (_flies && wind < 1 && _t(2150, 2160) > 0)
-            _postcard(news, theirs, mine, Offset.lerp(Offset((mine.dx + side * 88).clamp(56.0, size.width - 56), mine.dy - 64), badge, wind)!, 1 - wind * 0.8,
+            _flying(news, theirs, mine, Offset.lerp(Offset((mine.dx + side * 88).clamp(56.0, size.width - 56), mine.dy - 64), badge, wind)!, 1 - wind * 0.8,
                 swayAt, _t(2150, 2900)),
           marker(news.partner, theirs, _t(1600, 2000, Curves.easeOutBack),
               side * (strain * 0.3 + math.sin(swayAt) * 0.02), 'turn-scene-them'),
@@ -377,8 +377,8 @@ class _TurnSceneState extends State<TurnScene> with TickerProviderStateMixin {
 }
 
 extension on _TurnSceneState {
-  /// The postcard flies over in an arc, [flight] 0..1, and lands at [rest].
-  Widget _postcard(TurnNews news, Offset from, Offset to, Offset rest, double size, double swayAt, double flight) {
+  /// It flies over in an arc, [flight] 0..1, and lands at [rest].
+  Widget _flying(TurnNews news, Offset from, Offset to, Offset rest, double size, double swayAt, double flight) {
     final k = Curves.easeInOut.transform(flight);
     final span = (rest - from).distance;
     final at = Offset.lerp(from, rest, k)! - Offset(0, span * 0.6 * 4 * k * (1 - k)) - Offset(0, 40 * (1 - k));
@@ -395,7 +395,7 @@ extension on _TurnSceneState {
           PlayNews _ => const DrawPicture(size: 68),
           RoundNews(round: PassRound()) => const FittedBox(child: PassPicture()),
           RoundNews _ => const FittedBox(child: WhoPicture()),
-          _ => const _Postcard(),
+          _ => const SizedBox.shrink(),
         })),
     );
   }
@@ -412,51 +412,6 @@ class _WordCard extends StatelessWidget {
         child: Row(children: [
           for (final l in word.split(''))
             Padding(padding: const EdgeInsets.all(1), child: SizedBox.square(dimension: 34, child: LetterTile(letter: l))),
-        ]),
-      );
-}
-
-/// A postcard: a picture on the front, a stamp in the corner.
-class _Postcard extends StatelessWidget {
-  const _Postcard();
-
-  @override
-  Widget build(BuildContext context) => Container(
-        key: const ValueKey('turn-scene-postcard'),
-        padding: const EdgeInsets.all(5),
-        decoration: BoxDecoration(
-          color: WColors.white,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
-          boxShadow: const [BoxShadow(color: Color(0x553B2A1E), blurRadius: 8, offset: Offset(0, 5))],
-        ),
-        child: Stack(children: [
-          Positioned.fill(
-            child: Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(3),
-                gradient: const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [WColors.skyTint, WColors.sky, WColors.leaf],
-                  stops: [0, 0.55, 0.56],
-                ),
-              ),
-              child: const Icon(Icons.wb_sunny_rounded, color: WColors.sun, size: 24),
-            ),
-          ),
-          Positioned(
-            right: 2,
-            top: 2,
-            child: Container(
-              width: 16,
-              height: 19,
-              decoration: BoxDecoration(
-                color: WColors.coral,
-                border: Border.all(color: WColors.white, width: 2),
-              ),
-            ),
-          ),
         ]),
       );
 }
