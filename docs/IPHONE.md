@@ -59,7 +59,7 @@ Signing in works with just the switch. The other boxes are for "Delete my accoun
 
 - **Sign in with Apple** (rule 4.8: a game with "Continue with Google" must also offer a sign-in that can hide your email). Built 2026-12-30, iPhones only, never tried on a real iPhone. Try it before the review: sign in, back out of the sheet, sign out and in again, and delete the account.
 - Someone who signs in with Apple can't yet sign in on an Android phone.
-- **A privacy page** that opens on the web (`firebase/hosting/privacy`, still a draft and not put online). It should also say the game can delete an account itself (Account page).
+- **A privacy page** that opens on the web (`firebase/hosting/privacy`, still a draft and not put online).
 
 ## The free way (7 days at a time)
 

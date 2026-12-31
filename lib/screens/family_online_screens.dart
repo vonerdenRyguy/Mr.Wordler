@@ -201,20 +201,19 @@ class _IntroView extends ConsumerWidget {
                       _Tick('Your first name and color'),
                       _Tick('Your word level'),
                       _Tick('Whether you have played today'),
-                      _Tick('Your buildings, and how many of each'),
+                      _Tick('Your village: its letters, buildings and villagers'),
                       _Tick('The family-word letters you uncover, and a right guess'),
                       _Tick('Letters you give or ask for'),
-                      _Tick('Cheers you send: a sticker and your name'),
+                      _Tick('Messages, stickers and cheers you send'),
+                      _Tick('Drawings and answers in family games'),
                       SizedBox(height: WSize.gap3),
                       Text('STAYS ON THIS PHONE', style: WText.label),
                       SizedBox(height: WSize.gap2),
-                      _Tick("Your village's words and letters", shared: false),
-                      _Tick('Your coins, puzzles and clues', shared: false),
-                      _Tick('Wrong guesses', shared: false),
+                      _Tick('Your coins and clues', shared: false),
+                      _Tick('Wrong guesses at the family word', shared: false),
                       SizedBox(height: WSize.gap3),
                       Text('NEVER', style: WText.label),
                       SizedBox(height: WSize.gap2),
-                      _Tick('Typed messages: there is no chat', shared: false),
                       _Tick('Anything to or from people outside the family', shared: false),
                     ],
                   ),
@@ -222,7 +221,8 @@ class _IntroView extends ConsumerWidget {
                 const SizedBox(height: WSize.gap3),
                 const Text(
                   'Everyone signs in. A grown-up already in the family says yes to each new member, '
-                  'and children under 13 never give an email.',
+                  'and children under 13 never give an email. Under 18, messages are ready-made words '
+                  'until a grown-up in the family turns typing on.',
                   style: WText.label,
                 ),
                 if (online.account != null) ...[
@@ -991,7 +991,8 @@ class _AccountViewState extends ConsumerState<AccountView> {
     await showWordlerDialog<void>(
       context,
       title: 'Delete your account?',
-      bodyText: 'You leave the family and everything about you is removed from the family online. '
+      bodyText: 'You leave the family, and your sign-in, your name and your shared village are deleted. '
+          'Messages and games you already sent stay with the family until newer ones take their place. '
           'Your village and coins stay on this phone.',
       actions: [
         WordlerDialogAction('Delete my account', () => go = true, kind: ChunkyKind.danger),
