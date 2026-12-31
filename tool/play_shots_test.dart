@@ -6,12 +6,15 @@ import 'package:flutter/material.dart' hide Ink;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:namer_app/fair/turn_news.dart';
 import 'package:namer_app/letterra/globe_art.dart';
+import 'package:namer_app/letterra/planet_data.dart';
 import 'package:namer_app/people/person_view.dart' show PeopleArt;
 import 'package:namer_app/play/draw_screens.dart';
 import 'package:namer_app/play/hen_screens.dart';
 import 'package:namer_app/play/play_turn.dart';
 import 'package:namer_app/play/plays.dart';
+import 'package:namer_app/screens/turn_scene.dart';
 import 'package:namer_app/ui/tokens.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -58,8 +61,13 @@ void main() {
   });
 
   final hen = PlayTurn.hen(id: 'hen_max_me_3', from: max.id, to: me.id, place: 'BARN', x: 24, y: -34);
-  final drawing =
-      PlayTurn.drawing(id: 'draw_max_me_3', from: max.id, to: me.id, word: 'SNAIL', letters: 'LOITEBRP'.replaceRange(0, 5, 'LIANS'), ink: snailInk());
+  final drawing = PlayTurn.drawing(
+      id: 'draw_max_me_3',
+      from: max.id,
+      to: me.id,
+      word: 'SNAIL',
+      letters: 'LOITEBRP'.replaceRange(0, 5, 'LIANS'),
+      ink: snailInk());
   final old = PlayTurn.hen(id: 'hen_max_me_2', from: me.id, to: max.id, place: 'BARN', x: 0, y: 30, at: 1).finished(9);
 
   const phone = Size(411, 891), small = Size(360, 640);
@@ -106,6 +114,59 @@ void main() {
         ..createSync(recursive: true)
         ..writeAsBytesSync(data!.buffer.asUint8List());
     });
+  }
+
+  // A turn flying in on Home, on its way and arrived.
+  for (final t in [hen, drawing]) {
+    for (final ms in const [2450, 5200]) {
+      testWidgets('scene-${t.kind.name}-$ms', (tester) async {
+        SharedPreferences.setMockInitialValues({}); // ignore: invalid_use_of_visible_for_testing_member
+        tester.view.physicalSize = phone * 2;
+        tester.view.devicePixelRatio = 2;
+        addTearDown(tester.view.reset);
+        final key = GlobalKey();
+        await tester.pumpWidget(RepaintBoundary(
+          key: key,
+          child: ProviderScope(
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: buildWordlerTheme(),
+              home: Scaffold(
+                body: SizedBox.expand(
+                    child: TurnScene(
+                  news: PlayNews(turn: t, partner: max),
+                  data: PlanetData.of(village(me, 0, ['WELL', 'BARN']), [
+                    village(max, 1, ['FARM', 'HOUSE'])
+                  ]),
+                  theirSlot: 1,
+                  me: me,
+                  skyHeight: 700,
+                  turning: false,
+                  reduceMotion: false,
+                  alive: false,
+                  badge: () => null,
+                  onCover: (_) {},
+                  onPull: () {},
+                  onHome: () {},
+                  onDone: () {},
+                )),
+              ),
+            ),
+          ),
+        ));
+        for (var i = 0; i < ms; i += 50) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        expect(tester.takeException(), isNull);
+        await tester.runAsync(() async {
+          final image = await (key.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage(pixelRatio: 1.6);
+          final data = await image.toByteData(format: ui.ImageByteFormat.png);
+          File('build/shots/pl-scene-${t.kind.name}-$ms.png').writeAsBytesSync(data!.buffer.asUint8List());
+        });
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 5));
+      });
+    }
   }
 
   for (final (tag, size, text) in const [('', phone, 1.15), ('-small', small, 1.0), ('-big', phone, 1.6)]) {

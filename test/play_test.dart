@@ -7,15 +7,19 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Ink;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:namer_app/explore/fog.dart';
 import 'package:namer_app/fair/fair_controller.dart';
 import 'package:namer_app/fair/turn_news.dart';
 import 'package:namer_app/game/letter_tile.dart';
+import 'package:namer_app/letterra/planet.dart';
+import 'package:namer_app/letterra/planet_data.dart';
 import 'package:namer_app/online/fake_family_backend.dart';
 import 'package:namer_app/online/family_online_models.dart';
 import 'package:namer_app/play/draw_screens.dart';
 import 'package:namer_app/play/play_turn.dart';
 import 'package:namer_app/play/plays.dart';
 import 'package:namer_app/players/players.dart';
+import 'package:namer_app/screens/planet_news_show.dart';
 import 'package:namer_app/settings/word_level.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -252,5 +256,29 @@ void main() {
     expect(drawingsOf(box.read(playTableProvider).turns, me), hasLength(1));
     expect(box.read(playWaitingProvider), isEmpty, reason: 'mine is over, and Max sees it as Max');
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the camera comes down once and stays there', (tester) async {
+    const me = Player(id: 'me', name: 'Ryan', colorIndex: 1);
+    const mid = 213 * kPlanetBoard + 440;
+    final village = PlanetVillage(player: me, slot: 0, letters: const {mid - 1: 'C', mid: 'A', mid + 1: 'T'}, runs: const [], fog: FogMap.empty());
+    final planet = PlanetData.of(village);
+    var landed = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: StatefulBuilder(
+        builder: (context, setState) => PlanetFlight(
+          planet: planet,
+          // A new list each time, as a page makes it.
+          visit: (slot: 0, word: 'CAT', cells: [mid + landed * 0]),
+          folk: const {},
+          onThere: () => setState(() => landed++),
+        ),
+      ),
+    ));
+    for (var i = 0; i < 80; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(landed, 1);
+    await tester.pumpWidget(const SizedBox());
   });
 }

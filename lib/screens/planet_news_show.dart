@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../letterra/globe_view.dart';
@@ -108,7 +109,11 @@ class _PlanetFlightState extends State<PlanetFlight> {
   @override
   void didUpdateWidget(PlanetFlight old) {
     super.didUpdateWidget(old);
-    if (old.visit != widget.visit) WidgetsBinding.instance.addPostFrameCallback((_) => _fly());
+    // (Not the whole visit: its list of cells is a new one at every build.)
+    final was = old.visit, now = widget.visit;
+    if (was.slot != now.slot || was.word != now.word || !listEquals(was.cells, now.cells)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _fly());
+    }
   }
 
   Future<void> _fly({bool first = false}) async {
