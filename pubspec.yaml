@@ -58,6 +58,7 @@ flutter:
     - assets/islands/
     - assets/people/
     - assets/intro/
+    - assets/story/
     - assets/village/buildings/
     - assets/village/cards/
     - assets/village/buildings.json

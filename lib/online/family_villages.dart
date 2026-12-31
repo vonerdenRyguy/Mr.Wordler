@@ -33,7 +33,7 @@ Player phonePlanetPlayer(Player p) => p.copyWith(name: harborName(p.name, fallba
 Player familyPlayer(FamilyOnlineState state, String uid) {
   final m = state.family?.member(uid);
   // Someone who never named themselves would read "Me" on everyone's planet.
-  return Player(id: uid, name: harborName(m?.name ?? '', fallback: 'Family'), colorIndex: m?.colorIndex ?? 1, look: m?.look);
+  return Player(id: uid, name: harborName(m?.name ?? '', fallback: kNoNameYet), colorIndex: m?.colorIndex ?? 1, look: m?.look);
 }
 
 /// Board cell -> the family letter on it. If two ever share a square, the one

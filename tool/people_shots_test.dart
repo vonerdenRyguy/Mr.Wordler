@@ -77,7 +77,7 @@ void main() {
     ('little', 'hat', _little, 1.7),
   ]) {
     testWidgets('maker $name', (tester) async {
-      await _shot(tester, 'maker-$name', _app(PersonMaker(player: _me, onRename: () async => null)), size, text,
+      await _shot(tester, 'maker-$name', _app(PersonMaker(player: _me, onRename: ({must = false}) async => null)), size, text,
           act: () => tester.tap(find.byKey(ValueKey('person-tab-$tab'))));
     });
   }

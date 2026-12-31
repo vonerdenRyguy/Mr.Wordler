@@ -27,6 +27,7 @@ import 'package:namer_app/villagers/town_story.dart';
 import 'package:namer_app/screens/homes_screens.dart' show HousePlotMark;
 import 'package:namer_app/screens/villagers_screens.dart';
 import 'package:namer_app/villagers/village_book.dart';
+import 'package:namer_app/villagers/word_asks.dart' show openAsksProvider;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -319,11 +320,7 @@ void main() {
     testWidgets('a whole garden job at text size $text', (tester) async {
       await open(tester, text: text);
       await shot(tester, 'home-$text');
-      for (var i = 0; i < 40 && tester.widget<GlobeView>(find.byType(GlobeView)).needs.isEmpty; i++) {
-        await wait(tester, 4);
-      }
-      expect(tester.widget<GlobeView>(find.byType(GlobeView)).needs, isNotEmpty, reason: 'Home shows the ! too');
-      expect(find.byKey(const ValueKey('globe-need')), findsNothing, reason: 'but only to be seen');
+      expect(tester.widget<GlobeView>(find.byType(GlobeView)).needs, isEmpty, reason: 'Home stays calm');
       await toPlanet(tester);
       await until(tester, find.byKey(const ValueKey('globe-need')));
       await shot(tester, 'badge-$text');
@@ -369,15 +366,11 @@ void main() {
     });
   }
 
-  testWidgets('three buildings with a job: one villager asks for one, two villagers for two', (tester) async {
+  testWidgets('three buildings with a job: one villager asks for one, two villagers for two, under one !', (tester) async {
     const village = [('GARDEN', 5, 13, true), ('BARN', 6, 12, false), ('HOUSE', 9, 9, false)];
     GlobeView globe() => tester.widget<GlobeView>(find.byType(GlobeView));
     await open(tester, village: village);
     await until(tester, find.byType(GlobeView));
-    for (var i = 0; i < 40 && globe().needs.isEmpty; i++) {
-      await wait(tester, 4);
-    }
-    expect(globe().needs, hasLength(1));
     await toPlanet(tester);
     await until(tester, find.byKey(const ValueKey('globe-need')));
     expect(globe().needs, hasLength(1));
@@ -388,15 +381,22 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await open(tester, village: village, also: ['Mo']);
     await until(tester, find.byType(GlobeView));
-    for (var i = 0; i < 40 && globe().needs.isEmpty; i++) {
-      await wait(tester, 4);
-    }
     await toPlanet(tester);
     await until(tester, find.byKey(const ValueKey('globe-need')));
     expect({for (final n in globe().needs) n.who}, {'v3', 'v4'});
     expect({for (final n in globe().needs) n.run}, hasLength(2));
     await wait(tester, 30);
     await shot(tester, 'two-wait');
+    // Only one of them has a !, and once you went to see them, nobody has.
+    final marks = find.byWidgetPredicate((w) => w.key is ValueKey && '${(w.key! as ValueKey).value}'.startsWith('globe-need'));
+    expect(marks, findsOneWidget);
+    await tap(tester, marks);
+    await tester.binding.handlePopRoute();
+    await wait(tester);
+    await wait(tester, 30);
+    expect(marks, findsNothing);
+    expect(globe().needs, hasLength(2), reason: 'they still stand there');
+    await shot(tester, 'two-wait-quiet');
     expect(tester.takeException(), isNull);
   });
 
@@ -437,7 +437,8 @@ void main() {
     expect(find.text('1 of 3'), findsOneWidget);
     await tap(tester, find.byTooltip('Back').last);
     await wait(tester);
-    expect(find.byKey(const ValueKey('globe-need')), findsOneWidget);
+    expect(find.byKey(const ValueKey('globe-need')), findsNothing, reason: 'one ! a day');
+    expect(app(tester).read(openAsksProvider), {'v3': 'GARDEN'}, reason: 'Pip still waits by it');
     expect(app(tester).read(gardenProvider)!.job!.grown, ['HELPER']);
     expect(tester.takeException(), isNull);
   });

@@ -96,6 +96,8 @@ import '../villagers/word_asks.dart';
 import '../villagers/word_jobs.dart';
 import 'word_job_card.dart';
 import '../villagers/families.dart';
+import '../story/chapter_movies.dart' show kEndingChapter;
+import '../story/story_progress.dart';
 import '../villagers/town_story.dart';
 import '../villagers/story_movies.dart';
 import '../village/house_plot.dart';
@@ -143,6 +145,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../ui/loading_screen.dart';
 
+part 'village/chapters.dart';
 part 'village/decorate.dart';
 part 'village/family.dart';
 part 'village/letters.dart';

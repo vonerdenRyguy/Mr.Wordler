@@ -41,8 +41,9 @@ class PersonMaker extends ConsumerStatefulWidget {
 
   final Player player;
 
-  /// Asks for a new name and answers with it; null: the name is only shown.
-  final Future<String?> Function()? onRename;
+  /// Asks for a new name and answers with it ([must]: there has to be one);
+  /// null: the name is only shown.
+  final Future<String?> Function({bool must})? onRename;
 
   /// A brand-new player making themselves for the first time.
   final bool firstTime;
@@ -112,14 +113,14 @@ class _PersonMakerState extends ConsumerState<PersonMaker> with TickerProviderSt
     _wear(next, sound: Sfx.whoosh);
   }
 
-  Future<void> _rename() async {
-    final name = await widget.onRename!();
+  Future<void> _rename({bool must = false}) async {
+    final name = await widget.onRename!(must: must);
     if (name != null && mounted) setState(() => _name = name);
   }
 
   Future<void> _done() async {
     // Someone new: what should we call you?
-    if (widget.firstTime && widget.onRename != null && isDefaultPlayerName(_name)) await _rename();
+    if (widget.firstTime && widget.onRename != null && isDefaultPlayerName(_name)) await _rename(must: true);
     if (mounted) Navigator.of(context).pop(_look);
   }
 
@@ -128,7 +129,7 @@ class _PersonMakerState extends ConsumerState<PersonMaker> with TickerProviderSt
     return PopScope<Object?>(
       canPop: false,
       onPopInvokedWithResult: (popped, _) {
-        if (!popped) Navigator.of(context).pop(_look);
+        if (!popped) _done();
       },
       child: WordlerScaffold(
         title: widget.firstTime ? 'Who are you?' : 'Your character',

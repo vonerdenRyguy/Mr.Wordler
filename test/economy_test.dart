@@ -37,13 +37,13 @@ void main() {
     WordRun run(String w) => WordRun(w, [for (var i = 0; i < w.length; i++) 10 + i], true);
 
     test('longer words earn a bonus on top of the cells', () {
-      int xp(String w) => xpFor(run: run(w), everUsed: {}, everWords: {w}, goldenCells: {}, hasGoldenLetter: false);
-      expect(xp('CAT'), 9);
-      expect(xp('PLAN'), 12);
-      expect(xp('PLANT'), 15 + 4);
-      expect(xp('PLANTS'), 18 + 8);
-      expect(xp('PLANTED'), 21 + 14);
-      expect(xp('PLANTING'), 24 + 20);
+      int xp(String w) => xpFor(run: run(w), everUsed: {}, everWords: {}, goldenCells: {}, hasGoldenLetter: false);
+      expect(xp('CAT'), 5 + 9);
+      expect(xp('PLAN'), 5 + 12);
+      expect(xp('PLANT'), 5 + 15 + 4);
+      expect(xp('PLANTS'), 5 + 18 + 8);
+      expect(xp('PLANTED'), 5 + 21 + 14);
+      expect(xp('PLANTING'), 5 + 24 + 20);
     });
 
     test('a game with others pays coins and twice as much XP', () {

@@ -136,7 +136,8 @@ void main() {
     test('the default "Me" is never on a tag', () {
       expect(harborName('Me', familyName: 'Ryan'), 'Ryan');
       expect(harborName('Me'), 'You');
-      expect(harborName('Me', familyName: 'Me', fallback: 'Family'), 'Family');
+      expect(harborName('Me', familyName: 'Me', fallback: kNoNameYet), kNoNameYet);
+      expect(harborName('Me', familyName: kNoNameYet), 'You', reason: 'that is no name either');
       expect(harborName('  '), 'You');
       expect(isDefaultPlayerName(kDefaultPlayerName), isTrue);
     });

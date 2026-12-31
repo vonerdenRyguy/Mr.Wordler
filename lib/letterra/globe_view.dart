@@ -63,6 +63,7 @@ class GlobeView extends StatefulWidget {
     this.zoomButtonsBottomFor,
     this.onEmptyHarborTap,
     this.needs = const [],
+    this.needMarks = 1,
     this.teller,
     this.gifts = const [],
     this.helper,
@@ -80,6 +81,10 @@ class GlobeView extends StatefulWidget {
 
   /// The buildings of your own village where someone needs you.
   final List<TownNeed> needs;
+
+  /// How many of [needs] get a ! over them at most. The others only have
+  /// their villager standing there.
+  final int needMarks;
 
   /// Whoever has news for you (screens/village_news.dart).
   final TownTeller? teller;
@@ -167,7 +172,8 @@ class GlobeView extends StatefulWidget {
 }
 
 /// Someone needs you at a building of your own village ([run] is its place
-/// among its building words): a ! over it, a button when [onTap] is there.
+/// among its building words): a ! over it (see [GlobeView.needMarks]), a button
+/// when [onTap] is there.
 /// Villager [who] stands by it, waiting.
 typedef TownNeed = ({int run, String label, String? who, VoidCallback? onTap});
 
@@ -535,8 +541,8 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
     );
   }
 
-  /// A ! over each building of [GlobeView.needs]. From far off, where they
-  /// would lie over each other, one stands for its neighbours too.
+  /// The news bubble, and a ! over the first [GlobeView.needMarks] buildings
+  /// of [GlobeView.needs] in sight, never one over the other.
   List<Widget> _needBadges(GlobeProjection proj, Size size) {
     final out = <Widget>[], at = <Offset>[];
     if (_landMarks == 0) return out;
@@ -562,11 +568,14 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
         ));
       }
     }
+    var left = widget.needMarks;
     for (final (n, need) in widget.needs.indexed) {
+      if (left <= 0) break;
       final badge = _needBadge(proj, size, need, n);
       if (badge == null || at.any((p) => (p - badge.rect.center).distance < 44)) continue;
       at.add(badge.rect.center);
       out.add(Positioned.fromRect(rect: badge.rect, child: Opacity(opacity: _landMarks, child: badge.child)));
+      left--;
     }
     return out;
   }
@@ -665,7 +674,10 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
           if (_helperIn(v) case final life?)
             v.slot: life
           else if (widget.folk[v.slot] case final who? when who.isNotEmpty)
-            v.slot: _lifeOf(v, who)..waitAt(v.slot == widget.focusSlot ? _waiting(v) : const {}),
+            v.slot: _lifeOf(v, who)
+              ..waitAt(v.slot == widget.focusSlot ? _waiting(v) : const {})
+              // One bubble at a time: nobody chats while the news waits.
+              ..talks = v.slot != widget.focusSlot || widget.teller == null,
       };
 
   // Who stands by which of the town's things until you have helped them.

@@ -22,13 +22,7 @@ const kKeepers = <Keeper>[
   Keeper('North Peak', 'The Lantern', 'You carried the light all this way. Now light the panes.'),
 ];
 
-/// The story in one breath, for the Lore Book's first page.
-const kStoryIntro =
-    'Letterra\'s Great Lantern burned on words. When the words scattered, it went dark '
-    'and the Hush fell over the land. Mr. W is looking for people who can spell the '
-    'light back, one region at a time.';
-
-/// Why a block of letters becomes a house (the homes page and the Lore Book).
+/// Why a block of letters becomes a house (the homes page).
 const kHomesLore =
     'When the Hush came, the villagers\' homes came apart, letter by letter. But letters '
     'remember. Set them close, side by side and row on row, and they lean together into walls again.';

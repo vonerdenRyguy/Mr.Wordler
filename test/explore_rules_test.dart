@@ -313,7 +313,7 @@ void main() {
       expect(xp, 14);
     });
 
-    test('no new cells → 0 XP', () {
+    test('a new word on old squares still pays for the word', () {
       final xp = xpFor(
         run: run('CAT', [10, 11, 12]),
         everUsed: {10, 11, 12},
@@ -321,10 +321,10 @@ void main() {
         goldenCells: {},
         hasGoldenLetter: false,
       );
-      expect(xp, 0);
+      expect(xp, 5);
     });
 
-    test('known word: no +5 bonus', () {
+    test('a word spelled before pays nothing, on any squares', () {
       final xp = xpFor(
         run: run('CAT', [10, 11, 12]),
         everUsed: {},
@@ -332,20 +332,19 @@ void main() {
         goldenCells: {},
         hasGoldenLetter: false,
       );
-      // 3 new * 3 = 9 (no word bonus)
-      expect(xp, 9);
+      expect(xp, 0);
     });
 
     test('rare letters add +2 each', () {
       final xp = xpFor(
         run: run('JAX', [10, 11, 12]), // J and X are rare
         everUsed: {},
-        everWords: {'JAX'}, // known word
+        everWords: {},
         goldenCells: {},
         hasGoldenLetter: false,
       );
-      // 3 * 3 (new) + 0 (known) + 2 (J) + 2 (X) = 13
-      expect(xp, 13);
+      // 3 * 3 (new squares) + 5 (new word) + 2 (J) + 2 (X) = 18
+      expect(xp, 18);
     });
 
     test('golden square doubles XP', () {
@@ -371,28 +370,28 @@ void main() {
       expect(xp, 28);
     });
 
-    test('1 new cell, 2 old → XP only for new cell', () {
+    test('1 new cell, 2 old → letters pay only on the new cell', () {
       final xp = xpFor(
         run: run('CAT', [10, 11, 12]),
         everUsed: {10, 11}, // only cell 12 is new
-        everWords: {'CAT'}, // known
+        everWords: {},
         goldenCells: {},
         hasGoldenLetter: false,
       );
-      // 1 new * 3 = 3. Word bonus: no. Rare: no.
-      expect(xp, 3);
+      // 1 new * 3 + 5 (new word) = 8.
+      expect(xp, 8);
     });
 
     test('rare letter on old cell still adds +2', () {
       final xp = xpFor(
         run: run('JAX', [10, 11, 12]),
-        everUsed: {10, 11, 12}, // all old → 0 XP
+        everUsed: {10, 11, 12}, // all old
         everWords: {},
         goldenCells: {},
         hasGoldenLetter: false,
       );
-      // All cells old → 0 XP regardless
-      expect(xp, 0);
+      // 5 (new word) + 2 (J) + 2 (X) = 9
+      expect(xp, 9);
     });
   });
 

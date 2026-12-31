@@ -569,7 +569,10 @@ extension _People on _InfiniteEstateBodyState {
         [for (final v in _book.grownUps) v.id], [for (final b in _structures) b.def.word], DateTime.now()));
   }
 
+  /// Opens the request at [word]. After the first one of the day there is no !
+  /// over anybody else.
   void _openAsk(String word) {
+    unawaited(ref.read(wordAsksProvider.notifier).wentToSee(DateTime.now()));
     if (word == 'GARDEN') {
       _needGarden();
     } else if (jobFor(word) case final kind?) {
@@ -578,6 +581,7 @@ extension _People on _InfiniteEstateBodyState {
   }
 
   Future<void> _openWordJob(WordJobKind kind) async {
+    unawaited(ref.read(wordAsksProvider.notifier).wentToSee(DateTime.now()));
     final who = _askAt(kind.building)?.who;
     final round = ref.read(wordJobsProvider)?.roundsToday(kind, DateTime.now()) ?? 0;
     Kindness? kindness;
@@ -659,6 +663,7 @@ extension _People on _InfiniteEstateBodyState {
   Future<void> _helpGarden() async {
     final need = _gardenNeed();
     if (need == null || _planetBusy) return;
+    unawaited(ref.read(wordAsksProvider.notifier).wentToSee(DateTime.now()));
     unawaited(loadLocalMeanings()); // (ready by the time they ask)
     final mine = _livePlanet().villages.where((v) => v.slot == _slot).firstOrNull;
     if (mine == null) return;

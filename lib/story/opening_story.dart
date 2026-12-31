@@ -43,10 +43,11 @@ const _fadeSeconds = 0.5;
 /// The opening story: five moving scenes of the boat arriving, each with one
 /// line. Tap to move on, Skip on every scene, Hear reads the line out loud.
 class OpeningStory extends ConsumerStatefulWidget {
-  const OpeningStory({super.key, required this.onDone});
+  const OpeningStory({super.key, required this.onDone, this.onSkip});
 
-  /// The last scene was tapped, or Skip.
+  /// The last scene was tapped, or Skip without an [onSkip].
   final VoidCallback onDone;
+  final VoidCallback? onSkip;
 
   /// Plays it as a page of its own (the replay in Settings and the Lore Book).
   static Future<void> open(BuildContext context) => Navigator.of(context).push(PageRouteBuilder<void>(
@@ -125,11 +126,11 @@ class _OpeningStoryState extends ConsumerState<OpeningStory> with SingleTickerPr
     if (sound != null) playSfx(context, sound);
   }
 
-  void _finish() {
+  void _finish([VoidCallback? then]) {
     if (_done) return;
     _done = true;
     if (_held) unawaited(_speaker.stop());
-    widget.onDone();
+    (then ?? widget.onDone)();
   }
 
   void _hear() {
@@ -197,7 +198,7 @@ class _OpeningStoryState extends ConsumerState<OpeningStory> with SingleTickerPr
                             label: 'Skip',
                             kind: ChunkyKind.secondary,
                             size: ChunkySize.small,
-                            onPressed: _finish,
+                            onPressed: () => _finish(widget.onSkip),
                           ),
                         ),
                         const Spacer(),

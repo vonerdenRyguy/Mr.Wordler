@@ -27,6 +27,9 @@ import 'package:namer_app/settings/word_level.dart';
 import 'package:namer_app/util/theme_notifier.dart';
 import 'package:namer_app/village/village_save.dart';
 import 'package:provider/provider.dart';
+import 'package:namer_app/daily/daily_seed.dart' show dailyDateKey;
+import 'package:namer_app/screens/village_news.dart' show MovieScreen;
+import 'package:namer_app/story/story_progress.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'home_test_helpers.dart';
@@ -161,17 +164,20 @@ void main() {
 
   // ── In the app ─────────────────────────────────────────────────────────────
 
-  Future<void> start(WidgetTester tester, {Map<String, dynamic>? save}) async {
+  Future<void> start(WidgetTester tester, {Map<String, dynamic>? save, String? movies}) async {
     tester.view.physicalSize = const Size(411, 891);
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher.textScaleFactorTestValue = 1.15;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    SharedPreferences.setMockInitialValues({if (save != null) _key: jsonEncode(save), 'reduceMotion': true});
+    SharedPreferences.setMockInitialValues({if (save != null) _key: jsonEncode(save), if (movies != null) 'chapterMovies': movies, 'reduceMotion': true});
     await skipHomeIntro();
     await tester.pumpWidget(ProviderScope(
-      overrides: [wordCheckProvider.overrideWithValue((w) async => true)],
+      overrides: [
+        wordCheckProvider.overrideWithValue((w) async => true),
+        if (movies != null) chapterMoviesOnProvider.overrideWithValue(true),
+      ],
       child: ChangeNotifierProvider(create: (_) => ThemeNotifier(), child: const MyApp()),
     ));
     await tester.pumpAndSettle();
@@ -394,5 +400,60 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Visit village'), findsOneWidget);
     expect(find.byKey(const ValueKey('globe-glow')), findsNothing);
+  });
+
+  // Last: they leave the planet's pictures loaded.
+  testWidgets('your first word in the Meadow brings its chapter, the second word brings nothing more', (tester) async {
+    Future<void> movie() async {
+      for (var i = 0; i < 4; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+        await tester.pump(const Duration(seconds: 2));
+      }
+    }
+
+    // On the Shore, just below the Meadow; seen today already.
+    // (The edge is curved: every letter below it, and one with Meadow above.)
+    bool meadow(int r, int c) => bandAt(r, c) == Band.meadow;
+    const cols = [248, 249, 250, 251];
+    final row = [for (var r = 440; r < 465; r++) if (!cols.any((c) => meadow(r, c))) r].first;
+    final col = cols.firstWhere((c) => meadow(row - 1, c));
+    final save = _save(_word('WELL', _c(row, 248)))..['bandsReached'] = [0, 1];
+    await start(tester, save: save, movies: '{"seen":[0],"day":"${dailyDateKey(DateTime.now())}"}');
+    await enter(tester);
+    await closeMoments(tester);
+    await movie();
+    expect(find.byType(MovieScreen), findsNothing);
+    await put(tester, 0, _c(row - 1, col));
+    await movie();
+    expect(find.text('Chapter 2: The Meadow'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('news-close')));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    await closeMoments(tester);
+    await put(tester, 1, _c(row - 2, col));
+    await movie();
+    expect(find.byType(MovieScreen), findsNothing);
+  });
+
+  testWidgets('the Woods open with their chapter, then the coins', (tester) async {
+    final save = _save(_word('WELL', _c(417, 248)))..['bandsReached'] = [0, 1];
+    await start(tester, save: save, movies: '{"seen":[0,1],"day":"2027-01-01"}');
+    await enter(tester);
+    await closeMoments(tester);
+    for (var i = 0; i < 4; i++) {
+      await put(tester, i, _c(413 + i, 248));
+      if (i < 3) await closeMoments(tester);
+    }
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+      await tester.pump(const Duration(seconds: 2));
+    }
+    expect(find.text('Chapter 3: Whisper Woods'), findsOneWidget);
+    expect(find.text('You reached the Woods!'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('news-close')));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('You reached the Woods!'), findsOneWidget);
+    await closeMoments(tester);
   });
 }

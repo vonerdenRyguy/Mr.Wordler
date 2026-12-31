@@ -25,7 +25,7 @@ extension _Rewards on _InfiniteEstateBodyState {
   // has the latest valid words.
   //
   // - Clears fog around any run that satisfies wordClearsFog.
-  // - Awards XP for newly-covered cells (via xpFor from explore_rules.dart).
+  // - Awards XP for words never spelled before (xpFor in explore_rules.dart).
   // - Activates special tiles that sit under any new cell:
   //     treasure chest  → 20 coins
   //     golden square   → marks the cell as golden (boosts XP formula)
@@ -45,11 +45,12 @@ extension _Rewards on _InfiniteEstateBodyState {
     final newShrines = <ShrineKind>[];
     String? hint;
     // spec-19: towards the family's week: squares nobody had cleared, and
-    // words of 4 or more letters.
+    // new words of 4 or more letters.
     final family = _inOnlineFamily;
     final seenBefore = family ? _seenFog.clearedCount : 0;
     var longWords = 0;
     final todayWords = <String>[];
+    final meadowBefore = _everUsed.any(_inMeadow);
 
     for (final run in runs) {
       // spec-19: a family member's letter in your word earns you nothing, but
@@ -71,20 +72,24 @@ extension _Rewards on _InfiniteEstateBodyState {
         _newLore.add(lore);
       }
       final newCells = reached.where((p) => !theirs.contains(p)).toList();
-      // Today's list: a word on a new square, or one never spelled before.
-      if (newCells.isNotEmpty || (!_everWords.contains(run.word) && run.positions.any(placed.contains))) {
+      // ── XP ──────────────────────────────────────────────────────────────
+      // Only a word never spelled before counts: for XP, for today's list and
+      // for the family's week. On old squares it has to be laid just now.
+      final isNew =
+          !_everWords.contains(run.word) && (newCells.isNotEmpty || run.positions.any(placed.contains));
+      if (isNew) {
         todayWords.add(run.word);
+        newXp += xpFor(
+          run: run,
+          everUsed: theirs.isEmpty ? _everUsed : {..._everUsed, ...theirs},
+          everWords: _everWords,
+          goldenCells: _goldenCells,
+          hasGoldenLetter: false, // golden letter tiles tracked in a later commit
+        );
+        if (run.word.length >= 4) longWords++;
+        _everWords = {..._everWords, run.word};
       }
       if (newCells.isEmpty) continue;
-
-      // ── XP ──────────────────────────────────────────────────────────────
-      newXp += xpFor(
-        run: run,
-        everUsed: theirs.isEmpty ? _everUsed : {..._everUsed, ...theirs},
-        everWords: _everWords,
-        goldenCells: _goldenCells,
-        hasGoldenLetter: false, // golden letter tiles tracked in a later commit
-      );
 
       // ── Fog clearing ────────────────────────────────────────────────────
       final clears = wordClearsFog(
@@ -129,11 +134,8 @@ extension _Rewards on _InfiniteEstateBodyState {
         }
       }
 
-      if (run.word.length >= 4) longWords++;
-
       // ── Track usage ─────────────────────────────────────────────────────
       _everUsed = {..._everUsed, ...run.positions.where((p) => !theirs.contains(p))};
-      _everWords = {..._everWords, run.word};
     }
 
     if (family && (longWords > 0 || fogChanged)) {
@@ -162,6 +164,8 @@ extension _Rewards on _InfiniteEstateBodyState {
       ref.read(portfolioProvider.notifier).addCurrency(kRegionCoins * reached.length);
     }
     await _saveVillage();
+    if (await _chapterNow(arrived: celebrate || (!meadowBefore && _everUsed.any(_inMeadow))) case final chapter?) await _tellChapter(chapter);
+    if (!mounted) return;
     if (celebrate) await _celebrateRegion(reached);
     if (!mounted) return;
     for (final shrine in newShrines) {

@@ -11,6 +11,7 @@ import 'package:namer_app/story/story_scenes.dart';
 import 'package:namer_app/ui/tokens.dart';
 import 'package:namer_app/util/theme_notifier.dart';
 import 'package:provider/provider.dart';
+import 'package:namer_app/story/story_progress.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'widget_test.dart' show loadAppFonts;
@@ -143,6 +144,12 @@ void main() {
     expect(find.text('Who are you?'), findsOneWidget);
     await tester.pageBack();
     await run(tester, 1);
+    // Nobody starts without a name, whichever way they leave the page.
+    expect(find.text("What's your name?"), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('me-name-field')), 'Ada');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('me-name-save')));
+    await run(tester, 1);
     expect(find.byType(OpeningStory), findsNothing);
     expect(find.text('Welcome to Letterra!'), findsOneWidget);
     await tester.tap(find.text('Skip'));
@@ -150,6 +157,29 @@ void main() {
     expect(find.text('Pick your word level'), findsNothing);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool(SettingsController.storySeenKey), isTrue);
+  });
+
+  testWidgets('watched to the end, the story goes on: whom Mr. W is looking for, then the word level', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    phone(tester);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [openingStoryOnProvider.overrideWithValue(true), chapterMoviesOnProvider.overrideWithValue(true)],
+      child: ChangeNotifierProvider(create: (_) => ThemeNotifier(), child: const MyApp()),
+    ));
+    await run(tester, 1);
+    for (var i = 1; i < 5; i++) {
+      await tester.tapAt(const Offset(195, 300));
+      await run(tester, 0.8);
+    }
+    await tester.tap(find.byKey(const ValueKey('story-go')));
+    await run(tester, 6);
+    expect(find.text('Chapter 1: Sunny Shore'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('news-next')));
+    await run(tester, 1);
+    await tester.tap(find.byKey(const ValueKey('news-next')));
+    await run(tester, 2);
+    expect(find.byType(OpeningStory), findsNothing);
+    expect(find.text('Pick your word level'), findsOneWidget);
   });
 
   testWidgets('a phone that was played on before the story existed never gets it by itself', (tester) async {

@@ -327,7 +327,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
     final data = d.data() ?? const {};
     return OnlineMember(
       uid: d.id,
-      name: data['name'] as String? ?? 'Player',
+      name: harborName(data['name'] as String? ?? '', fallback: kNoNameYet),
       colorIndex: (data['colorIndex'] as num?)?.toInt() ?? 0,
       level: wordLevelFromName(data['level'] as String?) ?? WordLevel.wordsmith,
       adult: data['adult'] as bool? ?? false,
@@ -350,7 +350,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
     final data = d.data() ?? const {};
     return JoinRequest(
       uid: d.id,
-      name: data['name'] as String? ?? 'Player',
+      name: harborName(data['name'] as String? ?? '', fallback: kNoNameYet),
       colorIndex: (data['colorIndex'] as num?)?.toInt() ?? 0,
       level: wordLevelFromName(data['level'] as String?) ?? WordLevel.wordsmith,
       birthYear: (data['birthYear'] as num?)?.toInt() ?? 0,

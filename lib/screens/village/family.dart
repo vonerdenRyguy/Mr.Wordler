@@ -61,6 +61,7 @@ extension _Family on _InfiniteEstateBodyState {
       await _saveVillage();
       if (!mounted) return;
       _update(() {});
+      if (ref.read(chapterMoviesOnProvider)) await _tellChapter(kEndingChapter);
       await _inTurn(() => showLanternMoment(context, word: word));
     } finally {
       _lighting = false;
@@ -362,8 +363,7 @@ extension _Family on _InfiniteEstateBodyState {
         context,
         Builder(
           builder: (sheetContext) => JustMovedInCard(
-            // Someone who never named themselves shows as "Family" on the planet.
-            name: who.name == 'Family' ? 'Someone new' : who.name,
+            name: who.name,
             onHello: () {
               Navigator.of(sheetContext).pop();
               Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PlotScreen(uid: who.id)));

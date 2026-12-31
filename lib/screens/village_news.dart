@@ -32,7 +32,7 @@ import 'villagers_screens.dart' show StorySteps;
 
 /// One picture of a movie, as the screen shows it.
 class MovieFrame {
-  const MovieFrame(this.by, this.text, this.cast, {this.word, this.steps, this.sample, this.ask = false, this.wait = 0, this.picture, this.under});
+  const MovieFrame(this.by, this.text, this.cast, {this.word, this.steps, this.sample, this.ask = false, this.wait = 0, this.picture, this.under, this.aloud});
 
   final Villager by;
   final String text;
@@ -56,6 +56,9 @@ class MovieFrame {
 
   /// Something else under the bubble.
   final Widget? under;
+
+  /// Read aloud instead of [text].
+  final String? aloud;
 }
 
 /// One of the two to choose: [id] comes back, [picture] is over its [label].
@@ -70,13 +73,19 @@ class MovieChoice {
 
 /// A whole movie, ready to play.
 class MovieShow {
-  const MovieShow({required this.frames, this.two, required this.bye});
+  const MovieShow({required this.frames, this.two, required this.bye, this.title, this.skip = false});
 
   final List<MovieFrame> frames;
   final (MovieChoice, MovieChoice)? two;
 
   /// Under the last picture.
   final String bye;
+
+  /// Over the first bubble: the chapter this is (story/chapter_movies.dart).
+  final String? title;
+
+  /// Skip instead of a cross.
+  final bool skip;
 
   factory MovieShow.news(VillageNews news) {
     MovieChoice gift(NewsGift g) => MovieChoice(
@@ -204,7 +213,7 @@ class _MovieScreenState extends ConsumerState<MovieScreen> with SingleTickerProv
         ..value = 0
         ..repeat();
     }
-    if (_aloud) _speaker.speak(_frame.text);
+    if (_aloud) _speaker.speak(_frame.aloud ?? _frame.text);
   }
 
   void _next() {
@@ -231,7 +240,7 @@ class _MovieScreenState extends ConsumerState<MovieScreen> with SingleTickerProv
 
   void _readAloud() {
     _aloud = true;
-    _speaker.speak(_frame.text);
+    _speaker.speak(_frame.aloud ?? _frame.text);
   }
 
   @override
@@ -281,6 +290,7 @@ class _MovieScreenState extends ConsumerState<MovieScreen> with SingleTickerProv
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     _bar(),
                     SizedBox(height: 10 + down),
+                    if (widget.show.title case final title? when _at == 0) _title(title),
                     _Pop(
                       key: ValueKey(_at),
                       still: _still,
@@ -330,7 +340,7 @@ class _MovieScreenState extends ConsumerState<MovieScreen> with SingleTickerProv
               ),
             ),
           ),
-        Semantics(
+        if (widget.show.skip) _skip() else Semantics(
           button: true,
           label: 'Close',
           child: InkResponse(
@@ -353,6 +363,37 @@ class _MovieScreenState extends ConsumerState<MovieScreen> with SingleTickerProv
         ),
       ]);
 
+  Widget _skip() => Semantics(
+        button: true,
+        child: GestureDetector(
+          key: const ValueKey('news-close'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => Navigator.of(context).pop(_chosen),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Center(
+              widthFactor: 1,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                decoration: BoxDecoration(
+                    color: WColors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: WColors.ink, width: WSize.outlineSmall)),
+                child: Text('Skip', style: WText.button.copyWith(fontSize: 16, color: WColors.ink)),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  Widget _title(String title) => Center(
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+          decoration: BoxDecoration(
+              color: WColors.sun, borderRadius: BorderRadius.circular(18), border: Border.all(color: WColors.ink, width: WSize.outlineSmall)),
+          child: FittedBox(child: Text(title, style: WText.heading.copyWith(fontSize: 19))),
+        ),
+      );
+
   Widget _tapHint() => Center(
         child: Semantics(
           button: true,
@@ -364,7 +405,8 @@ class _MovieScreenState extends ConsumerState<MovieScreen> with SingleTickerProv
               border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(_last ? Icons.favorite : Icons.touch_app_rounded, size: 24, color: _last ? Hearts.pink : WColors.ink),
+              Icon(_last ? (widget.show.skip ? Icons.arrow_forward_rounded : Icons.favorite) : Icons.touch_app_rounded,
+                  size: 24, color: _last && !widget.show.skip ? Hearts.pink : WColors.ink),
               const SizedBox(width: 8),
               Flexible(
                 child: Text(_last ? widget.show.bye : 'Tap to go on',

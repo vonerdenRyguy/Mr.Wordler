@@ -102,7 +102,7 @@ extension FirstTipText on FirstTip {
             icon: Icons.calendar_today_rounded),
         FirstTip.loreBook => const FirstTipInfo(
             title: 'The Lore Book',
-            text: 'Every riddle stone you solve adds a page here. Together they tell the story of Letterra.',
+            text: 'Watch the story again whenever you like. Every new place you reach adds a movie.',
             icon: Icons.auto_stories_rounded),
         FirstTip.shop => const FirstTipInfo(
             title: "Mr. W's Shop",
