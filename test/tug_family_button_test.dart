@@ -87,7 +87,7 @@ void main() {
         await tester.tap(card);
         await tester.pumpAndSettle();
         expect(find.byType(FairScreen), findsOneWidget);
-        expect(onCard('tug', 'Sam is waiting. Your turn!'), findsOneWidget);
+        expect(onCard('tug', 'Sam is waiting for you.'), findsOneWidget);
       });
     }
   }

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../letterra/town_layer.dart' show BuildingPicture;
-import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
 import '../village/magic_word.dart';
 import 'carnival.dart';
@@ -35,29 +34,42 @@ class FairIsland extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tiles = _roomy(context);
     return CarnivalSea(
       horizon: 0.3,
       child: SafeArea(
         child: LayoutBuilder(
           builder: (context, box) => Column(children: [
             // (Room for the page's own bar.)
-            const SizedBox(height: 72),
+            const SizedBox(height: 76),
             Expanded(
-              child: Padding(
+              child: Container(
+                alignment: Alignment.center,
                 padding: const EdgeInsets.symmetric(horizontal: WSize.gap2, vertical: WSize.gap1),
-                child: RaftUpClose(onGame: onGame),
+                child: ConstrainedBox(constraints: const BoxConstraints(maxHeight: 320), child: RaftUpClose(onGame: onGame)),
               ),
             ),
             ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: box.maxHeight * 0.64),
+              constraints: BoxConstraints(maxHeight: box.maxHeight * 0.72),
               child: SingleChildScrollView(
                 key: const ValueKey('fair-scroll'),
                 padding: const EdgeInsets.fromLTRB(WSize.screenPadding, 8, WSize.screenPadding, 12),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   ...going,
-                  for (final (i, card) in cards.indexed) ...[
+                  // Two by two, so all of them are on the screen; big text
+                  // gets a row each.
+                  for (var i = 0; i < cards.length; i += tiles ? 2 : 1) ...[
                     if (i > 0) const SizedBox(height: WSize.gap2),
-                    card,
+                    if (!tiles)
+                      cards[i]
+                    else
+                      IntrinsicHeight(
+                        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          Expanded(child: cards[i]),
+                          const SizedBox(width: WSize.gap2),
+                          Expanded(child: i + 1 < cards.length ? cards[i + 1] : const SizedBox()),
+                        ]),
+                      ),
                   ],
                   const SizedBox(height: WSize.gap2),
                   _Tickets(used: prizesUsed, total: prizesPerDay),
@@ -71,8 +83,11 @@ class FairIsland extends StatelessWidget {
   }
 }
 
-/// One game: its picture, name and where it stands, a red number when
-/// something waits, and Play. A tap elsewhere on it tells how it works.
+/// Room for the games as picture tiles, two by two.
+bool _roomy(BuildContext context) => MediaQuery.textScalerOf(context).scale(1) < 1.4;
+
+/// One game: a big picture, its name, what you do in it, and Play, or a gold
+/// "Your turn!" when something waits for you.
 class FairCard extends StatelessWidget {
   const FairCard({
     super.key,
@@ -102,63 +117,70 @@ class FairCard extends StatelessWidget {
   final String button;
   final int waiting;
   final VoidCallback onPlay;
+
+  /// A tap anywhere else on it.
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    // Big text needs the picture's room.
-    final roomy = MediaQuery.textScalerOf(context).scale(1) < 1.4;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        ChunkyCard(
-          key: ValueKey('fair-card-$id'),
-          onTap: onTap,
-          child: Row(children: [
-            if (roomy) ...[
-              Container(
-                width: 84,
-                height: 76,
-                padding: const EdgeInsets.all(5),
-                decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(16)),
-                child: art == null
-                    ? Image.asset(picture, fit: BoxFit.contain, cacheHeight: 220, excludeFromSemantics: true)
-                    : ExcludeSemantics(child: Center(child: art)),
-              ),
-              const SizedBox(width: 12),
-            ],
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: WText.heading.copyWith(fontSize: 22)),
-                Text(line, style: WText.body.copyWith(fontSize: 16, height: 1.2)),
-              ]),
-            ),
-            const SizedBox(width: WSize.gap2),
-            ChunkyButton(
-              key: ValueKey('fair-play-$id'),
-              label: button,
-              size: ChunkySize.small,
-              kind: button == 'Look' ? ChunkyKind.secondary : ChunkyKind.primary,
-              onPressed: onPlay,
-            ),
-          ]),
-        ),
-        if (waiting > 0)
-          Positioned(
-            right: -6,
-            top: -8,
-            child: Semantics(
-              label: '$waiting waiting',
-              excludeSemantics: true,
-              child: WaitingDot(key: ValueKey('fair-waiting-$id'), waiting),
-            ),
-          ),
-      ],
+    final yours = waiting > 0;
+    final name = Text(title, style: WText.heading.copyWith(fontSize: 21));
+    final what = Text(line, style: WText.body.copyWith(fontSize: 16, height: 1.2));
+    final play = GestureDetector(
+      key: ValueKey('fair-play-$id'),
+      onTap: onPlay,
+      child: Container(
+      key: ValueKey(yours ? 'fair-waiting-$id' : 'fair-label-$id'),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: yours ? WColors.sun : (button == 'Look' ? WColors.card : WColors.grass),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
+      ),
+      child: Text(
+        yours ? 'Your turn!' : button,
+        maxLines: 1,
+        style: WText.button.copyWith(fontSize: 18, color: yours || button == 'Look' ? WColors.ink : Colors.white),
+      ),
+    ));
+    final big = _roomy(context), short = MediaQuery.sizeOf(context).height < 700;
+    return Semantics(
+      button: true,
+      label: '$title. $line ${yours ? 'Your turn!' : button}',
+      excludeSemantics: true,
+      onTap: onPlay,
+      child: ChunkyCard(
+        key: ValueKey('fair-card-$id'),
+        onTap: onTap,
+        padding: big ? const EdgeInsets.all(9) : const EdgeInsets.all(14),
+        child: big
+              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Container(
+                    height: short ? 72 : 96,
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(14)),
+                    child: art == null
+                        ? Image.asset(picture, fit: BoxFit.contain, cacheHeight: 320)
+                        : FittedBox(child: art),
+                  ),
+                  const SizedBox(height: 5),
+                  FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: name),
+                  Expanded(child: what),
+                  const SizedBox(height: 7),
+                  play,
+                ])
+              : Row(children: [
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [name, what])),
+                  const SizedBox(width: WSize.gap2),
+                  play,
+                ]),
+      ),
     );
   }
 }
 
-/// Today's prizes: three ticket stubs, filled in as games are finished.
+/// How many more games win coins today, with a ticket for each.
 class _Tickets extends StatelessWidget {
   const _Tickets({required this.used, required this.total});
   final int used;
@@ -168,7 +190,7 @@ class _Tickets extends StatelessWidget {
   Widget build(BuildContext context) {
     final left = (total - used).clamp(0, total);
     return Semantics(
-      label: left == 0 ? 'No prizes left today' : '$left of $total prizes left today',
+      label: left == 0 ? 'No more coins today. Play for fun!' : '$left more ${left == 1 ? 'game wins' : 'games win'} coins today',
       excludeSemantics: true,
       child: Container(
         key: const ValueKey('fair-tickets'),
@@ -179,16 +201,21 @@ class _Tickets extends StatelessWidget {
           border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Text('Prizes today', style: WText.label.copyWith(color: WColors.ink)),
-          const SizedBox(width: 8),
-          for (var i = 0; i < total; i++)
+          Flexible(
+            child: Text(
+              switch (left) {
+                0 => 'No more coins today. Play for fun!',
+                1 => '1 more game wins coins today',
+                _ => 'Your next $left games win coins',
+              },
+              textAlign: TextAlign.center,
+              style: WText.label.copyWith(color: WColors.ink),
+            ),
+          ),
+          for (var i = 0; i < left; i++)
             Padding(
-              padding: const EdgeInsets.only(left: 4),
-              child: Icon(
-                Icons.confirmation_number_rounded,
-                size: 26,
-                color: i < used ? WColors.ink.withOpacity(0.25) : const Color(0xFFFFB300),
-              ),
+              padding: EdgeInsets.only(left: i == 0 ? 8 : 3),
+              child: const Icon(Icons.confirmation_number_rounded, size: 24, color: Color(0xFFFFB300)),
             ),
         ]),
       ),

@@ -131,7 +131,7 @@ void main() {
     await tester.tap(find.text("I'm Leo"));
     await tester.pumpAndSettle();
     expect(container.read(currentPlayerIdProvider), 'p2');
-    expect(onCard('skelter', 'Turn COT into DOG. Your turn!'), findsOneWidget);
+    expect(onCard('skelter', 'Turn COT into DOG.'), findsOneWidget);
     expect(container.read(slideWaitingProvider), 1);
 
     await open(tester);
@@ -215,7 +215,7 @@ void main() {
       }),
     });
     // Her own last step, but over 12 hours ago: her turn again.
-    expect(onCard('skelter', 'Turn COT into DOG. Your turn!'), findsOneWidget);
+    expect(onCard('skelter', 'Turn COT into DOG.'), findsOneWidget);
     expect(c.read(slideWaitingProvider), 1);
     await open(tester);
     expect(find.byKey(const ValueKey('skelter-tile-0')), findsOneWidget);

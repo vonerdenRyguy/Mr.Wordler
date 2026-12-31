@@ -241,7 +241,7 @@ void main() {
     });
     final container = await pumpFair(tester, samB, fid);
     expect(container.read(fairWaitingGamesProvider).length, 1);
-    expect(onCard('tug', 'Nana is waiting. Your turn!'), findsOneWidget);
+    expect(onCard('tug', 'Nana is waiting for you.'), findsOneWidget);
     await container.read(portfolioProvider.notifier).ready;
     final before = container.read(portfolioProvider).currency;
 

@@ -166,7 +166,7 @@ void main() {
         await _settle();
       });
       await tester.pumpAndSettle();
-      expect(onCard('skelter', 'Turn DOT into DOG. Your turn!'), findsOneWidget);
+      expect(onCard('skelter', 'Turn DOT into DOG.'), findsOneWidget);
       expect(c.read(slideWaitingProvider), 1);
 
       await c.read(portfolioProvider.notifier).ready;

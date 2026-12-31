@@ -135,7 +135,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(currentPlayerIdProvider), 'p2');
     expect(container.read(fairWaitingGamesProvider).length, 1);
-    expect(onCard('tug', 'Ana is waiting. Your turn!'), findsOneWidget);
+    expect(onCard('tug', 'Ana is waiting for you.'), findsOneWidget);
     final leoBefore = await _coins(container);
 
     await playCard(tester, 'tug');

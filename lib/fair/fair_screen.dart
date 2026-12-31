@@ -397,7 +397,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
     if (!slide.canStep(table.me, DateTime.now())) {
       return ('${table.nameOf(slide.steps.last.by)} added ${slide.lastWord}. Someone else is next.', 'Look');
     }
-    return ('Turn ${slide.lastWord} into ${slide.bottom}.${slide.steps.isEmpty ? '' : ' Your turn!'}', 'Play');
+    return ('Turn ${slide.lastWord} into ${slide.bottom}.', 'Play');
   }
 
   /// The Big Balloon card: sandbags so far, or a lift-off to see.
@@ -698,7 +698,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       'tug': _tent(
         'Tug of Words',
         switch (rows.where((r) => r.game == 'tug' && r.yourTurn).firstOrNull) {
-          final r? => '${r.partner?.name ?? 'Mr. W'} is waiting. Your turn!',
+          final r? => '${r.partner?.name ?? 'Mr. W'} is waiting for you.',
           null => 'Spell words to pull the rope.',
         },
         full: false,
@@ -727,7 +727,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       'tug': WColors.coralTint,
       'pond': WColors.sunTint,
       'post': Color(0xFFE6D5F5),
-      'skelter': WColors.leafTint,
+      'skelter': WColors.lilacTint,
       'balloon': WColors.sunTint,
       'bottle': WColors.skyTint,
     };
@@ -840,12 +840,10 @@ class _FairScreenState extends ConsumerState<FairScreen> {
                       onPressed: () => Navigator.of(context).pop(),
                     ),
                     Expanded(
-                      child: Text(
-                        'Carnival',
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        style: WText.heading.copyWith(fontSize: 28, color: WColors.ink),
-                      ),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text('Carnival', maxLines: 1, style: WText.heading.copyWith(fontSize: 28, color: WColors.ink)),
+                        Text('Pick a game', maxLines: 1, style: WText.bodyBold.copyWith(fontSize: 17, height: 1)),
+                      ]),
                     ),
                     const SizedBox(width: WSize.tapTarget),
                   ]),
@@ -867,8 +865,8 @@ class _FairScreenState extends ConsumerState<FairScreen> {
     return FairCard(
       id: kind.name,
       title: kind.title,
-      line: news?.headline ?? (hen ? "Hide her in someone's village." : 'Draw a word for someone to guess.'),
-      art: hen ? const HenPicture(size: 62) : const DrawPicture(size: 60),
+      line: news?.headline ?? (hen ? 'Hide her for someone to find.' : 'Draw a word. They guess it.'),
+      art: hen ? const HenPicture(size: 84) : const DrawPicture(size: 84),
       color: hen ? WColors.leafTint : WColors.skyTint,
       waiting: waits.length,
       button: 'Play',
