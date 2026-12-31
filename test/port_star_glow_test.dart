@@ -27,6 +27,8 @@ import 'package:namer_app/settings/word_level.dart';
 import 'package:namer_app/util/theme_notifier.dart';
 import 'package:namer_app/village/village_save.dart';
 import 'package:provider/provider.dart';
+import 'package:namer_app/daily/daily_seed.dart' show dailyDateKey;
+import 'package:namer_app/screens/village_news.dart' show MovieScreen;
 import 'package:namer_app/story/story_progress.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -400,7 +402,39 @@ void main() {
     expect(find.byKey(const ValueKey('globe-glow')), findsNothing);
   });
 
-  // Last: it leaves the planet's pictures loaded.
+  // Last: they leave the planet's pictures loaded.
+  testWidgets('your first word in the Meadow brings its chapter, the second word brings nothing more', (tester) async {
+    Future<void> movie() async {
+      for (var i = 0; i < 4; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+        await tester.pump(const Duration(seconds: 2));
+      }
+    }
+
+    // On the Shore, just below the Meadow; seen today already.
+    // (The edge is curved: every letter below it, and one with Meadow above.)
+    bool meadow(int r, int c) => bandAt(r, c) == Band.meadow;
+    const cols = [248, 249, 250, 251];
+    final row = [for (var r = 440; r < 465; r++) if (!cols.any((c) => meadow(r, c))) r].first;
+    final col = cols.firstWhere((c) => meadow(row - 1, c));
+    final save = _save(_word('WELL', _c(row, 248)))..['bandsReached'] = [0, 1];
+    await start(tester, save: save, movies: '{"seen":[0],"day":"${dailyDateKey(DateTime.now())}"}');
+    await enter(tester);
+    await closeMoments(tester);
+    await movie();
+    expect(find.byType(MovieScreen), findsNothing);
+    await put(tester, 0, _c(row - 1, col));
+    await movie();
+    expect(find.text('Chapter 2: The Meadow'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('news-close')));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    await closeMoments(tester);
+    await put(tester, 1, _c(row - 2, col));
+    await movie();
+    expect(find.byType(MovieScreen), findsNothing);
+  });
+
   testWidgets('the Woods open with their chapter, then the coins', (tester) async {
     final save = _save(_word('WELL', _c(417, 248)))..['bandsReached'] = [0, 1];
     await start(tester, save: save, movies: '{"seen":[0,1],"day":"2027-01-01"}');

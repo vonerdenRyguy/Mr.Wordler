@@ -9,9 +9,11 @@ extension _Chapters on _InfiniteEstateBodyState {
   Set<int> get _chaptersReached {
     // (A family's words can carry you past a region: its story still counts.)
     final furthest = (_bandsReached ?? const <int>{}).fold(0, math.max);
-    final meadow = furthest > 1 || _myRuns.any((r) => r.positions.any((p) => _islandMap.bandAtIndex(p) == Band.meadow));
+    final meadow = furthest > 1 || _myRuns.any((r) => r.positions.any(_inMeadow));
     return {0, if (meadow) 1, for (var r = 2; r <= furthest; r++) r, if (_lanternSeen) kEndingChapter};
   }
+
+  bool _inMeadow(int cell) => _islandMap.bandAtIndex(cell) == Band.meadow;
 
   /// The movie to play now, if any: never during your very first words.
   /// [arrived]: you just reached somewhere new.
@@ -19,10 +21,7 @@ extension _Chapters on _InfiniteEstateBodyState {
     if (!mounted) return null;
     await ref.read(storyProgressProvider.notifier).ready;
     if (!mounted || !ref.read(chapterMoviesOnProvider) || _starActive || _nextStep != null) return null;
-    final reached = _chaptersReached;
-    return ref.read(storyProgressProvider).next(reached, DateTime.now(),
-        // (The first word in the Meadow is an arrival too, for someone new.)
-        arrived: arrived || (reached.length == 2 && reached.contains(1)));
+    return ref.read(storyProgressProvider).next(_chaptersReached, DateTime.now(), arrived: arrived);
   }
 
   Future<void> _tellChapter(int chapter) => _inTurn(() => tellChapter(context, ref, chapter));

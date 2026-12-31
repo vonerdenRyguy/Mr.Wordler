@@ -50,6 +50,7 @@ extension _Rewards on _InfiniteEstateBodyState {
     final seenBefore = family ? _seenFog.clearedCount : 0;
     var longWords = 0;
     final todayWords = <String>[];
+    final meadowBefore = _everUsed.any(_inMeadow);
 
     for (final run in runs) {
       // spec-19: a family member's letter in your word earns you nothing, but
@@ -163,7 +164,7 @@ extension _Rewards on _InfiniteEstateBodyState {
       ref.read(portfolioProvider.notifier).addCurrency(kRegionCoins * reached.length);
     }
     await _saveVillage();
-    if (await _chapterNow(arrived: celebrate) case final chapter?) await _tellChapter(chapter);
+    if (await _chapterNow(arrived: celebrate || (!meadowBefore && _everUsed.any(_inMeadow))) case final chapter?) await _tellChapter(chapter);
     if (!mounted) return;
     if (celebrate) await _celebrateRegion(reached);
     if (!mounted) return;
