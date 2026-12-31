@@ -152,6 +152,7 @@ class _GameNotesWatchState extends ConsumerState<GameNotesWatch> {
         tugs: online.tugs,
         bridges: online.bridges,
         posts: online.posts,
+        plays: online.plays,
         bottles: online.bottles,
         slides: online.slides,
         asks: family.requests,

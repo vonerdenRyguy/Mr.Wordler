@@ -5,6 +5,7 @@ import '../fair/bottle_words.dart' show BottleResult;
 import '../fair/big_balloon.dart' show Balloon, BalloonLink;
 import '../fair/helter_skelter.dart' show Slide, SlideStep;
 import '../fair/picture_post.dart' show kPostTries;
+import '../play/play_turn.dart';
 import '../settings/word_level.dart' show WordLevel;
 import '../villagers/planet_news.dart' show NewsWeek;
 import 'family_online_models.dart';
@@ -28,6 +29,7 @@ class _FakeFamily {
   final Map<String, OnlineBridge> bridges = {};
   final Map<String, OnlineTug> tugs = {};
   final Map<String, OnlinePost> posts = {};
+  final Map<String, PlayTurn> plays = {};
   final Map<int, Map<String, OnlinePondPick>> ponds = {};
   final Map<String, Slide> slides = {};
   Balloon? balloon;
@@ -1168,6 +1170,58 @@ class FakeFamilyBackend implements FamilyBackend {
 
   /// Every post on the server, for tests.
   List<OnlinePost> allPosts(String familyId) => [...?server._families[familyId]?.posts.values];
+
+  // ---- Hide the hen and Draw it, following firebase/firestore.rules ----
+
+  @override
+  Stream<List<PlayTurn>> watchPlays(String familyId) async* {
+    final uid = _uid;
+    List<PlayTurn>? read() {
+      final f = server._families[familyId];
+      if (f == null || !f.members.containsKey(uid)) return null;
+      return [for (final t in f.plays.values) if (t.has(uid)) t];
+    }
+
+    final first = read();
+    if (first == null) return;
+    yield first;
+    await for (final _ in server._changes.stream) {
+      final now = read();
+      if (now == null) return;
+      yield now;
+    }
+  }
+
+  @override
+  Future<void> createPlay(String familyId, PlayTurn turn) async {
+    server._check();
+    final f = _family(familyId);
+    if (!f.members.containsKey(_uid) || turn.from != _uid || turn.to == _uid || !f.members.containsKey(turn.to)) {
+      throw StateError('both must be in the family, and you send it');
+    }
+    if (f.plays.containsKey(turn.id)) throw StateError('already there');
+    if (turn.done || turn.tries != 0) throw StateError('a new turn starts fresh');
+    f.plays[turn.id] = turn.movedAt(server.now().millisecondsSinceEpoch);
+    server._changed();
+  }
+
+  @override
+  Future<void> finishPlay(String familyId, String id, int tries) async {
+    server._check();
+    final f = _family(familyId), t = f.plays[id];
+    if (t == null || t.to != _uid || t.done) throw StateError('only whoever it is for, once');
+    f.plays[id] = t.finished(tries).movedAt(server.now().millisecondsSinceEpoch);
+    server._changed();
+  }
+
+  @override
+  Future<void> deletePlay(String familyId, String id) async {
+    server._check();
+    final f = _family(familyId);
+    if (!(f.plays[id]?.has(_uid) ?? true)) throw StateError('only the two of you');
+    f.plays.remove(id);
+    server._changed();
+  }
 
   // ---- spec-25 ----
 

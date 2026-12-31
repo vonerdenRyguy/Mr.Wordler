@@ -12,6 +12,8 @@ import '../game/word_landing.dart' show wordCheckProvider;
 import '../players/family_widgets.dart';
 import '../players/family_word.dart';
 import '../players/player_summary.dart';
+import '../play/hung_drawings.dart';
+import '../play/plays.dart' show playTableProvider;
 import '../players/players.dart';
 import '../settings/word_level.dart';
 import '../shop/shop_items.dart' show shopItemById;
@@ -495,7 +497,7 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
               ),
       );
     }
-    final reduce = ref.watch(settingsProvider.select((st) => st.reduceMotion));
+    final reduce = ref.watch(settingsProvider.select((st) => st.reduceMotion)), table = ref.watch(playTableProvider);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: wordlerOverlayStyle,
       child: Scaffold(
@@ -516,6 +518,13 @@ class _VisitVillageScreenState extends ConsumerState<VisitVillageScreen> {
           zoomButtonsBottomFor: (_) => MediaQuery.paddingOf(context).bottom + 24,
           onStreetTap: (hit) => _tap(hit, data),
           folk: {data.mySlot: _folk},
+          gifts: drawingGifts(
+            table,
+            widget.familyUid ?? widget.player.id,
+            buildings: [for (final b in _structures) b.def.word],
+            taken: {},
+            onTap: (t) => showDrawing(context, ref, t),
+          ),
           news: TownNews(spelled: [for (final r in _words) r.word], me: widget.player.name),
           overlay: (proj, cell) => [
             Positioned.fill(

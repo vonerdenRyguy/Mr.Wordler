@@ -9,6 +9,9 @@ import '../online/bridges_online.dart';
 import '../online/family_villages.dart';
 import '../online/posts_online.dart';
 import '../online/tugs_online.dart';
+import '../play/play_screens.dart' show playScreen;
+import '../play/play_turn.dart';
+import '../play/plays.dart' show playTableProvider;
 import '../players/players.dart';
 import 'fair_controller.dart';
 import 'helter_skelter.dart';
@@ -49,7 +52,7 @@ sealed class TurnNews {
   Widget screen();
 }
 
-enum TurnProp { rope, postcard, planks, word }
+enum TurnProp { rope, postcard, planks, word, hen, drawing }
 
 /// Their round of Tug of Words is in (or the match is over).
 class TugNews extends TurnNews {
@@ -202,6 +205,59 @@ class SlideNews extends TurnNews {
   Widget screen() => const SkelterScreen();
 }
 
+/// Hide the hen and Draw it: they made a turn for you, or found or guessed the
+/// one you made.
+class PlayNews extends TurnNews {
+  PlayNews({required this.turn, required super.partner}) : super(movedAt: turn.at);
+
+  final PlayTurn turn;
+
+  /// Yours to find or guess; else it is yours, and they are done.
+  bool get toYou => !turn.done;
+  bool get _hen => turn.kind == PlayKind.hen;
+
+  @override
+  String get key => 'play:${turn.id}:${turn.done ? 'end' : 'sent'}';
+  @override
+  TurnProp get prop => _hen ? TurnProp.hen : TurnProp.drawing;
+  @override
+  String get game => turn.kind.title;
+
+  @override
+  String get headline => switch ((_hen, toYou)) {
+        (true, true) => '${partner.name} hid the hen in your village!',
+        (true, false) => '${partner.name} found your hen!',
+        (false, true) => '${partner.name} drew you a picture!',
+        (false, false) => '${partner.name} guessed your drawing!',
+      };
+
+  @override
+  String get line => switch ((_hen, toYou)) {
+        (true, true) => 'Find her now, or later.',
+        (true, false) => 'It took ${turn.tries} ${turn.tries == 1 ? 'look' : 'looks'}. Collect your coins now, or later.',
+        (false, true) => 'Guess what it is now, or later.',
+        (false, false) => 'It hangs in both your villages. Collect your coins now, or later.',
+      };
+
+  @override
+  String get now => switch ((_hen, toYou)) {
+        (true, true) => 'Find her',
+        (false, true) => 'Guess it',
+        _ => 'See it',
+      };
+
+  @override
+  Widget screen() => playScreen(turn);
+}
+
+Iterable<TurnNews> _playNews(
+        Iterable<PlayTurn> turns, String me, Iterable<String> claimed, Player? Function(String id) who) =>
+    [
+      for (final t in turns)
+        if (t.waitsFor(me) || playEndWaits(t, me, claimed, DateTime.now()))
+          if (who(t.partnerOf(me)) case final partner?) PlayNews(turn: t, partner: partner),
+    ];
+
 /// The shared slide's news for [me]: someone else stepped last, and you are on
 /// it already or they have only just started it (that asks you to join in).
 SlideNews? slideNews(Slide? s, String me, Iterable<String> seen, DateTime now, Player? Function(String id) who) {
@@ -221,7 +277,7 @@ List<TurnNews> turnNews(WidgetRef ref) {
   Player? member(String id) => online.family?.member(id) == null ? null : familyPlayer(online, id);
   Player? onPhone(String id) => switch (players.byId(id)) { final p? => phonePlanetPlayer(p), null => null };
 
-  final posts = ref.read(postTableProvider), table = ref.read(skelterTableProvider);
+  final posts = ref.read(postTableProvider), table = ref.read(skelterTableProvider), plays = ref.read(playTableProvider);
   final out = <TurnNews>[
     for (final t in ref.read(fairPhoneTugProvider))
       if (t.waitingOn(me) && _theyJustPulled(t.game, t.game.seatOf(me)))
@@ -235,6 +291,7 @@ List<TurnNews> turnNews(WidgetRef ref) {
       ...onlineTurnNews(uid: uid, tugs: online.tugs, bridges: online.bridges, claimed: claimed, member: member),
     if (posts.mode != PostMode.mrW)
       ..._postNews(posts.posts, posts.me, claimed, posts.mode == PostMode.online ? member : onPhone),
+    ..._playNews(plays.turns, plays.me.id, claimed, plays.online ? member : onPhone),
     if (table.mode != SkelterMode.mrW)
       if (slideNews(table.slide, table.me, ref.read(fairProvider).slidesSeen, DateTime.now(),
               table.mode == SkelterMode.online ? member : onPhone)
@@ -267,6 +324,7 @@ List<TurnNews> onlineTurnNews({
   List<OnlineTug> tugs = const [],
   List<OnlineBridge> bridges = const [],
   List<OnlinePost> posts = const [],
+  List<PlayTurn> plays = const [],
   required Iterable<String> claimed,
   required Player? Function(String uid) member,
 }) =>
@@ -280,6 +338,7 @@ List<TurnNews> onlineTurnNews({
           if (member(b.partnerOf(uid)) case final p?)
             BridgeNews(id: b.id, bridge: b.game, kind: BridgeWith.online, partner: p, movedAt: b.movedAt),
       ..._postNews([for (final p in posts) p.post], uid, claimed, member),
+      ..._playNews(plays, uid, claimed, member),
     ]);
 
 List<TurnNews> _inOrder(List<TurnNews> out) {

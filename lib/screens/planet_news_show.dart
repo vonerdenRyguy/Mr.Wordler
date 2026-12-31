@@ -79,12 +79,15 @@ MovieShow planetNewsShow({
 /// The camera over the real planet: out from one village and down to what is
 /// new in the next.
 class PlanetFlight extends StatefulWidget {
-  const PlanetFlight({super.key, required this.planet, required this.visit, required this.folk, this.still = false});
+  const PlanetFlight({super.key, required this.planet, required this.visit, required this.folk, this.still = false, this.onThere});
 
   final PlanetData planet;
   final ({int slot, String word, List<int> cells}) visit;
   final Map<int, List<TownFolk>> folk;
   final bool still;
+
+  /// The camera has come down.
+  final VoidCallback? onThere;
 
   @override
   State<PlanetFlight> createState() => _PlanetFlightState();
@@ -114,6 +117,7 @@ class _PlanetFlightState extends State<PlanetFlight> {
     if (!first) await _globe.currentState?.diveTo(visit.slot, cell: cell, zoom: 2.2, milliseconds: 1000);
     if (!mounted || mine != _flight) return;
     await _globe.currentState?.diveTo(visit.slot, cell: cell, zoom: kHouseZoom, milliseconds: 1700);
+    if (mounted && mine == _flight) widget.onThere?.call();
   }
 
   @override

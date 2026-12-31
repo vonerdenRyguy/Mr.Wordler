@@ -471,7 +471,7 @@ extension _People on _InfiniteEstateBodyState {
 
     if (data == null) {
       addFreeLetter();
-      return [...out, ..._newsGifts(spots)];
+      return [...out, ..._newsGifts(spots), ..._drawings(spots)];
     }
     final now = DateTime.now();
     for (final k in data.kept) {
@@ -505,7 +505,19 @@ extension _People on _InfiniteEstateBodyState {
       ));
     }
     addFreeLetter();
-    return [...out, ..._newsGifts(spots)];
+    return [...out, ..._newsGifts(spots), ..._drawings(spots)];
+  }
+
+  // What you and your family drew for each other (play/hung_drawings.dart).
+  List<TownGift> _drawings(Map<String, int> taken) {
+    final table = ref.read(playTableProvider);
+    return drawingGifts(
+      table,
+      table.me.id,
+      buildings: [for (final b in _structures) b.def.word],
+      taken: taken,
+      onTap: (t) => showDrawing(context, ref, t),
+    );
   }
 
   Future<void> _openPresent(Present waiting) async {

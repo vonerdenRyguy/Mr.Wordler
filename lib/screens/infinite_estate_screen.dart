@@ -30,6 +30,8 @@ import '../letterra/globe_view.dart';
 import '../letterra/planet_data.dart';
 import '../letterra/something_to_find.dart';
 import '../letterra/street.dart';
+import '../play/hung_drawings.dart';
+import '../play/plays.dart' show playTableProvider;
 import '../players/players.dart';
 import '../letterra/gold_star.dart';
 import '../letterra/planet.dart';

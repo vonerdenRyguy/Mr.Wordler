@@ -79,7 +79,8 @@ class FairCard extends StatelessWidget {
     required this.id,
     required this.title,
     required this.line,
-    required this.picture,
+    this.picture = '',
+    this.art,
     required this.color,
     required this.onPlay,
     required this.onTap,
@@ -94,6 +95,9 @@ class FairCard extends StatelessWidget {
 
   /// A picture's asset.
   final String picture;
+
+  /// Or a drawn one, in its place.
+  final Widget? art;
   final Color color;
   final String button;
   final int waiting;
@@ -117,7 +121,9 @@ class FairCard extends StatelessWidget {
                 height: 76,
                 padding: const EdgeInsets.all(5),
                 decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(16)),
-                child: Image.asset(picture, fit: BoxFit.contain, cacheHeight: 220, excludeFromSemantics: true),
+                child: art == null
+                    ? Image.asset(picture, fit: BoxFit.contain, cacheHeight: 220, excludeFromSemantics: true)
+                    : ExcludeSemantics(child: Center(child: art)),
               ),
               const SizedBox(width: 12),
             ],

@@ -329,6 +329,47 @@ service cloud.firestore {
                                            || !existsAfter(familyPath(fid)));
       }
 
+      // Hide the hen and Draw it: one of the two makes a turn for the other, who
+      // finds or guesses it. Where the hen is and what is drawn never change,
+      // and only `to` finishes a turn, once. Nothing here is typed: the ink is
+      // colours and points. The answer sits in the document; inside a family
+      // that is fine.
+      match /plays/{id} {
+        function newTurn() {
+          let d = request.resource.data;
+          let shared = ['kind', 'from', 'to', 'owners', 'done', 'tries', 'movedAt'];
+          return d.from == me() && d.to is string && d.to != me()
+            && d.owners == [d.from, d.to]
+            && d.done == false && d.tries == 0
+            && d.movedAt == request.time
+            && ((d.kind == 'hen'
+                 && d.keys().hasOnly(shared.concat(['place', 'x', 'y']))
+                 && d.place is string && d.place.matches('^[A-Z]{0,15}$')
+                 && d.x is int && d.x >= -42 && d.x <= 42
+                 && d.y is int && d.y >= -46 && d.y <= 46)
+                || (d.kind == 'draw'
+                 && d.keys().hasOnly(shared.concat(['word', 'letters', 'ink']))
+                 && d.word is string && d.word.matches('^[A-Z]{3,5}$')
+                 && d.letters is string && d.letters.matches('^[A-Z]{8}$')
+                 && d.ink is string && d.ink.size() >= 5 && d.ink.size() <= 12000
+                 && d.ink.matches('^[A-Za-z0-9_.-]+$')));
+        }
+
+        allow read: if isMember(fid);
+        allow create: if isMember(fid) && id.size() <= 300 && newTurn()
+          && exists(memberPath(fid, request.resource.data.to));
+        allow update: if isMember(fid)
+          && resource.data.to == me() && resource.data.done == false
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done', 'tries', 'movedAt'])
+          && request.resource.data.done == true
+          && request.resource.data.tries is int && request.resource.data.tries >= 0
+          && request.resource.data.tries <= 999
+          && request.resource.data.movedAt == request.time;
+        // Either of the two; or anyone while the family is being closed.
+        allow delete: if isMember(fid) && (resource.data.from == me() || resource.data.to == me()
+                                           || !existsAfter(familyPath(fid)));
+      }
+
       // Tug of Words (spec-25b): two members race the clock with the same 7
       // letters, one after the other. Only letters, words and seconds are
       // stored (a word as "second:pulls:WORD"); names come from the member

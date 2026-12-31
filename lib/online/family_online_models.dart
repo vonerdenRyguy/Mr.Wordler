@@ -3,6 +3,7 @@ import 'dart:math';
 import '../fair/big_balloon.dart' show Balloon;
 import '../fair/bottle_words.dart';
 import '../fair/helter_skelter.dart' show Slide, SlideStep;
+import '../play/play_turn.dart';
 import '../settings/word_level.dart';
 import '../villagers/planet_news.dart' show NewsWeek;
 import 'bridges_online.dart';
@@ -713,6 +714,19 @@ abstract class FamilyBackend {
   Future<OnlinePost?> changePost(String familyId, String id, OnlinePost? Function(OnlinePost now) change);
 
   Future<void> deletePost(String familyId, String id);
+
+  // ---- Hide the hen and Draw it ----
+
+  /// The turns this account is one of the two people of, as they change.
+  Stream<List<PlayTurn>> watchPlays(String familyId);
+
+  /// Sends a new turn, made by you. Fails if there is one of that id already.
+  Future<void> createPlay(String familyId, PlayTurn turn);
+
+  /// You found or guessed turn [id], after [tries].
+  Future<void> finishPlay(String familyId, String id, int tries);
+
+  Future<void> deletePlay(String familyId, String id);
 
   // ---- Tug of Words (spec-25) ----
 

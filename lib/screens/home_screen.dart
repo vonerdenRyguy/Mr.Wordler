@@ -28,6 +28,7 @@ import '../online/helping.dart' show HelpItem;
 import '../portfolio/level_info.dart';
 import '../players/family_widgets.dart';
 import '../players/player_summary.dart';
+import '../play/plays.dart' show phonePlaysProvider;
 import '../players/players.dart';
 import '../portfolio/portfolio_controller.dart';
 import '../settings/settings_controller.dart';
@@ -254,6 +255,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       await ref.read(fairPhoneTugProvider.notifier).ready;
       if (!mounted) return;
       await ref.read(fairPhoneSlideProvider.notifier).ready;
+      if (!mounted) return;
+      await ref.read(phonePlaysProvider.notifier).ready;
       if (!mounted) return;
       await ref.read(fairProvider.notifier).ready;
       if (!_calm || turnNews(ref).isEmpty) return;

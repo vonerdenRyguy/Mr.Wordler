@@ -18,6 +18,7 @@ import 'package:namer_app/explore/fog.dart';
 import 'package:namer_app/game/word_landing.dart';
 import 'package:namer_app/letterra/planet.dart';
 import 'package:namer_app/main.dart';
+import 'package:namer_app/play/play_turn.dart';
 import 'package:namer_app/players/family_word.dart';
 import 'package:namer_app/players/players.dart';
 import 'package:namer_app/portfolio/portfolio_controller.dart';
@@ -325,8 +326,13 @@ void main() {
   });
 
   testWidgets('one phone: the word found gives a tick, the streak, and a game to play', (tester) async {
+    // Nana drew something for Leo already.
+    final drawn = PlayTurn.drawing(id: playId(PlayKind.draw, 'p1', 'p2', 1), from: 'p1', to: 'p2', word: 'SUN', letters: 'SUNBATEL', ink: '0AAAA');
     SharedPreferences.setMockInitialValues({
       ...phone(2),
+      'familyPlays': jsonEncode([
+        {...drawn.toData(), 'id': drawn.id, 'at': DateTime.now().millisecondsSinceEpoch},
+      ]),
       FamilyWordController.prefsKey: jsonEncode(
           FamilyWordData(dateKey: dailyDateKey(DateTime.now()), solved: true, streak: 3).toJson()),
     });

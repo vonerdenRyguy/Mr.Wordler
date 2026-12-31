@@ -7,12 +7,18 @@ import '../daily/daily_seed.dart' show dailyDateKey;
 import '../daily/word_of_the_day.dart';
 import '../online/family_online_controller.dart';
 import '../online/family_online_models.dart';
+import '../online/family_villages.dart' show familyPlayer;
+import '../play/hung_drawings.dart' show DrawPicture;
+import '../play/play_screens.dart' show playWith;
+import '../play/play_turn.dart' show PlayKind;
+import '../play/play_widgets.dart' show HenPicture;
 import '../players/family_widgets.dart';
 import '../players/family_word.dart';
 import '../players/player_summary.dart';
 import '../players/players.dart';
 import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
+import '../ui/picture_tile.dart';
 import '../ui/tokens.dart';
 import '../ui/wordler_scaffold.dart';
 import '../village/magic_word.dart';
@@ -188,6 +194,26 @@ class PlotScreen extends ConsumerWidget {
               expand: true,
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
                   builder: (_) => VisitVillageScreen(player: _asPlayer(m), familyUid: m.uid))),
+            ),
+            const SizedBox(height: WSize.gap3),
+          ],
+          // The two games you play with one person.
+          if (!isMe) ...[
+            IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (final kind in PlayKind.values) ...[
+                  if (kind != PlayKind.values.first) const SizedBox(width: 10),
+                  Expanded(
+                    child: PictureTile(
+                      key: ValueKey('plot-${kind.name}'),
+                      label: kind.title,
+                      says: '${kind.title} with ${m.name}',
+                      picture: kind == PlayKind.hen ? const HenPicture(size: 56) : const DrawPicture(size: 54),
+                      onTap: () => playWith(context, ref, kind, familyPlayer(online, m.uid)),
+                    ),
+                  ),
+                ],
+              ]),
             ),
             const SizedBox(height: WSize.gap3),
           ],

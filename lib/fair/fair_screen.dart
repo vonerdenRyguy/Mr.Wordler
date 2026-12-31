@@ -5,6 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../online/family_online_controller.dart';
 import '../online/family_online_models.dart';
+import '../play/hung_drawings.dart' show DrawPicture;
+import '../play/play_screens.dart' show playKind;
+import '../play/play_turn.dart' show PlayKind;
+import '../play/play_widgets.dart' show HenPicture;
+import '../play/plays.dart' show playTableProvider, playWaitingProvider;
 import '../players/players.dart';
 import '../portfolio/portfolio_controller.dart';
 import '../screens/players_screens.dart';
@@ -28,6 +33,7 @@ import 'big_balloon.dart';
 import 'skelter_screen.dart';
 import 'tug_of_words.dart';
 import 'tug_screen.dart';
+import 'turn_news.dart' show PlayNews;
 import 'word_bridge.dart';
 import 'word_bridge_screen.dart';
 
@@ -814,6 +820,9 @@ class _FairScreenState extends ConsumerState<FairScreen> {
                       onPlay: () => _play(e.key, e.value),
                       onTap: () => _kPlainGames.contains(e.key) ? _play(e.key, e.value) : _showSheet(e.key, e.value),
                     ),
+                // Hide the hen and Draw it need somebody to play with.
+                if (ref.watch(playTableProvider).people.isNotEmpty)
+                  for (final kind in PlayKind.values) _playCard(kind),
               ],
             ),
             Positioned(
@@ -846,6 +855,25 @@ class _FairScreenState extends ConsumerState<FairScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _playCard(PlayKind kind) {
+    final hen = kind == PlayKind.hen, table = ref.watch(playTableProvider);
+    final waits = [for (final t in ref.watch(playWaitingProvider)) if (t.kind == kind) t];
+    final first = waits.firstOrNull;
+    final news = first == null ? null : PlayNews(turn: first, partner: table.who(first.partnerOf(table.me.id)));
+    void go() => playKind(context, ref, kind);
+    return FairCard(
+      id: kind.name,
+      title: kind.title,
+      line: news?.headline ?? (hen ? "Hide her in someone's village." : 'Draw a word for someone to guess.'),
+      art: hen ? const HenPicture(size: 62) : const DrawPicture(size: 60),
+      color: hen ? WColors.leafTint : WColors.skyTint,
+      waiting: waits.length,
+      button: 'Play',
+      onPlay: go,
+      onTap: go,
     );
   }
 
