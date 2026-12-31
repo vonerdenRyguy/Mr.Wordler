@@ -47,7 +47,7 @@ const kFigureClock = 90.0;
 class _FigurePainter extends CustomPainter {
   _FigurePainter(this.who)
       : look = who.look ?? VillagerLook.of(who.id),
-        super(repaint: who.clock);
+        super(repaint: Listenable.merge([who.clock, GlobeArt.closeUp]));
 
   final VillagerLook look;
 
@@ -112,7 +112,7 @@ class VillagerFace extends StatelessWidget {
 }
 
 class _FacePainter extends CustomPainter {
-  _FacePainter(this.id, this.look, this.best, this.wave);
+  _FacePainter(this.id, this.look, this.best, this.wave) : super(repaint: GlobeArt.closeUp);
   final String id;
   final VillagerLook look;
   final bool best;
@@ -155,7 +155,7 @@ class MoveInPicture extends StatefulWidget {
   State<MoveInPicture> createState() => _MoveInPictureState();
 }
 
-class _MoveInPictureState extends State<MoveInPicture> with SingleTickerProviderStateMixin {
+class _MoveInPictureState extends State<MoveInPicture> with SingleTickerProviderStateMixin, CloseUpArt {
   late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 3200));
   bool _started = false;
 

@@ -13,12 +13,14 @@ import '../fair/big_balloon.dart' show Balloon;
 import '../fair/helter_skelter.dart' show Slide, SlideStep;
 import '../fair/picture_post.dart' show Post;
 import '../players/family_word.dart' show familyRevealOrder, kFamilyWordCoins, kFamilyWordEarlyCoins;
+import '../play/play_turn.dart';
 import '../players/players.dart';
 import '../settings/word_level.dart' show WordLevel;
 import '../fair/tug_of_words.dart' show TugGame, TugPlay;
 import '../fair/word_bridge.dart' show BridgeGame;
 import '../game/word_runs.dart' show WordRun;
 import '../util/saved_state.dart';
+import '../villagers/planet_news.dart' show NewsWeek, newsSaturday;
 import 'family_online_models.dart';
 import 'firebase_family_backend.dart';
 import 'helping.dart';
@@ -66,10 +68,12 @@ class FamilyOnlineState {
     this.bridges = const [],
     this.tugs = const [],
     this.posts = const [],
+    this.plays = const [],
     this.bottles = const [],
     this.pond = const {},
     this.slides = const [],
     this.balloon,
+    this.news,
     this.slots,
     this.lands = const {},
     this.roads = const [],
@@ -115,6 +119,9 @@ class FamilyOnlineState {
   /// Picture Posts this account is on (spec-30).
   final List<OnlinePost> posts;
 
+  /// Hide the hen and Draw it: the turns this account is one of the two of.
+  final List<PlayTurn> plays;
+
   /// Tug of Words matches this account is on (spec-25).
   final List<OnlineTug> tugs;
 
@@ -129,6 +136,10 @@ class FamilyOnlineState {
 
   /// The family's Big Balloon (spec-29), or null until one is started.
   final Balloon? balloon;
+
+  /// The story and the votes of the last Saturday's Planet News (spec-46), or
+  /// null until somebody in the family has watched it.
+  final NewsWeek? news;
 
   /// Everyone's harbor (spec-19), once it has loaded.
   final Map<String, int>? slots;
@@ -195,10 +206,12 @@ class FamilyOnlineState {
     List<OnlineBridge>? bridges,
     List<OnlineTug>? tugs,
     List<OnlinePost>? posts,
+    List<PlayTurn>? plays,
     List<FamilyNote>? bottles,
     Map<String, OnlinePondPick>? pond,
     List<Slide>? slides,
     Balloon? balloon,
+    NewsWeek? news,
     Map<String, int>? slots,
     Map<String, FamilyLand>? lands,
     List<Road>? roads,
@@ -226,10 +239,12 @@ class FamilyOnlineState {
         bridges: clearFamily ? const [] : (bridges ?? this.bridges),
         tugs: clearFamily ? const [] : (tugs ?? this.tugs),
         posts: clearFamily ? const [] : (posts ?? this.posts),
+        plays: clearFamily ? const [] : (plays ?? this.plays),
         bottles: clearFamily ? const [] : (bottles ?? this.bottles),
         pond: clearFamily ? const {} : (pond ?? this.pond),
         slides: clearFamily ? const [] : (slides ?? this.slides),
         balloon: clearFamily ? null : (balloon ?? this.balloon),
+        news: clearFamily ? null : (news ?? this.news),
         slots: clearFamily ? null : (slots ?? this.slots),
         lands: clearFamily ? const {} : (lands ?? this.lands),
         roads: clearFamily ? const [] : (roads ?? this.roads),
@@ -259,9 +274,11 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
   StreamSubscription<List<OnlineBridge>>? _bridgesSub;
   StreamSubscription<List<OnlineTug>>? _tugsSub;
   StreamSubscription<List<OnlinePost>>? _postsSub;
+  StreamSubscription<List<PlayTurn>>? _playsSub;
   StreamSubscription<Map<String, OnlinePondPick>>? _pondSub;
   StreamSubscription<List<Slide>>? _slidesSub;
   StreamSubscription<Balloon?>? _balloonSub;
+  StreamSubscription<NewsWeek?>? _newsSub;
   StreamSubscription<List<FamilyNote>>? _bottlesSub;
   StreamSubscription<Map<String, int>>? _slotsSub;
   StreamSubscription<Map<String, FamilyLand>>? _landsSub;
@@ -462,6 +479,8 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _tugsSub = null;
     unawaited(_postsSub?.cancel());
     _postsSub = null;
+    unawaited(_playsSub?.cancel());
+    _playsSub = null;
     unawaited(_bottlesSub?.cancel());
     _bottlesSub = null;
     unawaited(_pondSub?.cancel());
@@ -470,6 +489,8 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _slidesSub = null;
     unawaited(_balloonSub?.cancel());
     _balloonSub = null;
+    unawaited(_newsSub?.cancel());
+    _newsSub = null;
     unawaited(_daySub?.cancel());
     _daySub = null;
     unawaited(_notesSub?.cancel());
@@ -499,6 +520,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _watchBridges(fid);
     _watchTugs(fid);
     _watchPosts(fid);
+    _watchPlays(fid);
     _watchPlanet(fid);
     _watchWeek(fid, weekKeyFor(_clock()));
     _dayKey = key;
@@ -532,6 +554,12 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _balloonSub = _backend!.watchBalloon(fid).listen((balloon) {
       if (mounted && _dayKey == key && balloon != null) state = state.copyWith(balloon: balloon);
     }, onError: (Object _) {});
+    // Planet News (spec-46): the last Saturday's; older ones go.
+    final saturday = newsSaturday(_clock());
+    _newsSub = _backend!.watchNews(fid, saturday).listen((news) {
+      if (mounted && _dayKey == key && news != null) state = state.copyWith(news: news);
+    }, onError: (Object _) {});
+    unawaited(_backend!.cleanUpNews(fid, saturday).catchError((Object _) {}));
   }
 
   // ---- One planet (spec-19) ----
@@ -900,6 +928,43 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
       return p;
     } catch (_) {
       return null;
+    }
+  }
+
+  // ---- Hide the hen and Draw it (play/play_turn.dart) ----
+
+  void _watchPlays(String familyId) {
+    unawaited(_playsSub?.cancel());
+    var tidied = false;
+    _playsSub = _backend!.watchPlays(familyId).listen((plays) {
+      if (!mounted || state.familyId != familyId) return;
+      state = state.copyWith(plays: plays);
+      if (tidied || plays.isEmpty) return;
+      tidied = true;
+      for (final id in playsToTidy(plays, _clock())) {
+        unawaited(_backend!.deletePlay(familyId, id).catchError((Object _) {}));
+      }
+    }, onError: (Object _) {});
+  }
+
+  /// Sends a new turn. False when it could not be: no family, or the other one
+  /// sent theirs at the same moment.
+  Future<bool> sendPlay(PlayTurn turn) => _play((fid) => _backend!.createPlay(fid, turn));
+
+  /// You found the hen, or guessed the drawing.
+  Future<bool> finishPlay(String id, int tries) => _play((fid) => _backend!.finishPlay(fid, id, tries));
+
+  Future<bool> deletePlay(String id) => _play((fid) => _backend!.deletePlay(fid, id));
+
+  Future<bool> _play(Future<void> Function(String familyId) send) async {
+    await _ready;
+    if (!_inFamily) return false;
+    try {
+      // With no internet it is kept on the phone and goes out later.
+      await send(state.familyId!).timeout(const Duration(seconds: 6), onTimeout: () {});
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -1695,6 +1760,34 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     }
   }
 
+  /// The family's story for Planet News (spec-46): [mine] when nobody has
+  /// picked one yet, else theirs. Null: no family, or no internet.
+  Future<NewsWeek?> claimNews(NewsWeek mine) => _changeNews(mine.on, (now) => now == null ? mine.blank : null);
+
+  /// Your vote on how [week] ends, `a` or `b`. Only the first one counts. Null
+  /// when it didn't arrive.
+  Future<NewsWeek?> voteNews(NewsWeek week, String end) {
+    final me = state.account?.uid;
+    if (me == null) return Future.value();
+    return _changeNews(week.on, (now) {
+      if (now == null) return week.blank.voting(me, end);
+      return now.votes.containsKey(me) || !now.sameStory(week) ? null : now.voting(me, end);
+    });
+  }
+
+  Future<NewsWeek?> _changeNews(String saturday, NewsWeek? Function(NewsWeek? now) change) async {
+    await _ready;
+    final fid = state.familyId;
+    if (!_inFamily || fid == null) return null;
+    try {
+      final now = await _backend!.changeNews(fid, saturday, change);
+      if (mounted && now != null && state.familyId == fid) state = state.copyWith(news: now);
+      return now;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// An opened Bottle Words: the family sees how it went (spec-26).
   Future<void> shareBottle(BottleResult result) async {
     await _ready;
@@ -1758,10 +1851,12 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _bridgesSub?.cancel();
     _tugsSub?.cancel();
     _postsSub?.cancel();
+    _playsSub?.cancel();
     _bottlesSub?.cancel();
     _pondSub?.cancel();
     _slidesSub?.cancel();
     _balloonSub?.cancel();
+    _newsSub?.cancel();
     _slotsSub?.cancel();
     _landsSub?.cancel();
     _roadsSub?.cancel();

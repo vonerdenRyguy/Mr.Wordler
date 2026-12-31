@@ -40,6 +40,8 @@ rules_version = '2';
 //                                  one step each. Members only; nothing typed.
 //   families/{fid}/balloon/current  Big Balloon (spec-29): the family's week-long word chain.
 //                                  Members only; nothing typed.
+//   families/{fid}/news/{saturday}  Planet News (spec-46): which story the family's show tells that
+//                                  week, and each member's vote on its ending. Members only.
 //   families/{fid}/requests/{uid}  a child asking to join. The child and the family's grown-ups.
 //
 // Nothing about a child is readable by anyone outside the family, and a
@@ -327,6 +329,47 @@ service cloud.firestore {
                                            || !existsAfter(familyPath(fid)));
       }
 
+      // Hide the hen and Draw it: one of the two makes a turn for the other, who
+      // finds or guesses it. Where the hen is and what is drawn never change,
+      // and only `to` finishes a turn, once. Nothing here is typed: the ink is
+      // colours and points. The answer sits in the document; inside a family
+      // that is fine.
+      match /plays/{id} {
+        function newTurn() {
+          let d = request.resource.data;
+          let shared = ['kind', 'from', 'to', 'owners', 'done', 'tries', 'movedAt'];
+          return d.from == me() && d.to is string && d.to != me()
+            && d.owners == [d.from, d.to]
+            && d.done == false && d.tries == 0
+            && d.movedAt == request.time
+            && ((d.kind == 'hen'
+                 && d.keys().hasOnly(shared.concat(['place', 'x', 'y']))
+                 && d.place is string && d.place.matches('^[A-Z]{0,15}$')
+                 && d.x is int && d.x >= -42 && d.x <= 42
+                 && d.y is int && d.y >= -46 && d.y <= 46)
+                || (d.kind == 'draw'
+                 && d.keys().hasOnly(shared.concat(['word', 'letters', 'ink']))
+                 && d.word is string && d.word.matches('^[A-Z]{3,5}$')
+                 && d.letters is string && d.letters.matches('^[A-Z]{8}$')
+                 && d.ink is string && d.ink.size() >= 5 && d.ink.size() <= 12000
+                 && d.ink.matches('^[A-Za-z0-9_.-]+$')));
+        }
+
+        allow read: if isMember(fid);
+        allow create: if isMember(fid) && id.size() <= 300 && newTurn()
+          && exists(memberPath(fid, request.resource.data.to));
+        allow update: if isMember(fid)
+          && resource.data.to == me() && resource.data.done == false
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done', 'tries', 'movedAt'])
+          && request.resource.data.done == true
+          && request.resource.data.tries is int && request.resource.data.tries >= 0
+          && request.resource.data.tries <= 999
+          && request.resource.data.movedAt == request.time;
+        // Either of the two; or anyone while the family is being closed.
+        allow delete: if isMember(fid) && (resource.data.from == me() || resource.data.to == me()
+                                           || !existsAfter(familyPath(fid)));
+      }
+
       // Tug of Words (spec-25b): two members race the clock with the same 7
       // letters, one after the other. Only letters, words and seconds are
       // stored (a word as "second:pulls:WORD"); names come from the member
@@ -546,6 +589,34 @@ service cloud.firestore {
         allow create: if isMember(fid) && id == 'current' && balloonStart() && !('prev' in request.resource.data);
         allow update: if isMember(fid) && id == 'current'
           && (balloonAddsLink() || balloonRolls() || balloonNext());
+        allow delete: if isMember(fid);
+      }
+
+      // ---- Planet News (spec-46) ----
+
+      // One document for each Saturday. Whoever watches first picks the story;
+      // after that it only takes votes: your own, once, `a` or `b`. Any member
+      // may delete it (old shows are cleaned up).
+      match /news/{day} {
+        function myVoteOnly(before) {
+          let votes = request.resource.data.votes;
+          return votes is map
+            && votes.diff(before).affectedKeys().hasOnly([me()])
+            && votes[me()] in ['a', 'b']
+            && !(me() in before);
+        }
+
+        allow read: if isMember(fid);
+        allow create: if isMember(fid)
+          && day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.keys().hasOnly(['story', 'word', 'who', 'votes'])
+          && request.resource.data.story is string && request.resource.data.story.matches('^[a-z]{1,20}$')
+          && request.resource.data.word is string && request.resource.data.word.matches('^[A-Z]{0,15}$')
+          && request.resource.data.who is string && request.resource.data.who.size() <= 128
+          && (request.resource.data.votes == {} || myVoteOnly({}));
+        allow update: if isMember(fid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes'])
+          && myVoteOnly(resource.data.votes);
         allow delete: if isMember(fid);
       }
 

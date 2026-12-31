@@ -460,7 +460,9 @@ extension _People on _InfiniteEstateBodyState {
       if (!_hasWell || _wellWait > Duration.zero) return;
       out.add((
         run: runOf('WELL'),
-        spot: (spots['WELL'] ?? -1) + 1,
+        home: null,
+        big: 1,
+        spot: spots['WELL'] = (spots['WELL'] ?? -1) + 1,
         label: 'A free letter. Tap to take it',
         build: (size) => FreeLetterDrop(size: size),
         onTap: _drawFromWell,
@@ -469,7 +471,7 @@ extension _People on _InfiniteEstateBodyState {
 
     if (data == null) {
       addFreeLetter();
-      return out;
+      return [...out, ..._newsGifts(spots), ..._drawings(spots)];
     }
     final now = DateTime.now();
     for (final k in data.kept) {
@@ -479,6 +481,8 @@ extension _People on _InfiniteEstateBodyState {
       final name = _book.byId(k.from)?.name;
       out.add((
         run: run,
+        home: null,
+        big: 1,
         spot: spot,
         label: name == null ? k.what.label : '${k.what.label} from $name',
         build: (size) => Image.asset(k.what.asset, width: size, height: size, fit: BoxFit.contain),
@@ -492,6 +496,8 @@ extension _People on _InfiniteEstateBodyState {
       final name = _book.byId(p.from)?.name ?? 'a friend';
       out.add((
         run: run,
+        home: null,
+        big: 1,
         spot: spot,
         label: 'A present from $name. Tap to open',
         build: (size) => WigglingPresent(size: size, reduceMotion: reduce),
@@ -499,7 +505,19 @@ extension _People on _InfiniteEstateBodyState {
       ));
     }
     addFreeLetter();
-    return out;
+    return [...out, ..._newsGifts(spots), ..._drawings(spots)];
+  }
+
+  // What you and your family drew for each other (play/hung_drawings.dart).
+  List<TownGift> _drawings(Map<String, int> taken) {
+    final table = ref.read(playTableProvider);
+    return drawingGifts(
+      table,
+      table.me.id,
+      buildings: [for (final b in _structures) b.def.word],
+      taken: taken,
+      onTap: (t) => showDrawing(context, ref, t),
+    );
   }
 
   Future<void> _openPresent(Present waiting) async {

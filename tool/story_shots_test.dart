@@ -32,6 +32,7 @@ void main() {
     await loadIcons();
     TestWidgetsFlutterBinding.ensureInitialized();
     await GlobeArt.load();
+    await GlobeArt.loadCloseUp();
     PeopleArt.enabled = true;
   });
   final now = DateTime(2026, 12, 30);

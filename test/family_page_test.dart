@@ -19,6 +19,7 @@ import 'package:namer_app/online/family_online_controller.dart';
 import 'package:namer_app/online/family_online_models.dart';
 import 'package:namer_app/online/fake_family_backend.dart';
 import 'package:namer_app/people/person_view.dart' show PeopleArt;
+import 'package:namer_app/play/play_turn.dart';
 import 'package:namer_app/players/family_word.dart';
 import 'package:namer_app/portfolio/portfolio_controller.dart';
 import 'package:namer_app/screens/family_online_screens.dart';
@@ -440,7 +441,7 @@ void main() {
     await shot(tester, 'word_found');
   });
 
-  testWidgets('all of it done: say hi to each, then a game', (tester) async {
+  testWidgets('all of it done: something to make, say hi to each, then a game', (tester) async {
     await family(tester, size: 2, played: true, more: () async {
       await changeDay(0, const FamilyDay(solved: true, streak: 1));
       await vote(0, GoalKind.fog);
@@ -448,6 +449,15 @@ void main() {
     });
     await pumpHome(tester);
     await collect(tester);
+    // A hen or a drawing first, in turns by the day; then it waits for Ryan.
+    expect(find.descendant(of: next, matching: find.textContaining(RegExp('Hide the hen|Draw'))), findsWidgets);
+    await tester.runAsync(() async {
+      final (a, b) = (f.uid(0), f.uid(1));
+      await f.members[0].createPlay(
+          f.id, PlayTurn.hen(id: playId(PlayKind.hen, a, b, 1), from: a, to: b, place: '', x: 30, y: 0));
+      await settle();
+    });
+    await tester.pumpAndSettle();
     nextIs('Say hi to Ryan', 'Say hi');
     await shot(tester, 'family_hello');
     await tester.tap(go);

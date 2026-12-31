@@ -20,6 +20,7 @@ import '../villagers/village_book.dart';
 import '../villagers/villager_look.dart' show Hearts;
 import 'homes_screens.dart' show BlockTiles, HomePicture, kSampleHomes;
 import 'news_painter.dart';
+import 'planet_news_painter.dart' show PlanetNewsPainter;
 import 'say_bubble.dart';
 import 'story_scene.dart';
 import 'villager_figure.dart';
@@ -31,7 +32,7 @@ import 'villagers_screens.dart' show StorySteps;
 
 /// One picture of a movie, as the screen shows it.
 class MovieFrame {
-  const MovieFrame(this.by, this.text, this.cast, {this.word, this.steps, this.sample, this.ask = false, this.wait = 0});
+  const MovieFrame(this.by, this.text, this.cast, {this.word, this.steps, this.sample, this.ask = false, this.wait = 0, this.picture, this.under});
 
   final Villager by;
   final String text;
@@ -48,6 +49,13 @@ class MovieFrame {
 
   /// Milliseconds before they speak.
   final int wait;
+
+  /// Another picture than the usual one of [cast] (Planet News): whoever is in
+  /// it stands [low] above the bottom of the screen.
+  final Widget Function(Animation<double> clock, double low, bool still)? picture;
+
+  /// Something else under the bubble.
+  final Widget? under;
 }
 
 /// One of the two to choose: [id] comes back, [picture] is over its [label].
@@ -150,7 +158,7 @@ class MovieScreen extends ConsumerStatefulWidget {
   ConsumerState<MovieScreen> createState() => _MovieScreenState();
 }
 
-class _MovieScreenState extends ConsumerState<MovieScreen> with SingleTickerProviderStateMixin {
+class _MovieScreenState extends ConsumerState<MovieScreen> with SingleTickerProviderStateMixin, CloseUpArt {
   // The time in this picture, in seconds up to a minute (then round again).
   late final _clock = AnimationController(vsync: this, duration: const Duration(seconds: 60));
   bool _still = false;
@@ -229,16 +237,17 @@ class _MovieScreenState extends ConsumerState<MovieScreen> with SingleTickerProv
   @override
   Widget build(BuildContext context) {
     final frame = _frame, two = widget.show.two, size = MediaQuery.sizeOf(context), pad = MediaQuery.paddingOf(context);
-    final text = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, size.height < 720 ? 1.25 : 1.4);
+    final text = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, size.height < 720 ? (frame.picture != null ? 1.1 : 1.25) : 1.4);
     // (On a small phone the card with the house would cover their faces.)
     final cast = frame.sample != null && size.height < 720 ? frame.cast.empty : frame.cast;
     // Two big pictures to pick from, and what the people stand above.
-    final pickHigh = (size.height * .21).clamp(132.0, 176.0) + 12 * (text - 1);
-    final low = pad.bottom + (_asking ? pickHigh + 34 : cast.item != null ? 104 : 76);
-    final word = frame.word, below = word != null || frame.steps != null || frame.sample != null;
+    final show = frame.picture, big = PlanetNewsPainter.scaleFor(size);
+    final pickHigh = show != null ? 124 * big : (size.height * .21).clamp(132.0, 176.0) + 12 * (text - 1);
+    final low = pad.bottom + (show != null ? 14 + 250 * big : _asking ? pickHigh + 34 : cast.item != null ? 104 : 76);
+    final word = frame.word, below = word != null || frame.steps != null || frame.sample != null || frame.under != null;
     // The bubble comes down towards their heads where there is room.
     final heads = size.height - low - (cast.scene != null ? NewsPainter.sceneHigh(size) * .93 : NewsPainter.unitFor(size) * 1.15);
-    final down = cast.thing != null || cast.house != null ? 0.0 : math.max(0.0, heads - pad.top - 64 - (below ? 260 : 190) * text) * .55;
+    final down = show != null || cast.thing != null || cast.house != null ? 0.0 : math.max(0.0, heads - pad.top - 64 - (below ? 260 : 190) * text) * .55;
     return PopScope<String>(
       canPop: _chosen == null,
       // (The phone's own Back on the last picture keeps what was chosen.)
@@ -259,6 +268,8 @@ class _MovieScreenState extends ConsumerState<MovieScreen> with SingleTickerProv
               child: Stack(fit: StackFit.expand, children: [
                 if (GlobeArt.loaded?.life == null)
                   _faces(cast)
+                else if (show != null)
+                  ExcludeSemantics(child: show(_clock, low, _still))
                 else
                   ExcludeSemantics(
                     child: RepaintBoundary(
@@ -277,7 +288,9 @@ class _MovieScreenState extends ConsumerState<MovieScreen> with SingleTickerProv
                       from: Alignment(cast.speakerX * 2 - 1, 1),
                       child: SayBubble(by: frame.by, text: frame.text, tail: cast.speakerX, onSpeak: _readAloud),
                     ),
-                    if (word != null) ...[const SizedBox(height: 4), _WordTiles(word, clock: _clock)],
+                    // (There they would cover the face at the desk.)
+                    if (word != null && !(show != null && size.height < 720)) ...[const SizedBox(height: 4), _WordTiles(word, clock: _clock)],
+                    if (frame.under case final under?) ...[const SizedBox(height: 6), under],
                     if (frame.steps case final steps?) ...[const SizedBox(height: 8), _Steps(steps)],
                     if (frame.sample case final kind?) ...[const SizedBox(height: 8), _HouseSize(kind)],
                     const Spacer(),
@@ -553,9 +566,12 @@ class _Card extends StatelessWidget {
 
 /// "Otto has news!": the way to the movie from wherever you are in the village.
 class NewsPill extends StatefulWidget {
-  const NewsPill({super.key, required this.teller, required this.onTap, this.still = false});
+  const NewsPill({super.key, required this.teller, required this.onTap, this.still = false, this.title});
 
   final Villager teller;
+
+  /// What it says instead of "Otto has news!".
+  final String? title;
   final VoidCallback onTap;
   final bool still;
 
@@ -583,7 +599,7 @@ class _NewsPillState extends State<NewsPill> with SingleTickerProviderStateMixin
         scale: CurvedAnimation(parent: _in, curve: Curves.elasticOut),
         child: Semantics(
           button: true,
-          label: '${widget.teller.name} has news. Tap to watch.',
+          label: '${widget.title ?? '${widget.teller.name} has news'}. Tap to watch.',
           excludeSemantics: true,
           child: GestureDetector(
             key: const ValueKey('news-pill'),
@@ -600,7 +616,7 @@ class _NewsPillState extends State<NewsPill> with SingleTickerProviderStateMixin
                 VillagerFace(id: widget.teller.id, name: widget.teller.name, size: 46, happy: widget.teller.bestFriend, wave: 1),
                 const SizedBox(width: 6),
                 Flexible(
-                  child: Text('${widget.teller.name} has news!',
+                  child: Text(widget.title ?? '${widget.teller.name} has news!',
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: WText.button.copyWith(color: WColors.ink)),
                 ),
                 const SizedBox(width: 10),

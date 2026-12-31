@@ -16,6 +16,9 @@ enum FamilyDo {
   /// A gift or a cheer came for you.
   open,
 
+  /// Someone hid the hen or drew something for you, or found or guessed yours.
+  answer,
+
   /// It is your turn in a game.
   turn,
 
@@ -33,6 +36,9 @@ enum FamilyDo {
 
   /// Pick this week's goal.
   vote,
+
+  /// Hide the hen from someone, or draw something for them.
+  make,
 
   /// Cheer someone you haven't cheered today.
   hello,
@@ -52,11 +58,14 @@ class FamilyStep {
 }
 
 /// The one thing to do next. [lines] is everyone, you ([me]) too; [turns] says
-/// how many games wait for you, and [turnLine] about them.
+/// how many games wait for you, and [turnLine] about them. [answer] and [make]
+/// are Hide the hen and Draw it: one that waits for you, and one to start.
 FamilyStep familyStep({
   required String me,
   required List<PersonLine> lines,
   String? join,
+  FamilyStep? answer,
+  FamilyStep? make,
   int turns = 0,
   String turnLine = '',
   bool paneDark = false,
@@ -75,6 +84,7 @@ FamilyStep familyStep({
       return FamilyStep(FamilyDo.open, '${l.name} ${l.text}!', 'Open it, and say thank you.', 'Open', uid: l.uid);
     }
   }
+  if (answer != null) return answer;
   if (turns > 0) return FamilyStep(FamilyDo.turn, 'Your turn!', '$turnLine.', 'Play');
   if (paneDark) {
     return const FamilyStep(FamilyDo.pane, 'Light the Lantern', 'Your part of it is still dark.', 'Light it');
@@ -94,6 +104,7 @@ FamilyStep familyStep({
   if (voteOpen) {
     return const FamilyStep(FamilyDo.vote, "Pick this week's goal", 'Do it together, and everyone gets coins.', 'Pick');
   }
+  if (make != null) return make;
   if (!onePhone) {
     for (final l in others) {
       if (!cheered.contains(l.uid)) {

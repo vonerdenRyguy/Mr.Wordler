@@ -13,6 +13,8 @@ import '../fair/big_balloon.dart' show Balloon, kBalloonGame, kBalloonMrW;
 import '../fair/helter_skelter.dart' show Slide, SlideStep;
 import '../players/players.dart';
 import '../settings/word_level.dart';
+import '../villagers/planet_news.dart' show NewsWeek;
+import '../play/play_turn.dart';
 import '../reminders/game_notes.dart' show GamesNow;
 import 'family_online_models.dart';
 
@@ -707,6 +709,36 @@ class FirebaseFamilyBackend implements FamilyBackend {
         return true;
       });
 
+  // ---- Planet News (spec-46): families/{fid}/news/{saturday} ----
+
+  CollectionReference<Map<String, dynamic>> _news(String fid) => _family(fid).collection('news');
+
+  @override
+  Stream<NewsWeek?> watchNews(String familyId, String saturday) =>
+      _news(familyId).doc(saturday).snapshots().map((snap) => NewsWeek.fromJson(saturday, snap.data()));
+
+  @override
+  Future<NewsWeek?> changeNews(String familyId, String saturday, NewsWeek? Function(NewsWeek? current) change) =>
+      _inOneStep((tx) async {
+        final ref = _news(familyId).doc(saturday);
+        final snap = await tx.get(ref);
+        final current = NewsWeek.fromJson(saturday, snap.data());
+        // (A story from a newer version of the game: leave it alone.)
+        if (snap.exists && current == null) return null;
+        final next = change(current);
+        if (next == null) return current;
+        tx.set(ref, next.toJson());
+        return next;
+      });
+
+  @override
+  Future<void> cleanUpNews(String familyId, String saturday) async {
+    final all = await _news(familyId).get();
+    for (final d in all.docs) {
+      if (d.id.compareTo(saturday) < 0) await d.reference.delete();
+    }
+  }
+
   @override
   Future<void> cleanUpSlides(String familyId, int nowMs) async {
     final all = await _slides(familyId).get();
@@ -942,6 +974,40 @@ class FirebaseFamilyBackend implements FamilyBackend {
   @override
   Future<void> deletePost(String familyId, String id) => _posts(familyId).doc(id).delete();
 
+  // ---- Hide the hen and Draw it ----
+
+  CollectionReference<Map<String, dynamic>> _plays(String fid) => _family(fid).collection('plays');
+
+  List<PlayTurn> _toPlays(QuerySnapshot<Map<String, dynamic>> s) => [
+        for (final d in s.docs)
+          if (d.data() case final data)
+            // (The server's time isn't there yet on the phone that just sent it.)
+            if (PlayTurn.fromData(d.id, data,
+                at: switch (data['movedAt']) {
+                  final Timestamp t => t.millisecondsSinceEpoch,
+                  _ => DateTime.now().millisecondsSinceEpoch,
+                })
+                case final t?)
+              t,
+      ];
+
+  @override
+  Stream<List<PlayTurn>> watchPlays(String familyId) =>
+      _plays(familyId).where('owners', arrayContains: _uid).snapshots().map(_toPlays);
+
+  // (No transaction: one can't wait on the phone for the internet to be back.
+  // The rules let nobody write over a turn that is there.)
+  @override
+  Future<void> createPlay(String familyId, PlayTurn turn) =>
+      _plays(familyId).doc(turn.id).set({...turn.toData(), 'movedAt': FieldValue.serverTimestamp()});
+
+  @override
+  Future<void> finishPlay(String familyId, String id, int tries) =>
+      _plays(familyId).doc(id).update({'done': true, 'tries': tries, 'movedAt': FieldValue.serverTimestamp()});
+
+  @override
+  Future<void> deletePlay(String familyId, String id) => _plays(familyId).doc(id).delete();
+
   // ---- Notes about games, while the app is closed ----
 
   /// The games as the server has them this moment (never the phone's own copy).
@@ -949,10 +1015,11 @@ class FirebaseFamilyBackend implements FamilyBackend {
     final me = _uid;
     Future<QuerySnapshot<Map<String, dynamic>>> get(Query<Map<String, dynamic>> q) =>
         q.get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 30));
-    final (tugs, bridges, posts, bottles, slides) = await (
+    final (tugs, bridges, posts, plays, bottles, slides) = await (
       get(_tugs(fid).where('owners', arrayContains: me)),
       get(_bridges(fid).where('owners', arrayContains: me)),
       get(_posts(fid).where('owners', arrayContains: me)),
+      get(_plays(fid).where('owners', arrayContains: me)),
       get(_notes(fid).where('kind', isEqualTo: 'bottle')),
       get(_slides(fid)),
     ).wait;
@@ -966,6 +1033,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
       tugs: [for (final d in tugs.docs) if (_toTug(d) case final t?) t],
       bridges: [for (final d in bridges.docs) if (_toBridge(d) case final b?) b],
       posts: [for (final d in posts.docs) if (_toPost(d) case final p?) p],
+      plays: _toPlays(plays),
       bottles: [for (final d in bottles.docs) if (FamilyNote.fromData(d.id, d.data()) case final n?) n],
       slides: _toSlides(slides),
     );
@@ -1090,9 +1158,11 @@ class FirebaseFamilyBackend implements FamilyBackend {
       final bridges = await _bridges(familyId).get();
       final tugs = await _tugs(familyId).get();
       final posts = await _posts(familyId).get();
+      final plays = await _plays(familyId).get();
       final ponds = await _family(familyId).collection('ponds').get();
       final slides = await _slides(familyId).get();
       final balloon = await _balloon(familyId).get();
+      final news = await _news(familyId).get();
       final roads = await _roads(familyId).get();
       final weeks = await _family(familyId).collection('week').get();
       for (final d in [
@@ -1100,9 +1170,11 @@ class FirebaseFamilyBackend implements FamilyBackend {
         ...bridges.docs,
         ...tugs.docs,
         ...posts.docs,
+        ...plays.docs,
         ...ponds.docs,
         ...slides.docs,
         if (balloon.exists) balloon,
+        ...news.docs,
         ...roads.docs,
         ...weeks.docs,
         ...days.docs,

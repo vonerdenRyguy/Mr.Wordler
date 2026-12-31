@@ -165,7 +165,7 @@ const _countries = <Band, _Country>{
 };
 
 class NewsPainter extends CustomPainter {
-  NewsPainter(this.cast, this.clock, {required this.low, this.still = false}) : super(repaint: clock);
+  NewsPainter(this.cast, this.clock, {required this.low, this.still = false, this.bare = false}) : super(repaint: clock);
 
   final NewsCast cast;
   final Animation<double> clock;
@@ -173,6 +173,9 @@ class NewsPainter extends CustomPainter {
   /// How far above the bottom of the screen they stand.
   final double low;
   final bool still;
+
+  /// Without its trees, for a picture that moves along.
+  final bool bare;
 
   /// The moment shown when nothing may move, in seconds.
   static const stillAt = 3.0;
@@ -362,7 +365,7 @@ class NewsPainter extends CustomPainter {
         }
         hill(.5, .5, 3.0, c.near);
     }
-    for (final (pic, x, k) in c.trees) {
+    for (final (pic, x, k) in bare ? const <(String, double, double)>[] : c.trees) {
       final foot = Offset(_w * x, _g - _u * .36);
       paintUnderSky(_c, Rect.fromLTRB(-20, -20, _w + 20, _h + 20), horizon,
           () => paintTownThing(_c, pic, foot, _u * .85 * k, lean: still ? 0 : .012 * _wave(4, x)),

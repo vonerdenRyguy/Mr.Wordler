@@ -36,12 +36,16 @@ extension _News on _InfiniteEstateBodyState {
 
   /// Looks once, as you arrive: is there enough to tell?
   void _lookForNews() {
+    _countNewsVotes();
     if (!mounted || _restoring || _teller != null) return;
     // Two of them with something big to say go first. A question you answered
     // "not yet" yesterday waits when there is other news.
     final tale = _storyNow();
     final asked = _book.notes.askedOn == dailyDateKey(addCalendarDays(DateTime.now(), -1));
     if (tale != null && !(tale.canWait && asked)) return _update(() => _teller = tale);
+    // Then the show everyone watches (spec-46), unless you left it halfway.
+    final desk = _planetNewsNow()?.staff.first.who, show = desk == null ? null : ShowTale(desk);
+    if (show != null && _book.notes.show?.left != newsSaturday(DateTime.now())) return _update(() => _teller = show);
     final news = villageNews(
       book: _book,
       now: DateTime.now(),
@@ -49,7 +53,7 @@ extension _News on _InfiniteEstateBodyState {
       words: [..._everWords],
       busy: {for (final a in _openAsks()) if (a.who case final who?) who.id},
     );
-    final next = news ?? tale;
+    final next = news ?? tale ?? show;
     if (next != null) _update(() => _teller = next);
   }
 
@@ -60,6 +64,7 @@ extension _News on _InfiniteEstateBodyState {
     playSfx(context, Sfx.whoosh);
     try {
       if (news is StoryTale) return await _playTale(news, from);
+      if (news is ShowTale) return await _playPlanetNews(from);
       if (news is! VillageNews) return;
       final gift = await _inTurn(() => showMovie(context, MovieShow.news(news), from: from));
       if (!mounted) return;
@@ -89,7 +94,7 @@ extension _News on _InfiniteEstateBodyState {
       run: run,
       home: home,
       who: news.teller.id,
-      label: '${news.teller.name} has news. Tap to watch.',
+      label: news is ShowTale ? 'Planet News is on. Tap to watch.' : '${news.teller.name} has news. Tap to watch.',
       bubble: TellerBubble(teller: news.teller, still: ref.read(settingsProvider).reduceMotion),
       onTap: _playNews,
     );
@@ -100,6 +105,7 @@ extension _News on _InfiniteEstateBodyState {
           maxScaleFactor: 1.3,
           child: NewsPill(
             teller: _teller!.teller,
+            title: _teller is ShowTale ? 'Planet News is on!' : null,
             still: ref.read(settingsProvider).reduceMotion,
             onTap: _playNews,
           ),

@@ -5,6 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../online/family_online_controller.dart';
 import '../online/family_online_models.dart';
+import '../play/hung_drawings.dart' show DrawPicture;
+import '../play/play_screens.dart' show playKind;
+import '../play/play_turn.dart' show PlayKind;
+import '../play/play_widgets.dart' show HenPicture;
+import '../play/plays.dart' show playTableProvider, playWaitingProvider;
 import '../players/players.dart';
 import '../portfolio/portfolio_controller.dart';
 import '../screens/players_screens.dart';
@@ -28,6 +33,7 @@ import 'big_balloon.dart';
 import 'skelter_screen.dart';
 import 'tug_of_words.dart';
 import 'tug_screen.dart';
+import 'turn_news.dart' show PlayNews;
 import 'word_bridge.dart';
 import 'word_bridge_screen.dart';
 
@@ -391,7 +397,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
     if (!slide.canStep(table.me, DateTime.now())) {
       return ('${table.nameOf(slide.steps.last.by)} added ${slide.lastWord}. Someone else is next.', 'Look');
     }
-    return ('Turn ${slide.lastWord} into ${slide.bottom}.${slide.steps.isEmpty ? '' : ' Your turn!'}', 'Play');
+    return ('Turn ${slide.lastWord} into ${slide.bottom}.', 'Play');
   }
 
   /// The Big Balloon card: sandbags so far, or a lift-off to see.
@@ -692,7 +698,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       'tug': _tent(
         'Tug of Words',
         switch (rows.where((r) => r.game == 'tug' && r.yourTurn).firstOrNull) {
-          final r? => '${r.partner?.name ?? 'Mr. W'} is waiting. Your turn!',
+          final r? => '${r.partner?.name ?? 'Mr. W'} is waiting for you.',
           null => 'Spell words to pull the rope.',
         },
         full: false,
@@ -721,7 +727,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       'tug': WColors.coralTint,
       'pond': WColors.sunTint,
       'post': Color(0xFFE6D5F5),
-      'skelter': WColors.leafTint,
+      'skelter': WColors.lilacTint,
       'balloon': WColors.sunTint,
       'bottle': WColors.skyTint,
     };
@@ -814,6 +820,9 @@ class _FairScreenState extends ConsumerState<FairScreen> {
                       onPlay: () => _play(e.key, e.value),
                       onTap: () => _kPlainGames.contains(e.key) ? _play(e.key, e.value) : _showSheet(e.key, e.value),
                     ),
+                // Hide the hen and Draw it need somebody to play with.
+                if (ref.watch(playTableProvider).people.isNotEmpty)
+                  for (final kind in PlayKind.values) _playCard(kind),
               ],
             ),
             Positioned(
@@ -831,12 +840,10 @@ class _FairScreenState extends ConsumerState<FairScreen> {
                       onPressed: () => Navigator.of(context).pop(),
                     ),
                     Expanded(
-                      child: Text(
-                        'Carnival',
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        style: WText.heading.copyWith(fontSize: 28, color: WColors.ink),
-                      ),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text('Carnival', maxLines: 1, style: WText.heading.copyWith(fontSize: 28, color: WColors.ink)),
+                        Text('Pick a game', maxLines: 1, style: WText.bodyBold.copyWith(fontSize: 17, height: 1)),
+                      ]),
                     ),
                     const SizedBox(width: WSize.tapTarget),
                   ]),
@@ -846,6 +853,25 @@ class _FairScreenState extends ConsumerState<FairScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  FairCard _playCard(PlayKind kind) {
+    final hen = kind == PlayKind.hen, table = ref.watch(playTableProvider);
+    final waits = [for (final t in ref.watch(playWaitingProvider)) if (t.kind == kind) t];
+    final first = waits.firstOrNull;
+    final news = first == null ? null : PlayNews(turn: first, partner: table.who(first.partnerOf(table.me.id)));
+    void go() => playKind(context, ref, kind);
+    return FairCard(
+      id: kind.name,
+      title: kind.title,
+      line: news?.headline ?? (hen ? 'Hide her for someone to find.' : 'Draw a word. They guess it.'),
+      art: hen ? const HenPicture(size: 84) : const DrawPicture(size: 84),
+      color: hen ? WColors.leafTint : WColors.skyTint,
+      waiting: waits.length,
+      button: 'Play',
+      onPlay: go,
+      onTap: go,
     );
   }
 

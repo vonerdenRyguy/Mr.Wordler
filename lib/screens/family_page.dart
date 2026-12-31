@@ -9,6 +9,7 @@ import '../explore/island_map.dart' show IslandMap;
 import '../fair/carnival.dart' show kRaftPicture;
 import '../fair/fair_controller.dart' show fairWaitingGamesProvider, fairWaitingProvider, playTogetherLine;
 import '../fair/fair_screen.dart' show FairScreen;
+import '../fair/turn_news.dart' show PlayNews;
 import '../game/letter_tile.dart';
 import '../letterra/planet.dart' show Band;
 import '../online/family_online_controller.dart';
@@ -17,6 +18,9 @@ import '../online/family_page_lines.dart';
 import '../online/family_step.dart';
 import '../online/family_villages.dart';
 import '../people/person_view.dart';
+import '../play/play_screens.dart' show newPlayScreen, playScreen;
+import '../play/play_turn.dart' show PlayKind, playIdea;
+import '../play/plays.dart' show playTableProvider, playWaitingProvider;
 import '../players/family_widgets.dart';
 import '../players/family_word.dart';
 import '../players/player_summary.dart';
@@ -94,6 +98,37 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
     if (cell != null) widget.onGoToPane(cell);
   }
 
+  /// Hide the hen or Draw it: the one that waits for you.
+  FamilyStep? _answer() {
+    final table = ref.watch(playTableProvider), turn = ref.watch(playWaitingProvider).firstOrNull;
+    if (turn == null) return null;
+    final who = turn.partnerOf(table.me.id), news = PlayNews(turn: turn, partner: table.who(who));
+    return FamilyStep(FamilyDo.answer, news.headline, news.line, news.now, uid: who);
+  }
+
+  /// Or one to start for somebody.
+  FamilyStep? _make(DateTime now, bool Function(String who) hasVillage) {
+    final table = ref.watch(playTableProvider);
+    final idea = playIdea(
+        me: table.me.id, people: [for (final p in table.people) p.id], turns: table.turns, now: now, hasVillage: hasVillage);
+    if (idea == null) return null;
+    final name = table.who(idea.who).name;
+    return idea.kind == PlayKind.hen
+        ? FamilyStep(FamilyDo.make, 'Hide the hen from $name', '$name has to find her in their village.', 'Hide her', uid: idea.who)
+        : FamilyStep(FamilyDo.make, 'Draw something for $name', '$name has to guess what it is.', 'Draw', uid: idea.who);
+  }
+
+  /// Opens what [_answer] or [_make] said.
+  Future<void> _playStep(FamilyStep step) async {
+    final turn = ref.read(playWaitingProvider).firstOrNull;
+    if (step.what == FamilyDo.answer) {
+      if (turn != null) await _open(playScreen(turn));
+      return;
+    }
+    final kind = step.button == 'Hide her' ? PlayKind.hen : PlayKind.draw;
+    await _open(newPlayScreen(kind, ref.read(playTableProvider).who(step.uid!)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final online = ref.watch(familyOnlineProvider);
@@ -124,14 +159,16 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
         ? null
         : familyWordCard(
             solved: day.solved, guessesLeft: day.guessesLeft(me), found: day.revealed.length, total: word.length);
-    final waiting = ref.watch(fairWaitingProvider);
+    final waiting = ref.watch(fairWaitingProvider), turns = waiting - ref.watch(playWaitingProvider).length;
     final week = online.week;
     final step = familyStep(
       me: me,
       lines: lines,
       join: joinLine([for (final r in family.requests) r.name]),
-      turns: waiting,
-      turnLine: playTogetherLine(ref.watch(fairWaitingGamesProvider), waiting),
+      answer: _answer(),
+      make: _make(now, (uid) => online.lands[uid]?.letters.isNotEmpty ?? false),
+      turns: turns,
+      turnLine: playTogetherLine(ref.watch(fairWaitingGamesProvider), turns),
       // Only once you are up there: until then there is nothing you can do.
       paneDark: planet.wallOpen && !planet.panes.containsKey(me) && hasReached(regions[me], Band.cloudCap),
       word: card,
@@ -179,6 +216,8 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
             _open(const FamilyCodeScreen());
           case FamilyDo.open:
             _open(const FromFamilyScreen());
+          case FamilyDo.answer || FamilyDo.make:
+            _playStep(step);
           case FamilyDo.turn || FamilyDo.play:
             _open(const FairScreen());
           case FamilyDo.pane:
@@ -214,7 +253,7 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
         ),
     ];
     Player playerOf(String id) => players.byId(id) ?? players.current;
-    final waiting = ref.watch(fairWaitingProvider);
+    final waiting = ref.watch(fairWaitingProvider), turns = waiting - ref.watch(playWaitingProvider).length;
     void pass() => ref.read(playerPickedProvider.notifier).state = false;
     // Handing it on only helps while someone still has a guess.
     final guessers = players.players.any((p) => data.guessesLeft(p.id) > 0);
@@ -230,8 +269,10 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
     final step = familyStep(
       me: me,
       lines: lines,
-      turns: waiting,
-      turnLine: playTogetherLine(ref.watch(fairWaitingGamesProvider), waiting),
+      answer: _answer(),
+      make: _make(now, (id) => _summaries[id]?.region != null),
+      turns: turns,
+      turnLine: playTogetherLine(ref.watch(fairWaitingGamesProvider), turns),
       word: card,
       onePhone: true,
     );
@@ -259,6 +300,8 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
         switch (step.what) {
           case FamilyDo.pass:
             pass();
+          case FamilyDo.answer || FamilyDo.make:
+            _playStep(step);
           case FamilyDo.word:
             _open(const FamilyWordScreen());
           default:

@@ -34,7 +34,7 @@ class VillagerAlbumPage extends ConsumerStatefulWidget {
   ConsumerState<VillagerAlbumPage> createState() => _VillagerAlbumPageState();
 }
 
-class _VillagerAlbumPageState extends ConsumerState<VillagerAlbumPage> with SingleTickerProviderStateMixin, AmbientLoop {
+class _VillagerAlbumPageState extends ConsumerState<VillagerAlbumPage> with SingleTickerProviderStateMixin, AmbientLoop, CloseUpArt {
   @override
   Duration get loopTime => Duration(seconds: kFigureClock.round());
 

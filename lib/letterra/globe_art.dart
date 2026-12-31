@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/widgets.dart' show State, StatefulWidget, ValueNotifier;
 
 import 'planet.dart';
 
@@ -142,6 +143,32 @@ class GlobeArt {
     return loaded = GlobeArt._(all[0], all[1], all[2], all[3], all[4], all[5], all[6], all[7], all[8], all[9]);
   }
 
+  /// People and small things drawn large, for the movies and the big cards
+  /// (close_sheet.dart). It is about 50 MB once unpacked, so it is only here
+  /// while a screen with [CloseUpArt] is open, and a little after.
+  static final closeUp = ValueNotifier<ui.Image?>(null);
+  static int _closeUsers = 0;
+  static Timer? _closeEnd;
+
+  static Future<void> loadCloseUp() async {
+    if (closeUp.value != null) return;
+    final image = await _picture('close.webp');
+    closeUp.value == null ? closeUp.value = image : image.dispose();
+  }
+
+  static void _useCloseUp(bool on) {
+    if (Platform.environment.containsKey('FLUTTER_TEST')) return;
+    _closeUsers += on ? 1 : -1;
+    _closeEnd?.cancel();
+    if (on) return unawaited(loadCloseUp().catchError((_) {}));
+    if (_closeUsers > 0) return;
+    _closeEnd = Timer(const Duration(seconds: 40), () {
+      final old = closeUp.value;
+      closeUp.value = null;
+      old?.dispose();
+    });
+  }
+
   static Future<ui.Image> _picture(String name) async {
     final data = await rootBundle.load('assets/globe/$name');
     final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
@@ -201,6 +228,22 @@ class GlobeArt {
     final image = picture.toImageSync(_land.width, _land.height);
     picture.dispose();
     return image;
+  }
+}
+
+/// For a screen that shows people or things large: keeps the sharp close-up
+/// pictures ready while it is open.
+mixin CloseUpArt<T extends StatefulWidget> on State<T> {
+  @override
+  void initState() {
+    super.initState();
+    GlobeArt._useCloseUp(true);
+  }
+
+  @override
+  void dispose() {
+    GlobeArt._useCloseUp(false);
+    super.dispose();
   }
 }
 

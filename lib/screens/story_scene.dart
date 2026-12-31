@@ -35,7 +35,7 @@ class StoryScene extends StatefulWidget {
   State<StoryScene> createState() => _StorySceneState();
 }
 
-class _StorySceneState extends State<StoryScene> with SingleTickerProviderStateMixin {
+class _StorySceneState extends State<StoryScene> with SingleTickerProviderStateMixin, CloseUpArt {
   // A minute, then round again; every scene repeats well within it.
   late final _clock = AnimationController(vsync: this, duration: const Duration(seconds: 60));
 

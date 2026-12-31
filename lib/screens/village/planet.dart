@@ -153,6 +153,7 @@ extension _Planet on _InfiniteEstateBodyState {
   Widget _planetPage() {
     ref.watch(openAsksProvider);
     ref.watch(presentsProvider);
+    ref.watch(playTableProvider);
     final games = ref.watch(fairWaitingProvider);
     final reduce = ref.watch(settingsProvider.select((st) => st.reduceMotion));
     return AnnotatedRegion<SystemUiOverlayStyle>(

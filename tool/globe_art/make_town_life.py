@@ -10,6 +10,7 @@ in lib/letterra/life_sheet.dart. Needs Edge, Pillow and the internet (three.js).
     python tool/globe_art/make_town_life.py --land    (peaks, rocks, clouds and the harbor, for leafy_sprites.py)
     python tool/globe_art/make_town_life.py --decor   (what the shop sells for the village: assets/globe/decor.webp)
     python tool/globe_art/make_town_life.py --decor --try d_gnome,d_campfire_0  (only a look at some of it)
+    python tool/globe_art/make_town_life.py --close   (people and small things for the movies and cards: assets/globe/close.webp)
     python tool/globe_art/make_town_life.py --raft    (the carnival raft, into assets/fair: raft, tower and tug)
 """
 import http.server, io, json, os, re, subprocess, sys, tempfile, threading, time
@@ -26,6 +27,7 @@ LAND = '--land' in sys.argv
 FINDS = '--finds' in sys.argv
 RAFT = '--raft' in sys.argv
 DECOR = '--decor' in sys.argv
+CLOSE = '--close' in sys.argv
 TRY = sys.argv[sys.argv.index('--try') + 1].split(',') if '--try' in sys.argv else []
 
 
@@ -57,7 +59,13 @@ garden = block(show, '{const g=new T.Group(),w=3.5,d=2.7;put(g,...GA);').replace
 models.append('function gardenG()' + garden[:-1] + ';return g}')
 well = block(show, '{const g=new T.Group();add(g,cyl(.46,.5,.5,26)').replace('put(g,-1.85,.35,0,.95)', '')
 models.append('function wellG()' + well[:-1] + ';return g}')
-page = sprites[:sprites.index('const cam=new T.Perspective')] + town + block(sprites, 'function ruin(') + '\n' + '\n'.join(models) + '\n' + read('town_buildings_part.js') + '\n' + read('harbor_part.js') + '\n' + read('shrines_part.js') + '\n' + read('finds_part.js') + '\n' + read('raft_part.js') + '\n' + f'\nconst DECO={str(DECOR).lower()},RAFT={str(RAFT).lower()},HEADS={str(HEADS).lower()},SHRINES={str(SHRINES).lower()},LANDS={str(LAND).lower()},FINDS={str(FINDS).lower()},TRY={json.dumps(TRY)};\n' + read('town_life_part.js').replace('/*DECOR*/', read('decor_part.js')).replace('__UNIT__', str(UNIT))
+page = sprites[:sprites.index('const cam=new T.Perspective')] + town + block(sprites, 'function ruin(') + '\n' + '\n'.join(models) + '\n' + read('town_buildings_part.js') + '\n' + read('harbor_part.js') + '\n' + read('shrines_part.js') + '\n' + read('finds_part.js') + '\n' + read('raft_part.js') + '\n' + f'\nconst CLOSE={str(CLOSE).lower()},DECO={str(DECOR).lower()},RAFT={str(RAFT).lower()},HEADS={str(HEADS or CLOSE).lower()},SHRINES={str(SHRINES).lower()},LANDS={str(LAND).lower()},FINDS={str(FINDS).lower()},TRY={json.dumps(TRY)};\n' + read('town_life_part.js').replace('/*DECOR*/', read('decor_part.js')).replace('__UNIT__', str(UNIT))
+if CLOSE:  # (the picture bubbles again, three times as big; and nothing with corners)
+    life = read('town_life_part.js')
+    icons = life[life.index(' const icon=async'):life.index(' // Flames, a bat')].replace('height=160', 'height=480').replace('160/256', '480/256').replace('ax:80,ay:150}', 'ax:240,ay:450,unit:534}')
+    page = page.replace('/*CLOSE*/', read('close_part.js') + 'async function closeIcons(){if(TRY.length)return;\n' + icons + '}\n')
+    page = page.replace('new T.CapsuleGeometry(', 'capG(').replace('new T.SphereGeometry(', 'sphG(').replace('new T.IcosahedronGeometry(r,d)', 'new T.IcosahedronGeometry(r,Math.max(d,12))')
+    page = page.replace("import * as T from 'three';", "import * as T from 'three';\nconst capG=(r,l,a=8,b=16)=>new T.CapsuleGeometry(r,l,Math.max(a,16),Math.max(b,44)),sphG=(r,a=24,b=16,...o)=>new T.SphereGeometry(r,Math.max(a,56),Math.max(b,40),...o);")
 page = (page + '\n</script></body></html>').replace('../../assets/', '/assets/')
 pics, info, done = {}, [], threading.Event()
 
@@ -96,7 +104,7 @@ edge = subprocess.Popen(['C:/Program Files (x86)/Microsoft/Edge/Application/msed
                          '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--hide-scrollbars', '--window-size=800,800',
                          '--disable-background-timer-throttling', '--user-data-dir=' + tempfile.mkdtemp(),
                          f'http://127.0.0.1:{srv.server_port}/'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-done.wait(300 if DECOR else 100 if HEADS or SHRINES or FINDS or RAFT or TRY else 900)
+done.wait(900 if CLOSE and not TRY else 300 if DECOR else 100 if HEADS or SHRINES or FINDS or RAFT or TRY else 900)
 edge.terminate()
 for _ in range(100):  # (the last picture may still be on its way in)
     if all(i['name'] in pics for i in info):
@@ -109,6 +117,35 @@ if RAFT:
         im = im.crop(im.getchannel('A').point(lambda a: 255 if a > 12 else 0).getbbox())
         print(name, im.size)
         im.save(f'{ROOT}/assets/fair/{name}.webp', quality=90, method=6)
+    sys.exit()
+if CLOSE and not TRY:  # rows, tallest first
+    parts = []
+    for i in info:
+        im = pics[i['name']]
+        box = im.getchannel('A').point(lambda a: 255 if a > 12 else 0).getbbox()
+        if box:
+            parts.append((i['name'], im.crop(box), i['ax'] - box[0], i['ay'] - box[1], i['unit']))
+    x = y = tall = 0
+    place = {}
+    for name, im, ax, ay, unit in sorted(parts, key=lambda p: (-p[1].height, p[0])):
+        if x + im.width + 2 > 4096:
+            x, y, tall = 0, y + tall + 2, 0
+        place[name], x, tall = (x, y, im, ax, ay, unit), x + im.width + 2, max(tall, im.height)
+    assert y + tall <= 4096, y + tall
+    sheet = Image.new('RGBA', (4096, y + tall))
+    for x, y, im, *_ in place.values():
+        sheet.paste(im, (x, y))
+    sheet.save(ROOT + '/assets/globe/close.webp', quality=88, method=6)
+    with open(ROOT + '/lib/letterra/close_sheet.dart', 'w', encoding='utf8', newline='\n') as f:
+        f.write('// Made by tool/globe_art/make_town_life.py --close; do not edit.\n\n'
+                '/// People and small things for the movies and cards, on assets/globe/close.webp:\n'
+                '/// as kLifeSheet has them, then the pixels a unit is in that picture.\n'
+                'const kCloseSheet = <String, (double, double, double, double, double, double, double)>{\n')
+        for n in sorted(place):
+            x, y, im, ax, ay, unit = place[n]
+            f.write(f"  '{n}': ({x}, {y}, {im.width}, {im.height}, {ax:.1f}, {ay:.1f}, {unit}),\n")
+        f.write('};\n')
+    print(sheet.size, len(parts), 'pictures', os.path.getsize(ROOT + '/assets/globe/close.webp') // 1024, 'KB')
     sys.exit()
 if DECOR and not TRY:  # rows, tallest first, on a sheet of their own
     parts, still = [], {}
