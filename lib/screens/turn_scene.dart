@@ -19,6 +19,8 @@ import '../ui/chunky_button.dart';
 import '../play/hung_drawings.dart' show DrawPicture;
 import '../play/play_turn.dart' show PlayKind, PlayTurn;
 import '../play/play_widgets.dart' show HenPicture;
+import '../play/round_game.dart' show PassRound;
+import '../play/round_widgets.dart' show PassPicture, WhoPicture;
 import '../ui/tokens.dart';
 
 // Someone took their turn in a game with you (Ryan, 2026-12-21; boards
@@ -92,7 +94,7 @@ class _TurnSceneState extends State<TurnScene> with TickerProviderStateMixin {
   };
 
   /// Something flies over: a postcard, or the word they made.
-  late final bool _flies = widget.news is PostNews || widget.news is SlideNews || widget.news is PlayNews;
+  late final bool _flies = widget.news is PostNews || widget.news is SlideNews || widget.news is PlayNews || widget.news is RoundNews;
 
   /// The card comes up after the last beat (the postcard has none).
   late final int _cardAt = _flies ? 3300 : (_beats.isEmpty ? 3300 : _beats.last + 500);
@@ -391,6 +393,8 @@ extension on _TurnSceneState {
           SlideNews n => _WordCard(n.slide.lastWord),
           PlayNews(turn: PlayTurn(kind: PlayKind.hen)) => const HenPicture(size: 68),
           PlayNews _ => const DrawPicture(size: 68),
+          RoundNews(round: PassRound()) => const FittedBox(child: PassPicture()),
+          RoundNews _ => const FittedBox(child: WhoPicture()),
           _ => const _Postcard(),
         })),
     );

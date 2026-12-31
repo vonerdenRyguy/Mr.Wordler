@@ -10,6 +10,10 @@ import '../play/play_screens.dart' show playKind;
 import '../play/play_turn.dart' show PlayKind;
 import '../play/play_widgets.dart' show HenPicture;
 import '../play/plays.dart' show playTableProvider, playWaitingProvider;
+import '../play/round_game.dart';
+import '../play/round_screens.dart';
+import '../play/round_widgets.dart' show PassPicture, WhoPicture;
+import '../play/rounds.dart';
 import '../players/players.dart';
 import '../portfolio/portfolio_controller.dart';
 import '../screens/players_screens.dart';
@@ -33,7 +37,7 @@ import 'big_balloon.dart';
 import 'skelter_screen.dart';
 import 'tug_of_words.dart';
 import 'tug_screen.dart';
-import 'turn_news.dart' show PlayNews;
+import 'turn_news.dart' show PlayNews, roundNews;
 import 'word_bridge.dart';
 import 'word_bridge_screen.dart';
 
@@ -820,6 +824,9 @@ class _FairScreenState extends ConsumerState<FairScreen> {
                       onPlay: () => _play(e.key, e.value),
                       onTap: () => _kPlainGames.contains(e.key) ? _play(e.key, e.value) : _showSheet(e.key, e.value),
                     ),
+                // For the whole family, once there are three of you.
+                if (ref.watch(roundTableProvider).enough)
+                  for (final kind in RoundKind.values) _roundCard(kind),
                 // Hide the hen and Draw it need somebody to play with.
                 if (ref.watch(playTableProvider).people.isNotEmpty)
                   for (final kind in PlayKind.values) _playCard(kind),
@@ -870,6 +877,28 @@ class _FairScreenState extends ConsumerState<FairScreen> {
       color: hen ? WColors.leafTint : WColors.skyTint,
       waiting: waits.length,
       button: 'Play',
+      onPlay: go,
+      onTap: go,
+    );
+  }
+
+  FairCard _roundCard(RoundKind kind) {
+    final pass = kind == RoundKind.pass, table = ref.watch(roundTableProvider), now = DateTime.now();
+    final waits = table.waitingIn(kind), open = table.open(kind);
+    final news = waits == null ? null : roundNews([waits], table.me.id, now, table.play.who).firstOrNull;
+    final going = open != null && waits == null && !open.stuck(now);
+    void go() => _open(roundScreenFor(kind));
+    return FairCard(
+      id: kind.name,
+      title: kind.title,
+      line: news?.headline ??
+          (going
+              ? (pass ? 'It is going round the family.' : 'The others are answering.')
+              : (pass ? 'Draw, guess, draw, guess...' : 'Guess who gave which answer.')),
+      art: pass ? const PassPicture() : WhoPicture(people: table.play.people.take(2).toList()),
+      color: pass ? WColors.sunTint : WColors.lilacTint,
+      waiting: waits == null ? 0 : 1,
+      button: going ? 'Look' : 'Play',
       onPlay: go,
       onTap: go,
     );

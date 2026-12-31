@@ -4,6 +4,7 @@ import '../fair/big_balloon.dart' show Balloon;
 import '../fair/bottle_words.dart';
 import '../fair/helter_skelter.dart' show Slide, SlideStep;
 import '../play/play_turn.dart';
+import '../play/round_game.dart';
 import '../settings/word_level.dart';
 import '../villagers/planet_news.dart' show NewsWeek;
 import 'bridges_online.dart';
@@ -727,6 +728,17 @@ abstract class FamilyBackend {
   Future<void> finishPlay(String familyId, String id, int tries);
 
   Future<void> deletePlay(String familyId, String id);
+
+  // ---- Pass it on and Who said it? (spec-48) ----
+
+  /// The family's rounds, as they change.
+  Stream<List<FamilyRound>> watchRounds(String familyId);
+
+  /// Applies [change] to round [id] in one step (null: there is none yet).
+  /// [change] returns null to leave it as it is. Returns it as saved.
+  Future<FamilyRound?> changeRound(String familyId, String id, FamilyRound? Function(FamilyRound? now) change);
+
+  Future<void> deleteRound(String familyId, String id);
 
   // ---- Tug of Words (spec-25) ----
 

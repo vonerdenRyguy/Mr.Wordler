@@ -128,6 +128,7 @@ final fairWaitingProvider = Provider<int>((ref) {
       ref.watch(bottleWaitingProvider) - (FairGame.bottle.isOpen || left.contains(FairGame.bottle) ? 0 : own);
   return ref.watch(fairWaitingGamesProvider).length +
       ref.watch(playWaitingProvider).length +
+      ref.watch(roundTableProvider).waiting.length +
       bottles +
       of(FairGame.pond, pondWaitingProvider) +
       of(FairGame.slide, slideWaitingProvider) +

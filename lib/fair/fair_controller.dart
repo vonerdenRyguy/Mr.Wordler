@@ -15,7 +15,9 @@ import '../online/family_online_controller.dart';
 import '../online/family_online_models.dart' show OnlineMember;
 import '../online/posts_online.dart';
 import '../play/play_turn.dart' show kPlayCoins, playClaimKey;
+import '../play/round_game.dart' show roundClaimKey;
 import '../play/plays.dart' show playWaitingProvider;
+import '../play/rounds.dart' show roundTableProvider;
 import '../players/players.dart';
 import '../settings/settings_controller.dart';
 import '../settings/word_level.dart';
@@ -472,6 +474,10 @@ class FairController extends SavedController<FairData> {
   /// Hide the hen and Draw it (play/plays.dart): your coins for a turn that is
   /// over, whichever side of it you were on.
   Future<int> claimPlay(String id, DateTime now) => _payOnce(playClaimKey(id), now, coins: kPlayCoins);
+
+  /// Pass it on and Who said it? (play/rounds.dart): your coins for a round
+  /// that is over and that you were in.
+  Future<int> claimRound(String id, DateTime now) => _payOnce(roundClaimKey(id), now, coins: kPlayCoins);
 
   // --- Helter Skelter (spec-28) ---
 

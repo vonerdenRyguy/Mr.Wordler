@@ -15,34 +15,10 @@ import 'play_screens.dart';
 import 'play_turn.dart';
 import 'play_widgets.dart';
 import 'plays.dart';
+import 'sketch.dart';
 
 // Draw it: one person draws a word with a finger, the other watches it being
 // drawn again and spells what it is. Then it hangs in both their villages.
-
-/// The sheet of paper, as big as there is room for.
-class _Paper extends StatelessWidget {
-  const _Paper({required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Center(
-          child: AspectRatio(
-            aspectRatio: kPaper,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: WColors.ink, width: WSize.outline),
-                boxShadow: wLip(WSize.lipSmall),
-              ),
-              child: ClipRRect(borderRadius: BorderRadius.circular(16), child: RepaintBoundary(child: child)),
-            ),
-          ),
-        ),
-      );
-}
 
 /// Draws a word for [to].
 class DrawScreen extends ConsumerStatefulWidget {
@@ -55,28 +31,22 @@ class DrawScreen extends ConsumerStatefulWidget {
 
 class _DrawScreenState extends ConsumerState<DrawScreen> {
   final _rng = math.Random();
-  // Counts the points, so the paper is drawn again and nothing else.
-  final _pen = ValueNotifier(0);
-  final List<InkLine> _lines = [];
+  final _sketch = Sketch();
   final Set<String> _passed = {};
   WordLevel? _level;
   String? _word;
-  int _color = 0, _ink = 0;
-  int? _finger;
   bool _busy = false, _sent = false;
-
-  /// Points nearer than this to the last one are left out.
-  static const _least = .008;
 
   @override
   void initState() {
     super.initState();
+    _sketch.addListener(() => setState(() {}));
     _pick();
   }
 
   @override
   void dispose() {
-    _pen.dispose();
+    _sketch.dispose();
     super.dispose();
   }
 
@@ -97,46 +67,15 @@ class _DrawScreenState extends ConsumerState<DrawScreen> {
     _pick();
   }
 
-  bool get _full => _ink >= InkText.limit - 16;
-
-  void _down(PointerDownEvent e, Size size) {
-    if (_finger != null || _full || _sent || _busy) return;
-    _finger = e.pointer;
-    _ink += 6;
-    _lines.add(InkLine(_color, [_on(e.localPosition, size)]));
-    setState(() {});
-  }
-
-  void _move(PointerMoveEvent e, Size size) {
-    if (e.pointer != _finger || _full) return;
-    final points = _lines.last.points, p = _on(e.localPosition, size);
-    final (x, y) = points.last;
-    if (math.sqrt(math.pow(p.$1 - x, 2) + math.pow(p.$2 - y, 2)) < _least) return;
-    points.add(p);
-    _ink += 4;
-    _pen.value++;
-  }
-
-  void _up(PointerEvent e) {
-    if (e.pointer == _finger) setState(() => _finger = null);
-  }
-
-  (double, double) _on(Offset p, Size size) =>
-      ((p.dx / size.width).clamp(0.0, 1.0), (p.dy / size.height).clamp(0.0, 1.0));
-
-  void _undo() {
-    final gone = _lines.removeLast();
-    _ink -= 2 + gone.points.length * 4;
-    setState(() => _finger = null);
-  }
-
   Future<void> _send() async {
     setState(() => _busy = true);
-    final ok = await ref.read(playActionsProvider).sendDrawing(widget.to.id, word: _word!, ink: InkText.write(_lines));
+    _sketch.locked = true;
+    final ok = await ref.read(playActionsProvider).sendDrawing(widget.to.id, word: _word!, ink: _sketch.text);
     if (!mounted) return;
     setState(() {
       _busy = false;
       _sent = ok;
+      _sketch.locked = ok;
     });
     if (!ok) return playNotSent(context);
     playSfx(context, Sfx.whoosh);
@@ -146,12 +85,10 @@ class _DrawScreenState extends ConsumerState<DrawScreen> {
   Widget build(BuildContext context) {
     final word = _word, name = widget.to.name;
     return PopScope(
-      canPop: _sent || _lines.isEmpty,
+      canPop: _sent || _sketch.isEmpty,
       onPopInvokedWithResult: (popped, _) {
         if (popped) return;
-        confirmLeaveRound(context, title: 'Leave your drawing?', body: 'It will be gone.', onLeave: () {
-          setState(_lines.clear);
-        });
+        confirmLeaveRound(context, title: 'Leave your drawing?', body: 'It will be gone.', onLeave: _sketch.clear);
       },
       child: PlayPage(
         top: _sent
@@ -163,67 +100,13 @@ class _DrawScreenState extends ConsumerState<DrawScreen> {
                   if (word != null) LetterRow(word.split(''), side: 42),
                 ]),
               ),
-        middle: _Paper(
-          child: LayoutBuilder(
-            builder: (context, box) => Listener(
-              key: const ValueKey('draw-paper'),
-              behavior: HitTestBehavior.opaque,
-              onPointerDown: (e) => _down(e, box.biggest),
-              onPointerMove: (e) => _move(e, box.biggest),
-              onPointerUp: _up,
-              onPointerCancel: _up,
-              child: Semantics(
-                label: 'Paper to draw on',
-                child: Stack(fit: StackFit.expand, children: [
-                  if (_lines.isEmpty)
-                    Center(child: Text('Draw here', style: WText.heading.copyWith(fontSize: 24, color: WColors.muted))),
-                  CustomPaint(size: Size.infinite, painter: InkPainter(List.of(_lines), repaint: _pen)),
-                ]),
-              ),
-            ),
-          ),
-        ),
+        middle: SketchPaper(_sketch),
         bottom: _sent
             ? PlayEnd(buttons: sentButtons(context, ref, widget.to))
             : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                  for (final (i, ink) in kInks.indexed)
-                    Semantics(
-                      button: true,
-                      selected: _color == i,
-                      label: ink.name,
-                      child: GestureDetector(
-                        key: ValueKey('ink-$i'),
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => setState(() => _color = i),
-                        child: SizedBox.square(
-                          dimension: 48,
-                          child: Center(
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 140),
-                              width: _color == i ? 46 : 36,
-                              height: _color == i ? 46 : 36,
-                              decoration: BoxDecoration(
-                                color: ink.color,
-                                shape: BoxShape.circle,
-                                border: Border.all(color: _color == i ? WColors.ink : Colors.white, width: 3.5),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  IconButton(
-                    key: const ValueKey('draw-undo'),
-                    tooltip: 'Take back',
-                    iconSize: 32,
-                    color: WColors.ink,
-                    onPressed: _lines.isEmpty ? null : _undo,
-                    icon: const Icon(Icons.undo_rounded),
-                  ),
-                ]),
+                SketchPens(_sketch),
                 const SizedBox(height: 10),
-                _lines.isEmpty
+                _sketch.isEmpty
                     ? ChunkyButton(
                         key: const ValueKey('draw-other-word'),
                         label: 'Another word',
@@ -234,7 +117,7 @@ class _DrawScreenState extends ConsumerState<DrawScreen> {
                       )
                     : ChunkyButton(
                         key: const ValueKey('draw-send'),
-                        label: _full ? 'No more ink! Send it' : 'Send it',
+                        label: _sketch.full ? 'No more ink! Send it' : 'Send it',
                         size: ChunkySize.big,
                         expand: true,
                         onPressed: _busy ? null : _send,
@@ -408,7 +291,7 @@ class _GuessScreenState extends ConsumerState<GuessScreen> with TickerProviderSt
     final half = (letters.length / 2).ceil();
     return PlayPage(
       top: Says(_partner, _tries == 0 ? 'Guess what I drew!' : 'Not quite. Green letters are right!'),
-      middle: _Paper(
+      middle: PlayPaper(
         child: Semantics(
           label: 'A drawing',
           child: CustomPaint(size: Size.infinite, painter: InkPainter(_lines, much: _drawn, length: _length, repaint: _drawn)),

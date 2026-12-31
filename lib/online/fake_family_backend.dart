@@ -6,6 +6,7 @@ import '../fair/big_balloon.dart' show Balloon, BalloonLink;
 import '../fair/helter_skelter.dart' show Slide, SlideStep;
 import '../fair/picture_post.dart' show kPostTries;
 import '../play/play_turn.dart';
+import '../play/round_game.dart';
 import '../settings/word_level.dart' show WordLevel;
 import '../villagers/planet_news.dart' show NewsWeek;
 import 'family_online_models.dart';
@@ -30,6 +31,7 @@ class _FakeFamily {
   final Map<String, OnlineTug> tugs = {};
   final Map<String, OnlinePost> posts = {};
   final Map<String, PlayTurn> plays = {};
+  final Map<String, FamilyRound> rounds = {};
   final Map<int, Map<String, OnlinePondPick>> ponds = {};
   final Map<String, Slide> slides = {};
   Balloon? balloon;
@@ -1220,6 +1222,47 @@ class FakeFamilyBackend implements FamilyBackend {
     final f = _family(familyId);
     if (!(f.plays[id]?.has(_uid) ?? true)) throw StateError('only the two of you');
     f.plays.remove(id);
+    server._changed();
+  }
+
+  // ---- Pass it on and Who said it? (spec-48), following firebase/firestore.rules ----
+
+  @override
+  Stream<List<FamilyRound>> watchRounds(String familyId) async* {
+    final uid = _uid;
+    List<FamilyRound>? read() {
+      final f = server._families[familyId];
+      return f == null || !f.members.containsKey(uid) ? null : f.rounds.values.toList();
+    }
+
+    final first = read();
+    if (first == null) return;
+    yield first;
+    await for (final _ in server._changes.stream) {
+      final now = read();
+      if (now == null) return;
+      yield now;
+    }
+  }
+
+  @override
+  Future<FamilyRound?> changeRound(String familyId, String id, FamilyRound? Function(FamilyRound? now) change) async {
+    server._check();
+    final f = _family(familyId), before = f.rounds[id];
+    if (!f.members.containsKey(_uid)) throw StateError('not a member');
+    final after = change(before);
+    if (after == null) return before;
+    if (after.id != id || !roundStepAllowed(before, after, _uid, server.now())) throw StateError('not an allowed step');
+    // Through its saved form, as the real server would give it back.
+    f.rounds[id] = FamilyRound.fromData(id, after.toData(), at: server.now().millisecondsSinceEpoch)!;
+    server._changed();
+    return f.rounds[id];
+  }
+
+  @override
+  Future<void> deleteRound(String familyId, String id) async {
+    server._check();
+    _family(familyId).rounds.remove(id);
     server._changed();
   }
 

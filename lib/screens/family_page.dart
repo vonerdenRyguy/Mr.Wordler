@@ -9,7 +9,7 @@ import '../explore/island_map.dart' show IslandMap;
 import '../fair/carnival.dart' show kRaftPicture;
 import '../fair/fair_controller.dart' show fairWaitingGamesProvider, fairWaitingProvider, playTogetherLine;
 import '../fair/fair_screen.dart' show FairScreen;
-import '../fair/turn_news.dart' show PlayNews;
+import '../fair/turn_news.dart' show PlayNews, roundNews;
 import '../game/letter_tile.dart';
 import '../letterra/planet.dart' show Band;
 import '../online/family_online_controller.dart';
@@ -21,6 +21,10 @@ import '../people/person_view.dart';
 import '../play/play_screens.dart' show newPlayScreen, playScreen;
 import '../play/play_turn.dart' show PlayKind, playIdea;
 import '../play/plays.dart' show playTableProvider, playWaitingProvider;
+import '../play/round_game.dart' show RoundKind;
+import '../play/round_screens.dart' show roundScreen, roundScreenFor;
+import '../play/round_widgets.dart' show PassPicture, WhoPicture;
+import '../play/rounds.dart' show roundTableProvider;
 import '../players/family_widgets.dart';
 import '../players/family_word.dart';
 import '../players/player_summary.dart';
@@ -98,20 +102,36 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
     if (cell != null) widget.onGoToPane(cell);
   }
 
-  /// Hide the hen or Draw it: the one that waits for you.
+  /// Hide the hen, Draw it or a round of the whole family: the one that waits
+  /// for you.
   FamilyStep? _answer() {
     final table = ref.watch(playTableProvider), turn = ref.watch(playWaitingProvider).firstOrNull;
-    if (turn == null) return null;
+    if (turn == null) {
+      final rounds = ref.watch(roundTableProvider);
+      final news = roundNews(rounds.waiting, table.me.id, DateTime.now(), table.who).firstOrNull;
+      return news == null ? null : FamilyStep(FamilyDo.answer, news.headline, news.line, news.now, uid: news.partner.id);
+    }
     final who = turn.partnerOf(table.me.id), news = PlayNews(turn: turn, partner: table.who(who));
     return FamilyStep(FamilyDo.answer, news.headline, news.line, news.now, uid: who);
   }
+
+  static const _startPass = 'Start', _startWho = 'Ask';
 
   /// Or one to start for somebody.
   FamilyStep? _make(DateTime now, bool Function(String who) hasVillage) {
     final table = ref.watch(playTableProvider);
     final idea = playIdea(
         me: table.me.id, people: [for (final p in table.people) p.id], turns: table.turns, now: now, hasVillage: hasVillage);
-    if (idea == null) return null;
+    if (idea == null) {
+      final rounds = ref.watch(roundTableProvider);
+      if (!rounds.enough) return null;
+      final kind = RoundKind.values.where((k) => rounds.open(k) == null).firstOrNull;
+      return switch (kind) {
+        null => null,
+        RoundKind.pass => const FamilyStep(FamilyDo.make, 'Play Pass it on', 'Draw something. Everyone gets a turn.', _startPass),
+        RoundKind.who => const FamilyStep(FamilyDo.make, 'Play Who said it?', 'One silly question for everyone.', _startWho),
+      };
+    }
     final name = table.who(idea.who).name;
     return idea.kind == PlayKind.hen
         ? FamilyStep(FamilyDo.make, 'Hide the hen from $name', '$name has to find her in their village.', 'Hide her', uid: idea.who)
@@ -122,9 +142,12 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
   Future<void> _playStep(FamilyStep step) async {
     final turn = ref.read(playWaitingProvider).firstOrNull;
     if (step.what == FamilyDo.answer) {
-      if (turn != null) await _open(playScreen(turn));
+      if (turn != null) return _open(playScreen(turn));
+      final round = ref.read(roundTableProvider).waiting.firstOrNull;
+      if (round != null) await _open(roundScreen(round));
       return;
     }
+    if (step.uid == null) return _open(roundScreenFor(step.button == _startPass ? RoundKind.pass : RoundKind.who));
     final kind = step.button == 'Hide her' ? PlayKind.hen : PlayKind.draw;
     await _open(newPlayScreen(kind, ref.read(playTableProvider).who(step.uid!)));
   }
@@ -159,7 +182,7 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
         ? null
         : familyWordCard(
             solved: day.solved, guessesLeft: day.guessesLeft(me), found: day.revealed.length, total: word.length);
-    final waiting = ref.watch(fairWaitingProvider), turns = waiting - ref.watch(playWaitingProvider).length;
+    final waiting = ref.watch(fairWaitingProvider), turns = waiting - ref.watch(playWaitingProvider).length - ref.watch(roundTableProvider).waiting.length;
     final week = online.week;
     final step = familyStep(
       me: me,
@@ -253,7 +276,7 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
         ),
     ];
     Player playerOf(String id) => players.byId(id) ?? players.current;
-    final waiting = ref.watch(fairWaitingProvider), turns = waiting - ref.watch(playWaitingProvider).length;
+    final waiting = ref.watch(fairWaitingProvider), turns = waiting - ref.watch(playWaitingProvider).length - ref.watch(roundTableProvider).waiting.length;
     void pass() => ref.read(playerPickedProvider.notifier).state = false;
     // Handing it on only helps while someone still has a guess.
     final guessers = players.players.any((p) => data.guessesLeft(p.id) > 0);
@@ -438,6 +461,7 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
       FamilyDo.word => const _TwoTiles(),
       FamilyDo.pass => icon(Icons.phonelink_ring_rounded, WColors.grass),
       FamilyDo.vote => icon(Icons.flag_rounded, WColors.brick),
+      FamilyDo.make => step.button == _startPass ? const PassPicture(size: 54) : const WhoPicture(size: 54),
       _ => Image.asset(kRaftPicture, cacheHeight: 272),
     };
   }

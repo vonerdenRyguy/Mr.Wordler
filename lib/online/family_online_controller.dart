@@ -14,6 +14,7 @@ import '../fair/helter_skelter.dart' show Slide, SlideStep;
 import '../fair/picture_post.dart' show Post;
 import '../players/family_word.dart' show familyRevealOrder, kFamilyWordCoins, kFamilyWordEarlyCoins;
 import '../play/play_turn.dart';
+import '../play/round_game.dart';
 import '../players/players.dart';
 import '../settings/word_level.dart' show WordLevel;
 import '../fair/tug_of_words.dart' show TugGame, TugPlay;
@@ -69,6 +70,7 @@ class FamilyOnlineState {
     this.tugs = const [],
     this.posts = const [],
     this.plays = const [],
+    this.rounds = const [],
     this.bottles = const [],
     this.pond = const {},
     this.slides = const [],
@@ -121,6 +123,9 @@ class FamilyOnlineState {
 
   /// Hide the hen and Draw it: the turns this account is one of the two of.
   final List<PlayTurn> plays;
+
+  /// The family's rounds of Pass it on and Who said it? (spec-48).
+  final List<FamilyRound> rounds;
 
   /// Tug of Words matches this account is on (spec-25).
   final List<OnlineTug> tugs;
@@ -207,6 +212,7 @@ class FamilyOnlineState {
     List<OnlineTug>? tugs,
     List<OnlinePost>? posts,
     List<PlayTurn>? plays,
+    List<FamilyRound>? rounds,
     List<FamilyNote>? bottles,
     Map<String, OnlinePondPick>? pond,
     List<Slide>? slides,
@@ -240,6 +246,7 @@ class FamilyOnlineState {
         tugs: clearFamily ? const [] : (tugs ?? this.tugs),
         posts: clearFamily ? const [] : (posts ?? this.posts),
         plays: clearFamily ? const [] : (plays ?? this.plays),
+        rounds: clearFamily ? const [] : (rounds ?? this.rounds),
         bottles: clearFamily ? const [] : (bottles ?? this.bottles),
         pond: clearFamily ? const {} : (pond ?? this.pond),
         slides: clearFamily ? const [] : (slides ?? this.slides),
@@ -275,6 +282,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
   StreamSubscription<List<OnlineTug>>? _tugsSub;
   StreamSubscription<List<OnlinePost>>? _postsSub;
   StreamSubscription<List<PlayTurn>>? _playsSub;
+  StreamSubscription<List<FamilyRound>>? _roundsSub;
   StreamSubscription<Map<String, OnlinePondPick>>? _pondSub;
   StreamSubscription<List<Slide>>? _slidesSub;
   StreamSubscription<Balloon?>? _balloonSub;
@@ -481,6 +489,8 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _postsSub = null;
     unawaited(_playsSub?.cancel());
     _playsSub = null;
+    unawaited(_roundsSub?.cancel());
+    _roundsSub = null;
     unawaited(_bottlesSub?.cancel());
     _bottlesSub = null;
     unawaited(_pondSub?.cancel());
@@ -521,6 +531,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _watchTugs(fid);
     _watchPosts(fid);
     _watchPlays(fid);
+    _watchRounds(fid);
     _watchPlanet(fid);
     _watchWeek(fid, weekKeyFor(_clock()));
     _dayKey = key;
@@ -965,6 +976,47 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
       return true;
     } catch (_) {
       return false;
+    }
+  }
+
+  // ---- Pass it on and Who said it? (play/round_game.dart, spec-48) ----
+
+  void _watchRounds(String familyId) {
+    unawaited(_roundsSub?.cancel());
+    var tidied = false;
+    _roundsSub = _backend!.watchRounds(familyId).listen((rounds) {
+      if (!mounted || state.familyId != familyId) return;
+      state = state.copyWith(rounds: rounds);
+      if (tidied || rounds.isEmpty) return;
+      tidied = true;
+      for (final id in roundsToTidy(rounds, _clock())) {
+        unawaited(_backend!.deleteRound(familyId, id).catchError((Object _) {}));
+      }
+    }, onError: (Object _) {});
+  }
+
+  /// Your step in round [id]. Null when it didn't arrive, or somebody else was
+  /// first.
+  Future<FamilyRound?> changeRound(String id, FamilyRound? Function(FamilyRound? now) change) async {
+    await _ready;
+    final fid = state.familyId;
+    if (!_inFamily || fid == null) return null;
+    var made = false;
+    try {
+      final now = await _backend!
+          .changeRound(fid, id, (now) {
+            final next = change(now);
+            made = next != null;
+            return next;
+          })
+          .timeout(const Duration(seconds: 15));
+      if (!made || now == null) return null;
+      if (mounted && state.familyId == fid) {
+        state = state.copyWith(rounds: [for (final r in state.rounds) if (r.id != id) r, now]);
+      }
+      return now;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -1852,6 +1904,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _tugsSub?.cancel();
     _postsSub?.cancel();
     _playsSub?.cancel();
+    _roundsSub?.cancel();
     _bottlesSub?.cancel();
     _pondSub?.cancel();
     _slidesSub?.cancel();
