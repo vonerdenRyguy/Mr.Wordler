@@ -467,14 +467,17 @@ void main() {
       expect((await tester.runAsync(() => _latest(nana, family.id)))!.requests, hasLength(1));
     });
 
-    testWidgets('before signing in: what is shared, and that there is no chat', (tester) async {
+    testWidgets('before signing in: what is shared, messages and drawings too', (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 2000));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(app(FakeFamilyServer(), FamilyOnlineScreen(key: UniqueKey())));
       await tester.pumpAndSettle();
       expect(find.text('Letters you give or ask for'), findsOneWidget);
-      expect(find.text('Cheers you send: a sticker and your name'), findsOneWidget);
-      expect(find.text('Typed messages: there is no chat'), findsOneWidget);
+      expect(find.text('Messages, stickers and cheers you send'), findsOneWidget);
+      expect(find.text('Drawings and answers in family games'), findsOneWidget);
+      // A grown-up decides on this page: it must not promise there is no chat.
+      expect(find.textContaining('no chat'), findsNothing);
+      expect(find.textContaining('until a grown-up in the family turns typing on'), findsOneWidget);
       expect(find.text('Anything to or from people outside the family'), findsOneWidget);
     });
 

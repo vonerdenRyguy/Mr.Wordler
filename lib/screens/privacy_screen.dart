@@ -39,8 +39,9 @@ const List<(String, String)> kPrivacyLines = [
   ),
   (
     'Deleting',
-    'To remove a family account and its data, send feedback from Settings '
-        'or write to the address on the privacy page and we will delete it.',
+    'In Family online, open Account and tap Delete my account. Your sign-in, '
+        'your name and your shared village are deleted. Messages and games you '
+        'already sent stay with the family until newer ones take their place.',
   ),
 ];
 
