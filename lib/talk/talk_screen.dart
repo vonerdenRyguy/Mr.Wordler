@@ -91,6 +91,7 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
     ..showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> _stickers() async {
+    FocusScope.of(context).unfocus();
     final id = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: WColors.paper,
@@ -98,10 +99,15 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
       builder: (sheet) => SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(WSize.screenPadding),
-          child: Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 14, children: [
-            for (final s in kStickers)
-              SizedBox(width: 112, child: StickerTile(sticker: s, size: 96, onTap: () => Navigator.of(sheet).pop(s.id))),
-          ]),
+          child: LayoutBuilder(
+            builder: (_, box) => Wrap(spacing: 10, runSpacing: 14, children: [
+              for (final s in kStickers)
+                SizedBox(
+                  width: (box.maxWidth - 20) / 3 - .1,
+                  child: StickerTile(sticker: s, size: 104, onTap: () => Navigator.of(sheet).pop(s.id)),
+                ),
+            ]),
+          ),
         ),
       ),
     );
