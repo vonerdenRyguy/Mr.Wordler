@@ -1008,15 +1008,19 @@ class TownLife {
           ..add(_Step.act('cheer', 1.8, bubble: 'b_heart', hop: true));
       case DecorUse.look:
         out
-          ..add(_Step.act('idle_b', 1.8 + long, bubble: 'b_star'))
+          ..add(_Step.act('idle_b', 1.8 + long, bubble: what == 'beehive' ? 'b_flower' : 'b_star'))
           ..add(_Step.act('wave', 1.6));
       case DecorUse.wave:
         out
-          ..add(_Step.act('wave', 2.4, bubble: 'b_snow'))
+          ..add(_Step.act('wave', 2.4, bubble: what == 'snowman' ? 'b_snow' : 'b_heart'))
           ..add(_Step.act('dance', 2.2 + long));
       case DecorUse.sit:
-        final s = seat(const [-0.3, 0.3]);
-        s == null ? out.add(_Step.act('wave', 2)) : sitDown(s, 0.1, 0.12, 'rest', 8 + long * 6, bubble: 'b_sun');
+        // On the bench, or on a log each side of the fire.
+        final fire = what == 'campfire';
+        final s = seat(fire ? const [-0.69, 0.69] : const [-0.3, 0.3]);
+        s == null
+            ? out.add(_Step.act('wave', 2))
+            : sitDown(s, 0.1, fire ? 0.06 : 0.12, 'rest', 8 + long * 6, bubble: fire ? 'b_star' : 'b_sun');
       case DecorUse.picnic:
         final s = seat(const [-0.55, 0.5]);
         s == null ? out.add(_Step.act('wave', 2)) : sitDown(s, 0.25, -0.14, 'rest', 9 + long * 6, bubble: 'b_heart');
@@ -1032,7 +1036,7 @@ class TownLife {
       case DecorUse.cheer:
         out
           ..add(_Step.act('idle_b', 1.2 + long))
-          ..add(_Step.act('dance', 3 + long * 2, bubble: what == 'fountain' ? 'b_star' : 'b_music'))
+          ..add(_Step.act('dance', 3 + long * 2, bubble: what == 'carousel' ? 'b_music' : 'b_star'))
           ..add(_Step.act('cheer', 1.4, hop: true));
       case DecorUse.dance:
         out.add(_Step.act('dance', 6 + long * 4, bubble: 'b_music'));

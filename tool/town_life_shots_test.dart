@@ -151,7 +151,8 @@ void main() {
         for (final (what, r, c) in const [
           ('carousel', 452, 256), ('fountain', 445, 255), ('pond', 440, 247), ('bench', 447, 243), ('lamp', 444, 249),
           ('flowers', 449, 252), ('flowers', 443, 242), ('bandstand', 452, 236), ('mailbox', 446, 246), ('picnic', 455, 247),
-          ('seesaw', 438, 254), ('snowman', 440, 262), ('topiary', 450, 262),
+          ('seesaw', 438, 254), ('snowman', 440, 262), ('topiary', 450, 262), ('treehouse', 436, 247), ('slide', 448, 262),
+          ('lemonade', 446, 238), ('campfire', 455, 254), ('beehive', 442, 258), ('gnome', 448, 246), ('pinwheel', 451, 248), ('rainbow', 436, 260),
         ]) {
           final cell = TinyTown.of(town).roomNear(what, Offset(c + .5, r + .5));
           if (cell == null) continue;

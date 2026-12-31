@@ -8,6 +8,7 @@ import '../portfolio/portfolio_controller.dart';
 import '../sound/sound_service.dart';
 import 'chunky_button.dart';
 import 'coin_pill.dart';
+import 'gold_coin.dart';
 import 'tokens.dart';
 
 // Reward moments (spec-12; a second button since spec-19): the page dims, a card says what you did and
@@ -300,7 +301,7 @@ class _RewardMomentState extends ConsumerState<RewardMoment> with TickerProvider
     return Positioned(
       left: p.dx - size / 2,
       top: p.dy - size / 2,
-      child: IgnorePointer(child: _Coin(size: size)),
+      child: IgnorePointer(child: GoldCoin(size: size)),
     );
   }
 
@@ -345,7 +346,7 @@ class _RewardMomentState extends ConsumerState<RewardMoment> with TickerProvider
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const _Coin(size: 34),
+                      const GoldCoin(size: 34),
                       const SizedBox(width: WSize.gap2),
                       Text('+${widget.coins}', style: WText.number.copyWith(fontSize: 34)),
                     ],
@@ -483,34 +484,6 @@ class _CoinCounter extends StatelessWidget {
           if (coins != end) Visibility.maintain(visible: false, child: Text('$end', style: WText.button)),
           Text('$coins', style: WText.button),
         ]),
-      ),
-    );
-  }
-}
-
-/// A gold coin, drawn (no image needed).
-class _Coin extends StatelessWidget {
-  const _Coin({required this.size});
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: WColors.sun,
-        border: Border.all(color: WColors.ink, width: max(1.5, size / 14)),
-      ),
-      alignment: Alignment.center,
-      child: Container(
-        width: size * 0.55,
-        height: size * 0.55,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFFD99A1E), width: max(1.0, size / 16)),
-        ),
       ),
     );
   }

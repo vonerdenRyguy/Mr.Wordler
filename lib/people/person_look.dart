@@ -87,11 +87,12 @@ const kGlasses = {'none': 'No glasses', 'round': 'Round', 'square': 'Square', 's
 /// What Mr. W's Shop sells (shop_items.dart), by the same kind of names.
 const kShopClothes = {
   'pajamas': 'Pajamas', 'bee': 'Bee costume', 'ballet': 'Ballet dress', 'dino': 'Dinosaur suit', 'hero': 'Superhero', //
-  'knight': "Knight's armor", 'space': 'Space suit', 'royal': 'Royal robe',
+  'knight': "Knight's armor", 'space': 'Space suit', 'royal': 'Royal robe', 'penguin': 'Penguin suit', 'wizard': 'Wizard robe',
 };
 const kShopHats = {
   'cat': 'Cat ears', 'bunny': 'Bunny ears', 'chef': "Chef's hat", 'frog': 'Frog hat', 'mushroom': 'Mushroom hat', //
-  'pirate': 'Pirate hat', 'unicorn': 'Unicorn horn', 'space': 'Space helmet',
+  'pirate': 'Pirate hat', 'unicorn': 'Unicorn horn', 'space': 'Space helmet', 'duck': 'Duck hat', //
+  'propeller': 'Propeller cap', 'viking': 'Viking helmet',
 };
 const kShopGlasses = {'heart': 'Hearts', 'swim': 'Swim goggles'};
 

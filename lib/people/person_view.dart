@@ -575,11 +575,12 @@ class _FacePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     const w = 655.0, h = 756.0;
-    final tall = const {'wizard', 'party', 'beanie', 'crown', 'cap', 'bunny', 'unicorn', 'chef', 'frog', 'mushroom', 'space'}.contains(look.hat);
+    final tall = const {'wizard', 'party', 'beanie', 'crown', 'cap', 'bunny', 'unicorn', 'chef', 'frog', 'mushroom', 'space', 'duck', 'propeller', 'viking'}.contains(look.hat);
     final hair = kOpenHats.contains(look.hat) ? kPersonParts['hair_${look.hair}'] : null;
     final wide = tall || (hair != null && (hair.$3 < 112 || hair.$4 > 440)) || const {'straw', 'explorer', 'pirate', 'cat'}.contains(look.hat);
     final (Offset mid, double across) = switch (crop) {
-      PersonCrop.body => (const Offset(0.5 * w, 0.745 * h), 330),
+      // (All of them: a picture cut off at the chin looks wrong.)
+      PersonCrop.body => (Offset(0.5 * w, (tall ? 0.53 : 0.57) * h), tall ? 690 : 620),
       _ => (Offset(kPersonHead.dx * w, kPersonHead.dy * h - (tall ? 48 : wide ? 22 : 6)), tall ? 500 : wide ? 480 : 420),
     };
     canvas

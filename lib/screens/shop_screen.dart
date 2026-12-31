@@ -22,6 +22,7 @@ import '../sound/sound_service.dart';
 import '../tips/first_tips.dart';
 import '../ui/chunky_button.dart';
 import '../ui/coin_pill.dart';
+import '../ui/gold_coin.dart';
 import '../ui/scene_page.dart' show Confetti;
 import '../ui/tokens.dart';
 import '../ui/wordler_scaffold.dart';
@@ -100,6 +101,7 @@ class _ShopState extends ConsumerState<_Shop> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    _came = _me.person;
     GlobeArt.whenLoaded(() {
       if (mounted) setState(() {});
     });
@@ -128,16 +130,29 @@ class _ShopState extends ConsumerState<_Shop> with TickerProviderStateMixin {
 
   Player get _me => ref.read(playersProvider).current;
 
+  /// How you came in: the letter shirt gets this colour back.
+  late final PersonLook _came;
+
+  // [look] with [item] on, in its own colour. (What you wear already keeps the
+  // colour you gave it.)
   static PersonLook _with(PersonLook look, ShopItem item) => switch (item.spot) {
-        WearSpot.clothes => look.copyWith(clothes: item.part),
-        WearSpot.hat => look.copyWith(hat: item.part),
+        _ when _wears(look, item) => look,
+        WearSpot.clothes => look.copyWith(clothes: item.part, clothesColor: item.tint),
+        WearSpot.hat => look.copyWith(hat: item.part, hatColor: item.tint),
         WearSpot.glasses => look.copyWith(glasses: item.part),
         null => look,
       };
 
+  static bool _wears(PersonLook look, ShopItem item) => switch (item.spot) {
+        WearSpot.clothes => look.clothes == item.part,
+        WearSpot.hat => look.hat == item.part,
+        WearSpot.glasses => look.glasses == item.part,
+        null => false,
+      };
+
   // Whether [item] is what you have on (or the colour in use).
   bool _inUse(ShopItem item, PersonLook look, ShopData shop) => switch (item.kind) {
-        ShopKind.wear => _with(look, item) == look,
+        ShopKind.wear => _wears(look, item),
         ShopKind.unlock => shop.tile == item.id,
         _ => false,
       };
@@ -252,8 +267,7 @@ class _ShopState extends ConsumerState<_Shop> with TickerProviderStateMixin {
                     playSfx(context, Sfx.tap);
                     setState(_moves.tapped);
                   },
-                  child:
-                      PersonFigure(look: wearing, letter: _me.initial, height: tall, clock: _clock, cue: _moves.now),
+                  child: PersonFigure(look: wearing, letter: _me.initial, height: tall, clock: _clock, cue: _moves.now),
                 ),
               ),
               lift: tall * .07,
@@ -457,8 +471,9 @@ class _ShopState extends ConsumerState<_Shop> with TickerProviderStateMixin {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(note == null ? Icons.monetization_on : Icons.check_circle,
-                          size: 20, color: note == null ? const Color(0xFFC98A12) : WColors.grass),
+                      note == null
+                          ? const GoldCoin(size: 20)
+                          : const Icon(Icons.check_circle, size: 20, color: WColors.grass),
                       const SizedBox(width: 4),
                       Text(note ?? '${item.cost}', style: WText.buttonSmall.copyWith(color: WColors.ink)),
                     ]),
@@ -474,12 +489,15 @@ class _ShopState extends ConsumerState<_Shop> with TickerProviderStateMixin {
         ShopKind.wear => ClipRRect(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(13)),
             child: OverflowBox(
+              minWidth: 0,
+              minHeight: 0,
               maxHeight: wide,
+              alignment: Alignment.bottomCenter,
               child: PersonFace(
                 // (Glasses under a big hat are hard to see.)
                 look: _with(item.spot == WearSpot.glasses ? look.copyWith(hat: 'none') : look, item),
                 letter: _me.initial,
-                size: wide * .92,
+                size: item.spot == WearSpot.clothes ? wide * .9 : wide * .92,
                 crop: item.spot == WearSpot.clothes ? PersonCrop.body : PersonCrop.face,
               ),
             ),
@@ -518,9 +536,16 @@ class _ShopState extends ConsumerState<_Shop> with TickerProviderStateMixin {
     if (_fresh.value < 1) return _say("It's yours!", icon: Icons.check_circle);
     final shopping = ref.read(shopProvider.notifier);
     Widget button(String label, VoidCallback? onPressed,
-            {IconData? icon, ChunkyKind kind = ChunkyKind.primary, Key? key}) =>
+            {IconData? icon, Widget? leading, ChunkyKind kind = ChunkyKind.primary, Key? key}) =>
         ChunkyButton(
-            key: key, label: label, icon: icon, kind: kind, size: ChunkySize.big, expand: true, onPressed: onPressed);
+            key: key,
+            label: label,
+            icon: icon,
+            leading: leading,
+            kind: kind,
+            size: ChunkySize.big,
+            expand: true,
+            onPressed: onPressed);
 
     if (_inUse(item, look, shop)) {
       return switch (item.spot) {
@@ -528,7 +553,7 @@ class _ShopState extends ConsumerState<_Shop> with TickerProviderStateMixin {
         final spot => button('Take it off', () {
             playSfx(context, Sfx.tap);
             _wear(switch (spot) {
-              WearSpot.clothes => look.copyWith(clothes: 'tile'),
+              WearSpot.clothes => look.copyWith(clothes: 'tile', clothesColor: _came.clothesColor),
               WearSpot.hat => look.copyWith(hat: 'none'),
               WearSpot.glasses => look.copyWith(glasses: 'none'),
             });
@@ -558,7 +583,7 @@ class _ShopState extends ConsumerState<_Shop> with TickerProviderStateMixin {
     return button(
       '${held > 0 ? 'Get another' : 'Get it'} for ${item.cost}',
       () => _buy(item),
-      icon: Icons.monetization_on,
+      leading: const GoldCoin(size: 28),
       key: const ValueKey('shop-buy'),
     );
   }

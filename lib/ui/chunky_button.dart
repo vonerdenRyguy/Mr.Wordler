@@ -23,6 +23,7 @@ class ChunkyButton extends StatelessWidget {
     this.kind = ChunkyKind.primary,
     this.modeColor,
     this.icon,
+    this.leading,
     this.size = ChunkySize.normal,
     this.trailing,
     this.expand = false,
@@ -34,6 +35,8 @@ class ChunkyButton extends StatelessWidget {
   // Fill for ChunkyKind.mode.
   final Color? modeColor;
   final IconData? icon;
+  // A small picture in the icon's place (a gold coin).
+  final Widget? leading;
   final ChunkySize size;
   // Optional extra widget after the label (e.g. a cost chip).
   final Widget? trailing;
@@ -94,8 +97,8 @@ class ChunkyButton extends StatelessWidget {
             mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (icon != null) ...[
-                Icon(icon, color: textColor, size: style.fontSize! + 4),
+              if (leading != null || icon != null) ...[
+                leading ?? Icon(icon, color: textColor, size: style.fontSize! + 4),
                 const SizedBox(width: WSize.gap2),
               ],
               Flexible(

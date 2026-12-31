@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'gold_coin.dart';
 import 'tokens.dart';
 
 /// Where Home's coins sit: this far from the top of the safe area, and just
@@ -42,18 +43,7 @@ class CoinPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            key: coinKey,
-            width: 28,
-            height: 28,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: WColors.sun,
-              shape: BoxShape.circle,
-              border: Border.all(color: WColors.ink, width: WSize.outlineSmall),
-            ),
-            child: const Icon(Icons.monetization_on, size: 18, color: WColors.ink),
-          ),
+          GoldCoin(key: coinKey, size: 30),
           const SizedBox(width: 6),
           number,
         ],

@@ -251,11 +251,23 @@ extension _Planet on _InfiniteEstateBodyState {
                 Expanded(
                   child: near && !_restoring
                       ? Center(child: FittedBox(fit: BoxFit.scaleDown, child: _bandChipAt(cell)))
-                      : Text(
-                          kPlanetName,
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          style: WText.heading.copyWith(fontSize: 28, color: WColors.ink),
+                      // (On a chip once trees and hills are behind it.)
+                      : Center(
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: WColors.white.withOpacity(proj.zoom > 1.3 ? 0.92 : 0),
+                              border: Border.all(
+                                  color: WColors.ink.withOpacity(proj.zoom > 1.3 ? 1 : 0), width: WSize.outlineSmall),
+                              borderRadius: BorderRadius.circular(WSize.radiusChip),
+                            ),
+                            child: Text(
+                              kPlanetName,
+                              maxLines: 1,
+                              style: WText.heading.copyWith(fontSize: 26, color: WColors.ink),
+                            ),
+                          ),
                         ),
                 ),
                 const SizedBox(width: WSize.tapTarget),
@@ -274,6 +286,8 @@ extension _Planet on _InfiniteEstateBodyState {
                 )
               else if (!near)
                 PlanetBottom(
+                  // Folded away on the way down, so it never hides your village.
+                  open: proj.zoom < 1.8,
                   goal: _restoring ? null : townGoalFor(_bandsReached ?? const {0, 1}, _discoveredWords),
                   made: _discoveredWords,
                   onVisit: () => _intoMyVillage(data),

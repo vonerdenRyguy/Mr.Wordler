@@ -6,8 +6,8 @@ import 'dart:ui';
 const kPersonSize = Size(655, 756);
 
 /// Spots on it, as fractions.
-const kPersonArm = Offset(0.5, 0.5984);
-const kPersonHand = Offset(0.6949, 0.5984);
+const kPersonArm = Offset(0.5007, 0.5982);
+const kPersonHand = Offset(0.6956, 0.5982);
 const kPersonShoulder = Offset(0.5987, 0.6456);
 const kPersonFoot = Offset(0.5007, 0.9287);
 const kPersonHead = Offset(0.5007, 0.4351);
@@ -73,6 +73,10 @@ const kPersonParts = <String, (String, int, int, int, int)>{
   'arm_pajamas_shut_plain': ('arm_pajamas_shut_plain', 435, 418, 14, 69),
   'arm_pajamas_shut_skin': ('arm_pajamas_shut_skin', 448, 427, 45, 51),
   'arm_pajamas_shut_tint': ('arm_pajamas_shut_tint', 291, 415, 145, 74),
+  'arm_penguin_open_skin': ('arm_penguin_open_skin', 451, 406, 68, 77),
+  'arm_penguin_open_tint': ('arm_penguin_open_tint', 286, 410, 166, 85),
+  'arm_penguin_shut_skin': ('arm_penguin_shut_skin', 451, 427, 42, 51),
+  'arm_penguin_shut_tint': ('arm_penguin_shut_tint', 286, 410, 166, 85),
   'arm_raincoat_open_skin': ('arm_raincoat_open_skin', 439, 406, 80, 77),
   'arm_raincoat_open_tint': ('arm_raincoat_open_tint', 288, 412, 151, 81),
   'arm_raincoat_shut_skin': ('arm_raincoat_shut_skin', 439, 427, 54, 51),
@@ -111,6 +115,12 @@ const kPersonParts = <String, (String, int, int, int, int)>{
   'arm_tile_open_tint': ('arm_tile_open_tint', 296, 420, 82, 64),
   'arm_tile_shut_skin': ('arm_overalls_shut_skin', 377, 427, 116, 51),
   'arm_tile_shut_tint': ('arm_tile_shut_tint', 296, 420, 82, 64),
+  'arm_wizard_open_plain': ('arm_wizard_open_plain', 435, 412, 10, 81),
+  'arm_wizard_open_skin': ('arm_wizard_open_skin', 444, 406, 75, 77),
+  'arm_wizard_open_tint': ('arm_wizard_open_tint', 280, 403, 156, 98),
+  'arm_wizard_shut_plain': ('arm_wizard_shut_plain', 435, 412, 10, 81),
+  'arm_wizard_shut_skin': ('arm_wizard_shut_skin', 444, 427, 49, 51),
+  'arm_wizard_shut_tint': ('arm_wizard_shut_tint', 280, 403, 156, 98),
   'beard_beard': ('beard_beard', 152, 335, 339, 161),
   'beard_goatee': ('beard_goatee', 216, 381, 142, 106),
   'beard_moustache': ('beard_moustache', 216, 381, 142, 43),
@@ -194,6 +204,12 @@ const kPersonParts = <String, (String, int, int, int, int)>{
   'clothes_pajamas_r_skin': ('clothes_pajamas_r_skin', 412, 576, 52, 48),
   'clothes_pajamas_r_tint': ('clothes_pajamas_r_tint', 349, 455, 117, 120),
   'clothes_pajamas_tint': ('clothes_pajamas_tint', 235, 430, 185, 260),
+  'clothes_penguin_l_skin': ('clothes_penguin_l_skin', 178, 569, 49, 45),
+  'clothes_penguin_l_tint': ('clothes_penguin_l_tint', 177, 445, 134, 142),
+  'clothes_penguin_plain': ('clothes_penguin_plain', 226, 472, 174, 241),
+  'clothes_penguin_r_skin': ('clothes_penguin_r_skin', 412, 580, 52, 44),
+  'clothes_penguin_r_tint': ('clothes_penguin_r_tint', 344, 450, 126, 144),
+  'clothes_penguin_tint': ('clothes_penguin_tint', 223, 429, 209, 255),
   'clothes_raincoat_l_skin': ('clothes_raincoat_l_skin', 178, 560, 51, 54),
   'clothes_raincoat_l_tint': ('clothes_raincoat_l_tint', 180, 447, 130, 129),
   'clothes_raincoat_plain': ('clothes_raincoat_plain', 240, 502, 168, 211),
@@ -249,6 +265,14 @@ const kPersonParts = <String, (String, int, int, int, int)>{
   'clothes_tile_r_skin': ('clothes_overalls_r_skin', 400, 511, 64, 113),
   'clothes_tile_r_tint': ('clothes_tile_r_tint', 354, 460, 89, 82),
   'clothes_tile_tint': ('clothes_tile_tint', 238, 434, 179, 173),
+  'clothes_wizard_l_plain': ('clothes_wizard_l_plain', 173, 550, 77, 33),
+  'clothes_wizard_l_skin': ('clothes_wizard_l_skin', 178, 562, 50, 52),
+  'clothes_wizard_l_tint': ('clothes_wizard_l_tint', 173, 438, 145, 138),
+  'clothes_wizard_plain': ('clothes_wizard_plain', 175, 498, 309, 219),
+  'clothes_wizard_r_plain': ('clothes_wizard_r_plain', 395, 561, 80, 29),
+  'clothes_wizard_r_skin': ('clothes_wizard_r_skin', 412, 572, 52, 52),
+  'clothes_wizard_r_tint': ('clothes_wizard_r_tint', 337, 443, 139, 139),
+  'clothes_wizard_tint': ('clothes_wizard_tint', 186, 427, 287, 263),
   'face_calm_hair': ('face_calm_hair', 205, 295, 168, 25),
   'face_calm_lash': ('face_calm_lash', 193, 345, 192, 31),
   'face_calm_plain': ('face_calm_plain', 175, 347, 248, 83),
@@ -448,6 +472,8 @@ const kPersonParts = <String, (String, int, int, int, int)>{
   'hat_chef_tint': ('hat_chef_tint', 141, 240, 377, 37),
   'hat_crown_plain': ('hat_crown_plain', 154, 120, 348, 150),
   'hat_crown_tint': ('hat_crown_tint', 213, 205, 254, 41),
+  'hat_duck_plain': ('hat_duck_plain', 170, 131, 252, 87),
+  'hat_duck_tint': ('hat_duck_tint', 124, 25, 410, 285),
   'hat_explorer_plain': ('hat_explorer_plain', 56, 127, 549, 188),
   'hat_explorer_tint': ('hat_explorer_tint', 150, 231, 356, 38),
   'hat_flowers_plain': ('hat_flowers_plain', 130, 200, 396, 95),
@@ -462,6 +488,8 @@ const kPersonParts = <String, (String, int, int, int, int)>{
   'hat_party_tint': ('hat_party_tint', 271, 62, 152, 144),
   'hat_pirate_plain': ('hat_pirate_plain', 104, 79, 440, 163),
   'hat_pirate_tint': ('hat_pirate_tint', 102, 93, 460, 194),
+  'hat_propeller_plain': ('hat_propeller_plain', 145, 59, 369, 213),
+  'hat_propeller_tint': ('hat_propeller_tint', 135, 250, 387, 53),
   'hat_scarf_tint': ('hat_scarf_tint', 138, 146, 381, 412),
   'hat_space_plain': ('hat_space_plain', 73, 90, 511, 451),
   'hat_space_tint': ('hat_space_tint', 75, 291, 508, 217),
@@ -469,6 +497,8 @@ const kPersonParts = <String, (String, int, int, int, int)>{
   'hat_straw_tint': ('hat_straw_tint', 147, 223, 364, 56),
   'hat_unicorn_plain': ('hat_unicorn_plain', 140, 46, 380, 285),
   'hat_unicorn_tint': ('hat_unicorn_tint', 188, 122, 279, 97),
+  'hat_viking_plain': ('hat_viking_plain', 45, 55, 570, 238),
+  'hat_viking_tint': ('hat_viking_tint', 124, 240, 410, 71),
   'hat_wizard_plain': ('hat_wizard_plain', 145, 86, 368, 193),
   'hat_wizard_tint': ('hat_wizard_tint', 50, 23, 558, 292),
   'head': ('head', 148, 167, 361, 318),

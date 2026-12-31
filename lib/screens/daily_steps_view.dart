@@ -10,6 +10,7 @@ import '../players/players.dart';
 import '../settings/word_level.dart';
 import '../ui/chunky_button.dart';
 import '../ui/chunky_card.dart';
+import '../ui/gold_coin.dart';
 import '../ui/tokens.dart';
 import '../ui/wordler_scaffold.dart';
 
@@ -242,7 +243,7 @@ class DailyStartView extends ConsumerWidget {
                 ),
               ),
               if (at.coins > 0) ...[
-                const Icon(Icons.monetization_on, color: WColors.ink),
+                const GoldCoin(size: 24),
                 const SizedBox(width: 4),
                 Text('+${at.coins} extra', style: WText.bodyBold),
               ],

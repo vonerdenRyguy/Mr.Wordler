@@ -14,6 +14,7 @@ import '../village/village_rewards.dart';
 class PlanetBottom extends StatelessWidget {
   const PlanetBottom({super.key, 
     required this.goal,
+    this.open = true,
     required this.made,
     required this.onVisit,
     required this.onCarnival,
@@ -22,6 +23,9 @@ class PlanetBottom extends StatelessWidget {
   });
 
   final ({int reach, List<MagicWordDef> words, int built, bool reached})? goal;
+
+  /// Whether the goal's card shows; else only the buttons.
+  final bool open;
 
   /// Building words made so far.
   final Set<String> made;
@@ -72,7 +76,9 @@ class PlanetBottom extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Semantics(
+        _Folding(
+          open: open,
+          child: Semantics(
           button: true,
           label: '$title. $line',
           child: GestureDetector(
@@ -113,12 +119,40 @@ class PlanetBottom extends StatelessWidget {
               ),
             ),
           ),
+          ),
         ),
-        const SizedBox(height: WSize.gap2),
         buttons,
       ],
     );
   }
+}
+
+/// Folds its child down out of the way, and back up.
+class _Folding extends StatelessWidget {
+  const _Folding({required this.open, required this.child});
+
+  final bool open;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        ignoring: !open,
+        child: ExcludeSemantics(
+          excluding: !open,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: open ? 1 : 0),
+            duration: Duration(milliseconds: MediaQuery.of(context).disableAnimations ? 0 : 260),
+            curve: Curves.easeInOut,
+            builder: (_, t, child) => t == 0
+                ? const SizedBox.shrink()
+                : Opacity(
+                    opacity: t,
+                    child: Align(alignment: Alignment.topCenter, heightFactor: t, child: child),
+                  ),
+            child: Padding(padding: const EdgeInsets.only(bottom: WSize.gap2), child: child),
+          ),
+        ),
+      );
 }
 
 /// Down at the carnival: play there, or back up.
