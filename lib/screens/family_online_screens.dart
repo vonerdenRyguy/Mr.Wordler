@@ -18,6 +18,7 @@ import '../ui/tokens.dart';
 import '../ui/wordler_dialog.dart';
 import '../ui/wordler_scaffold.dart';
 import '../ui/loading_screen.dart';
+import 'name_dialog.dart';
 
 // Family online (spec-08): sign in, start or join a family with a code,
 // a grown-up's yes for every new member, and the account page. Reached from
@@ -585,6 +586,8 @@ class _FamilyCodeScreenState extends ConsumerState<FamilyCodeScreen> {
   Future<void> _create() async {
     final name = _name.text.trim();
     if (name.isEmpty) return;
+    await makeSureOfMyName(context, ref);
+    if (!mounted) return;
     setState(() => _busy = true);
     await _tryOnline(
       context,
@@ -744,6 +747,8 @@ class _JoinFamilyScreenState extends ConsumerState<JoinFamilyScreen> {
     final found = _found;
     final code = _foundCode;
     if (found == null || code == null) return;
+    await makeSureOfMyName(context, ref);
+    if (!mounted) return;
     setState(() => _busy = true);
     final ok = await _tryOnline(
       context,
@@ -1231,7 +1236,9 @@ class ApproveCard extends StatelessWidget {
           if (r.group == AgeGroup.adult) const _Tick('They can say yes to new members too'),
           const SizedBox(height: WSize.gap2),
           Text(
-            'There is no chat, and nobody outside the family can find ${r.name}. '
+            'You can all send each other messages and drawings'
+            '${r.group == AgeGroup.child ? ' (${r.name} can only type once a grown-up here turns typing on)' : ''}. '
+            'Nobody outside the family can find ${r.name}. '
             'You can remove them at any time.',
             style: WText.label.copyWith(fontSize: 15),
           ),

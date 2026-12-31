@@ -362,8 +362,7 @@ extension _Family on _InfiniteEstateBodyState {
         context,
         Builder(
           builder: (sheetContext) => JustMovedInCard(
-            // Someone who never named themselves shows as "Family" on the planet.
-            name: who.name == 'Family' ? 'Someone new' : who.name,
+            name: who.name,
             onHello: () {
               Navigator.of(sheetContext).pop();
               Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PlotScreen(uid: who.id)));

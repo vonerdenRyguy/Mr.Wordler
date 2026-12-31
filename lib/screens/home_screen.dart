@@ -18,6 +18,7 @@ import '../daily/word_of_the_day.dart';
 import '../daily/word_of_the_day_controller.dart';
 import '../game/word_landing.dart' show wordCheckProvider;
 import '../people/person_look.dart';
+import 'name_dialog.dart';
 import 'person_maker.dart';
 import '../online/family_online_controller.dart';
 import '../online/family_planet.dart';
@@ -212,6 +213,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     try {
       do {
         _tellAgain = false;
+        await _nameForFamily();
         await _tellNeighbours();
         await _tellRoads();
         await _tellClouds();
@@ -887,41 +889,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     if (mounted) unawaited(ref.read(familyOnlineProvider.notifier).syncLook(look.code));
   }
 
-  Future<String?> _renameMe() async {
-    final players = ref.read(playersProvider.notifier);
-    final me = ref.read(playersProvider).current;
-    final controller = TextEditingController(text: me.name == 'Me' ? '' : me.name);
-    final name = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Your name'),
-        content: TextField(
-          key: const ValueKey('me-name-field'),
-          controller: controller,
-          autofocus: true,
-          maxLength: 12,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(hintText: 'First name'),
-          onSubmitted: (v) => Navigator.of(ctx).pop(v),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
-          TextButton(
-            key: const ValueKey('me-name-save'),
-            onPressed: () => Navigator.of(ctx).pop(controller.text),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-    final clean = name?.trim() ?? '';
-    if (clean.isEmpty || clean == me.name || !mounted) return null;
-    await players.update(me.id, name: clean);
-    if (!mounted) return clean;
-    if (ref.read(familyOnlineProvider).family != null) {
-      await ref.read(familyOnlineProvider.notifier).syncMe(currentMemberInfo(ref));
-    }
-    return clean;
+  Future<String?> _renameMe({bool must = false}) => askMyName(context, ref, must: must);
+
+  // Somebody in an online family who never gave a name: everyone else sees a
+  // dock with no name on it. Asked once each time the app is opened.
+  bool _nameAsked = false;
+
+  Future<void> _nameForFamily() async {
+    final settings = ref.read(settingsProvider);
+    if (_nameAsked || !mounted || !_onTop || !settings.loaded || !settings.homeIntroSeen) return;
+    final online = ref.read(familyOnlineProvider);
+    if (online.stage != OnlineStage.member || online.me == null || !isDefaultPlayerName(online.me!.name)) return;
+    if (!isDefaultPlayerName(ref.read(playersProvider).current.name)) return;
+    _nameAsked = true;
+    await askMyName(context, ref, must: true);
   }
 
   // From an island's list: the village, at your letters in that region (or
@@ -1432,21 +1413,11 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
   /// How tall what is under the planet came out.
   double? _under;
 
-  // A ! over the buildings where a villager waits: only to be seen here.
-  List<TownNeed> _needsOn(PlanetData data, Map<String, String> asks) => [
-        for (final v in data.villages)
-          if (v.slot == data.mySlot)
-            for (final e in asks.entries)
-              if (v.buildingRuns.indexWhere((r) => r.word == e.value) case final run when run >= 0)
-                (run: run, label: '', who: null, onTap: null),
-      ];
-
   @override
   Widget build(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
     final reduce = ref.watch(settingsProvider.select((s) => s.reduceMotion));
     final turns = ref.watch(homePlanetTurnsProvider);
-    final asks = ref.watch(openAsksProvider);
     final scale = MediaQuery.textScalerOf(context).scale(1);
     return LayoutBuilder(builder: (context, constraints) {
       // The planet's picture runs to the edges; its middle sits between the
@@ -1477,7 +1448,6 @@ class _PlayPageState extends ConsumerState<_PlayPage> {
                       isHushed: data.isHushed,
                       reduceMotion: reduce,
                       turning: turns,
-                      needs: _needsOn(data, asks),
                       onTap: () {
                         playSfx(context, Sfx.tap);
                         widget.onPlanet();

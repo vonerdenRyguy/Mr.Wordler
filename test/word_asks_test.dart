@@ -73,6 +73,25 @@ void main() {
     expect(again.read(wordAsksProvider)!.by, open);
   });
 
+  test('one ! a day: after going to see somebody there is none until tomorrow', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    final c = ProviderContainer(), now = DateTime.now();
+    addTearDown(c.dispose);
+    final asks = c.read(wordAsksProvider.notifier);
+    await asks.handOutToday(['v1', 'v2', 'v3'], ['MILL', 'DOCK', 'HUT'], now);
+    WordAsks state() => c.read(wordAsksProvider)!;
+    expect(state().mayMark(now), isTrue);
+    await asks.wentToSee(now);
+    expect(state().mayMark(now), isFalse);
+    expect(c.read(openAsksProvider), hasLength(3), reason: 'they still wait, only quietly');
+    // Somebody new moving in doesn't bring it back; the next day does.
+    await asks.handOutToday(['v1', 'v2', 'v3', 'v4'], ['MILL', 'DOCK', 'HUT', 'BARN'], now);
+    expect(state().mayMark(now), isFalse);
+    expect(WordAsks.fromJson(state().toJson()).mayMark(now), isFalse);
+    expect(state().mayMark(now.add(const Duration(days: 1, hours: 2))), isTrue);
+  });
+
   test('they stand by the building until helped, then go about again', () {
     final cells = [for (var i = 0; i < 6; i++) 440 * kPlanetBoard + 245 + i];
     final v = GlobeVillage(

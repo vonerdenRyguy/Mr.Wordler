@@ -209,6 +209,8 @@ extension _Planet on _InfiniteEstateBodyState {
                 helper: _helper,
                 news: _restoring ? null : townNews,
                 teller: _tellerNow(),
+                // One thing at a time: their news first, then one ! a day.
+                needMarks: _teller == null && (ref.read(wordAsksProvider)?.mayMark(DateTime.now()) ?? false) ? 1 : 0,
                 needs: [
                   if (!_planetBusy && _placing == null)
                     for (final a in _openAsks())

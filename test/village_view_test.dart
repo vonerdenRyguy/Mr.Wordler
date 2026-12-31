@@ -5,9 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart' hide ChangeNotifierProvi
 import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/letterra/tiny_town.dart';
 import 'package:namer_app/letterra/street.dart';
+import 'package:namer_app/daily/today_list.dart';
 import 'package:namer_app/dictionary/definition_service.dart';
 import 'package:namer_app/game/grid_board_widget.dart';
 import 'package:namer_app/game/grid_providers.dart';
+import 'package:namer_app/game/tile_location.dart';
 import 'package:namer_app/game/word_landing.dart';
 import 'package:namer_app/screens/present_widgets.dart';
 import 'package:namer_app/letterra/globe_painter.dart';
@@ -213,6 +215,33 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(identical(painter(tester).villages, data), isTrue);
   });
+
+  for (final before in [true, false]) {
+    testWidgets('LET, ${before ? 'spelled before: no XP and not in today\'s list' : 'never spelled: XP, and it counts today'}', (tester) async {
+      final prefs = await SharedPreferences.getInstance();
+      const key = 'infiniteEstateVillageSave';
+      final save = jsonDecode(prefs.getString(key)!) as Map<String, dynamic>;
+      final board = List<String?>.filled(_size * _size, null);
+      'WELL'.split('').asMap().forEach((i, l) => board[_idx(_mid, _mid - 2 + i)] = l);
+      await prefs.setString(
+          key,
+          jsonEncode(save
+            ..['boardCells'] = board
+            ..['rackCells'] = 'LTEEEEEEEE'.split('')
+            ..['everWords'] = ['WELL', if (before) 'LET']));
+      await openVillage(tester);
+      final app = ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
+      final game = ProviderScope.containerOf(tester.element(find.byType(GridBoardView))).read(gridGameControllerProvider.notifier);
+      final xp = app.read(portfolioProvider).totalXp;
+      // Down through WELL's E, on two fresh squares.
+      final well = game.state.boardCells.indexWhere((l) => l == 'E');
+      game.moveTile(const TileLocation(TileZone.rack, 0), TileLocation(TileZone.board, well - _size));
+      game.moveTile(const TileLocation(TileZone.rack, 1), TileLocation(TileZone.board, well + _size));
+      await tester.pumpAndSettle();
+      expect(app.read(portfolioProvider).totalXp - xp, before ? 0 : 5 + 2 * 3);
+      expect(app.read(todayListProvider).words, before ? isEmpty : ['LET']);
+    });
+  }
 
   testWidgets('a new building pays once, also when its moment is closed by Back, and Words is as it was', (tester) async {
     final prefs = await SharedPreferences.getInstance();

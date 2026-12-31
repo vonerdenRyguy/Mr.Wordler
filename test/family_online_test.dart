@@ -462,9 +462,15 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Ask to join'));
+      await tester.pumpAndSettle();
+      // A name first: it is what the family sees.
+      expect((await tester.runAsync(() => _latest(nana, family.id)))!.requests, isEmpty);
+      await tester.enterText(find.byKey(const ValueKey('me-name-field')), 'Sam');
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('me-name-save')));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      expect((await tester.runAsync(() => _latest(nana, family.id)))!.requests, hasLength(1));
+      expect((await tester.runAsync(() => _latest(nana, family.id)))!.requests.single.name, 'Sam');
     });
 
     testWidgets('before signing in: what is shared, messages and drawings too', (tester) async {

@@ -143,6 +143,12 @@ void main() {
     expect(find.text('Who are you?'), findsOneWidget);
     await tester.pageBack();
     await run(tester, 1);
+    // Nobody starts without a name, whichever way they leave the page.
+    expect(find.text("What's your name?"), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('me-name-field')), 'Ada');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('me-name-save')));
+    await run(tester, 1);
     expect(find.byType(OpeningStory), findsNothing);
     expect(find.text('Welcome to Letterra!'), findsOneWidget);
     await tester.tap(find.text('Skip'));

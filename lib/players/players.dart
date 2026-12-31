@@ -23,8 +23,13 @@ const kMaxPlayers = 6;
 /// The name a phone's first player has until they pick one.
 const kDefaultPlayerName = 'Me';
 
-/// Whether [name] is no real name: empty, or the first player's default "Me".
-bool isDefaultPlayerName(String name) => name.trim().isEmpty || name.trim() == kDefaultPlayerName;
+/// Who a family member is to the others while they have no name yet.
+const kNoNameYet = 'Someone new';
+
+/// Whether [name] is no real name: empty, the first player's default "Me", or
+/// what others see instead of it.
+bool isDefaultPlayerName(String name) =>
+    const {'', kDefaultPlayerName, kNoNameYet}.contains(name.trim());
 
 /// The name on a harbor's tag (Sprint 1: tags read "Me" on every phone).
 /// The player's own name; else the name the online family knows them by

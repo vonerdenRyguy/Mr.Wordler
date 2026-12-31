@@ -99,13 +99,13 @@ int lengthBonus(int length) => switch (length) {
       _ => 20,
     };
 
-/// XP earned for placing [run].
-///
-/// Returns 0 if no cell in [run] is new (all positions already in [everUsed]).
+/// XP earned for placing [run]: only a word never spelled before pays, on any
+/// squares (Ryan, 2026-12-31: the same word again must not count twice).
 ///
 /// Rules (spec-15):
+///   • 0 if [run.word] was spelled before (in [everWords]).
+///   • +5 for the new word.
 ///   • 3 XP per letter on a never-used square.
-///   • +5 if [run.word] has never been spelled before (not in [everWords]).
 ///   • +2 for each J, K, Q, V, X, Z in the word (regardless of new/old square).
 ///   • The total is doubled when any run cell overlaps a golden square OR
 ///     [hasGoldenLetter] is true.
@@ -121,15 +121,10 @@ int xpFor({
   required Set<int> goldenCells,
   required bool hasGoldenLetter,
 }) {
-  // Count new cells (cells not previously used).
-  final newCells =
-      run.positions.where((p) => !everUsed.contains(p)).length;
-  if (newCells == 0) return 0; // no XP for all-used squares
+  if (everWords.contains(run.word)) return 0;
 
-  var xp = newCells * 3;
-
-  // Word discovery bonus.
-  if (!everWords.contains(run.word)) xp += 5;
+  // The new word itself, and its letters on squares not used before.
+  var xp = 5 + run.positions.where((p) => !everUsed.contains(p)).length * 3;
 
   // Rare-letter bonus.
   for (final letter in run.word.split('')) {

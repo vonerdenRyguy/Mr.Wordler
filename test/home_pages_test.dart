@@ -139,6 +139,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('person-rename')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('me-name-field')), 'Ryan');
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('me-name-save')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('person-done')));

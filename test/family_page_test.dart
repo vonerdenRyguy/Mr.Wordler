@@ -183,6 +183,31 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('somebody in the family with no name has to give one, and the family gets it', (tester) async {
+    await family(tester, more: () async {
+      await f.members[0].updateMe(f.id, const MemberInfo(name: 'Me', colorIndex: 0, level: WordLevel.wordsmith));
+    });
+    await pumpHome(tester);
+    final box = find.byKey(const ValueKey('me-name-field')), save = find.byKey(const ValueKey('me-name-save'));
+    expect(find.text("What's your name?"), findsOneWidget);
+    // No way round it: not Back, not beside it, not "Me".
+    await tester.binding.handlePopRoute();
+    await tester.tapAt(const Offset(5, 5));
+    await tester.enterText(box, ' Me ');
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(box, findsOneWidget);
+    await tester.enterText(box, 'Brock');
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(box, findsNothing);
+    final app = ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
+    expect(app.read(familyOnlineProvider).me!.name, 'Brock');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the mountain, one thing to do and three pictures; no lists', (tester) async {
     await family(tester, more: () async {
       await changeDay(1, FamilyDay(found: {f.uid(1): [0, 2]}, guesses: {f.uid(1): 1}));

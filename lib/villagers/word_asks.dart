@@ -87,7 +87,7 @@ bool usedUp(String building, int round, int done) =>
 
 @immutable
 class WordAsks {
-  const WordAsks({this.day, this.by = const {}, this.round = 0, this.roundDone, this.start = const {}});
+  const WordAsks({this.day, this.by = const {}, this.round = 0, this.roundDone, this.start = const {}, this.marked});
   final String? day;
 
   /// Villager id to building word.
@@ -108,6 +108,17 @@ class WordAsks {
   /// [kRoundGap] after.
   final DateTime? roundDone;
 
+  /// The last day you went to see somebody who waited. From then on nobody
+  /// has a ! over them until tomorrow: they only stand by their building
+  /// (Ryan, 2026-12-31: three or four a visit felt like chores).
+  final String? marked;
+
+  /// Whether one ! may still ask for you on [now]'s day.
+  bool mayMark(DateTime now) => marked != dailyDateKey(now);
+
+  WordAsks markedOn(DateTime now) =>
+      WordAsks(day: day, by: by, round: round, roundDone: roundDone, start: start, marked: dailyDateKey(now));
+
   /// When the next round starts, or null if there is none to wait for.
   DateTime? get nextRoundAt => roundDone == null || round + 1 >= kAskRounds ? null : roundDone!.add(kRoundGap);
 
@@ -117,6 +128,7 @@ class WordAsks {
         if (round > 0) 'round': round,
         if (roundDone != null) 'roundDone': roundDone!.millisecondsSinceEpoch,
         if (start.isNotEmpty) 'start': start,
+        if (marked != null) 'marked': marked!,
       };
 
   factory WordAsks.fromJson(Map<String, dynamic> j) => WordAsks(
@@ -133,6 +145,7 @@ class WordAsks {
             for (final e in m.entries)
               if (e.value is int) '${e.key}': e.value as int,
         },
+        marked: j['marked'] is String ? j['marked'] as String : null,
       );
 }
 
@@ -171,7 +184,7 @@ WordAsks nextAsks({
   final starts = {for (final b in by.values) b: start[b] ?? (had.containsValue(b) ? 0 : done(b))};
   final next = WordAsks(day: today, by: by, round: r, start: starts);
   if (roundDone == null && by.isNotEmpty && by.values.every((b) => !next.waiting(b, done(b)))) roundDone = now;
-  return WordAsks(day: today, by: by, round: r, roundDone: roundDone, start: starts);
+  return WordAsks(day: today, by: by, round: r, roundDone: roundDone, start: starts, marked: was.marked);
 }
 
 /// Saved per player as `wordAsksData`; null until it is read.
@@ -231,6 +244,14 @@ class WordAsksController extends SavedController<WordAsks?> {
       return;
     }
     await change(next);
+  }
+
+  /// You went to see somebody who waited: no more ! today.
+  Future<void> wentToSee(DateTime now) async {
+    await ready;
+    final s = state;
+    if (!mounted || s == null || !s.mayMark(now)) return;
+    await change(s.markedOn(now));
   }
 
   // Looks again when the next round is due (or just after midnight).
