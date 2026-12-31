@@ -481,6 +481,9 @@ class TownLife {
   /// The hour of the day, for good mornings and good nights.
   int Function() hourNow = () => DateTime.now().hour;
 
+  /// What day it is, for the lines of special days.
+  DateTime today = DateTime.now();
+
   // Quiet until the next line, and every line said this visit.
   double _quiet = 3.5;
   final _said = <String>{}, _scenes = <String>{};
@@ -571,6 +574,7 @@ class TownLife {
     _alone = 0;
     final w = ready[_talkRnd.nextInt(ready.length)];
     final t = _thing(w._where);
+    final piece = _pieces[w._where];
     final near = t != null && (w.at - _standAt(w, w._where)).distance < 2.2;
     final others = _others(w);
     final line = _talkRnd.nextBool() || isKid(w.folk.id)
@@ -581,8 +585,13 @@ class TownLife {
           TalkFacts(
             name: w.folk.name,
             id: w.folk.id,
-            place: near ? (t.block != null ? 'house' : t.pic) : null,
+            place: near
+                ? (t.block != null ? 'house' : t.pic)
+                : piece != null && (w.at - piece.at).distance < 2.2
+                    ? piece.what
+                    : null,
             hour: hourNow(),
+            day: today,
             wish: w.folk.wish,
             best: w.folk.best,
             visitor: w.folk.harbor != null,
