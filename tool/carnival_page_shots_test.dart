@@ -30,6 +30,7 @@ void main() {
     ('waiting', Size(411, 891), 1.15, true, true),
     ('alone', Size(411, 891), 1.15, false, false),
     ('small', Size(360, 640), 1.0, true, true),
+    ('bottle', Size(411, 823), 1.15, true, true), // (A53, three buttons at the bottom)
     ('big', Size(411, 891), 1.6, true, true),
   ]) {
     testWidgets(name, (tester) async {
@@ -47,7 +48,14 @@ void main() {
           builder: (context, child) => MediaQuery(
               data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(text), padding: const EdgeInsets.only(top: 24)), child: child!),
           home: Scaffold(
-            body: FairIsland(prizesUsed: wait ? 2 : 0, prizesPerDay: 3, onGame: (_) {}, cards: [
+            body: FairIsland(prizesUsed: wait ? 2 : 0, prizesPerDay: 3, onGame: (_) {}, going: [
+              if (name == 'bottle')
+                Container(
+                    height: 78,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: WColors.card, borderRadius: BorderRadius.circular(20)),
+                    child: const Text('A bottle from Ryan', style: WText.bodyBold)),
+            ], cards: [
               card('tug', 'Tug of Words', 'Spell words to pull the rope.', WColors.coralTint, game: FairGame.tug),
               card('skelter', 'Helter Skelter', wait ? 'Turn CHOP into CHIP.' : 'Change one letter at a time.', WColors.lilacTint,
                   game: FairGame.slide, waiting: wait ? 1 : 0),

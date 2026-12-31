@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -22,7 +24,7 @@ class FairIsland extends StatelessWidget {
     this.going = const [],
   });
 
-  final List<Widget> cards;
+  final List<FairCard> cards;
   final int prizesUsed;
   final int prizesPerDay;
 
@@ -35,6 +37,8 @@ class FairIsland extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tiles = _roomy(context);
+    // The games come first: with little room the pictures and the raft shrink.
+    final tight = going.isNotEmpty || MediaQuery.sizeOf(context).height < 700;
     return CarnivalSea(
       horizon: 0.3,
       child: SafeArea(
@@ -50,7 +54,7 @@ class FairIsland extends StatelessWidget {
               ),
             ),
             ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: box.maxHeight * 0.72),
+              constraints: BoxConstraints(maxHeight: math.max(box.maxHeight * 0.72, box.maxHeight - 76 - 96)),
               child: SingleChildScrollView(
                 key: const ValueKey('fair-scroll'),
                 padding: const EdgeInsets.fromLTRB(WSize.screenPadding, 8, WSize.screenPadding, 12),
@@ -61,13 +65,13 @@ class FairIsland extends StatelessWidget {
                   for (var i = 0; i < cards.length; i += tiles ? 2 : 1) ...[
                     if (i > 0) const SizedBox(height: WSize.gap2),
                     if (!tiles)
-                      cards[i]
+                      cards[i]._sized(tight)
                     else
                       IntrinsicHeight(
                         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          Expanded(child: cards[i]),
+                          Expanded(child: cards[i]._sized(tight)),
                           const SizedBox(width: WSize.gap2),
-                          Expanded(child: i + 1 < cards.length ? cards[i + 1] : const SizedBox()),
+                          Expanded(child: i + 1 < cards.length ? cards[i + 1]._sized(tight) : const SizedBox()),
                         ]),
                       ),
                   ],
@@ -101,6 +105,7 @@ class FairCard extends StatelessWidget {
     required this.onTap,
     this.button = 'Play',
     this.waiting = 0,
+    this.tight = false,
   });
 
   /// Short id for keys: tug, skelter...
@@ -116,6 +121,13 @@ class FairCard extends StatelessWidget {
   final Color color;
   final String button;
   final int waiting;
+
+  /// Little room: a smaller picture.
+  final bool tight;
+
+  FairCard _sized(bool tight) => FairCard(
+      key: key, id: id, title: title, line: line, picture: picture, art: art, color: color, button: button,
+      waiting: waiting, tight: tight, onPlay: onPlay, onTap: onTap);
   final VoidCallback onPlay;
 
   /// A tap anywhere else on it.
@@ -144,7 +156,7 @@ class FairCard extends StatelessWidget {
         style: WText.button.copyWith(fontSize: 18, color: yours || button == 'Look' ? WColors.ink : Colors.white),
       ),
     ));
-    final big = _roomy(context), short = MediaQuery.sizeOf(context).height < 700;
+    final big = _roomy(context);
     return Semantics(
       button: true,
       label: '$title. $line ${yours ? 'Your turn!' : button}',
@@ -157,7 +169,7 @@ class FairCard extends StatelessWidget {
         child: big
               ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Container(
-                    height: short ? 72 : 96,
+                    height: tight ? 70 : 96,
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(14)),
                     child: art == null

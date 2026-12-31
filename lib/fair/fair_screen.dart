@@ -856,7 +856,7 @@ class _FairScreenState extends ConsumerState<FairScreen> {
     );
   }
 
-  Widget _playCard(PlayKind kind) {
+  FairCard _playCard(PlayKind kind) {
     final hen = kind == PlayKind.hen, table = ref.watch(playTableProvider);
     final waits = [for (final t in ref.watch(playWaitingProvider)) if (t.kind == kind) t];
     final first = waits.firstOrNull;
