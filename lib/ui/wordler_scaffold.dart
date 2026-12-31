@@ -67,6 +67,7 @@ class WordlerScaffold extends StatelessWidget {
                             ),
                           ),
                         ),
+                        if (actions.isNotEmpty) const SizedBox(width: WSize.gap3),
                         ...actions,
                         // As wide as the arrow, so the title is truly centered.
                         if (fair && actions.isEmpty) const SizedBox(width: 48 + WSize.gap3),
