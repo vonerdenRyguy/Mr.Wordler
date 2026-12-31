@@ -182,7 +182,7 @@ Widget card(int hearts, {required bool done}) {
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             fact('swing', 'Loves\nswinging'),
             fact('', 'Best friend\nOtto', friend: otto),
-            fact(done ? 'cherry' : 'carrot', done ? 'Bakes for\neveryone' : 'Wants\na food word'),
+            fact(done ? 'egg' : 'carrot', done ? 'Bakes for\neveryone' : 'Wants\na food word'),
           ]),
           const SizedBox(height: 16),
           Container(

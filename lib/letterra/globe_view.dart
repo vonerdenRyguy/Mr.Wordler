@@ -674,7 +674,10 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
           if (_helperIn(v) case final life?)
             v.slot: life
           else if (widget.folk[v.slot] case final who? when who.isNotEmpty)
-            v.slot: _lifeOf(v, who)..waitAt(v.slot == widget.focusSlot ? _waiting(v) : const {}),
+            v.slot: _lifeOf(v, who)
+              ..waitAt(v.slot == widget.focusSlot ? _waiting(v) : const {})
+              // One bubble at a time: nobody chats while the news waits.
+              ..talks = v.slot != widget.focusSlot || widget.teller == null,
       };
 
   // Who stands by which of the town's things until you have helped them.
