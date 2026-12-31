@@ -6,6 +6,7 @@ import '../fair/big_balloon.dart' show Balloon, BalloonLink;
 import '../fair/helter_skelter.dart' show Slide, SlideStep;
 import '../fair/picture_post.dart' show kPostTries;
 import '../settings/word_level.dart' show WordLevel;
+import '../villagers/planet_news.dart' show NewsWeek;
 import 'family_online_models.dart';
 
 // An in-memory family server for tests: several FakeFamilyBackends (one
@@ -30,6 +31,7 @@ class _FakeFamily {
   final Map<int, Map<String, OnlinePondPick>> ponds = {};
   final Map<String, Slide> slides = {};
   Balloon? balloon;
+  final Map<String, NewsWeek> news = {};
   final Map<String, int> slots = {};
   final Map<String, FamilyLand> lands = {};
   final Map<String, Road> roads = {};
@@ -653,6 +655,44 @@ class FakeFamilyBackend implements FamilyBackend {
     f.balloon = next;
     server._changed();
     return true;
+  }
+
+  // ---- Planet News (spec-46), following firebase/firestore.rules ----
+
+  @override
+  Stream<NewsWeek?> watchNews(String familyId, String saturday) async* {
+    final uid = _uid;
+    bool inside() => server._families[familyId]?.members.containsKey(uid) ?? false;
+    if (!inside()) return;
+    yield server._families[familyId]!.news[saturday];
+    await for (final _ in server._changes.stream) {
+      if (!inside()) return;
+      yield server._families[familyId]!.news[saturday];
+    }
+  }
+
+  @override
+  Future<NewsWeek?> changeNews(String familyId, String saturday, NewsWeek? Function(NewsWeek? current) change) async {
+    server._check();
+    final f = _family(familyId);
+    if (!f.members.containsKey(_uid)) throw StateError('not a member');
+    final old = f.news[saturday], next = change(old);
+    if (next == null) return old;
+    final had = old?.votes ?? const <String, String>{};
+    final mineOnly = next.votes.length <= had.length + 1 &&
+        had.entries.every((e) => next.votes[e.key] == e.value) &&
+        next.votes.keys.every((k) => had.containsKey(k) || k == _uid);
+    if (!mineOnly || (old != null && !next.sameStory(old)) || (old != null && next.votes.length == had.length)) {
+      throw StateError('not an allowed change of the news');
+    }
+    f.news[saturday] = next;
+    server._changed();
+    return next;
+  }
+
+  @override
+  Future<void> cleanUpNews(String familyId, String saturday) async {
+    _family(familyId).news.removeWhere((day, _) => day.compareTo(saturday) < 0);
   }
 
   @override

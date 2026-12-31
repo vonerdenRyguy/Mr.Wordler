@@ -80,6 +80,9 @@ class NewsStay {
 
   NewsEnd get ending => newsStoryById(story).end(end);
 
+  /// How it is going: "The egg is still mayor."
+  String get said => _fill(ending.later, word: word);
+
   @override
   bool operator ==(Object other) => other is NewsStay && other.story == story && other.end == end && other.word == word;
   @override
@@ -95,7 +98,7 @@ class NewsStay {
 
 /// What you remember of the shows. Saved with the villagers (TownNotes).
 class PlanetNewsMemory {
-  const PlanetNewsMemory({this.on, this.left, this.seen = const {}, this.told = const [], this.stays = const []});
+  const PlanetNewsMemory({this.on, this.left, this.seen = const {}, this.told = const [], this.stays = const [], this.unsent});
 
   /// The Saturday of the last show you watched to the end, and of one you left
   /// halfway: that one waits behind other news.
@@ -110,8 +113,12 @@ class PlanetNewsMemory {
   /// What came of the last one.
   final List<NewsStay> stays;
 
-  PlanetNewsMemory leaving(String saturday) => PlanetNewsMemory(on: on, left: saturday, seen: seen, told: told, stays: stays);
-  PlanetNewsMemory staying(List<NewsStay> stays) => PlanetNewsMemory(on: on, left: left, seen: seen, told: told, stays: stays);
+  /// Your own vote, while it hasn't reached the family (no internet).
+  final NewsWeek? unsent;
+
+  PlanetNewsMemory leaving(String saturday) => PlanetNewsMemory(on: on, left: saturday, seen: seen, told: told, stays: stays, unsent: unsent);
+  PlanetNewsMemory staying(List<NewsStay> stays, {NewsWeek? unsent}) =>
+      PlanetNewsMemory(on: on, left: left, seen: seen, told: told, stays: stays, unsent: unsent);
 
   Map<String, dynamic> toJson() => {
         if (on != null) 'on': on,
@@ -119,6 +126,7 @@ class PlanetNewsMemory {
         'seen': {for (final e in seen.entries) e.key: e.value.toJson()},
         'told': told,
         'stays': [for (final s in stays) s.toJson()],
+        if (unsent case final week?) 'unsent': {'on': week.on, ...week.toJson()},
       };
 
   static PlanetNewsMemory? fromJson(Object? raw) {
@@ -133,6 +141,7 @@ class PlanetNewsMemory {
           for (final s in raw['stays'] as List)
             if (NewsStay.fromJson(s) case final stay?) stay,
         ],
+        unsent: switch (raw['unsent']) { {'on': final String on} && final week => NewsWeek.fromJson(on, week), _ => null },
       );
     } catch (_) {
       return null;
@@ -164,6 +173,10 @@ class NewsWeek {
   }
 
   List<NewsStay> get stays => [for (final e in leading) NewsStay(story: story, end: e, word: word)];
+
+  /// The same story, before anybody voted.
+  NewsWeek get blank => NewsWeek(on: on, story: story, word: word, who: who);
+  bool sameStory(NewsWeek other) => on == other.on && story == other.story && word == other.word;
 
   Map<String, dynamic> toJson() => {'story': story, 'word': word, 'who': who, 'votes': votes};
 
@@ -261,7 +274,7 @@ class PlanetNews {
   }
 
   /// [memory] once it was watched to the end.
-  PlanetNewsMemory seen(NewsWeek now) => after.staying(now.stays);
+  PlanetNewsMemory seen(NewsWeek now, {NewsWeek? unsent}) => after.staying(now.stays, unsent: unsent);
 }
 
 const _uncounted = {

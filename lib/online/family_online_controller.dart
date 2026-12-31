@@ -19,6 +19,7 @@ import '../fair/tug_of_words.dart' show TugGame, TugPlay;
 import '../fair/word_bridge.dart' show BridgeGame;
 import '../game/word_runs.dart' show WordRun;
 import '../util/saved_state.dart';
+import '../villagers/planet_news.dart' show NewsWeek, newsSaturday;
 import 'family_online_models.dart';
 import 'firebase_family_backend.dart';
 import 'helping.dart';
@@ -70,6 +71,7 @@ class FamilyOnlineState {
     this.pond = const {},
     this.slides = const [],
     this.balloon,
+    this.news,
     this.slots,
     this.lands = const {},
     this.roads = const [],
@@ -129,6 +131,10 @@ class FamilyOnlineState {
 
   /// The family's Big Balloon (spec-29), or null until one is started.
   final Balloon? balloon;
+
+  /// The story and the votes of the last Saturday's Planet News (spec-46), or
+  /// null until somebody in the family has watched it.
+  final NewsWeek? news;
 
   /// Everyone's harbor (spec-19), once it has loaded.
   final Map<String, int>? slots;
@@ -199,6 +205,7 @@ class FamilyOnlineState {
     Map<String, OnlinePondPick>? pond,
     List<Slide>? slides,
     Balloon? balloon,
+    NewsWeek? news,
     Map<String, int>? slots,
     Map<String, FamilyLand>? lands,
     List<Road>? roads,
@@ -230,6 +237,7 @@ class FamilyOnlineState {
         pond: clearFamily ? const {} : (pond ?? this.pond),
         slides: clearFamily ? const [] : (slides ?? this.slides),
         balloon: clearFamily ? null : (balloon ?? this.balloon),
+        news: clearFamily ? null : (news ?? this.news),
         slots: clearFamily ? null : (slots ?? this.slots),
         lands: clearFamily ? const {} : (lands ?? this.lands),
         roads: clearFamily ? const [] : (roads ?? this.roads),
@@ -262,6 +270,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
   StreamSubscription<Map<String, OnlinePondPick>>? _pondSub;
   StreamSubscription<List<Slide>>? _slidesSub;
   StreamSubscription<Balloon?>? _balloonSub;
+  StreamSubscription<NewsWeek?>? _newsSub;
   StreamSubscription<List<FamilyNote>>? _bottlesSub;
   StreamSubscription<Map<String, int>>? _slotsSub;
   StreamSubscription<Map<String, FamilyLand>>? _landsSub;
@@ -470,6 +479,8 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _slidesSub = null;
     unawaited(_balloonSub?.cancel());
     _balloonSub = null;
+    unawaited(_newsSub?.cancel());
+    _newsSub = null;
     unawaited(_daySub?.cancel());
     _daySub = null;
     unawaited(_notesSub?.cancel());
@@ -532,6 +543,12 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _balloonSub = _backend!.watchBalloon(fid).listen((balloon) {
       if (mounted && _dayKey == key && balloon != null) state = state.copyWith(balloon: balloon);
     }, onError: (Object _) {});
+    // Planet News (spec-46): the last Saturday's; older ones go.
+    final saturday = newsSaturday(_clock());
+    _newsSub = _backend!.watchNews(fid, saturday).listen((news) {
+      if (mounted && _dayKey == key && news != null) state = state.copyWith(news: news);
+    }, onError: (Object _) {});
+    unawaited(_backend!.cleanUpNews(fid, saturday).catchError((Object _) {}));
   }
 
   // ---- One planet (spec-19) ----
@@ -1695,6 +1712,34 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     }
   }
 
+  /// The family's story for Planet News (spec-46): [mine] when nobody has
+  /// picked one yet, else theirs. Null: no family, or no internet.
+  Future<NewsWeek?> claimNews(NewsWeek mine) => _changeNews(mine.on, (now) => now == null ? mine.blank : null);
+
+  /// Your vote on how [week] ends, `a` or `b`. Only the first one counts. Null
+  /// when it didn't arrive.
+  Future<NewsWeek?> voteNews(NewsWeek week, String end) {
+    final me = state.account?.uid;
+    if (me == null) return Future.value();
+    return _changeNews(week.on, (now) {
+      if (now == null) return week.blank.voting(me, end);
+      return now.votes.containsKey(me) || !now.sameStory(week) ? null : now.voting(me, end);
+    });
+  }
+
+  Future<NewsWeek?> _changeNews(String saturday, NewsWeek? Function(NewsWeek? now) change) async {
+    await _ready;
+    final fid = state.familyId;
+    if (!_inFamily || fid == null) return null;
+    try {
+      final now = await _backend!.changeNews(fid, saturday, change);
+      if (mounted && now != null && state.familyId == fid) state = state.copyWith(news: now);
+      return now;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// An opened Bottle Words: the family sees how it went (spec-26).
   Future<void> shareBottle(BottleResult result) async {
     await _ready;
@@ -1762,6 +1807,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _pondSub?.cancel();
     _slidesSub?.cancel();
     _balloonSub?.cancel();
+    _newsSub?.cancel();
     _slotsSub?.cancel();
     _landsSub?.cancel();
     _roadsSub?.cancel();

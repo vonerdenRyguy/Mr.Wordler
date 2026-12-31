@@ -7,7 +7,7 @@ import 'villager_figure.dart';
 import '../components/letter_generator.dart';
 import '../components/valid_word_check.dart' show initSpellCheck;
 import '../daily/daily_seed.dart';
-import '../dictionary/word_list.dart' show loadWordList;
+import '../dictionary/word_list.dart' show loadNotForKids, loadWordList;
 import '../daily/word_of_the_day.dart';
 import '../daily/today_list.dart';
 import '../daily/word_of_the_day_controller.dart';
@@ -57,6 +57,10 @@ import '../online/family_online_models.dart';
 import '../online/family_villages.dart';
 import 'decor_cards.dart';
 import 'planet_moments.dart';
+import 'planet_news_painter.dart' show NewsStayPainter;
+import 'planet_news_show.dart';
+import '../villagers/planet_news.dart';
+import '../villagers/planet_news_phone.dart';
 import '../letterra/light_words.dart';
 import 'lantern_screens.dart';
 import '../village/village_words.dart';
@@ -140,6 +144,7 @@ part 'village/decorate.dart';
 part 'village/family.dart';
 part 'village/letters.dart';
 part 'village/news.dart';
+part 'village/planet_news.dart';
 part 'village/people.dart';
 part 'village/pieces.dart';
 part 'village/planet.dart';
@@ -1117,6 +1122,9 @@ class _InfiniteEstateBodyState extends ConsumerState<_InfiniteEstateBody>
       setState(() {});
       unawaited(_claimClouds().then((_) => _lightLantern()));
     });
+    // Votes for how Planet News ends (spec-46).
+    ref.listen(familyOnlineProvider.select((s) => s.news), (_, __) => _countNewsVotes());
+    ref.listen(phoneNewsProvider, (_, __) => _countNewsVotes());
     // spec-19: the family's villages arriving or changing.
     ref.listen(familyOnlineProvider.select((s) => (s.stage, s.lands, s.slots, s.family?.members.length)), (_, __) {
       if (!_restoring) _applyFamily();

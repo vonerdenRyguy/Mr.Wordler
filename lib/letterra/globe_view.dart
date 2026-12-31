@@ -176,19 +176,20 @@ typedef TownNeed = ({int run, String label, String? who, VoidCallback? onTap});
 typedef TownTeller = ({int? run, int? home, String who, String label, Widget bubble, VoidCallback onTap});
 
 /// Something small standing by a building of your own village ([run], as in
-/// [TownNeed]): a present to open, or a keepsake. [spot] 0 is just right of
-/// the building, 1 just left, 2 further right... [build] makes it at a size.
-typedef TownGift = ({int run, int spot, String label, Widget Function(double size) build, VoidCallback? onTap});
+/// [TownNeed]) or by a home (its first square, [home]): a present to open, or a keepsake. [spot] 0 is just right of
+/// the building, 1 just left, 2 further right... [build] makes it at a size,
+/// [big] times that of a present.
+typedef TownGift = ({int? run, int? home, int spot, double big, String label, Widget Function(double size) build, VoidCallback? onTap});
 
 /// Where a [TownGift] at [spot] stands beside thing [i] of [town], or null
 /// when it is off screen or too small to see.
-Rect? giftRect(GlobeProjection proj, Size size, TinyTown town, int i, int spot) {
+Rect? giftRect(GlobeProjection proj, Size size, TinyTown town, int i, int spot, {double big = 1}) {
   final k = town.spread(proj);
   final s = standSpot(proj, size, town.place(town.standing(i, proj), k));
   if (s == null) return null;
   final grow = 1 + (TinyTown.farBig - 1) * town.far(proj);
   final tall = s.cell * k * town.things[i].size * grow;
-  final side = math.min(72.0, s.cell * k * 1.1 * grow);
+  final side = math.min(72.0 + 40 * (big - 1), s.cell * k * 1.1 * grow * big);
   if (side < 16) return null;
   final dir = spot.isEven ? 1 : -1, step = spot ~/ 2;
   // On the ground in front, off to one side, clear of the building's front.
@@ -602,9 +603,9 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
       if (v.slot != widget.focusSlot) continue;
       final town = TinyTown.of(v);
       for (final (n, g) in widget.gifts.indexed) {
-        final i = town.things.indexWhere((t) => t.run == g.run);
+        final i = town.things.indexWhere((t) => g.run != null ? t.run == g.run : t.block?.cell == g.home);
         if (i < 0) continue;
-        final rect = giftRect(proj, size, town, i, g.spot);
+        final rect = giftRect(proj, size, town, i, g.spot, big: g.big);
         if (rect == null) continue;
         final side = rect.width;
         final child = g.build(side);

@@ -25,6 +25,7 @@ import 'package:namer_app/online/family_online_models.dart';
 import 'package:namer_app/online/firebase_family_backend.dart';
 import 'package:namer_app/settings/word_level.dart';
 import 'package:namer_app/village/magic_word.dart' show kMagicWords;
+import 'package:namer_app/villagers/planet_news.dart' show NewsWeek;
 
 const _host = String.fromEnvironment('TEST_HOST', defaultValue: '10.0.2.2');
 const _authPort = 9099;
@@ -786,6 +787,35 @@ Future<void> run() async {
     final ok = await sam.backend.changeBalloon(fid, (c) => c != null && !c.done && c.weekKey != '2026-12-14' ? rollWeek(c, '2026-12-14', people: 3) : null);
     expectThat(ok, 'the week rolls');
     await seen(ryan.backend.watchBalloon(fid), (b) => b != null && b.weekKey == '2026-12-14' && b.carried == 1 && b.links.length == 1);
+  });
+
+  // ---- Planet News (spec-46) ----
+  const saturday = '2026-12-26';
+  DocumentReference<Map<String, dynamic>> newsDoc(Person who, [String day = saturday]) => who.db.doc('families/$fid/news/$day');
+  Map<String, Object?> show(String who, {String story = 'food', String word = 'EGG', Map<String, String> votes = const {}}) =>
+      {'story': story, 'word': word, 'who': who, 'votes': votes};
+  await refused('a show with a typed line', () => newsDoc(ryan).set({...show(ryan.uid), 'line': 'hi'}));
+  await refused('a show about a small-letter word', () => newsDoc(ryan).set(show(ryan.uid, word: 'egg')));
+  await refused('a show that already has somebody else\'s vote', () => newsDoc(ryan).set(show(ryan.uid, votes: {sam.uid: 'a'})));
+  await refused('a show on no day', () => newsDoc(ryan, 'soon').set(show(ryan.uid)));
+  await check('Ryan picks the story, Sam gets the same one, both vote, Leo sees it', () async {
+    final mine = NewsWeek(on: saturday, story: 'food', word: 'EGG', who: ryan.uid);
+    final first = await ryan.backend.changeNews(fid, saturday, (c) => c == null ? mine : null);
+    final second = await sam.backend.changeNews(fid, saturday, (c) => c == null ? NewsWeek(on: saturday, story: 'nothing') : null);
+    expectThat(first?.story == 'food' && second?.story == 'food' && second?.word == 'EGG', 'one story for everyone');
+    await ryan.backend.changeNews(fid, saturday, (c) => c!.voting(ryan.uid, 'a'));
+    await sam.backend.changeNews(fid, saturday, (c) => c!.voting(sam.uid, 'b'));
+    await seen(leo.backend.watchNews(fid, saturday), (w) => w != null && w.votes.length == 2 && w.count('a') == 1 && w.count('b') == 1);
+  });
+  await refused('a second vote', () => newsDoc(sam).update({'votes': {ryan.uid: 'a', sam.uid: 'a'}}));
+  await refused('a vote for somebody else', () => newsDoc(ryan).update({'votes': {ryan.uid: 'a', sam.uid: 'b', leo.uid: 'a'}}));
+  await refused('a vote for a third ending', () => newsDoc(leo).update({'votes': {ryan.uid: 'a', sam.uid: 'b', leo.uid: 'c'}}));
+  await refused('a vote that takes others away', () => newsDoc(leo).update({'votes': {leo.uid: 'a'}}));
+  await refused('another story once it is picked', () => newsDoc(leo).update({'story': 'nothing'}));
+  await check('old shows are cleaned up, this one stays', () async {
+    await newsDoc(leo, '2026-12-19').set(show(leo.uid, votes: {leo.uid: 'b'}));
+    await sam.backend.cleanUpNews(fid, saturday);
+    expectThat(!(await newsDoc(leo, '2026-12-19').get()).exists && (await newsDoc(leo).get()).exists, 'only the old one is gone');
   });
 
   // ---- Picture Post (spec-30) ----

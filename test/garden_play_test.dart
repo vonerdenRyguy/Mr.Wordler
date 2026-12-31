@@ -18,6 +18,9 @@ import 'package:namer_app/portfolio/portfolio_controller.dart';
 import 'package:namer_app/util/theme_notifier.dart';
 import 'package:namer_app/village/village_save.dart';
 import 'package:namer_app/villagers/garden_job.dart';
+import 'package:namer_app/villagers/planet_news.dart';
+import 'package:namer_app/villagers/planet_news_phone.dart';
+import 'package:namer_app/screens/planet_news_painter.dart' show NewsStayPainter;
 import 'package:namer_app/dictionary/word_list.dart';
 import 'package:namer_app/villagers/catch_up.dart';
 import 'package:namer_app/villagers/town_story.dart';
@@ -43,6 +46,7 @@ void main() {
   setUpAll(loadAppFonts);
   // (Loaded once and shared: begun inside one test, the next would wait forever.)
   setUpAll(loadWordList);
+  setUpAll(loadNotForKids);
   final shots = Platform.environment['SHOTS'] == '1';
 
   Future<void> wait(WidgetTester tester, [int times = 10]) async {
@@ -102,7 +106,7 @@ void main() {
         regionsDone: const {0, 1, 2, 3, 4, 5, 6, 7},
         villagers: VillagerBook([if (people) Villager(id: 'v3', name: 'Pip', cell: used.first, hearts: hearts, part: part, partner: couple ? 'v4' : null),
           for (final (i, n) in also.indexed) Villager(id: 'v${4 + i}', name: n, cell: used.last, hearts: couple ? hearts : 0, partner: couple ? 'v3' : null),
-        ], news ? const TownNotes() : const TownNotes(news: NewsMemory(on: '2999-01-01'))),
+        ], news ? const TownNotes() : const TownNotes(news: NewsMemory(on: '2999-01-01'), show: PlanetNewsMemory(on: '2999-01-01'))),
         cleared: FogMap.empty().clearAround(used.toList(), radius: 6).toBase64(),
       ).toJson()),
     });
@@ -172,11 +176,19 @@ void main() {
     await shot(tester, 'news-1');
     await tap(tester, find.byKey(const ValueKey('news-next')));
     await shot(tester, 'news-2');
-    await tap(tester, find.byKey(const ValueKey('news-next')));
+    // (Some days have a picture more, and some days they ask for something to
+    // do together instead of a gift.)
+    Finder choice(String id) => find.byKey(ValueKey('news-gift-$id'));
+    String? first() => ['flowers', 'picnic'].where((id) => choice(id).evaluate().isNotEmpty).firstOrNull;
+    for (var i = 0; i < 4 && first() == null; i++) {
+      await tap(tester, find.byKey(const ValueKey('news-next')));
+    }
+    await shot(tester, 'news-3');
     // The choice: a tap beside it goes nowhere.
     await tap(tester, find.byKey(const ValueKey('news-next')));
-    expect(find.byKey(const ValueKey('news-gift-flowers')), findsOneWidget);
-    await tap(tester, find.byKey(const ValueKey('news-gift-flowers')));
+    final gift = first();
+    expect(gift, isNotNull);
+    await tap(tester, choice(gift!));
     await tap(tester, find.byKey(const ValueKey('news-next')));
     await wait(tester);
     expect(find.byKey(const ValueKey('news-next')), findsNothing);
@@ -184,8 +196,63 @@ void main() {
     final host = tester.state(find.byWidgetPredicate((w) => '${w.runtimeType}' == '_InfiniteEstateBody')) as VillagerHost;
     final notes = host.villagerBook.value.notes;
     expect(notes.arePals('v3', 'v4'), isTrue);
-    expect(notes.news!.pick!.gift, 'flowers');
+    expect(notes.news!.pick!.gift, gift);
     expect(notes.news!.things, containsPair('GARDEN', 1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Planet News: left halfway it stays on, and pays nothing yet', (tester) async {
+    await open(tester, news: true, also: const ['Nova', 'Otto']);
+    await tester.tap(find.byKey(const ValueKey('home-build')));
+    await wait(tester);
+    await until(tester, find.text('Planet News is on!'));
+    final host = tester.state(find.byWidgetPredicate((w) => '${w.runtimeType}' == '_InfiniteEstateBody')) as VillagerHost;
+    PlanetNewsMemory? memory() => host.villagerBook.value.notes.show;
+    int coins() => app(tester).read(portfolioProvider).currency;
+    final before = coins(), saturday = newsSaturday(DateTime.now());
+    await tap(tester, find.byKey(const ValueKey('news-pill')));
+    await wait(tester);
+    expect(find.textContaining('This is Planet News.'), findsOneWidget);
+    await shot(tester, 'show-1');
+    await tap(tester, find.byKey(const ValueKey('news-close')));
+    await wait(tester);
+    expect((memory()?.on, memory()?.left, coins()), (null, saturday, before));
+  });
+
+  testWidgets('Planet News, watched to the end: it pays once, and what we decided stands in the village', (tester) async {
+    await open(tester, news: true, also: const ['Nova', 'Otto']);
+    await tester.tap(find.byKey(const ValueKey('home-build')));
+    await wait(tester);
+    await until(tester, find.text('Planet News is on!'));
+    final host = tester.state(find.byWidgetPredicate((w) => '${w.runtimeType}' == '_InfiniteEstateBody')) as VillagerHost;
+    int coins() => app(tester).read(portfolioProvider).currency;
+    final before = coins(), saturday = newsSaturday(DateTime.now());
+    await tap(tester, find.byKey(const ValueKey('news-pill')));
+    await wait(tester);
+    for (var i = 0; i < 12 && find.byKey(const ValueKey('news-gift-a')).evaluate().isEmpty; i++) {
+      await tap(tester, find.byKey(const ValueKey('news-next')));
+      if (i == 0) await shot(tester, 'show-flight');
+    }
+    await shot(tester, 'show-vote');
+    await tap(tester, find.byKey(const ValueKey('news-gift-b')));
+    await tap(tester, find.byKey(const ValueKey('news-next')));
+    await until(tester, find.text('Thanks for watching!'));
+    await shot(tester, 'show-thanks');
+    await tap(tester, find.text('Collect'));
+    await wait(tester, 20);
+    expect(coins(), before + kPlanetNewsCoins);
+    expect(find.byKey(const ValueKey('news-pill')), findsNothing);
+    final show = host.villagerBook.value.notes.show!;
+    expect((show.on, show.stays.single.end, show.unsent), (saturday, 'b', null));
+    expect(app(tester).read(phoneNewsProvider)!.votes.values, ['b']);
+    // It stands on the planet, and a tap says what it is.
+    await toPlanetFromWords(tester);
+    final stay = find.byWidgetPredicate((w) => w is CustomPaint && w.painter is NewsStayPainter);
+    await until(tester, stay);
+    await shot(tester, 'show-stays');
+    await tap(tester, stay);
+    expect(find.text('From Planet News'), findsOneWidget);
+    await shot(tester, 'show-card');
     expect(tester.takeException(), isNull);
   });
 

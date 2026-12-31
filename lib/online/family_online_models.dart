@@ -4,6 +4,7 @@ import '../fair/big_balloon.dart' show Balloon;
 import '../fair/bottle_words.dart';
 import '../fair/helter_skelter.dart' show Slide, SlideStep;
 import '../settings/word_level.dart';
+import '../villagers/planet_news.dart' show NewsWeek;
 import 'bridges_online.dart';
 import 'posts_online.dart';
 import 'land_sync.dart';
@@ -606,6 +607,18 @@ abstract class FamilyBackend {
   /// server right now, in one transaction, and writes it. [change] returns
   /// null for "nothing to do". True when something was written.
   Future<bool> changeBalloon(String familyId, Balloon? Function(Balloon? current) change);
+
+  /// The family's Planet News of one Saturday (spec-46): null until somebody
+  /// has watched it.
+  Stream<NewsWeek?> watchNews(String familyId, String saturday);
+
+  /// Works out that Saturday's next state with [change] from what is on the
+  /// server right now, in one transaction, and writes it unless [change] gives
+  /// null. What is on the server afterwards comes back.
+  Future<NewsWeek?> changeNews(String familyId, String saturday, NewsWeek? Function(NewsWeek? current) change);
+
+  /// Deletes the shows of other Saturdays than [saturday].
+  Future<void> cleanUpNews(String familyId, String saturday);
 
   /// Asks the family for [letter] today, or takes the request back (null).
   Future<void> setWants(String familyId, String? letter, String dayKey);

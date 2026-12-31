@@ -13,6 +13,7 @@ import '../fair/big_balloon.dart' show Balloon, kBalloonGame, kBalloonMrW;
 import '../fair/helter_skelter.dart' show Slide, SlideStep;
 import '../players/players.dart';
 import '../settings/word_level.dart';
+import '../villagers/planet_news.dart' show NewsWeek;
 import '../reminders/game_notes.dart' show GamesNow;
 import 'family_online_models.dart';
 
@@ -707,6 +708,36 @@ class FirebaseFamilyBackend implements FamilyBackend {
         return true;
       });
 
+  // ---- Planet News (spec-46): families/{fid}/news/{saturday} ----
+
+  CollectionReference<Map<String, dynamic>> _news(String fid) => _family(fid).collection('news');
+
+  @override
+  Stream<NewsWeek?> watchNews(String familyId, String saturday) =>
+      _news(familyId).doc(saturday).snapshots().map((snap) => NewsWeek.fromJson(saturday, snap.data()));
+
+  @override
+  Future<NewsWeek?> changeNews(String familyId, String saturday, NewsWeek? Function(NewsWeek? current) change) =>
+      _inOneStep((tx) async {
+        final ref = _news(familyId).doc(saturday);
+        final snap = await tx.get(ref);
+        final current = NewsWeek.fromJson(saturday, snap.data());
+        // (A story from a newer version of the game: leave it alone.)
+        if (snap.exists && current == null) return null;
+        final next = change(current);
+        if (next == null) return current;
+        tx.set(ref, next.toJson());
+        return next;
+      });
+
+  @override
+  Future<void> cleanUpNews(String familyId, String saturday) async {
+    final all = await _news(familyId).get();
+    for (final d in all.docs) {
+      if (d.id.compareTo(saturday) < 0) await d.reference.delete();
+    }
+  }
+
   @override
   Future<void> cleanUpSlides(String familyId, int nowMs) async {
     final all = await _slides(familyId).get();
@@ -1093,6 +1124,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
       final ponds = await _family(familyId).collection('ponds').get();
       final slides = await _slides(familyId).get();
       final balloon = await _balloon(familyId).get();
+      final news = await _news(familyId).get();
       final roads = await _roads(familyId).get();
       final weeks = await _family(familyId).collection('week').get();
       for (final d in [
@@ -1103,6 +1135,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
         ...ponds.docs,
         ...slides.docs,
         if (balloon.exists) balloon,
+        ...news.docs,
         ...roads.docs,
         ...weeks.docs,
         ...days.docs,
