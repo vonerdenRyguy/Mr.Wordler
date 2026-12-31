@@ -16,6 +16,7 @@ import '../settings/word_level.dart';
 import '../villagers/planet_news.dart' show NewsWeek;
 import '../play/play_turn.dart';
 import '../play/round_game.dart';
+import '../talk/talk.dart';
 import '../reminders/game_notes.dart' show GamesNow;
 import 'family_online_models.dart';
 
@@ -1042,6 +1043,29 @@ class FirebaseFamilyBackend implements FamilyBackend {
   @override
   Future<void> deleteRound(String familyId, String id) => _rounds(familyId).doc(id).delete();
 
+  // ---- Family talk (spec-48): families/{fid}/talk/current and /typers ----
+
+  DocumentReference<Map<String, dynamic>> _talk(String fid) => _family(fid).collection('talk').doc('current');
+  DocumentReference<Map<String, dynamic>> _typers(String fid) => _family(fid).collection('talk').doc('typers');
+
+  @override
+  Stream<Talk> watchTalk(String familyId) => _talk(familyId).snapshots().map((d) => Talk.fromData(d.data()));
+
+  @override
+  Future<void> changeTalk(String familyId, Talk? Function(Talk now) change) => _inOneStep((tx) async {
+        final after = change(Talk.fromData((await tx.get(_talk(familyId))).data()));
+        if (after != null) tx.set(_talk(familyId), after.toData());
+      });
+
+  @override
+  Stream<Set<String>> watchTypers(String familyId) => _typers(familyId).snapshots().map((d) => switch (d.data()?['uids']) {
+        final List all => {for (final u in all) if (u is String) u},
+        _ => const {},
+      });
+
+  @override
+  Future<void> setTypers(String familyId, Set<String> uids) => _typers(familyId).set({'uids': uids.toList()});
+
   // ---- Notes about games, while the app is closed ----
 
   /// The games as the server has them this moment (never the phone's own copy).
@@ -1049,7 +1073,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
     final me = _uid;
     Future<QuerySnapshot<Map<String, dynamic>>> get(Query<Map<String, dynamic>> q) =>
         q.get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 30));
-    final (tugs, bridges, posts, plays, bottles, slides, rounds) = await (
+    final (tugs, bridges, posts, plays, bottles, slides, rounds, talk) = await (
       get(_tugs(fid).where('owners', arrayContains: me)),
       get(_bridges(fid).where('owners', arrayContains: me)),
       get(_posts(fid).where('owners', arrayContains: me)),
@@ -1057,6 +1081,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
       get(_notes(fid).where('kind', isEqualTo: 'bottle')),
       get(_slides(fid)),
       get(_rounds(fid)),
+      _talk(fid).get(),
     ).wait;
     // Only grown-ups may read who asks to join; anyone else has none.
     var asks = const <JoinRequest>[];
@@ -1072,6 +1097,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
       bottles: [for (final d in bottles.docs) if (FamilyNote.fromData(d.id, d.data()) case final n?) n],
       slides: _toSlides(slides),
       rounds: [for (final d in rounds.docs) if (_toRound(d) case final r?) r],
+      talk: Talk.fromData(talk.data()),
     );
   }
 
@@ -1196,6 +1222,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
       final posts = await _posts(familyId).get();
       final plays = await _plays(familyId).get();
       final rounds = await _rounds(familyId).get();
+      final talk = await _family(familyId).collection('talk').get();
       final ponds = await _family(familyId).collection('ponds').get();
       final slides = await _slides(familyId).get();
       final balloon = await _balloon(familyId).get();
@@ -1209,6 +1236,7 @@ class FirebaseFamilyBackend implements FamilyBackend {
         ...posts.docs,
         ...plays.docs,
         ...rounds.docs,
+        ...talk.docs,
         ...ponds.docs,
         ...slides.docs,
         if (balloon.exists) balloon,

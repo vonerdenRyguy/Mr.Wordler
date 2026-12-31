@@ -7,6 +7,7 @@ import '../fair/helter_skelter.dart' show Slide, SlideStep;
 import '../fair/picture_post.dart' show kPostTries;
 import '../play/play_turn.dart';
 import '../play/round_game.dart';
+import '../talk/talk.dart';
 import '../settings/word_level.dart' show WordLevel;
 import '../villagers/planet_news.dart' show NewsWeek;
 import 'family_online_models.dart';
@@ -32,6 +33,8 @@ class _FakeFamily {
   final Map<String, OnlinePost> posts = {};
   final Map<String, PlayTurn> plays = {};
   final Map<String, FamilyRound> rounds = {};
+  Talk talk = const Talk();
+  Set<String> typers = const {};
   final Map<int, Map<String, OnlinePondPick>> ponds = {};
   final Map<String, Slide> slides = {};
   Balloon? balloon;
@@ -1228,11 +1231,14 @@ class FakeFamilyBackend implements FamilyBackend {
   // ---- Pass it on and Who said it? (spec-48), following firebase/firestore.rules ----
 
   @override
-  Stream<List<FamilyRound>> watchRounds(String familyId) async* {
+  Stream<List<FamilyRound>> watchRounds(String familyId) => _follow(familyId, (f) => f.rounds.values.toList());
+
+  /// Something of the family, as it changes, for as long as you are in it.
+  Stream<T> _follow<T extends Object>(String familyId, T Function(_FakeFamily f) of) async* {
     final uid = _uid;
-    List<FamilyRound>? read() {
+    T? read() {
       final f = server._families[familyId];
-      return f == null || !f.members.containsKey(uid) ? null : f.rounds.values.toList();
+      return f == null || !f.members.containsKey(uid) ? null : of(f);
     }
 
     final first = read();
@@ -1252,7 +1258,7 @@ class FakeFamilyBackend implements FamilyBackend {
     if (!f.members.containsKey(_uid)) throw StateError('not a member');
     final after = change(before);
     if (after == null) return before;
-    if (after.id != id || !roundStepAllowed(before, after, _uid, server.now())) throw StateError('not an allowed step');
+    if (after.id != id || !roundStepAllowed(before, after, _uid, server.now(), mayType: _mayType(f))) throw StateError('not an allowed step');
     // Through its saved form, as the real server would give it back.
     f.rounds[id] = FamilyRound.fromData(id, after.toData(), at: server.now().millisecondsSinceEpoch)!;
     server._changed();
@@ -1263,6 +1269,37 @@ class FakeFamilyBackend implements FamilyBackend {
   Future<void> deleteRound(String familyId, String id) async {
     server._check();
     _family(familyId).rounds.remove(id);
+    server._changed();
+  }
+
+  // ---- Family talk (spec-48), following firebase/firestore.rules ----
+
+  bool _mayType(_FakeFamily f) => f.members[_uid]!.adult || f.typers.contains(_uid);
+
+  @override
+  Stream<Talk> watchTalk(String familyId) => _follow(familyId, (f) => f.talk);
+
+  @override
+  Future<void> changeTalk(String familyId, Talk? Function(Talk now) change) async {
+    server._check();
+    final f = _family(familyId), me = f.members[_uid];
+    if (me == null) throw StateError('not a member');
+    final after = change(f.talk);
+    if (after == null) return;
+    if (!talkStepAllowed(f.talk, after, _uid, adult: me.adult, mayType: _mayType(f))) throw StateError('not an allowed step');
+    f.talk = Talk.fromData(after.toData());
+    server._changed();
+  }
+
+  @override
+  Stream<Set<String>> watchTypers(String familyId) => _follow(familyId, (f) => f.typers);
+
+  @override
+  Future<void> setTypers(String familyId, Set<String> uids) async {
+    server._check();
+    final f = _family(familyId);
+    if (!(f.members[_uid]?.adult ?? false)) throw StateError('grown-ups only');
+    f.typers = {...uids};
     server._changed();
   }
 

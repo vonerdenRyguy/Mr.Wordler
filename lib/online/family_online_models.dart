@@ -5,6 +5,7 @@ import '../fair/bottle_words.dart';
 import '../fair/helter_skelter.dart' show Slide, SlideStep;
 import '../play/play_turn.dart';
 import '../play/round_game.dart';
+import '../talk/talk.dart';
 import '../settings/word_level.dart';
 import '../villagers/planet_news.dart' show NewsWeek;
 import 'bridges_online.dart';
@@ -739,6 +740,20 @@ abstract class FamilyBackend {
   Future<FamilyRound?> changeRound(String familyId, String id, FamilyRound? Function(FamilyRound? now) change);
 
   Future<void> deleteRound(String familyId, String id);
+
+  // ---- Family talk (talk/talk.dart, spec-48) ----
+
+  /// The last messages, as they change (empty until somebody says something).
+  Stream<Talk> watchTalk(String familyId);
+
+  /// Applies [change] in one step; null leaves it as it is.
+  Future<void> changeTalk(String familyId, Talk? Function(Talk now) change);
+
+  /// Who isn't a grown-up but may type words of their own.
+  Stream<Set<String>> watchTypers(String familyId);
+
+  /// Grown-ups only.
+  Future<void> setTypers(String familyId, Set<String> uids);
 
   // ---- Tug of Words (spec-25) ----
 

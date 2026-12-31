@@ -344,3 +344,34 @@ class WhoPicture extends StatelessWidget {
     );
   }
 }
+
+/// Words to tap, like a small button.
+class WordChip extends StatelessWidget {
+  const WordChip({super.key, required this.text, this.onTap, this.picked = false, this.color = WColors.white});
+  final String text;
+  final VoidCallback? onTap;
+  final bool picked;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        selected: picked,
+        label: text,
+        excludeSemantics: true,
+        onTap: onTap,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(
+              color: picked ? WColors.sun : color,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: WColors.ink, width: picked ? WSize.outline : WSize.outlineSmall),
+              boxShadow: wLip(3),
+            ),
+            child: Text(text, style: WText.bodyBold.copyWith(fontSize: 18, height: 1.15, color: WColors.ink)),
+          ),
+        ),
+      );
+}

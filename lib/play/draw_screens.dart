@@ -8,6 +8,7 @@ import '../players/players.dart';
 import '../settings/settings_controller.dart';
 import '../settings/word_level.dart';
 import '../sound/sound_service.dart';
+import '../talk/safety.dart' show safetyFirst;
 import '../ui/chunky_button.dart';
 import '../ui/game_layout.dart' show confirmLeaveRound;
 import '../ui/tokens.dart';
@@ -68,6 +69,7 @@ class _DrawScreenState extends ConsumerState<DrawScreen> {
   }
 
   Future<void> _send() async {
+    if (!await safetyFirst(context, ref) || !mounted) return;
     setState(() => _busy = true);
     _sketch.locked = true;
     final ok = await ref.read(playActionsProvider).sendDrawing(widget.to.id, word: _word!, ink: _sketch.text);

@@ -8,6 +8,7 @@ import '../players/player_summary.dart';
 import '../players/players.dart';
 import '../settings/settings_controller.dart';
 import '../sound/sound_service.dart';
+import '../talk/safety.dart' show safetyFirst;
 import '../ui/chunky_button.dart';
 import '../ui/game_layout.dart' show confirmLeaveRound;
 import '../ui/tokens.dart';
@@ -109,7 +110,8 @@ class _PassScreenState extends ConsumerState<PassScreen> {
     if (after.done) unawaited(_collect());
   }
 
-  void _sendDrawing() {
+  Future<void> _sendDrawing() async {
+    if (!await safetyFirst(context, ref) || !mounted) return;
     final actions = ref.read(roundActionsProvider), r = _round, ink = _sketch.text;
     unawaited(_send(() async => await (r == null ? actions.startPass(_word!, ink) : actions.stepPass(r, ink: ink)) as PassRound?));
   }

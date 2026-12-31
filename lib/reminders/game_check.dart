@@ -91,6 +91,7 @@ Future<void> _check(Future<Object?> Function() startFirebase, {required bool any
         now: await server.gamesNow(who.familyId),
         claimed: claimedIn(prefs.getString('${p.prefix}fairData')),
         member: (uid) => who.members[uid],
+        talkSeen: who.talkSeen,
       );
       final told = ToldNotes(p.prefix);
       final fresh = await told.fresh(notes);

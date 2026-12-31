@@ -383,6 +383,53 @@ service cloud.firestore {
               && me() in get(/databases/$(db)/documents/families/$(fid)/talk/typers).data.uids);
       }
 
+      // Family talk (spec-48). `current` holds the last 10 messages: a new one
+      // goes at the end and pushes out the oldest. You may take back your own;
+      // a grown-up may take away anybody's, and decides (`typers`) who else may
+      // type. Anyone may ask a grown-up to look at a message (`flags`: who asked -> the messages' numbers).
+      match /talk/{doc} {
+        function next() { return request.resource.data; }
+        function old() { return resource == null ? {'messages': [], 'last': 0, 'flags': {}} : resource.data; }
+        function says() {
+          let n = old().messages.size();
+          let kept = n >= 10 ? old().messages[1:n] : (n == 0 ? [] : old().messages[0:n]);
+          let size = next().messages.size();
+          let m = next().messages[size - 1];
+          return next().last == old().last + 1 && next().flags == old().flags
+            && size == kept.size() + 1
+            && (size == 1 || next().messages[0:size - 1] == kept)
+            && m.keys().hasOnly(['n', 'by', 'text']) && m.n == next().last && m.by == me()
+            && m.text is string && m.text.size() >= 1 && m.text.size() <= 200
+            && (m.text.matches('^(#[0-9]{1,2}|[*][a-z]{1,12})$') || mayType());
+        }
+        function takesAway() {
+          let gone = old().messages.removeAll(next().messages);
+          return next().last == old().last && next().flags == old().flags
+            && next().messages.size() == old().messages.size() - 1
+            && gone.size() == 1 && old().messages.removeAll(gone) == next().messages
+            && (gone[0].by == me() || isAdult(fid));
+        }
+        function flags() {
+          let mine = next().flags.get(me(), []);
+          let before = old().flags.get(me(), []);
+          return next().last == old().last && next().messages == old().messages
+            && ((next().flags.diff(old().flags).affectedKeys().hasOnly([me()])
+                 && mine is list && mine.size() == before.size() + 1 && mine.size() <= 20
+                 && mine[mine.size() - 1] is int
+                 && (before.size() == 0 || mine[0:before.size()] == before))
+                || (isAdult(fid) && next().flags.keys().hasOnly(old().flags.keys())));
+        }
+
+        allow read: if isMember(fid);
+        allow create, update: if isMember(fid) && (
+          (doc == 'current' && next().keys().hasOnly(['messages', 'last', 'flags'])
+             && next().messages is list && next().messages.size() <= 10 && next().last is int && next().flags is map
+             && (says() || (resource != null && (takesAway() || flags()))))
+          || (doc == 'typers' && isAdult(fid) && next().keys().hasOnly(['uids'])
+             && next().uids is list && next().uids.size() <= 20));
+        allow delete: if isMember(fid) && !existsAfter(familyPath(fid));
+      }
+
       // Pass it on and Who said it? (spec-48): one round for the whole family.
       // Pass it on: a drawing, a word, a drawing..., one from each person.
       // Who said it?: one answer from each person, then one set of guesses from

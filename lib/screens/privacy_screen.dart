@@ -16,14 +16,16 @@ const List<(String, String)> kPrivacyLines = [
     'If you join a family online',
     'We keep a first name or nickname, your birth year (never the day or '
         'month), the words and buildings you add to the shared planet, and '
-        'the gifts, cheers and game moves you send. Grown-ups sign in with '
+        'the gifts, cheers, drawings, messages and game moves you send. Only '
+        'the last 10 messages are kept. Grown-ups sign in with '
         'Google, Apple or an emailed link. Children under 13 sign in without an '
         'email, and a grown-up in the family must say yes before they join.',
   ),
   (
     'Who can see it',
-    'Only people in your family. There is no open chat and no typed '
-        'messages between players, only ready-made cheers and letters.',
+    'Only people in your family. Nobody else can write to you. Under 18, '
+        'messages are ready-made words, until a grown-up in the family turns '
+        'typing on. Anyone can ask a grown-up to look at a message.',
   ),
   (
     'Looking up words',

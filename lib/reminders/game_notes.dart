@@ -12,6 +12,7 @@ import '../online/tugs_online.dart';
 import '../online/family_online_controller.dart' show FamilyOnlineController;
 import '../play/play_turn.dart' show PlayTurn;
 import '../play/round_game.dart' show FamilyRound;
+import '../talk/talk.dart' show Talk;
 import '../players/players.dart';
 import 'reminder_controller.dart' show ReminderController;
 
@@ -28,6 +29,7 @@ class GamesNow {
     this.posts = const [],
     this.plays = const [],
     this.rounds = const [],
+    this.talk = const Talk(),
     this.bottles = const [],
     this.slides = const [],
     this.asks = const [],
@@ -38,6 +40,7 @@ class GamesNow {
   final List<OnlinePost> posts;
   final List<PlayTurn> plays;
   final List<FamilyRound> rounds;
+  final Talk talk;
   final List<FamilyNote> bottles;
   final List<Slide> slides;
 
@@ -78,8 +81,20 @@ List<GameNote> gameNotes({
   required GamesNow now,
   required Iterable<String> claimed,
   required Player? Function(String uid) member,
+  int talkSeen = 0,
 }) =>
     [
+      // Family talk: one note, about the newest message not read yet.
+      if (now.talk.unread(uid, talkSeen) case final unread when unread.isNotEmpty)
+        if (member(unread.last.by) case final who?)
+          GameNote(
+            key: 'talk:${unread.last.n}',
+            game: 'talk',
+            who: who,
+            title: '${who.name} says: ${unread.last.words}',
+            body: unread.length > 1 ? 'Family talk. ${unread.length} new messages.' : 'Family talk.',
+            where: 'It is in Talk, on the Family tab.',
+          ),
       // They can do nothing until a grown-up says yes, so it is news.
       for (final a in now.asks)
         GameNote(
@@ -168,7 +183,7 @@ Future<void> saveFamilyNames(String prefix, String names) async =>
     (await SharedPreferences.getInstance()).setString('$prefix$_namesKey', names);
 
 /// A player's online family as this phone last knew it; null without one.
-({String uid, String familyId, Map<String, Player> members})? savedFamily(SharedPreferences prefs, String prefix) {
+({String uid, String familyId, Map<String, Player> members, int talkSeen})? savedFamily(SharedPreferences prefs, String prefix) {
   try {
     final online = jsonDecode(prefs.getString('$prefix${FamilyOnlineController.prefsKey}') ?? '{}') as Map;
     final uid = online['uid'], fid = online['familyId'];
@@ -177,7 +192,8 @@ Future<void> saveFamilyNames(String prefix, String names) async =>
       for (final m in jsonDecode(prefs.getString('$prefix$_namesKey') ?? '[]') as List)
         Player.fromJson(m as Map<String, dynamic>),
     ];
-    return (uid: uid, familyId: fid, members: {for (final m in members) m.id: m});
+    final talkSeen = online['talkSeen'];
+    return (uid: uid, familyId: fid, members: {for (final m in members) m.id: m}, talkSeen: talkSeen is int ? talkSeen : 0);
   } catch (_) {
     return null;
   }

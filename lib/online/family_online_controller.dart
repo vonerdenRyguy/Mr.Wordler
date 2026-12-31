@@ -15,6 +15,7 @@ import '../fair/picture_post.dart' show Post;
 import '../players/family_word.dart' show familyRevealOrder, kFamilyWordCoins, kFamilyWordEarlyCoins;
 import '../play/play_turn.dart';
 import '../play/round_game.dart';
+import '../talk/talk.dart';
 import '../players/players.dart';
 import '../settings/word_level.dart' show WordLevel;
 import '../fair/tug_of_words.dart' show TugGame, TugPlay;
@@ -71,6 +72,9 @@ class FamilyOnlineState {
     this.posts = const [],
     this.plays = const [],
     this.rounds = const [],
+    this.talk = const Talk(),
+    this.typers = const {},
+    this.talkSeen = 0,
     this.bottles = const [],
     this.pond = const {},
     this.slides = const [],
@@ -126,6 +130,25 @@ class FamilyOnlineState {
 
   /// The family's rounds of Pass it on and Who said it? (spec-48).
   final List<FamilyRound> rounds;
+
+  /// Family talk (spec-48): the last messages, who under 18 may type, and the
+  /// number of the last message this player has seen.
+  final Talk talk;
+  final Set<String> typers;
+  final int talkSeen;
+
+  /// This player may type words of their own.
+  bool get mayType => (me?.adult ?? false) || typers.contains(account?.uid);
+
+  /// Messages from the others not seen yet.
+  List<TalkMessage> get unreadTalk => talk.unread(account?.uid ?? '', talkSeen);
+
+  /// How many wait in the talk: new ones, and for a grown-up those somebody
+  /// asked about.
+  int get talkWaiting => {
+        for (final m in unreadTalk) m.n,
+        if (me?.adult ?? false) for (final m in talk.toLookAt) m.n,
+      }.length;
 
   /// Tug of Words matches this account is on (spec-25).
   final List<OnlineTug> tugs;
@@ -213,6 +236,9 @@ class FamilyOnlineState {
     List<OnlinePost>? posts,
     List<PlayTurn>? plays,
     List<FamilyRound>? rounds,
+    Talk? talk,
+    Set<String>? typers,
+    int? talkSeen,
     List<FamilyNote>? bottles,
     Map<String, OnlinePondPick>? pond,
     List<Slide>? slides,
@@ -247,6 +273,9 @@ class FamilyOnlineState {
         posts: clearFamily ? const [] : (posts ?? this.posts),
         plays: clearFamily ? const [] : (plays ?? this.plays),
         rounds: clearFamily ? const [] : (rounds ?? this.rounds),
+        talk: clearFamily ? const Talk() : (talk ?? this.talk),
+        typers: clearFamily ? const {} : (typers ?? this.typers),
+        talkSeen: clearFamily ? 0 : (talkSeen ?? this.talkSeen),
         bottles: clearFamily ? const [] : (bottles ?? this.bottles),
         pond: clearFamily ? const {} : (pond ?? this.pond),
         slides: clearFamily ? const [] : (slides ?? this.slides),
@@ -283,6 +312,8 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
   StreamSubscription<List<OnlinePost>>? _postsSub;
   StreamSubscription<List<PlayTurn>>? _playsSub;
   StreamSubscription<List<FamilyRound>>? _roundsSub;
+  StreamSubscription<Talk>? _talkSub;
+  StreamSubscription<Set<String>>? _typersSub;
   StreamSubscription<Map<String, OnlinePondPick>>? _pondSub;
   StreamSubscription<List<Slide>>? _slidesSub;
   StreamSubscription<Balloon?>? _balloonSub;
@@ -382,6 +413,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
       birthYear: saved['birthYear'] as int?,
       group: ageGroupFromName(saved['group'] as String?),
       seenNotes: {for (final id in (saved['seenNotes'] as List? ?? const [])) id as String},
+      talkSeen: saved['talkSeen'] as int? ?? 0,
     );
     final familyId = saved['familyId'] as String?;
     if (familyId != null) {
@@ -417,6 +449,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
         if (_paidDays.isNotEmpty) 'paidWordDays': _paidDays,
         if (_claimedGifts.isNotEmpty) 'claimedGifts': _claimedGifts,
         if (s.seenNotes.isNotEmpty) 'seenNotes': s.seenNotes.toList(),
+        if (s.talkSeen > 0) 'talkSeen': s.talkSeen,
         if (_squareSeen != null) 'squareSeen': {'familyId': _squareSeen!.familyId, 'count': _squareSeen!.count},
         if (_neighboursSeen != null) 'neighboursSeen': _neighboursSeen,
         if (_villageSlid) 'villageSlid': true,
@@ -491,6 +524,10 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _playsSub = null;
     unawaited(_roundsSub?.cancel());
     _roundsSub = null;
+    unawaited(_talkSub?.cancel());
+    _talkSub = null;
+    unawaited(_typersSub?.cancel());
+    _typersSub = null;
     unawaited(_bottlesSub?.cancel());
     _bottlesSub = null;
     unawaited(_pondSub?.cancel());
@@ -532,6 +569,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _watchPosts(fid);
     _watchPlays(fid);
     _watchRounds(fid);
+    _watchTalk(fid);
     _watchPlanet(fid);
     _watchWeek(fid, weekKeyFor(_clock()));
     _dayKey = key;
@@ -1018,6 +1056,74 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     } catch (_) {
       return null;
     }
+  }
+
+  // ---- Family talk (talk/talk.dart, spec-48) ----
+
+  void _watchTalk(String familyId) {
+    unawaited(_talkSub?.cancel());
+    unawaited(_typersSub?.cancel());
+    _talkSub = _backend!.watchTalk(familyId).listen((talk) {
+      if (mounted && state.familyId == familyId) state = state.copyWith(talk: talk);
+    }, onError: (Object _) {});
+    _typersSub = _backend!.watchTypers(familyId).listen((typers) {
+      if (mounted && state.familyId == familyId) state = state.copyWith(typers: typers);
+    }, onError: (Object _) {});
+  }
+
+  /// Says [text] to the family. False when it couldn't go.
+  Future<bool> say(String text) => _changeTalk((now, me) => now.said(me, text));
+
+  /// Takes message [n] away: your own, or as a grown-up anybody's.
+  Future<bool> takeAway(int n) => _changeTalk((now, me) => now.messages.any((m) => m.n == n) ? now.without(n) : null);
+
+  /// Asks a grown-up to look at message [n].
+  Future<bool> tellGrownUp(int n) => _changeTalk((now, me) => now.flags.containsKey(n) ? null : now.flagged(n, me));
+
+  /// A grown-up looked at message [n], and it may stay.
+  Future<bool> itIsFine(int n) => _changeTalk((now, me) => now.flags.containsKey(n) ? now.lookedAt(n) : null);
+
+  Future<bool> _changeTalk(Talk? Function(Talk now, String me) change) async {
+    await _ready;
+    final fid = state.familyId, me = state.account?.uid;
+    if (!_inFamily || fid == null || me == null) return false;
+    try {
+      await _backend!.changeTalk(fid, (now) => change(now, me)).timeout(const Duration(seconds: 15));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Lets [uid] type, or not any more. Grown-ups only.
+  Future<bool> letType(String uid, bool may) async {
+    final fid = state.familyId;
+    if (!_inFamily || fid == null) return false;
+    final members = {for (final m in state.family?.members ?? const <OnlineMember>[]) m.uid};
+    try {
+      await _backend!
+          .setTypers(fid, {...state.typers.where(members.contains), if (may) uid}..removeWhere((u) => u == uid && !may))
+          .timeout(const Duration(seconds: 15));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// What you said goes with you when you leave.
+  Future<void> _takeMineAway() async {
+    final me = state.account?.uid;
+    for (final m in state.talk.messages) {
+      if (m.by == me && !await takeAway(m.n)) return;
+    }
+  }
+
+  /// The messages are on your screen.
+  Future<void> talkRead() async {
+    final last = state.talk.last;
+    if (last <= state.talkSeen) return;
+    state = state.copyWith(talkSeen: last);
+    await _save();
   }
 
   // ---- Tug of Words (spec-25) ----
@@ -1855,6 +1961,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
   Future<void> leave() async {
     final fid = state.familyId;
     if (fid == null) return;
+    await _takeMineAway();
     unawaited(_familySub?.cancel());
     _familySub = null;
     _stopDay();
@@ -1879,6 +1986,7 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
   }
 
   Future<void> deleteAccount() async {
+    await _takeMineAway();
     // If this throws (a fresh sign-in is needed), nothing has changed yet.
     await _backend!.deleteAccount(state.familyId ?? state.waitingFor?.familyId);
     unawaited(_familySub?.cancel());
@@ -1905,6 +2013,8 @@ class FamilyOnlineController extends StateNotifier<FamilyOnlineState> {
     _postsSub?.cancel();
     _playsSub?.cancel();
     _roundsSub?.cancel();
+    _talkSub?.cancel();
+    _typersSub?.cancel();
     _bottlesSub?.cancel();
     _pondSub?.cancel();
     _slidesSub?.cancel();

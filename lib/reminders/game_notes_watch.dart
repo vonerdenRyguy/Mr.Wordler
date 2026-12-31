@@ -154,12 +154,14 @@ class _GameNotesWatchState extends ConsumerState<GameNotesWatch> {
         posts: online.posts,
         plays: online.plays,
         rounds: online.rounds,
+        talk: online.talk,
         bottles: online.bottles,
         slides: online.slides,
         asks: family.requests,
       ),
       claimed: ref.read(fairProvider).claimed,
       member: (id) => family.member(id) == null ? null : familyPlayer(online, id),
+      talkSeen: online.talkSeen,
     );
     final told = ToldNotes(me.prefix);
     final fresh = await told.fresh(notes);

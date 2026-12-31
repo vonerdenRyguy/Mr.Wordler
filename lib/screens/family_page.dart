@@ -30,6 +30,7 @@ import '../players/family_word.dart';
 import '../players/player_summary.dart';
 import '../players/players.dart';
 import '../settings/settings_controller.dart';
+import '../talk/talk_screen.dart' show TalkScreen;
 import '../ui/chunky_button.dart';
 import '../ui/next_card.dart';
 import '../ui/picture_tile.dart';
@@ -183,7 +184,7 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
         : familyWordCard(
             solved: day.solved, guessesLeft: day.guessesLeft(me), found: day.revealed.length, total: word.length);
     final waiting = ref.watch(fairWaitingProvider), turns = waiting - ref.watch(playWaitingProvider).length - ref.watch(roundTableProvider).waiting.length;
-    final week = online.week;
+    final week = online.week, unread = online.talkWaiting;
     final step = familyStep(
       me: me,
       lines: lines,
@@ -220,7 +221,15 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
       shown: day.revealed,
       solved: day.solved,
       waiting: waiting,
-      third: PictureTile(
+      first: PictureTile(
+        key: const ValueKey('family-talk'),
+        label: 'Talk',
+        says: unread == 0 ? 'Talk with your family' : 'Talk with your family, $unread new',
+        waiting: unread,
+        picture: const Icon(Icons.forum_rounded, size: 44, color: WColors.sky),
+        onTap: () => _open(const TalkScreen()),
+      ),
+      last: PictureTile(
         key: const ValueKey('family-goal'),
         label: 'Our goal',
         says: week?.goal == null
@@ -312,7 +321,7 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
       shown: data.revealed,
       solved: data.solved,
       waiting: waiting,
-      third: PictureTile(
+      last: PictureTile(
         key: const ValueKey('family-pass'),
         label: 'Pass phone',
         says: 'Pass the phone to someone else',
@@ -349,7 +358,8 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
     required Set<int> shown,
     required bool solved,
     required int waiting,
-    required Widget third,
+    Widget? first,
+    required Widget last,
     required VoidCallback onStep,
   }) {
     final pad = MediaQuery.paddingOf(context);
@@ -411,6 +421,7 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
                 const SizedBox(height: 10),
                 IntrinsicHeight(
                   child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    if (first != null) ...[Expanded(child: first), const SizedBox(width: 10)],
                     Expanded(
                       child: PictureTile(
                         key: const ValueKey('family-word-card'),
@@ -438,7 +449,7 @@ class _FamilyPageViewState extends ConsumerState<FamilyPageView> {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    Expanded(child: third),
+                    Expanded(child: last),
                   ]),
                 ),
               ]),
