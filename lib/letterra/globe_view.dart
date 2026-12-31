@@ -875,42 +875,46 @@ class GlobeViewState extends State<GlobeView> with TickerProviderStateMixin {
                   button: look,
                   label: '${look ? 'Open the planet. ' : ''}$kPlanetName, ${widget.villages.length} '
                       '${widget.villages.length == 1 ? 'village' : 'villages'}',
-                  child: CustomPaint(
-                    painter: GlobePainter(
-                      rollBase: _rollBase,
-                      centerLon: _lon,
-                      centerLat: _lat,
-                      zoom: _zoom,
-                      villages: widget.villages,
-                      // Land all the way round; empty harbors wait for family.
-                      takenSlots: kAllHarbors,
-                      emptyHarbors: kAllHarbors.difference(widget.takenSlots),
-                      liftingMist: {
-                        for (final e in _lifts.entries) e.key: 1 - Curves.easeOut.transform(e.value.value),
-                      },
-                      isHushed: widget.isHushed,
-                      showTags: widget.showTags,
-                      tagsAvoid: !widget.showZoomButtons || look
-                          ? null
-                          : Rect.fromLTWH(size.width - 56, size.height - 105 - (widget.zoomButtonsBottomFor?.call(_zoom) ?? widget.zoomButtonsBottom), 48, 105),
-                      art: GlobeArt.loaded,
-                      closeUp: widget.closeUp,
-                      marks: widget.marks,
-                      highlight: widget.highlight,
-                      starCell: widget.starCell,
-                      starQuiet: widget.starQuiet,
-                      drop: widget.drop,
-                      liveTowns: alive,
-                      // Coarser while moving, for speed far out. Down at the
-                      // streets the view is small enough to stay fine: there
-                      // the switch re-cut the painted ground every time you
-                      // started or stopped, so the coast by the harbor jumped
-                      // (Sprint 1, the harbor shake).
-                      detail: !_steadyCloseUp &&
-                              (_turn != null || _anim.isAnimating || _dragging || _pointers.length > 1)
-                          ? GlobeDetail.coarse
-                          : GlobeDetail.fine,
-                    ),
+                  // On its own, so what bobs over it doesn't paint it again.
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      isComplex: true,
+                      painter: GlobePainter(
+                        rollBase: _rollBase,
+                        centerLon: _lon,
+                        centerLat: _lat,
+                        zoom: _zoom,
+                        villages: widget.villages,
+                        // Land all the way round; empty harbors wait for family.
+                        takenSlots: kAllHarbors,
+                        emptyHarbors: kAllHarbors.difference(widget.takenSlots),
+                        liftingMist: {
+                          for (final e in _lifts.entries) e.key: 1 - Curves.easeOut.transform(e.value.value),
+                        },
+                        isHushed: widget.isHushed,
+                        showTags: widget.showTags,
+                        tagsAvoid: !widget.showZoomButtons || look
+                            ? null
+                            : Rect.fromLTWH(size.width - 56, size.height - 105 - (widget.zoomButtonsBottomFor?.call(_zoom) ?? widget.zoomButtonsBottom), 48, 105),
+                        art: GlobeArt.loaded,
+                        closeUp: widget.closeUp,
+                        marks: widget.marks,
+                        highlight: widget.highlight,
+                        starCell: widget.starCell,
+                        starQuiet: widget.starQuiet,
+                        drop: widget.drop,
+                        liveTowns: alive,
+                        // Coarser while moving, for speed far out. Down at the
+                        // streets the view is small enough to stay fine: there
+                        // the switch re-cut the painted ground every time you
+                        // started or stopped, so the coast by the harbor jumped
+                        // (Sprint 1, the harbor shake).
+                        detail: !_steadyCloseUp &&
+                                (_turn != null || _anim.isAnimating || _dragging || _pointers.length > 1)
+                            ? GlobeDetail.coarse
+                            : GlobeDetail.fine,
+                      ),
+                  ),
                   ),
                 ),
               ),

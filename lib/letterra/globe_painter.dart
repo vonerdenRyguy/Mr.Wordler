@@ -409,6 +409,40 @@ class _MapBuffers {
 
 final _mapBuffers = _MapBuffers();
 
+/// Small pictures standing on the ground (grass, flowers), all drawn in one go
+/// and gathered in the same two lists every time.
+class _BitList {
+  Float32List _at = Float32List(4096), _pics = Float32List(4096);
+  int _n = 0;
+
+  void clear() => _n = 0;
+
+  /// Picture [kind] with its foot at ([x], [y]).
+  void add(double x, double y, double scale, int kind) {
+    final i = _n * 4;
+    if (i + 4 > _at.length) {
+      _at = Float32List(_at.length * 2)..setAll(0, _at);
+      _pics = Float32List(_pics.length * 2)..setAll(0, _pics);
+    }
+    // (As RSTransform keeps them: scale, no turn, and the top left corner.)
+    _at[i] = scale;
+    _at[i + 1] = 0;
+    _at[i + 2] = x - scale * bitCell / 2;
+    _at[i + 3] = y - scale * bitCell * 0.9;
+    _pics[i] = kind * bitCell;
+    _pics[i + 1] = 0;
+    _pics[i + 2] = (kind + 1) * bitCell;
+    _pics[i + 3] = bitCell;
+    _n++;
+  }
+
+  void paint(Canvas canvas) {
+    if (_n == 0) return;
+    canvas.drawRawAtlas(groundBits(), Float32List.sublistView(_at, 0, _n * 4), Float32List.sublistView(_pics, 0, _n * 4), null, null,
+        null, Paint()..filterQuality = FilterQuality.medium);
+  }
+}
+
 /// A corner of the grid the ground is drawn on: [la] and [lo] steps from 36
 /// degrees south, round the planet.
 class _MapSpot {
@@ -856,6 +890,9 @@ class GlobePainter extends CustomPainter {
       if (p.dot(proj._eye) < 0.97) continue;
       final px = pxAt(p) * d.cells * shrink;
       if (px <= 2) continue;
+      // (Off the screen first: close in that is nearly all of them.)
+      final st = _standAt(proj, size, p, d.sprite, px, tint: d.row * 7 + d.col * 3);
+      if (st == null) continue;
       final peak = d.sprite == GlobeSprite.peakA || d.sprite == GlobeSprite.peakB || d.sprite == GlobeSprite.peakC;
       if (d.hush) {
         if (!isHushed(d.row, d.col, 0)) continue;
@@ -863,8 +900,7 @@ class GlobePainter extends CustomPainter {
         continue; // out of sight under solid Hush
       }
       if (nearLetters.contains(d.row * kPlanetBoard + d.col)) continue;
-      final st = _standAt(proj, size, p, d.sprite, px, tint: d.row * 7 + d.col * 3);
-      if (st != null) stands.add(st);
+      stands.add(st);
     }
     stand(math.pi / 2, 0, GlobeSprite.lantern, math.min(proj.radius * 0.62, size.width * 0.55));
     stand(-21 * _deg, -20 * _deg, GlobeSprite.whale, proj.radius * 0.34);
@@ -1263,76 +1299,69 @@ class GlobePainter extends CustomPainter {
   void _paintGroundBits(Canvas canvas, Size size, GlobeProjection proj) {
     final grow = ((proj.cellPixels - 11) / 6).clamp(0.0, 1.0).toDouble();
     if (grow <= 0) return;
-    final screen = (Offset.zero & size).inflate(40);
     final trodden = [for (final v in villages) TinyTown.of(v).cells];
     if (_bits.length > 60000 || !setEquals(_bitsFor, takenSlots)) _bits.clear();
     _bitsFor = takenSlots;
     final here = sphereToBoard(proj.centerLat, proj.centerLon);
-    final transforms = <RSTransform>[], rects = <Rect>[];
-    final reach = (640 / proj.cellPixels).round().clamp(30, 90);
-    for (var row = here.row.round() - reach; row <= here.row.round() + reach; row++) {
-      for (var col = here.col.round() - reach; col <= here.col.round() + reach; col++) {
-        final hash = (row * 73856093 ^ col * 19349663) & 0x7fffffff;
-        if ((hash >> 7) % 100 >= 26) continue;
-        if (row < 1 || col < 1 || row >= kPlanetBoard - 1 || col >= kPlanetBoard - 1) continue;
-        final cell = row * kPlanetBoard + col;
-        final (kind, at) = _bits[cell] ??= _bitAt(row, col, hash);
-        if (kind < 0) continue;
-        final p = proj._projectPoint(at);
-        if (!p.front || !screen.contains(p.p) || trodden.any((t) => t.contains(cell))) continue;
-        final z = (at - proj._eye).dot(proj._f);
-        final width = proj.focal * _cellRad / z * 0.8 * grow;
-        if (width < 6) continue;
-        transforms.add(RSTransform.fromComponents(
-          rotation: 0,
-          scale: width / bitCell,
-          anchorX: bitCell / 2,
-          anchorY: bitCell * 0.9,
-          translateX: p.p.dx,
-          translateY: p.p.dy,
-        ));
-        rects.add(Rect.fromLTWH(kind * bitCell, 0, bitCell, bitCell));
-      }
+    final row0 = here.row.round(), col0 = here.col.round();
+    final eye = proj._eye, f = proj._f, r = proj._r, u = proj._u, px = proj.focal * _cellRad;
+
+    // One picture [kind] standing at [at], [width] squares wide; nothing when
+    // it is out of sight or too small to see.
+    void bit(_BitList to, _V at, int kind, double width, double least) {
+      final x = at.x - eye.x, y = at.y - eye.y, z = at.z - eye.z;
+      final away = x * f.x + y * f.y + z * f.z;
+      if (away <= 0.01 || at.x * eye.x + at.y * eye.y + at.z * eye.z <= 1) return;
+      final wide = px / away * width;
+      if (wide < least) return;
+      final sx = proj.cx + proj.focal * (x * r.x + y * r.y + z * r.z) / away;
+      if (sx < -40 || sx > size.width + 40) return;
+      final sy = proj.cy - proj.focal * (x * u.x + y * u.y + z * u.z) / away;
+      if (sy < -40 || sy > size.height + 40) return;
+      to.add(sx, sy, wide / bitCell, kind);
     }
-    // Right down in it, the grass is thick.
+
+    bool grown(int cell) {
+      for (final t in trodden) {
+        if (t.contains(cell)) return false;
+      }
+      return true;
+    }
+
+    // Right down in it, the grass is thick. (First, so it is under the flowers
+    // and never grows over a face.)
+    _bitList.clear();
     final thick = ((proj.cellPixels - 26) / 20).clamp(0.0, 1.0).toDouble();
     if (thick > 0) {
-      final low = <RSTransform>[];
+      if (_tufts.length > 20000) _tufts.clear();
       final across = (size.width / proj.cellPixels * 0.7).ceil() + 2, deep = (size.height / proj.cellPixels * 0.9).ceil() + 2;
       final wide = math.max(across, deep);
-      for (var row = here.row.round() - wide; row <= here.row.round() + wide; row++) {
-        for (var col = here.col.round() - wide; col <= here.col.round() + wide; col++) {
-          if (row < 1 || col < 1 || row >= kPlanetBoard - 1 || col >= kPlanetBoard - 1) continue;
+      for (var row = math.max(1, row0 - wide); row <= math.min(kPlanetBoard - 2, row0 + wide); row++) {
+        for (var col = math.max(1, col0 - wide); col <= math.min(kPlanetBoard - 2, col0 + wide); col++) {
           final cell = row * kPlanetBoard + col;
-          if (trodden.any((t) => t.contains(cell))) continue;
-          if (!proj._projectPoint(_point(row + 0.5, col + 0.5)).front) continue;
           final tufts = _tufts[cell] ??= _tuftsAt(row, col);
-          for (final (i, at) in tufts.indexed) {
-            if (i >= tufts.length * thick) break;
-            final p = proj._projectPoint(at);
-            if (!screen.contains(p.p)) continue;
-            final width = proj.focal * _cellRad / (at - proj._eye).dot(proj._f) * (0.34 + 0.12 * (cell % 3));
-            low.add(RSTransform.fromComponents(
-              rotation: 0,
-              scale: width / bitCell,
-              anchorX: bitCell / 2,
-              anchorY: bitCell * 0.9,
-              translateX: p.p.dx,
-              translateY: p.p.dy,
-            ));
-            
+          if (tufts.isEmpty || !grown(cell)) continue;
+          for (var i = 0; i < tufts.length && i < tufts.length * thick; i++) {
+            bit(_bitList, tufts[i], 0, 0.34 + 0.12 * (cell % 3), 0);
           }
         }
       }
-      // Under the flowers, so it never grows over a face.
-      transforms.insertAll(0, low);
-      rects.insertAll(0, List.filled(low.length, Rect.fromLTWH(0, 0, bitCell, bitCell)));
-      if (_tufts.length > 20000) _tufts.clear();
     }
-    if (transforms.isNotEmpty) {
-      canvas.drawAtlas(groundBits(), transforms, rects, null, null, null, Paint()..filterQuality = FilterQuality.medium);
+    final reach = (640 / proj.cellPixels).round().clamp(30, 90);
+    for (var row = math.max(1, row0 - reach); row <= math.min(kPlanetBoard - 2, row0 + reach); row++) {
+      for (var col = math.max(1, col0 - reach); col <= math.min(kPlanetBoard - 2, col0 + reach); col++) {
+        final hash = (row * 73856093 ^ col * 19349663) & 0x7fffffff;
+        if ((hash >> 7) % 100 >= 26) continue;
+        final cell = row * kPlanetBoard + col;
+        final (kind, at) = _bits[cell] ??= _bitAt(row, col, hash);
+        if (kind < 0 || !grown(cell)) continue;
+        bit(_bitList, at, kind, 0.8 * grow, 6);
+      }
     }
+    _bitList.paint(canvas);
   }
+
+  static final _bitList = _BitList();
 
   /// Footbridges over the Ribbon River (spec-21): wooden planks with a rail
   /// each side, drawn flat on the ground, like the river itself.
