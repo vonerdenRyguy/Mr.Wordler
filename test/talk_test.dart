@@ -119,10 +119,10 @@ void main() {
     await app.type(find.byType(TextField), 'Me! Right after the dishes.');
     await app.tap(app.at('talk-send'));
     expect(find.text('Me! Right after the dishes.'), findsOneWidget);
+    await app.shot('2-talk');
     await app.tap(app.at('talk-stickers'));
     await app.tap(find.text('Hooray!'));
     expect(find.text('Hooray!'), findsOneWidget);
-    await app.shot('2-talk');
     final talk = await app.away(() => f.members[1].watchTalk(f.id).first);
     expect([for (final m in talk.messages.skip(3)) m.text], ['Me! Right after the dishes.', '*hooray']);
 
