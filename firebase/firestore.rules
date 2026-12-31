@@ -42,6 +42,11 @@ rules_version = '2';
 //                                  Members only; nothing typed.
 //   families/{fid}/news/{saturday}  Planet News (spec-46): which story the family's show tells that
 //                                  week, and each member's vote on its ending. Members only.
+//   families/{fid}/rounds/{id}     Pass it on and Who said it? (spec-48): one round for the whole
+//                                  family: drawings and words handed on, or everybody's answer to
+//                                  a question and their guesses. Members only.
+//   families/{fid}/talk/current    Family talk (spec-48): the last 10 messages. Members only.
+//   families/{fid}/talk/typers     which members under 18 a grown-up lets type.
 //   families/{fid}/requests/{uid}  a child asking to join. The child and the family's grown-ups.
 //
 // Nothing about a child is readable by anyone outside the family, and a
@@ -367,6 +372,133 @@ service cloud.firestore {
           && request.resource.data.movedAt == request.time;
         // Either of the two; or anyone while the family is being closed.
         allow delete: if isMember(fid) && (resource.data.from == me() || resource.data.to == me()
+                                           || !existsAfter(familyPath(fid)));
+      }
+
+      // Who may write words of their own: grown-ups, and whoever a grown-up
+      // switched on. Everyone else sends ready-made words by their name.
+      function mayType() {
+        return isAdult(fid)
+          || (exists(/databases/$(db)/documents/families/$(fid)/talk/typers)
+              && me() in get(/databases/$(db)/documents/families/$(fid)/talk/typers).data.uids);
+      }
+
+      // Family talk (spec-48). `current` holds the last 10 messages: a new one
+      // goes at the end and pushes out the oldest. You may take back your own;
+      // a grown-up may take away anybody's, and decides (`typers`) who else may
+      // type. Anyone may ask a grown-up to look at a message (`flags`: who asked -> the messages' numbers).
+      match /talk/{doc} {
+        function next() { return request.resource.data; }
+        function old() { return resource == null ? {'messages': [], 'last': 0, 'flags': {}} : resource.data; }
+        function says() {
+          let n = old().messages.size();
+          let kept = n >= 10 ? old().messages[1:n] : (n == 0 ? [] : old().messages[0:n]);
+          let size = next().messages.size();
+          let m = next().messages[size - 1];
+          return next().last == old().last + 1 && next().flags == old().flags
+            && size == kept.size() + 1
+            && (size == 1 || next().messages[0:size - 1] == kept)
+            && m.keys().hasOnly(['n', 'by', 'text']) && m.n == next().last && m.by == me()
+            && m.text is string && m.text.size() >= 1 && m.text.size() <= 200
+            && (m.text.matches('^(#[0-9]{1,2}|[*][a-z]{1,12})$') || mayType());
+        }
+        function takesAway() {
+          let gone = old().messages.removeAll(next().messages);
+          return next().last == old().last && next().flags == old().flags
+            && next().messages.size() == old().messages.size() - 1
+            && gone.size() == 1 && old().messages.removeAll(gone) == next().messages
+            && (gone[0].by == me() || isAdult(fid));
+        }
+        function flags() {
+          let mine = next().flags.get(me(), []);
+          let before = old().flags.get(me(), []);
+          return next().last == old().last && next().messages == old().messages
+            && ((next().flags.diff(old().flags).affectedKeys().hasOnly([me()])
+                 && mine is list && mine.size() == before.size() + 1 && mine.size() <= 20
+                 && mine[mine.size() - 1] is int
+                 && (before.size() == 0 || mine[0:before.size()] == before))
+                || (isAdult(fid) && next().flags.keys().hasOnly(old().flags.keys())));
+        }
+
+        allow read: if isMember(fid);
+        allow create, update: if isMember(fid) && (
+          (doc == 'current' && next().keys().hasOnly(['messages', 'last', 'flags'])
+             && next().messages is list && next().messages.size() <= 10 && next().last is int && next().flags is map
+             && (says() || (resource != null && (takesAway() || flags()))))
+          || (doc == 'typers' && isAdult(fid) && next().keys().hasOnly(['uids'])
+             && next().uids is list && next().uids.size() <= 20));
+        allow delete: if isMember(fid) && !existsAfter(familyPath(fid));
+      }
+
+      // Pass it on and Who said it? (spec-48): one round for the whole family.
+      // Pass it on: a drawing, a word, a drawing..., one from each person.
+      // Who said it?: one answer from each person, then one set of guesses from
+      // each. A round that waited 20 hours goes on without whoever is away.
+      match /rounds/{id} {
+        function next() { return request.resource.data; }
+        function old() { return resource.data; }
+        function waited() { return request.time > resource.data.movedAt + duration.value(20, 'h'); }
+        function passLast(n) {
+          return next().by.size() == n && next().steps.size() == n
+            && next().by[n - 1] == me() && next().steps[n - 1] is string
+            && (n % 2 == 1
+                ? (next().steps[n - 1].size() >= 5 && next().steps[n - 1].size() <= 12000
+                   && next().steps[n - 1].matches('^[A-Za-z0-9_.-]+$'))
+                : next().steps[n - 1].matches('^[A-Z]{3,8}$'));
+        }
+        function answerOk() {
+          let a = next().answers[me()];
+          return a is string && a.size() >= 1 && a.size() <= 60 && (a.matches('^#[0-9]$') || mayType());
+        }
+        function newRound() {
+          let d = next();
+          return d.movedAt == request.time && d.done == false
+            && d.order is list && d.order.size() >= 3 && d.order.size() <= 8
+            && d.order.toSet().size() == d.order.size() && me() in d.order
+            && ((d.kind == 'pass'
+                 && d.keys().hasOnly(['kind', 'order', 'word', 'by', 'steps', 'done', 'movedAt'])
+                 && d.word is string && d.word.matches('^[A-Z]{3,8}$') && passLast(1))
+                || (d.kind == 'who'
+                 && d.keys().hasOnly(['kind', 'order', 'ask', 'answers', 'guesses', 'closed', 'done', 'movedAt'])
+                 && d.ask is int && d.ask >= 0 && d.ask <= 999
+                 && d.answers is map && d.answers.keys().hasOnly([me()]) && answerOk()
+                 && d.guesses == {} && d.closed == false));
+        }
+        function onlyChanges(keys) {
+          return next().diff(old()).affectedKeys().hasOnly(keys.concat(['movedAt'])) && next().movedAt == request.time;
+        }
+        function passStep() {
+          let n = old().by.size();
+          return onlyChanges(['by', 'steps', 'done'])
+            && !(me() in old().by) && passLast(n + 1)
+            && next().by[0:n] == old().by && next().steps[0:n] == old().steps
+            && next().done == (n + 1 == old().order.size());
+        }
+        function whoAnswers() {
+          return onlyChanges(['answers', 'closed']) && old().closed == false && !(me() in old().answers)
+            && next().answers.diff(old().answers).affectedKeys().hasOnly([me()]) && answerOk()
+            && next().closed == (next().answers.size() == old().order.size());
+        }
+        function whoCloses() {
+          return onlyChanges(['closed']) && old().closed == false && next().closed == true
+            && old().answers.size() >= 3 && me() in old().answers && waited();
+        }
+        function whoGuesses() {
+          return onlyChanges(['guesses', 'done']) && old().closed == true
+            && me() in old().answers && !(me() in old().guesses)
+            && next().guesses.diff(old().guesses).affectedKeys().hasOnly([me()])
+            && next().guesses[me()] is map && next().guesses[me()].size() <= 8
+            && next().guesses[me()].keys().hasOnly(old().answers.keys())
+            && next().guesses[me()].values().hasOnly(old().answers.keys())
+            && next().done == (next().guesses.size() == old().answers.size());
+        }
+
+        allow read: if isMember(fid);
+        allow create: if isMember(fid) && id.matches('^(pass|who)_[0-9]{1,6}$') && newRound();
+        allow update: if isMember(fid) && old().done == false && me() in old().order
+          && (old().kind == 'pass' ? passStep() : (whoAnswers() || whoCloses() || whoGuesses()));
+        // Old ones are tidied away after a week.
+        allow delete: if isMember(fid) && (request.time > resource.data.movedAt + duration.value(6, 'd')
                                            || !existsAfter(familyPath(fid)));
       }
 

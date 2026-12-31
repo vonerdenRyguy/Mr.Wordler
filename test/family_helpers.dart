@@ -30,21 +30,21 @@ Future<FakeFamilyBackend> _signedIn(FakeFamilyServer server, String name) async 
 }
 
 /// [name] signs in and asks to join, without an answer yet.
-Future<FakeFamilyBackend> asking(FakeFamily f, String name) async {
+Future<FakeFamilyBackend> asking(FakeFamily f, String name, {bool kid = false}) async {
   final b = await _signedIn(f.server, name);
   await b.requestToJoin(
     family: (await b.findFamily(f.code))!,
     code: f.code,
     me: MemberInfo(name: name, colorIndex: f.members.length % 6, level: WordLevel.wordsmith),
-    birthYear: 1990,
-    group: AgeGroup.adult,
+    birthYear: kid ? 2020 : 1990,
+    group: kid ? AgeGroup.child : AgeGroup.adult,
   );
   return b;
 }
 
 /// [name] joins and gets a yes.
-Future<FakeFamilyBackend> joined(FakeFamily f, String name) async {
-  final b = await asking(f, name);
+Future<FakeFamilyBackend> joined(FakeFamily f, String name, {bool kid = false}) async {
+  final b = await asking(f, name, kid: kid);
   final family = (await f.members.first.watchFamily(f.id).first)!;
   await f.members.first.approve(f.id, family.requests.firstWhere((r) => r.uid == b.account!.uid));
   f.members.add(b);

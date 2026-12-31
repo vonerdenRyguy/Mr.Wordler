@@ -138,7 +138,6 @@ Future<void> askAboutGames(BuildContext context, WidgetRef ref) async {
   final partner = [
     for (final t in online.tugs) if (t.has(uid)) t.partnerOf(uid),
     for (final b in online.bridges) if (b.has(uid)) b.partnerOf(uid),
-    for (final p in online.posts) if (p.has(uid)) p.partnerOf(uid),
   ].firstWhere((id) => online.family?.member(id) != null, orElse: () => '');
   if (partner.isEmpty) return;
   final who = familyPlayer(online, partner);

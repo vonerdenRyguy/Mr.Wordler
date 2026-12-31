@@ -93,8 +93,6 @@ final fairLeftoversProvider = Provider<Set<FairGame>>((ref) {
   final bottle = fair.bottle?.day == utcDayKey(now) ? fair.bottle : null;
   final balloons = ref.watch(balloonTableProvider);
   final b = balloons.balloon;
-  final posts = ref.watch(postTableProvider);
-  final claimed = fair.claimed.toSet();
   return {
     if (!FairGame.pond.isOpen &&
         pond != null &&
@@ -106,13 +104,6 @@ final fairLeftoversProvider = Provider<Set<FairGame>>((ref) {
         // A new balloon opens with the last one's word on it, worth nothing.
         ((!b.done && b.bags > 0) || unseenLiftOff(b, balloons.me, fair.balloonSeen) != null))
       FairGame.balloon,
-    // A post from Mr. W nobody asked for doesn't count.
-    if (!FairGame.post.isOpen &&
-        posts.partners.any((who) =>
-            posts.result(who, claimed) != null ||
-            posts.outgoing(who) != null ||
-            (who != kPostMrW && posts.incoming(who) != null)))
-      FairGame.post,
   };
 });
 
@@ -128,9 +119,9 @@ final fairWaitingProvider = Provider<int>((ref) {
       ref.watch(bottleWaitingProvider) - (FairGame.bottle.isOpen || left.contains(FairGame.bottle) ? 0 : own);
   return ref.watch(fairWaitingGamesProvider).length +
       ref.watch(playWaitingProvider).length +
+      ref.watch(roundTableProvider).waiting.length +
       bottles +
       of(FairGame.pond, pondWaitingProvider) +
       of(FairGame.slide, slideWaitingProvider) +
-      of(FairGame.balloon, balloonWaitingProvider) +
-      of(FairGame.post, postWaitingProvider);
+      of(FairGame.balloon, balloonWaitingProvider);
 });

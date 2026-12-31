@@ -24,7 +24,7 @@ I've always loved **Bananagrams**, word puzzles, and anything that challenges la
 - **Explore.** Chests, golden squares, riddle stones, landmarks, shrines, and 20 villagers who move in, get a name and make wishes. The Journey page shows what's next in each region.
 - **Every day.** A Daily puzzle with a secret word and clues, a Word of the day, and a Word to learn: a four-card lesson that goes into your own word book.
 - **Family.** Several players can share one phone, or each person can use their own phone and join with a family code. Your family's harbors sit side by side on the planet. You share a family word (guess letters, two tries a day), send letter gifts and cheers (there's no open chat), build roads that join villages, and light the Lantern together.
-- **The Letter Fair.** Seven small games to play with family or with Mr. W: Word Bridge, Tug of Words, Bottle Words, Duck Pond, Helter Skelter, Big Balloon and Picture Post.
+- **The Letter Fair.** Six small games to play with family or with Mr. W: Word Bridge, Tug of Words, Bottle Words, Duck Pond, Helter Skelter and Big Balloon.
 - **Coins, XP and Mr. W's Shop.** Streak freezes, tile colours your family can see, and Swap packs.
 - **Made to be gentle.** Big readable fonts (Lilita One and Atkinson Hyperlegible), text size and Reduce motion settings, no failure screens in the village, and word levels from Sprout (young readers) to Wordsmith.
 

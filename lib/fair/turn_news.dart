@@ -7,16 +7,16 @@ import '../letterra/planet_data.dart';
 import '../online/family_online_controller.dart';
 import '../online/bridges_online.dart';
 import '../online/family_villages.dart';
-import '../online/posts_online.dart';
 import '../online/tugs_online.dart';
 import '../play/play_screens.dart' show playScreen;
 import '../play/play_turn.dart';
 import '../play/plays.dart' show playTableProvider;
+import '../play/round_game.dart';
+import '../play/round_screens.dart' show roundScreen;
+import '../play/rounds.dart' show roundTableProvider;
 import '../players/players.dart';
 import 'fair_controller.dart';
 import 'helter_skelter.dart';
-import 'picture_post.dart';
-import 'post_screen.dart';
 import 'skelter_screen.dart';
 import 'tug_of_words.dart';
 import 'tug_screen.dart';
@@ -52,7 +52,7 @@ sealed class TurnNews {
   Widget screen();
 }
 
-enum TurnProp { rope, postcard, planks, word, hen, drawing }
+enum TurnProp { rope, planks, word, hen, drawing, round }
 
 /// Their round of Tug of Words is in (or the match is over).
 class TugNews extends TurnNews {
@@ -98,43 +98,6 @@ class TugNews extends TurnNews {
 
   @override
   Widget screen() => TugScreen(tugId: match.id, kind: kind);
-}
-
-/// They sent you a postcard to spell, or had their go at the one you sent.
-class PostNews extends TurnNews {
-  PostNews({required this.post, required super.partner}) : super(movedAt: post.movedAt?.millisecondsSinceEpoch ?? 0);
-
-  final Post post;
-
-  /// It is yours to spell; else it is theirs, finished.
-  bool get toYou => !post.done;
-
-  @override
-  String get key => 'post:${post.id}:${post.done ? 'end' : 'sent'}';
-  @override
-  TurnProp get prop => TurnProp.postcard;
-  @override
-  String get game => 'Picture Post';
-
-  @override
-  String get headline => toYou
-      ? '${partner.name} sent you a postcard!'
-      : post.spelled
-          ? '${partner.name} spelled your word!'
-          : '${partner.name} had a go at your word';
-
-  @override
-  String get line => toYou
-      ? 'Spell the word from the pictures now, or save it for later.'
-      : post.spelled
-          ? 'Your pictures did it. Collect your stars now, or later.'
-          : 'See how close they got now, or later.';
-
-  @override
-  String get now => toYou ? 'Spell it' : 'See it';
-
-  @override
-  Widget screen() => PostScreen(postId: post.id);
 }
 
 /// They laid planks on your bridge (or laid the last one).
@@ -250,6 +213,68 @@ class PlayNews extends TurnNews {
   Widget screen() => playScreen(turn);
 }
 
+/// Pass it on and Who said it?: the family's round came to you, or is over.
+class RoundNews extends TurnNews {
+  RoundNews({required this.round, required this.over, required super.partner}) : super(movedAt: round.at);
+
+  final FamilyRound round;
+  final bool over;
+
+  @override
+  String get key => 'round:${round.id}:${over ? 'end' : switch (round) {
+          final PassRound r => 'turn${r.steps.length}',
+          final WhoRound r => r.closed ? 'guess' : 'ask',
+        }}';
+  @override
+  TurnProp get prop => TurnProp.round;
+  @override
+  String get game => round.kind.title;
+
+  @override
+  String get headline => switch (round) {
+        PassRound _ when over => 'It went all the way round!',
+        final PassRound r when r.drawsNext => '${partner.name} passed you a word!',
+        PassRound _ => '${partner.name} passed you a drawing!',
+        WhoRound _ when over => 'See who said what!',
+        final WhoRound r when r.closed => 'Everyone has answered!',
+        WhoRound _ => '${partner.name} has a question for you!',
+      };
+
+  @override
+  String get line => switch (round) {
+        PassRound _ when over => 'See what became of the word now, or later.',
+        final PassRound r when r.drawsNext => 'Draw it now, or later.',
+        PassRound _ => 'Guess what it is now, or later.',
+        WhoRound _ when over => 'Collect your coins now, or later.',
+        final WhoRound r when r.closed => 'Guess who said what now, or later.',
+        WhoRound _ => 'Give your silliest answer now, or later.',
+      };
+
+  @override
+  String get now => switch (round) {
+        _ when over => 'See it',
+        final PassRound r when r.drawsNext => 'Draw it',
+        PassRound _ => 'Guess it',
+        final WhoRound r when r.closed => 'Guess',
+        WhoRound _ => 'Answer',
+      };
+
+  @override
+  Widget screen() => roundScreen(round);
+}
+
+/// The news of [waiting] (what waits for [me] in the family's rounds).
+Iterable<RoundNews> roundNews(Iterable<FamilyRound> waiting, String me, DateTime now, Player? Function(String id) who) => [
+      for (final r in waiting)
+        // Who it came from; else anybody else who is in it.
+        if ([
+          if (r is PassRound) r.steps.last.by,
+          ...r.order,
+        ].where((u) => u != me).map(who).nonNulls.firstOrNull
+            case final partner?)
+          RoundNews(round: r, over: r.over(now), partner: partner),
+    ];
+
 Iterable<TurnNews> _playNews(
         Iterable<PlayTurn> turns, String me, Iterable<String> claimed, Player? Function(String id) who) =>
     [
@@ -277,7 +302,7 @@ List<TurnNews> turnNews(WidgetRef ref) {
   Player? member(String id) => online.family?.member(id) == null ? null : familyPlayer(online, id);
   Player? onPhone(String id) => switch (players.byId(id)) { final p? => phonePlanetPlayer(p), null => null };
 
-  final posts = ref.read(postTableProvider), table = ref.read(skelterTableProvider), plays = ref.read(playTableProvider);
+  final table = ref.read(skelterTableProvider), plays = ref.read(playTableProvider);
   final out = <TurnNews>[
     for (final t in ref.read(fairPhoneTugProvider))
       if (t.waitingOn(me) && _theyJustPulled(t.game, t.game.seatOf(me)))
@@ -289,9 +314,8 @@ List<TurnNews> turnNews(WidgetRef ref) {
           BridgeNews(id: b.id, bridge: b.game, kind: BridgeWith.phone, partner: p),
     if (uid != null)
       ...onlineTurnNews(uid: uid, tugs: online.tugs, bridges: online.bridges, claimed: claimed, member: member),
-    if (posts.mode != PostMode.mrW)
-      ..._postNews(posts.posts, posts.me, claimed, posts.mode == PostMode.online ? member : onPhone),
     ..._playNews(plays.turns, plays.me.id, claimed, plays.online ? member : onPhone),
+    ...roundNews(ref.read(roundTableProvider).waiting, plays.me.id, DateTime.now(), plays.online ? member : onPhone),
     if (table.mode != SkelterMode.mrW)
       if (slideNews(table.slide, table.me, ref.read(fairProvider).slidesSeen, DateTime.now(),
               table.mode == SkelterMode.online ? member : onPhone)
@@ -307,24 +331,14 @@ bool _theyJustPulled(TugGame g, int seat) => g.finished[1 - seat] && (!g.finishe
 // Word Bridge: they laid the last planks.
 bool _theyLaid(BridgeGame g, int seat) => g.planks.isNotEmpty && g.planks.last.seat != seat;
 
-Iterable<TurnNews> _postNews(
-        Iterable<Post> posts, String me, Iterable<String> claimed, Player? Function(String id) who) =>
-    [
-      for (final p in posts)
-        if (p.from != kPostMrW &&
-            p.to != kPostMrW &&
-            ((p.to == me && p.isSent && !p.done) || (p.from == me && p.done && !claimed.contains(postClaimKey(p.id)))))
-          if (who(p.to == me ? p.from : p.to) case final partner?) PostNews(post: p, partner: partner),
-    ];
-
 /// The same, only from the online games and with nothing but their own data, so
 /// the check that runs while the app is closed can use it too. Oldest first.
 List<TurnNews> onlineTurnNews({
   required String uid,
   List<OnlineTug> tugs = const [],
   List<OnlineBridge> bridges = const [],
-  List<OnlinePost> posts = const [],
   List<PlayTurn> plays = const [],
+  List<FamilyRound> rounds = const [],
   required Iterable<String> claimed,
   required Player? Function(String uid) member,
 }) =>
@@ -337,8 +351,14 @@ List<TurnNews> onlineTurnNews({
         if (b.has(uid) && _theyLaid(b.game, b.seatOf(uid)) && (b.game.done ? !claimed.contains(b.id) : b.turnOf(uid)))
           if (member(b.partnerOf(uid)) case final p?)
             BridgeNews(id: b.id, bridge: b.game, kind: BridgeWith.online, partner: p, movedAt: b.movedAt),
-      ..._postNews([for (final p in posts) p.post], uid, claimed, member),
       ..._playNews(plays, uid, claimed, member),
+      ...roundNews(
+          roundsWaiting([for (final r in rounds) if (r.order.contains(uid)) r], uid,
+              (id) => claimed.contains(roundClaimKey(id)), DateTime.now(),
+              here: (id) => id == uid || member(id) != null),
+          uid,
+          DateTime.now(),
+          member),
     ]);
 
 List<TurnNews> _inOrder(List<TurnNews> out) {

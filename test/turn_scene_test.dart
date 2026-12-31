@@ -11,7 +11,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:namer_app/explore/fog.dart';
 import 'package:namer_app/fair/fair_controller.dart';
 import 'package:namer_app/fair/helter_skelter.dart';
-import 'package:namer_app/fair/picture_post.dart';
 import 'package:namer_app/fair/skelter_screen.dart';
 import 'package:namer_app/fair/turn_news.dart';
 import 'package:namer_app/players/players.dart';
@@ -96,7 +95,6 @@ void main() {
       double text = 1.15,
       String current = 'p1',
       List<PhoneBridge> bridges = const [],
-      List<Post> posts = const [],
       Slide? slide}) async {
     tugPhone(tester, const Size(411, 914), text);
     SharedPreferences.setMockInitialValues({
@@ -116,7 +114,6 @@ void main() {
       }),
       if (bridges.isNotEmpty) FairPhoneController.prefsKey: jsonEncode([for (final b in bridges) b.toJson()]),
       if (slide != null) FairPhoneSlideController.prefsKey: jsonEncode(PhoneSlide(slide: slide).toJson()),
-      if (posts.isNotEmpty) 'fairPhonePosts': jsonEncode([for (final p in posts) PhonePost(post: p).toJson()]),
       FairPhoneTugController.prefsKey: jsonEncode([for (final g in games) PhoneTug(game: g).toJson()]),
       'infiniteEstateVillageSave': _village(const [('GARDEN', 5, 13, true), ('RAN', 8, 12, false), ('DOVE', 8, 13, false)]),
       'p2_infiniteEstateVillageSave': _village(const [('SHELL', 5, 13, true), ('HUT', 5, 9, false), ('EEL', 7, 13, false)]),
@@ -288,28 +285,6 @@ void main() {
     await play(tester, 'bridge2', [3500, 4000]);
     expect(find.text('Mia laid 2 planks!'), findsOneWidget);
     expect(find.text('Lay planks'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('Picture Post: their postcard flies over; and a sent one comes back spelled', (tester) async {
-    const card = Post(id: 'x1', from: 'p2', to: 'p1', word: 'CAT', offered: ['cat'], sent: ['cat'], letters: 'CATS');
-    await open(tester, const [], posts: [card]);
-    await play(tester, 'post', [2300, 2600, 3000]);
-    expect(find.text('Mia sent you a postcard!'), findsOneWidget);
-    expect(find.text('Spell it'), findsOneWidget);
-    expect(k('turn-scene-postcard'), findsOneWidget);
-    await tester.tap(k('turn-scene-later'));
-    await wait(tester, 30);
-    expect(k('turn-scene'), findsNothing);
-
-    await tester.pumpWidget(const SizedBox());
-    await open(tester, const [], posts: [
-      const Post(id: 'x2', from: 'p1', to: 'p2', word: 'CAT', offered: ['cat'], sent: ['cat'], letters: 'CATS', done: true, spelled: true),
-    ]);
-    await until(tester, k('turn-scene'), 10);
-    await tester.tap(k('turn-scene'));
-    await tester.pump();
-    expect(find.text('Mia spelled your word!'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

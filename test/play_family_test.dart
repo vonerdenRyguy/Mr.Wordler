@@ -88,6 +88,7 @@ void main() {
       'infiniteEstateVillageSave': jsonEncode(villageSpelling('BARN').toJson()),
       'wordLevel': 'wordsmith',
       'reduceMotion': true,
+      'safetySeen': true,
       // Home played the turns already.
       'tugScenesSeen': ['play:${playId(PlayKind.hen, f.uid(0), f.uid(1), 1)}:sent'],
       'dailyChallengeData': jsonEncode({'lastPlayedDateKey': today, 'streak': 1}),

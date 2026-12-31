@@ -4,10 +4,11 @@ import '../fair/big_balloon.dart' show Balloon;
 import '../fair/bottle_words.dart';
 import '../fair/helter_skelter.dart' show Slide, SlideStep;
 import '../play/play_turn.dart';
+import '../play/round_game.dart';
+import '../talk/talk.dart';
 import '../settings/word_level.dart';
 import '../villagers/planet_news.dart' show NewsWeek;
 import 'bridges_online.dart';
-import 'posts_online.dart';
 import 'land_sync.dart';
 import 'planet_slots.dart';
 import 'planet_state.dart';
@@ -17,7 +18,6 @@ import 'tugs_online.dart';
 import 'week_goal.dart';
 
 export 'bridges_online.dart';
-export 'posts_online.dart';
 export 'tugs_online.dart';
 export 'land_sync.dart';
 export 'lantern.dart';
@@ -701,20 +701,6 @@ abstract class FamilyBackend {
 
   Future<void> deleteBridge(String familyId, String id);
 
-  // ---- Picture Post (spec-30) ----
-
-  /// The posts this account is one of the two people on, as they change.
-  Stream<List<OnlinePost>> watchPosts(String familyId);
-
-  /// Sends a new post, once: the id is `post.id`. Fails if it is already there.
-  Future<OnlinePost> createPost(String familyId, OnlinePost post);
-
-  /// Applies [change] to post [id] in one step. [change] returns null to leave
-  /// it as it is. Returns it as saved.
-  Future<OnlinePost?> changePost(String familyId, String id, OnlinePost? Function(OnlinePost now) change);
-
-  Future<void> deletePost(String familyId, String id);
-
   // ---- Hide the hen and Draw it ----
 
   /// The turns this account is one of the two people of, as they change.
@@ -727,6 +713,31 @@ abstract class FamilyBackend {
   Future<void> finishPlay(String familyId, String id, int tries);
 
   Future<void> deletePlay(String familyId, String id);
+
+  // ---- Pass it on and Who said it? (spec-48) ----
+
+  /// The family's rounds, as they change.
+  Stream<List<FamilyRound>> watchRounds(String familyId);
+
+  /// Applies [change] to round [id] in one step (null: there is none yet).
+  /// [change] returns null to leave it as it is. Returns it as saved.
+  Future<FamilyRound?> changeRound(String familyId, String id, FamilyRound? Function(FamilyRound? now) change);
+
+  Future<void> deleteRound(String familyId, String id);
+
+  // ---- Family talk (talk/talk.dart, spec-48) ----
+
+  /// The last messages, as they change (empty until somebody says something).
+  Stream<Talk> watchTalk(String familyId);
+
+  /// Applies [change] in one step; null leaves it as it is.
+  Future<void> changeTalk(String familyId, Talk? Function(Talk now) change);
+
+  /// Who isn't a grown-up but may type words of their own.
+  Stream<Set<String>> watchTypers(String familyId);
+
+  /// Grown-ups only.
+  Future<void> setTypers(String familyId, Set<String> uids);
 
   // ---- Tug of Words (spec-25) ----
 

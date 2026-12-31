@@ -964,10 +964,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     ref.watch(shopProvider);
     // Someone pulled while you look at Home.
     ref.listen(fairPhoneTugProvider, (_, __) => _playTug());
-    ref.listen(familyOnlineProvider.select((s) => (s.tugs, s.bridges, s.posts, s.slides)), (_, __) => _playTug());
+    ref.listen(familyOnlineProvider.select((s) => (s.tugs, s.bridges, s.slides)), (_, __) => _playTug());
     ref.listen(fairPhoneProvider, (_, __) => _playTug());
     ref.listen(fairPhoneSlideProvider, (_, __) => _playTug());
-    ref.listen(fairPhonePostProvider, (_, __) => _playTug());
     // A new day: the Daily, today's list and the word of the day start again.
     ref.watch(todayKeyProvider);
     ref.listen(todayKeyProvider, (_, __) => _loadVillage());
@@ -1040,7 +1039,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     if (requests < _requestsSeen) _requestsSeen = requests;
     // Someone waiting to be let in counts until a grown-up has answered.
     final asking = onlineFamily?.requests.length ?? 0;
-    final unseen = newNotes.difference(_tabSeen).length + requests - _requestsSeen + asking;
+    final unseen = newNotes.difference(_tabSeen).length + requests - _requestsSeen + asking + online.talkWaiting;
     final facts = TipFacts(
       buildings: _village?.buildings,
       waitingFromFamily: unseen,
