@@ -268,11 +268,28 @@ class WhoRound extends FamilyRound {
     ..sort()
     ..shuffle(math.Random(who.codeUnits.fold<int>(roundNumber(id), (h, c) => (h * 31 + c) & 0xFFFFFF)));
 
-  /// How many [who] got right.
-  int right(String who) => guesses[who]?.entries.where((e) => e.key == e.value).length ?? 0;
+  /// Whether [guesser] knew who said what [who] said. (Two people may have
+  /// said the same: then either is right.)
+  bool knewIt(String guesser, String who) => switch (guesses[guesser]?[who]) {
+        null => false,
+        final u => u == who || said(u).trim().toLowerCase() == said(who).trim().toLowerCase(),
+      };
 
-  /// Who knew the answer of [who], of those who have guessed.
-  int knew(String who) => guesses.entries.where((g) => g.key != who && g.value[who] == who).length;
+  /// How many [who] got right.
+  int right(String who) => answers.keys.where((u) => u != who && knewIt(who, u)).length;
+
+  /// How many knew the answer of [who], of those who have guessed.
+  int knew(String who) => guesses.keys.where((g) => g != who && knewIt(g, who)).length;
+
+  /// Whom most of the others took [who] for; null when that isn't one person.
+  String? takenFor(String who) {
+    final votes = <String, int>{};
+    for (final g in guesses.entries) {
+      if (g.key != who && !knewIt(g.key, who)) votes.update(g.value[who] ?? '', (n) => n + 1, ifAbsent: () => 1);
+    }
+    final by = votes.entries.where((v) => v.key != '').toList()..sort((a, b) => b.value - a.value);
+    return by.isEmpty || by.length > 1 && by[0].value == by[1].value || by[0].value < 2 ? null : by[0].key;
+  }
   int guessersOf(String who) => guesses.keys.where((g) => g != who).length;
 
   /// Whom most people were wrong about; null when that is nobody, or a tie.

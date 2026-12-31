@@ -129,7 +129,8 @@ void main() {
     expect((end! as PassRound).done, isTrue);
   });
 
-  test('one phone: a whole round, passed on, with coins for everyone once', () async {
+  /// Three people on one phone.
+  Future<(ProviderContainer, List<String>)> phone() async {
     SharedPreferences.setMockInitialValues({});
     final box = ProviderContainer();
     addTearDown(box.dispose);
@@ -138,7 +139,12 @@ void main() {
     for (final n in ['Max', 'Ana']) {
       await players.add(name: n, colorIndex: 2, level: WordLevel.explorer);
     }
-    final all = [for (final p in box.read(playersProvider).players) p.id];
+    return (box, [for (final p in box.read(playersProvider).players) p.id]);
+  }
+
+  test('one phone: a whole round, passed on, with coins for everyone once', () async {
+    final (box, all) = await phone();
+    final players = box.read(playersProvider.notifier);
     expect(box.read(playTableProvider).online, isFalse);
     Future<void> hold(String id) async => players.select(id);
     await hold(all[0]);
@@ -161,5 +167,31 @@ void main() {
       expect(await box.read(roundActionsProvider).collect(end), 0);
       expect(box.read(roundTableProvider).waiting, isEmpty);
     }
+  });
+
+  test('one phone: Who said it?, answered and guessed by all three', () async {
+    final (box, all) = await phone();
+    final hold = box.read(playersProvider.notifier).select;
+    WhoRound mine() => box.read(roundTableProvider).waitingIn(RoundKind.who)! as WhoRound;
+    RoundActions go() => box.read(roundActionsProvider);
+    await hold(all[0]);
+    final id = (await go().startWho(2, 'A map'))!.id;
+    expect(box.read(roundTableProvider).waiting, isEmpty);
+    for (final who in all.skip(1)) {
+      await hold(who);
+      expect(await go().answerWho(mine().id, ideaAnswer(all.indexOf(who))), isNotNull);
+      expect(await go().answerWho(id, 'again'), isNull);
+    }
+    for (final who in all) {
+      await hold(who);
+      final r = mine();
+      expect(r.canGuess(who), isTrue);
+      expect(await go().guessWho(id, {for (final u in r.toGuess(who)) u: u}), isNotNull);
+    }
+    final end = mine();
+    expect((end.done, end.right(all[1]), end.fooledMost), (true, 2, null));
+    await box.read(portfolioProvider.notifier).ready;
+    expect(await go().collect(end), 10);
+    expect(box.read(roundTableProvider).waiting, isEmpty);
   });
 }

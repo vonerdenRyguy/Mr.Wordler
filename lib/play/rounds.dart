@@ -128,6 +128,30 @@ class RoundActions {
         (now) => now is PassRound && !now.playedBy(me) && now.steps.length == round.steps.length ? now.withStep(step) : null);
   }
 
+  /// Asks everybody question [ask], with your own answer: typed, or picked
+  /// (ideaAnswer).
+  Future<FamilyRound?> startWho(int ask, String answer) {
+    final id = _newId(RoundKind.who), order = _order(), me = _me;
+    return _change(id, (now) => now != null ? null : WhoRound(id: id, order: order, ask: ask, answers: {me: answer}));
+  }
+
+  Future<FamilyRound?> answerWho(String id, String answer) {
+    final me = _me;
+    return _change(id, (now) => now is WhoRound && now.canAnswer(me) ? now.answered(me, answer) : null);
+  }
+
+  /// Goes on without who never answered.
+  Future<FamilyRound?> closeWho(String id) {
+    final me = _me;
+    return _change(id, (now) => now is WhoRound && now.canClose(me, DateTime.now()) ? now.closedNow() : null);
+  }
+
+  /// Your [guesses]: for each of the others, who you think said that.
+  Future<FamilyRound?> guessWho(String id, Map<String, String> guesses) {
+    final me = _me;
+    return _change(id, (now) => now is WhoRound && now.canGuess(me) ? now.guessed(me, guesses) : null);
+  }
+
   /// Your coins for a round that is over, once.
   Future<int> collect(FamilyRound round) async {
     final portfolio = _ref.read(portfolioProvider.notifier);
