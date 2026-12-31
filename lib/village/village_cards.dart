@@ -514,6 +514,29 @@ class RoomForFamilyCard extends StatelessWidget {
   }
 }
 
+/// Someone in the family whose village has no words yet.
+class JustMovedInCard extends StatelessWidget {
+  const JustMovedInCard({super.key, required this.name, required this.onHello});
+
+  final String name;
+  final VoidCallback onHello;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _CardTop(Semantics(header: true, child: Text('$name just moved in!', style: WText.heading))),
+        const SizedBox(height: WSize.gap2),
+        const Text("They haven't built anything yet. After their first word, you can visit.", style: WText.body),
+        const SizedBox(height: WSize.gap3),
+        ChunkyButton(label: 'Say hello', expand: true, onPressed: onHello),
+      ],
+    );
+  }
+}
+
 class NotAWordCard extends StatelessWidget {
   /// The misspelled run this letter is in ("AQ"), if any.
   const NotAWordCard({super.key, this.run, this.offStar = false, this.apart, this.canMove = false});

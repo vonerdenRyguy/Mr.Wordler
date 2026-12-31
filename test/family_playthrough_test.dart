@@ -15,6 +15,7 @@ import 'package:namer_app/game/tile_location.dart';
 import 'package:namer_app/game/word_landing.dart' show wordCheckProvider;
 import 'package:namer_app/game/word_runs.dart' show WordRun;
 import 'package:namer_app/game/word_runs.dart' as runs_lib show joinedOnly, settle;
+import 'package:namer_app/letterra/globe_view.dart' show GlobeView;
 import 'package:namer_app/letterra/port_view.dart' show GoldStarMark;
 import 'package:namer_app/letterra/planet.dart';
 import 'package:namer_app/main.dart';
@@ -23,6 +24,8 @@ import 'package:namer_app/online/family_online_controller.dart';
 import 'package:namer_app/online/family_online_models.dart';
 import 'package:namer_app/players/players.dart';
 import 'package:namer_app/portfolio/portfolio_controller.dart';
+import 'package:namer_app/screens/family_screens.dart' show VisitVillageScreen;
+import 'package:namer_app/screens/family_word_online_screens.dart' show PlotScreen;
 import 'package:namer_app/util/theme_notifier.dart';
 import 'package:namer_app/village/magic_word.dart' show kMagicWords;
 import 'package:namer_app/village/village_save.dart';
@@ -524,6 +527,61 @@ void main() {
     expect(ryan.letters, ryanHome);
     expect(ryan.save!.bag, containsAll(['T', 'O']));
     expect(nana.letters, nanaWord);
+  });
+
+  testWidgets('someone who just joined has their dock and name on the planet at once, and can be visited once they build',
+      (tester) async {
+    phoneSize(tester);
+    late FakeFamily f;
+    await tester.runAsync(() async => f = await fakeFamily(1));
+    final nana = _phone(f, 0, _village({harborCell(0): 'A', harborCell(0) + 1: 'T'}, slot: 0, landSlots: {0}));
+    await _visit(tester, nana, {'AT'});
+    // Ryan asks, Nana says yes. Ryan's phone hasn't been opened since.
+    await tester.runAsync(() => joined(f, 'Ryan'));
+    final ryan = _phone(f, 1, null);
+    final slot = slotForJoinIndex(1)!;
+
+    Future<void> toPlanet() async {
+      await tester.tap(find.byType(GlobeView));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> nanaSeesTheDock() => _visit(tester, nana, {'AT'}, play: (_) async {
+          await toPlanet();
+          expect(find.bySemanticsLabel("Open Ryan's village"), findsOneWidget);
+          expect(find.byKey(ValueKey('globe-harbor-$slot')), findsNothing, reason: 'not "Room for family"');
+          tester.widget<GestureDetector>(find.byKey(ValueKey('globe-village-$slot'))).onTap!();
+          await tester.pumpAndSettle();
+          expect(find.text('Ryan just moved in!'), findsOneWidget);
+          await tester.tap(find.text('Say hello'));
+          await tester.pumpAndSettle();
+          expect(find.byType(PlotScreen), findsOneWidget);
+          expect(find.textContaining("Ryan hasn't built anything yet."), findsOneWidget);
+          expect(find.text("Visit Ryan's village"), findsNothing);
+          await tester.pageBack();
+          await tester.pumpAndSettle();
+        });
+    await nanaSeesTheDock();
+
+    // Ryan opens the game for the first time in the family: the same harbor.
+    await _visit(tester, ryan, {'AT'});
+    expect((await tester.runAsync(() => f.members[1].getSlots(f.id)))![f.uid(1)], slot);
+    await nanaSeesTheDock();
+    expect(nana.letters, {harborCell(0): 'A', harborCell(0) + 1: 'T'}, reason: "a new neighbour never moves Nana's words");
+
+    // Ryan's first word: now there is a village to visit.
+    final built = _phone(f, 1, _village({harborCell(slot): 'A', harborCell(slot) + _bw: 'T'}, slot: slot, landSlots: {0, slot}));
+    await _visit(tester, built, {'AT', 'TA'});
+    await _visit(tester, nana, {'AT', 'TA'}, play: (_) async {
+      await toPlanet();
+      tester.widget<GestureDetector>(find.byKey(ValueKey('globe-village-$slot'))).onTap!();
+      await tester.pumpAndSettle();
+      expect(find.text('Ryan just moved in!'), findsNothing);
+      expect(find.byType(VisitVillageScreen), findsOneWidget);
+      expect(find.textContaining("hasn't built anything"), findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    });
   });
 
   testWidgets('an old save that was never built in starts on a clear shore with the gold star', (tester) async {
