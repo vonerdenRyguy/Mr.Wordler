@@ -42,7 +42,7 @@ extension _Planet on _InfiniteEstateBodyState {
         family ? online.lands : widget.planet?.value?.others ?? const <PlanetVillage>[];
     final key = [
       board, _structures, _looseCells, _seenFog, _foundSpecials, _shrines, _book, others, online.family, online.roads, //
-      online.planet, _lanternSeen, _decor, _placing?.moving,
+      online.slots, online.planet, _lanternSeen, _decor, _placing?.moving,
     ];
     var same = _planetData != null && key.length == _planetKey.length;
     for (var i = 0; same && i < key.length; i++) {
@@ -105,6 +105,10 @@ extension _Planet on _InfiniteEstateBodyState {
   // down and look.
   Future<void> _dive(PlanetData data, int slot) async {
     if (_planetBusy) return;
+    final who = data.players[slot];
+    if (slot != data.mySlot && who != null && _inOnlineFamily && notBuiltYet(ref.read(familyOnlineProvider), who.id)) {
+      return _justMovedIn(who);
+    }
     _update(() => _planetBusy = true);
     final reduce = ref.read(settingsProvider).reduceMotion;
     if (!reduce) ref.read(soundProvider).play(Sfx.whoosh);

@@ -357,6 +357,21 @@ extension _Family on _InfiniteEstateBodyState {
     return onOthersLand(i ~/ kPlanetBoard, i % kPlanetBoard, _slot, taken);
   }
 
+  // A dock with no village yet: whose it is, and the way to say hello.
+  Future<void> _justMovedIn(Player who) => showVillageSheet<void>(
+        context,
+        Builder(
+          builder: (sheetContext) => JustMovedInCard(
+            // Someone who never named themselves shows as "Family" on the planet.
+            name: who.name == 'Family' ? 'Someone new' : who.name,
+            onHello: () {
+              Navigator.of(sheetContext).pop();
+              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PlotScreen(uid: who.id)));
+            },
+          ),
+        ),
+      );
+
   // A waiting shore: room for family, and the way to the family page.
   Future<void> _roomForFamily() => showVillageSheet<void>(
         context,

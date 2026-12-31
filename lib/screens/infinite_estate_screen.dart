@@ -68,6 +68,7 @@ import 'lantern_screens.dart';
 import '../village/village_words.dart';
 import 'family_online_screens.dart' show FamilyOnlineScreen;
 import 'family_screens.dart' show FamilyScreen, VisitVillageScreen;
+import 'family_word_online_screens.dart' show PlotScreen;
 import 'helping_screens.dart' show showGiftsArrived;
 import '../fair/fair_controller.dart' show fairWaitingProvider;
 import '../fair/carnival.dart' show WaitingDot;

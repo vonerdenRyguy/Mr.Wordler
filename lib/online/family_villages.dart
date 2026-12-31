@@ -1,8 +1,10 @@
 import 'package:flutter/painting.dart' show Color;
 
 import '../explore/fog.dart';
+import '../letterra/planet.dart' show harborCell;
 import '../letterra/planet_data.dart';
 import '../players/players.dart';
+import '../village/village_save_migration.dart' show kStartClearRadius;
 import 'family_online_controller.dart';
 import 'family_online_models.dart';
 
@@ -85,8 +87,40 @@ List<(int, int)> roadSlotsOf(FamilyOnlineState state) => [
             if (state.lands[road.b]?.slot case final b?) (a, b),
     ];
 
-/// The rest of the family on the planet, in harbor order.
-List<PlanetVillage> familyVillagesOf(FamilyOnlineState state) {
-  final lands = state.familyLands..sort((a, b) => a.slot.compareTo(b.slot));
-  return [for (final land in lands) familyVillage(state, land)];
+/// The rest of the family on the planet, in harbor order: also whoever has
+/// joined but never built, on an empty shore with their dock and name.
+List<PlanetVillage> familyVillagesOf(FamilyOnlineState state) => [
+      for (final land in state.familyLands) familyVillage(state, land),
+      ..._newcomersOf(state),
+    ]..sort((a, b) => a.slot.compareTo(b.slot));
+
+/// Whether [uid] is in the family but has no letters on the planet yet.
+bool notBuiltYet(FamilyOnlineState state, String uid) =>
+    state.family?.member(uid) != null && (state.lands[uid]?.letters.isEmpty ?? true);
+
+// Members whose phone hasn't sent a village (it only does once they have one).
+// Someone who hasn't even opened the game since the yes has no harbor either:
+// they stand at the one it will take.
+List<PlanetVillage> _newcomersOf(FamilyOnlineState state) {
+  final members = state.family?.members;
+  final known = state.slots;
+  if (members == null || known == null) return const [];
+  final order = [for (final m in members) m.uid];
+  final slots = {...known};
+  final out = <PlanetVillage>[];
+  for (final uid in order) {
+    final slot = slots[uid] ?? slotToClaim(slots, uid: uid, joinOrder: order);
+    if (slot == null) continue;
+    slots[uid] = slot;
+    if (uid == state.account?.uid || state.lands.containsKey(uid)) continue;
+    out.add(PlanetVillage(
+      player: familyPlayer(state, uid),
+      slot: slot,
+      // The clear patch every village starts with (only in this picture).
+      fog: _startFog[slot] ??= FogMap.empty().clearAround([harborCell(slot)], radius: kStartClearRadius),
+    ));
+  }
+  return out;
 }
+
+final _startFog = <int, FogMap>{};

@@ -7,7 +7,7 @@ import '../daily/daily_seed.dart' show dailyDateKey;
 import '../daily/word_of_the_day.dart';
 import '../online/family_online_controller.dart';
 import '../online/family_online_models.dart';
-import '../online/family_villages.dart' show familyPlayer;
+import '../online/family_villages.dart' show familyPlayer, notBuiltYet;
 import '../play/hung_drawings.dart' show DrawPicture;
 import '../play/play_screens.dart' show playWith;
 import '../play/play_turn.dart' show PlayKind;
@@ -223,7 +223,11 @@ class PlotScreen extends ConsumerWidget {
           if (m.buildings.isEmpty)
             ChunkyCard(
               child: Text(
-                isMe ? 'No buildings yet. Spell a magic word in your village to raise one.' : 'No buildings yet.',
+                isMe
+                    ? 'No buildings yet. Spell a magic word in your village to raise one.'
+                    : notBuiltYet(online, m.uid)
+                        ? "${m.name} hasn't built anything yet. After their first word, you can visit their village here."
+                        : 'No buildings yet.',
                 style: WText.body,
               ),
             )
