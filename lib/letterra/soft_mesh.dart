@@ -28,10 +28,10 @@ class SoftMesh {
     _colors[_n++] = color;
   }
 
-  /// A round spot.
-  void disc(ui.Offset c, double r, ui.Color color) {
+  /// A round spot; its edge fades [soft] pixels to each side.
+  void disc(ui.Offset c, double r, ui.Color color, {double soft = _soft}) {
     final full = color.value, none = full & 0xFFFFFF, n = r < 4 ? 8 : 14;
-    final inner = math.max(0.0, r - _soft), outer = r + _soft;
+    final inner = math.max(0.0, r - soft), outer = r + soft;
     _room(n * 9);
     var ax = 1.0, ay = 0.0;
     for (var i = 1; i <= n; i++) {
@@ -58,12 +58,12 @@ class SoftMesh {
 
   /// A line through [at], [half] as wide to each side at each point, with round
   /// ends and corners.
-  void line(List<ui.Offset> at, List<double> half, ui.Color color) {
+  void line(List<ui.Offset> at, List<double> half, ui.Color color, {double soft = _soft}) {
     if (at.isEmpty) return;
     final full = color.value, none = full & 0xFFFFFF;
-    disc(at.first, half.first, color);
+    disc(at.first, half.first, color, soft: soft);
     if (at.length < 2) return;
-    disc(at.last, half.last, color);
+    disc(at.last, half.last, color, soft: soft);
     // Which way it runs at each point: between its two neighbours, so pieces
     // meet without a gap.
     ui.Offset across(int i) {
@@ -75,8 +75,8 @@ class SoftMesh {
     var n0 = across(0);
     for (var i = 1; i < at.length; i++) {
       final a = at[i - 1], b = at[i], n1 = across(i), wa = half[i - 1], wb = half[i];
-      final a0 = a + n0 * (wa - _soft), a1 = a - n0 * (wa - _soft), b0 = b + n1 * (wb - _soft), b1 = b - n1 * (wb - _soft);
-      final a2 = a + n0 * (wa + _soft), a3 = a - n0 * (wa + _soft), b2 = b + n1 * (wb + _soft), b3 = b - n1 * (wb + _soft);
+      final a0 = a + n0 * (wa - soft), a1 = a - n0 * (wa - soft), b0 = b + n1 * (wb - soft), b1 = b - n1 * (wb - soft);
+      final a2 = a + n0 * (wa + soft), a3 = a - n0 * (wa + soft), b2 = b + n1 * (wb + soft), b3 = b - n1 * (wb + soft);
       _strip(a0.dx, a0.dy, b0.dx, b0.dy, a1.dx, a1.dy, b1.dx, b1.dy, full, full);
       _strip(a0.dx, a0.dy, b0.dx, b0.dy, a2.dx, a2.dy, b2.dx, b2.dy, full, none);
       _strip(a1.dx, a1.dy, b1.dx, b1.dy, a3.dx, a3.dy, b3.dx, b3.dy, full, none);

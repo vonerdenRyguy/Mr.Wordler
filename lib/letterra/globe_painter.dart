@@ -1114,35 +1114,30 @@ class GlobePainter extends CustomPainter {
 
     final mid = on(town.farMiddle);
     if (mid == null) return;
-    final blob = Path()
-      ..moveTo(mid.dx, mid.dy)
-      ..lineTo(mid.dx + 0.01, mid.dy);
-    for (final q in town.farSpots) {
-      final p = on(q);
-      if (p == null) continue;
-      blob
-        ..moveTo(mid.dx, mid.dy)
-        ..lineTo(p.dx, p.dy);
-    }
-    final r = proj.cellPixels * k * 7;
-    canvas.save();
-    canvas.clipPath(_inland(proj));
+    final spots = [
+      for (final q in town.farSpots)
+        if (on(q) case final p?) p,
+    ];
+    final r = proj.cellPixels * k * 7, blob = SoftMesh();
+    // (Soft edges in one drawing: real blurs here cost Home a third of every
+    // frame while a village was in view.)
     for (final (wide, color, soft) in const [
-      (1.12, Color(0xFF86BE45), 0.08),
-      (1.0, Color(0xFFBFDD78), 0.05),
-      (0.72, Color(0xFFD3E796), 0.1),
+      (1.12, Color(0xFF86BE45), 0.13),
+      (1.0, Color(0xFFBFDD78), 0.08),
+      (0.72, Color(0xFFD3E796), 0.16),
     ]) {
-      canvas.drawPath(
-        blob,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round
-          ..strokeWidth = r * wide
-          ..color = color.withOpacity(f)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * soft),
-      );
+      final half = r * wide / 2, edge = math.min(math.max(r * soft, 0.4), half);
+      if (spots.isEmpty) blob.disc(mid, half, color, soft: edge);
+      for (final p in spots) {
+        blob.line([mid, p], [half, half], color, soft: edge);
+      }
     }
+    canvas.save();
+    canvas.clipPath(_inland(proj), doAntiAlias: false);
+    // While it fades, as one whole, so its pieces don't show through each other.
+    if (f < 1) canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, f));
+    blob.paint(canvas);
+    if (f < 1) canvas.restore();
     canvas.restore();
   }
 
