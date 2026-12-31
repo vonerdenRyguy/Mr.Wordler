@@ -34,6 +34,7 @@ void main() {
     await loadIcons();
     TestWidgetsFlutterBinding.ensureInitialized();
     await GlobeArt.load();
+    await GlobeArt.loadCloseUp();
     PeopleArt.enabled = true;
   });
   final otto = who('v1', 'Otto', false), nova = who('v2', 'Nova', true), tilly = who('v4', 'Tilly', true);

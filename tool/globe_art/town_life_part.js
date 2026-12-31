@@ -2,7 +2,7 @@
 // ready-made picture. make_town_life.py puts this after the helpers of
 // sprites.html, town_part.js and the models of town_preview_part.js, then packs
 // what it is sent into assets/globe/life.webp.
-const UNIT=__UNIT__,EL=36*D;
+let UNIT=__UNIT__;const EL=36*D;
 window.addEventListener('error',e=>fetch('/log',{method:'POST',body:'ERR '+e.message+' '+e.lineno}));
 R.autoClear=false;R.toneMapping=T.NoToneMapping;R.shadowMap.type=T.PCFShadowMap;
 const pv=document.createElement('canvas'),px=pv.getContext('2d',{willReadFrequently:true});
@@ -32,7 +32,7 @@ async function shot(name,w,h,foot,extra={},el=EL){if(TRY.length&&!TRY.includes(n
   const ph=e*6.283,ct=Math.sqrt(1-d*.93),st=Math.sqrt(1-ct*ct);lamp2.position.set(Math.cos(ph)*st,ct+.06,Math.sin(ph)*st).normalize().multiplyScalar(22);
   c.setViewOffset(W2,H2,a-.5,b-.5,W2,H2);R.setRenderTarget(rt);R.clear();R.render(S,c);R.setRenderTarget(acc);R.render(addQ.s,flatC)}
  R.setRenderTarget(null);R.clear();outQ.u.t.value=acc.texture;R.render(outQ.s,flatC);rt.dispose();acc.dispose();
- const b=await new Promise(r=>R.domElement.toBlob(r,'image/png'));await fetch('/pic/'+name,{method:'POST',body:b});out.push({name,ax:W2/2,ay:H2-foot*UNIT,...extra})}
+ const b=await new Promise(r=>R.domElement.toBlob(r,'image/png'));await fetch('/pic/'+name,{method:'POST',body:b});out.push({name,ax:W2/2,ay:H2-foot*UNIT,unit:UNIT,...extra})}
 // Every surface gets a little life: patches lighter and darker, tiny bumps.
 const GL3=`float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
@@ -142,7 +142,9 @@ function folk(){ // as town_preview_part.js's person(), with its parts told apar
  g.scale.setScalar(1.25*.75);S.add(g);return{g,body,legs,arms,hands,head,tops,shades}}
 
 /*DECOR*/
+/*CLOSE*/
 try{
+ if(CLOSE){gp.visible=false;await closeShots();await closeIcons();UNIT=445}
  if(DECO){await decorShots();await morePoses();await fetch('/done',{method:'POST',body:JSON.stringify(out)});throw 'only the decorations'}
  if(RAFT){await raftShot();await fetch('/done',{method:'POST',body:JSON.stringify(out)});throw 'only the raft'}
  if(FINDS){await findShots();await fetch('/done',{method:'POST',body:JSON.stringify(out)});throw 'only the finds'}
@@ -194,7 +196,8 @@ try{
  {const c=document.createElement('canvas');c.width=96;c.height=48;const x=c.getContext('2d');x.scale(1,.5);const k=x.createRadialGradient(48,48,0,48,48,46);k.addColorStop(0,'rgba(28,58,42,.42)');k.addColorStop(.6,'rgba(28,58,42,.3)');k.addColorStop(1,'rgba(28,58,42,0)');x.fillStyle=k;x.fillRect(0,0,96,96);const b=await new Promise(r=>c.toBlob(r,'image/png'));await fetch('/pic/shadow',{method:'POST',body:b});out.push({name:'shadow',ax:48,ay:24})}
 
  }
- SAMPLES=24;const p=folk(),v=new T.Vector3(),cam=new T.OrthographicCamera(-1,1,1,-1,.1,60);cam.position.set(0,Math.sin(EL)*20,Math.cos(EL)*20);cam.lookAt(0,0,0);cam.updateMatrixWorld();
+ SAMPLES=CLOSE?32:24;if(CLOSE&&TRY.length&&!TRY.some(n=>/^[ph]_/.test(n))){await fetch('/done',{method:'POST',body:JSON.stringify(out)});throw 'only a look'}
+ const p=folk(),v=new T.Vector3(),cam=new T.OrthographicCamera(-1,1,1,-1,.1,60);cam.position.set(0,Math.sin(EL)*20,Math.cos(EL)*20);cam.lookAt(0,0,0);cam.updateMatrixWorld();
  const where=o=>{p.g.updateMatrixWorld(true);o.getWorldPosition(v);v.project(cam);return[+(v.x).toFixed(4),+(v.y).toFixed(4)]};
  const pose={},put2=(n,ry,f)=>{pose[n]={ry,f}};
  for(const[d,ry]of[['f',0],['s',70*D],['b',180*D]])for(let i=0;i<12;i++)put2(`walk_${d}${i}`,ry,()=>stride(p,i/12*TAU/7.2));
@@ -207,11 +210,12 @@ try{
  for(const i of[0,1,2])put2('sit_s'+i,70*D,()=>{p.body.rotation.x=-.12;p.legs.forEach(l=>{l.rotation.x=-1.5+(i-1)*.45;l.position.z=.02});p.arms.forEach((a,k)=>{a.rotation.x=-1.9;a.rotation.z=(k?1:-1)*.12})});
  // Lying back on the deck chair, kicking their feet.
  for(const i of[0,1,2,3])put2('lounge_l'+i,.25,()=>{const t=i/4*TAU;p.g.position.y=.02;p.body.rotation.x=-.72;p.body.position.z=-.08;p.head.rotation.x=.42;p.legs.forEach((l,k)=>{l.rotation.x=-1.48+.13*Math.sin(t+k*Math.PI);l.position.z=-.05});p.arms.forEach((a,k)=>{a.rotation.x=-2.75;a.rotation.z=(k?-1:1)*-.55})});
- if(!HEADS)for(const[n,{ry,f}]of Object.entries(pose)){reset(p);p.g.rotation.y=ry;p.g.position.set(0,0,0);f();p.head.visible=false;const at={head:where(p.head),hand:where(p.hands[1])};
+ // (Nobody in a movie turns their back.)
+ if(!HEADS||CLOSE)for(const[n,{ry,f}]of Object.entries(pose)){if(CLOSE&&/_b\d*$/.test(n))continue;reset(p);p.g.rotation.y=ry;p.g.position.set(0,0,0);f();p.head.visible=false;const at={head:where(p.head),hand:where(p.hands[1])};
   for(const l of['all','pants','skin','plain']){look(p.g,l);p.head.visible=false;await shot(`p_${n}_${l}`,1.5,1.6,.35,l=='all'?at:{})}}
  // Heads, drawn round the neck.
  p.head.visible=true;p.legs.forEach(l=>l.visible=false);p.arms.forEach(a=>a.visible=false);p.body.children.forEach(c=>{c.visible=c===p.head});
- for(const[d,ry,rx]of[['f',0,0],['q',42*D,0],['s',70*D,0],['b',180*D,0],['l',.25,-.3],...[1,2,3,4].map(i=>['n'+i,42*D,.47*i/4])]){reset(p);p.shades.visible=d=='l';p.g.rotation.y=ry;p.head.rotation.x=rx;p.g.position.set(0,0,0);
+ for(const[d,ry,rx]of[['f',0,0],['q',42*D,0],['s',70*D,0],['b',180*D,0],['l',.25,-.3],...[1,2,3,4].map(i=>['n'+i,42*D,.47*i/4])]){if(CLOSE&&d=='b')continue;reset(p);p.shades.visible=d=='l';p.g.rotation.y=ry;p.head.rotation.x=rx;p.g.position.set(0,0,0);
   p.g.updateMatrixWorld(true);p.head.getWorldPosition(v);p.g.position.sub(v);
   const only=(tops,scarf)=>{for(const k in p.tops)p.tops[k].visible=tops===k;p.head.traverse(m=>{if(m.userData.only)m.visible=scarf})};
   only(null,false);look(p.g,'all');await shot('h_'+d+'_skin',1.2,1.2,.5);look(p.g,'plain');await shot('h_'+d+'_plain',1.2,1.2,.5);

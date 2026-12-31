@@ -163,6 +163,7 @@ void main() {
     await loadIcons();
     TestWidgetsFlutterBinding.ensureInitialized();
     await GlobeArt.load();
+    await GlobeArt.loadCloseUp();
     PeopleArt.enabled = true;
     await PeopleArt.instance.load([me.person, max.person, ana.person, gran.person]);
   });

@@ -75,7 +75,6 @@ Offset paintNewsStar(Canvas c, String word, Offset foot, double high, double wid
     }
   }
   final at = foot.translate(0, -up - step);
-  if (pic == 'egg') return _egg(c, at, math.min(high - up, wide * 1.25), legs ? .1 * math.sin(t * 8) : 0);
   if (pic != null) {
     final box = townThingBox(pic);
     if (box == null) return at;
@@ -89,6 +88,9 @@ Offset paintNewsStar(Canvas c, String word, Offset foot, double high, double wid
     final small = !pic.startsWith('d_') && box.bottom > .06;
     final px = small ? math.min((high - up) / box.height, wide / box.width) : (high - up) / -box.top;
     final foot = small ? at.translate(-box.center.dx * px, -box.bottom * px) : at;
+    if (small && !legs) {
+      c.drawOval(Rect.fromCenter(center: at.translate(high * .06, 0), width: box.width * px, height: high * .13), Paint()..color = const Color(0x33000000));
+    }
     paintTownThing(c, pic, foot, px, lean: legs ? .12 * math.sin(t * 8) : 0);
     return foot.translate(small ? box.center.dx * px : 0, box.top * px * .97);
   }
@@ -108,31 +110,6 @@ Offset paintNewsStar(Canvas c, String word, Offset foot, double high, double wid
     c.drawCircle(mid, eye, _line(math.max(1.5, eye * .16)));
   }
   return Offset(at.dx, top - eye * 1.5);
-}
-
-// A good, clean egg (the little one of the town is too small for television).
-Offset _egg(Canvas c, Offset foot, double high, double lean) {
-  final w = high * .39;
-  final shape = Path()
-    ..moveTo(0, -high)
-    ..cubicTo(w * .78, -high, w, -high * .56, w, -high * .37)
-    ..cubicTo(w, -high * .1, w * .55, 0, 0, 0)
-    ..cubicTo(-w * .55, 0, -w, -high * .1, -w, -high * .37)
-    ..cubicTo(-w, -high * .56, -w * .78, -high, 0, -high)
-    ..close();
-  c
-    ..save()
-    ..translate(foot.dx, foot.dy)
-    ..drawOval(Rect.fromCenter(center: Offset(high * .06, 0), width: w * 1.9, height: high * .13), Paint()..color = const Color(0x33000000))
-    ..rotate(lean)
-    ..drawPath(
-        shape,
-        Paint()
-          ..shader = const RadialGradient(center: Alignment(-.35, -.35), radius: .95, colors: [Color(0xFFFFFBF2), Color(0xFFF7E6CF), Color(0xFFD9B793)], stops: [0, .55, 1])
-              .createShader(Rect.fromLTRB(-w, -high, w, 0)))
-    ..drawOval(Rect.fromCenter(center: Offset(-w * .36, -high * .7), width: w * .34, height: high * .17), Paint()..color = const Color(0x88FFFFFF))
-    ..restore();
-  return foot.translate(-math.sin(-lean) * high, -high * .98);
 }
 
 /// The hen, who has no comment.

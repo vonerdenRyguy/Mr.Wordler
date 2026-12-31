@@ -158,7 +158,7 @@ class MovieScreen extends ConsumerStatefulWidget {
   ConsumerState<MovieScreen> createState() => _MovieScreenState();
 }
 
-class _MovieScreenState extends ConsumerState<MovieScreen> with SingleTickerProviderStateMixin {
+class _MovieScreenState extends ConsumerState<MovieScreen> with SingleTickerProviderStateMixin, CloseUpArt {
   // The time in this picture, in seconds up to a minute (then round again).
   late final _clock = AnimationController(vsync: this, duration: const Duration(seconds: 60));
   bool _still = false;

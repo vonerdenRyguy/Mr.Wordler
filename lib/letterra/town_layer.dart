@@ -9,6 +9,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../ui/tokens.dart';
 import '../village/decorations.dart';
+import 'close_sheet.dart';
 import 'decor_sheet.dart';
 import 'find_scene.dart';
 import 'globe_art.dart';
@@ -579,11 +580,16 @@ void paintTownBuilding(Canvas canvas, String pic, Offset foot, double px, double
 
 /// How far the picture [pic] reaches from where it stands, in units of its own
 /// size: to the left, up, right and down. Null when there is no such picture.
-Rect? townThingBox(String pic) => switch (kLifeSheet[pic] ?? kDecorSheet[pic]) {
+Rect? townThingBox(String pic) {
+  if (kCloseSheet[pic] case (_, _, final w, final h, final ax, final ay, final unit) when GlobeArt.closeUp.value != null) {
+    return Rect.fromLTRB(-ax / unit, -ay / unit, (w - ax) / unit, (h - ay) / unit);
+  }
+  return switch (kLifeSheet[pic] ?? kDecorSheet[pic]) {
       (_, _, final w, final h, final ax, final ay) =>
-        Rect.fromLTRB(-ax / kLifeUnit, -ay / kLifeUnit, (w - ax) / kLifeUnit, (h - ay) / kLifeUnit),
-      null => null,
-    };
+      Rect.fromLTRB(-ax / kLifeUnit, -ay / kLifeUnit, (w - ax) / kLifeUnit, (h - ay) / kLifeUnit),
+    null => null,
+  };
+}
 
 /// Draws [find] standing at [foot], a unit [px] big. Whoever is stuck waves both
 /// arms and wriggles as [time] goes by, with a "!" over their head. [seen] is
@@ -700,32 +706,46 @@ class _FindGlowPainter extends CustomPainter {
 
 bool _onSheet(String pic) => kLifeSheet.containsKey(pic) || kDecorSheet.containsKey(pic);
 
+// From this size up (1 is as big as on the town's own sheet, in the screen's
+// own points) a picture comes from the close-up sheet.
+const _closeFrom = 0.4;
+
 // Draws [quads] in their order, all that follow each other from one sheet in
-// one go. [life] is the town's own sheet; the rest is on the decorations'.
+// one go. [life] is the town's own sheet; the rest is on the decorations', and
+// what is drawn large is on the close-ups', when they are here.
 void _draw(Canvas canvas, ui.Image life, List<_Quad> quads) {
-  final decor = GlobeArt.loaded?.decor;
+  final decor = GlobeArt.loaded?.decor, close = GlobeArt.closeUp.value;
+  _Sheet sheetOf(_Quad q) => close != null && q.scale > _closeFrom && kCloseSheet.containsKey(q.pic)
+      ? _Sheet.close
+      : (kLifeSheet.containsKey(q.pic) ? _Sheet.life : _Sheet.decor);
   for (var from = 0; from < quads.length;) {
-    final own = kLifeSheet.containsKey(quads[from].pic);
+    final on = sheetOf(quads[from]);
     var to = from + 1;
-    while (to < quads.length && kLifeSheet.containsKey(quads[to].pic) == own) {
+    while (to < quads.length && sheetOf(quads[to]) == on) {
       to++;
     }
-    if (own) {
-      _drawFrom(canvas, life, kLifeSheet, quads.sublist(from, to));
-    } else if (decor != null) {
-      _drawFrom(canvas, decor, kDecorSheet, quads.sublist(from, to));
-    }
+    final image = switch (on) { _Sheet.close => close, _Sheet.life => life, _Sheet.decor => decor };
+    if (image != null) _drawFrom(canvas, image, on, quads.sublist(from, to));
     from = to;
   }
 }
 
-void _drawFrom(Canvas canvas, ui.Image sheet, Map<String, (double, double, double, double, double, double)> spots,
-    List<_Quad> quads) {
+enum _Sheet { life, decor, close }
+
+void _drawFrom(Canvas canvas, ui.Image sheet, _Sheet on, List<_Quad> quads) {
   final n = quads.length;
   final pos = Float32List(n * 12), tex = Float32List(n * 12), colors = Int32List(n * 6);
   for (final (i, q) in quads.indexed) {
-    final (l, t, w, h, ax, ay) = spots[q.pic]!;
-    final c = math.cos(q.lean) * q.scale, s = math.sin(q.lean) * q.scale;
+    final double l, t, w, h, ax, ay;
+    var scale = q.scale;
+    if (on == _Sheet.close) {
+      final double unit;
+      (l, t, w, h, ax, ay, unit) = kCloseSheet[q.pic]!;
+      scale *= kLifeUnit / unit;
+    } else {
+      (l, t, w, h, ax, ay) = (on == _Sheet.life ? kLifeSheet : kDecorSheet)[q.pic]!;
+    }
+    final c = math.cos(q.lean) * scale, s = math.sin(q.lean) * scale;
     void corner(int at, double u, double v) {
       final x = (q.mirror ? ax - u : u - ax) * q.wide, y = v - ay;
       pos[i * 12 + at * 2] = q.foot.dx + x * c - y * s;
